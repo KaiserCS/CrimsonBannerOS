@@ -37,6 +37,7 @@ study circles joins the catalogue.
 - **VPN.** Add WireGuard and OpenVPN connections in Settings → VPN. There is no kill switch: if the VPN drops, traffic uses
   the ordinary connection.
 - **Sound.** Choose where sound plays from the sidebar.
+- **Less work while idle.** The taskbar waits to be told that the volume changed, where it used to ask every 8 seconds.
 
 ### Crimson Online
 
@@ -92,6 +93,8 @@ These come from Software and update separately from the system.
 - Writer and Mahjongg could crash as they started.
 - Writer draws centred and right-aligned text where it belongs, on the page and in print.
 - With Orca, pages with a password box no longer crash.
+- Updates run on any x86-64 processor again. The published 26.12.7 packages, and some optional apps, needed one with AVX2,
+  which many Pentium and Celeron computers don't have.
 
 ## 26.12.7 (2026-12-18)
 

@@ -273,6 +273,7 @@ jobs:
 
       - name: Publishing an app (tools/publish-app.sh --local) and installing it from [crimson-banner-apps]
         run: |
+          tools/test-portable.sh
           mkdir -p apps/ci-hello
           cat > apps/ci-hello/app.json <<'J'
           { "id": "ci-hello", "name": "CI Hello", "summary": "A test app", "license": "GPL-3.0-or-later", "categories": ["Utility"] }

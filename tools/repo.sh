@@ -6,6 +6,8 @@
 #
 #   tools/repo.sh key                  make the signing key (once, on the machine that signs releases)
 #   tools/repo.sh build                build every package from this tree and add it to the repository
+#                                      (--portable: for any x86-64 processor, whatever this computer builds
+#                                      for; tools/publish-os.sh uses it, see tools/lib/portable.sh)
 #   tools/repo.sh check                verify every signature in the repository
 #   tools/repo.sh pacman-conf          print how a machine adds the repository (pacman.conf and the key)
 #   tools/repo.sh export FILE          the repository as one .tar file, to carry to another machine
@@ -29,6 +31,8 @@ CARCH="${CARCH:-$(uname -m)}"
 DIR="$REPO/$CARCH"
 WORK="${REDSTAR_REPO_WORK:-${XDG_CACHE_HOME:-$HOME/.cache}/redstaros/pkgbuild}"
 KEYFILE="$REPO/signing-key"
+# shellcheck source=tools/lib/portable.sh
+. tools/lib/portable.sh
 
 need() { command -v "$1" >/dev/null 2>&1 || { echo "$1 is missing: $2" >&2; exit 1; }; }
 
@@ -89,7 +93,14 @@ case "${1:-}" in
     need makepkg "build on an Arch-based system (pacman -S base-devel)"
     need repo-add "pacman -S pacman"
     [ "$(id -u)" != 0 ] || { echo "makepkg won't run as root: run this as your own user" >&2; exit 1; }
-    SIGN=1; [ "${2:-}" = "--unsigned" ] && SIGN=0
+    SIGN=1; PORTABLE=0
+    for a in "${@:2}"; do
+      case "$a" in
+        --unsigned) SIGN=0 ;;
+        --portable) PORTABLE=1 ;;
+        *) echo "Unknown option: $a" >&2; exit 2 ;;
+      esac
+    done
     KEY="$(key_id || true)"
     if [ "$SIGN" = 1 ] && [ -z "$KEY" ]; then
       echo "No signing key yet: run tools/repo.sh key first (or build --unsigned for a local test)." >&2
@@ -100,8 +111,14 @@ case "${1:-}" in
     sed "s/^pkgver=.*/pkgver=$ver/" packaging/arch/PKGBUILD > "$WORK/PKGBUILD"
     make_source "$ver" "$WORK/$NAME-$ver.tar.gz"
     echo "==> Building $NAME $ver for $CARCH"
-    SIGNARGS=(); [ "$SIGN" = 1 ] && SIGNARGS=(--sign --key "$KEY")
-    (cd "$WORK" && PKGDEST="$WORK/out" makepkg --syncdeps --noconfirm --needed --cleanbuild "${SIGNARGS[@]}")
+    if [ "$PORTABLE" = 1 ]; then
+      build_portable "$WORK" "$WORK/out" "$ROOT"
+      check_portable "$WORK"/out/*.pkg.tar.zst
+      [ "$SIGN" = 0 ] || sign_packages "$KEY" "$WORK"/out/*.pkg.tar.zst
+    else
+      SIGNARGS=(); [ "$SIGN" = 1 ] && SIGNARGS=(--sign --key "$KEY")
+      (cd "$WORK" && PKGDEST="$WORK/out" makepkg --syncdeps --noconfirm --needed --cleanbuild "${SIGNARGS[@]}")
+    fi
     cp "$WORK"/out/*.pkg.tar.* "$DIR/"
     REPOARGS=(); [ "$SIGN" = 1 ] && REPOARGS=(--sign --key "$KEY" --verify)
     # --remove drops the previous version of each package (and its signature) from the folder
@@ -164,5 +181,5 @@ EOF
     ;;
 
   where) echo "$REPO" ;;
-  *) sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '3,20p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

@@ -1246,24 +1246,15 @@ public class Taskbar : Gtk.ApplicationWindow {
         vpn_icon.visible = desk.vpns.names.length > 0;
         if (vpn_icon.visible) parts += "VPN: " + string.joinv (", ", desk.vpns.names);
         if (battery >= 0) parts += "Battery: %d%%%s".printf (battery, charging ? " (charging)" : "");
-        read_volume.begin ((o, r) => {
-            int vol; bool muted;
-            read_volume.end (r, out vol, out muted);
-            volume_icon.visible = vol >= 0;
-            if (vol >= 0) {
-                volume_icon.icon_name = Session.Status.volume_icon (vol, muted);
-                parts += muted ? "Volume: muted" : "Volume: %d%%".printf (vol);
-            }
-            status_tip = string.joinv ("\n", parts);
-            tip ();
-        });
-    }
-
-    private async void read_volume (out int volume, out bool muted) {
-        volume = -1;
-        muted = false;
-        if (sample) { volume = 50; return; }
-        yield desk.read_volume (out volume, out muted);
+        int vol = sample ? 50 : desk.volume.level;
+        bool muted = !sample && desk.volume.muted;
+        volume_icon.visible = vol >= 0;
+        if (vol >= 0) {
+            volume_icon.icon_name = Session.Status.volume_icon (vol, muted);
+            parts += muted ? "Volume: muted" : "Volume: %d%%".printf (vol);
+        }
+        status_tip = string.joinv ("\n", parts);
+        tip ();
     }
 
     /// Where a panel goes (crimson-panels --at, --height): its right edge GAP in from the screen's right (or by a

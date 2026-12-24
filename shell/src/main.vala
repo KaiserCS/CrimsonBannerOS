@@ -21,6 +21,7 @@ public class Desk : Gtk.Application {
     public Session.Autostart autostart { get; private set; }
     public Session.NightLight night { get; private set; }
     public Session.Vpns vpns { get; private set; default = new Session.Vpns (); }
+    public Session.SoundVolume volume { get; private set; default = new Session.SoundVolume (); }
     public Session.IdleTimer idle { get; private set; }
     public Session.Notes notes { get; private set; }
     public Session.ClipHistory clips { get; private set; default = new Session.ClipHistory (); }
@@ -155,6 +156,8 @@ public class Desk : Gtk.Application {
             foreach (var t in taskbars ()) t.refresh_status ();
         });
         if (inside) vpns.watch.begin ();
+        volume.changed.connect (() => { foreach (var t in taskbars ()) t.refresh_status (); });
+        volume.watch ();
         watch_settings ();
         wake.start ();
         files.warm ();
@@ -557,27 +560,10 @@ public class Desk : Gtk.Application {
             var p = new Subprocess.newv (argv, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_SILENCE);
             yield p.wait_async ();
         } catch (Error e) { warning ("could not start pactl: %s", e.message); }
-        foreach (var t in taskbars ()) t.refresh_status ();
-        int vol; bool muted;
-        yield read_volume (out vol, out muted);
-        if (vol < 0) return;
+        yield volume.read ();
+        if (volume.level < 0) return;
         if (volume_sign == null) volume_sign = new VolumeSign (this);
-        volume_sign.show_level (vol, muted);
-    }
-
-    /// The default output's volume (0–100, or -1 when pactl can't say) and whether it's muted.
-    public async void read_volume (out int volume, out bool muted) {
-        volume = -1;
-        muted = false;
-        try {
-            string text;
-            var p = new Subprocess.newv ({ "pactl", "get-sink-volume", "@DEFAULT_SINK@" }, SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE);
-            yield p.communicate_utf8_async (null, null, out text, null);
-            volume = Session.Status.parse_volume (text ?? "");
-            p = new Subprocess.newv ({ "pactl", "get-sink-mute", "@DEFAULT_SINK@" }, SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE);
-            yield p.communicate_utf8_async (null, null, out text, null);
-            muted = Session.Status.parse_mute (text ?? "");
-        } catch (Error e) { volume = -1; }
+        volume_sign.show_level (volume.level, volume.muted);
     }
 
     /// Every window on this desktop minimised, or (again) back.

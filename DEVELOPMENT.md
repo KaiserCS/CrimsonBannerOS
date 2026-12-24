@@ -116,6 +116,11 @@ adds commit distance and revision to development builds. Separately distributed
    version actually distributed. Check changes to `software/os-repo` and
    `software/crimson-banner.gpg` before including them in future images.
 
+Published packages must run on any x86-64 processor. CachyOS and similar systems build
+for newer ones, so there `tools/publish-os.sh` and `tools/publish-app.sh` build in a clean
+copy of Arch in `/var/lib/crimson-build`. It needs `devtools` (`sudo pacman -S devtools`).
+Both refuse packages that need a newer processor. `./install-arch.sh` builds for your own computer.
+
 ### Publishing our own apps
 
 [tools/publish-app.sh](tools/publish-app.sh) builds, signs and uploads the app
