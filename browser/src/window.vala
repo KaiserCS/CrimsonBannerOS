@@ -438,6 +438,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             Crimson.sheet_place (t.sheet, bare ? "bare" : top ? "under-bar" : "under-bar beside");
             t.stack (tight);
         }
+        extensions.show_most (narrow ? 0 : tight ? 2 : 5);          // the address needs the room more
     }
 
     protected override void size_allocate (int width, int height, int baseline) {

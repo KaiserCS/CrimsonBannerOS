@@ -191,11 +191,14 @@ void chosen () throws Error {
     check (!c.of ("one").may_see (m, "https://example.org/"), "added, it still sees no site");
     c.of ("one").sites.add ("example.org");
     c.of ("one").sites.add ("other.net");
+    check (!c.of ("one").off_bar, "its icon is on the bar unless it's kept off");
+    c.of ("one").off_bar = true;
+    c.of ("two").on = true;
     check (c.of ("one").may_see (m, "https://example.org/x") && !c.of ("one").may_see (m, "https://sub.example.org/"), "then the one allowed, and not those under it");
     check (!c.of ("one").may_see (m, "https://other.net/"), "a site its manifest doesn't ask for is no use to it");
     c.save ();
     var again = new Choices (path);
-    check (again.of ("one").on && again.of ("one").covers (m) && again.of ("one").has_site ("example.org") && !again.of ("one").in_private, "choices are kept");
+    check (again.of ("one").on && again.of ("one").covers (m) && again.of ("one").has_site ("example.org") && !again.of ("one").in_private && again.of ("one").off_bar && !again.of ("two").off_bar, "choices are kept");
     var more = new Manifest (made ("one", "{\"manifest_version\":3,\"name\":\"One\",\"version\":\"2\",\"permissions\":[\"storage\",\"tabs\"],\"host_permissions\":[\"https://*.example.org/*\"]}"));
     var less = new Manifest (made ("one", "{\"manifest_version\":3,\"name\":\"One\",\"version\":\"3\",\"host_permissions\":[\"https://*.example.org/*\"]}"));
     check (!again.of ("one").covers (more) && again.of ("one").covers (less), "a version that asks for more waits, one that asks for less doesn't");
