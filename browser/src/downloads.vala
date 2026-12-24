@@ -228,7 +228,7 @@ public class Downloads : Object {
     /// Those that were cut short last time, ready to go on.
     public void bring_back () {
         unfinished.load ();
-        foreach (var u in unfinished.all) put (u, app.session).halt ("Stopped when the browser closed.");
+        foreach (var u in unfinished.all) put (u, u.room == "" ? app.session : app.rooms.by_id (u.room)).halt ("Stopped when the browser closed.");
     }
 
     public void follow (WebKit.NetworkSession session) { session.download_started.connect (start); }
@@ -236,11 +236,12 @@ public class Downloads : Object {
     private void start (WebKit.NetworkSession session, WebKit.Download dl) {
         var what = new Unfinished ();
         what.secret = session.is_ephemeral;
+        what.room = app.rooms.whose (session);
         put (what, session).follow (dl);
         added ();
     }
 
-    private DownloadRow put (Unfinished what, WebKit.NetworkSession session) {
+    private DownloadRow put (Unfinished what, WebKit.NetworkSession? session) {
         var row = new DownloadRow (this, what, session);
         row.completed.connect ((file) => completed (file));
         row.stopped.connect (() => stopped ());

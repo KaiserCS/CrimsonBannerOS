@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Cookies, for an extension that asked for them and was allowed (the `cookies` permission). A cookie can be what keeps the
 // person signed in, so an extension sees only those of sites its manifest names and the person let it on, and only in the
-// ordinary windows' jar: a private window's is never offered.
+// ordinary windows' jar: a private window's or a room's is never offered.
 namespace Online.Ext {
 
 private class Cookies : Object {

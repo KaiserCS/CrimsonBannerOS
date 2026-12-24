@@ -197,7 +197,7 @@ public class Tab : Gtk.Box {
             if (on) link.label = hit.get_link_uri ();
             link.visible = on;
         });
-        view.context_menu.connect ((menu, hit) => { app.extensions.add_menu (this, menu, hit); return false; });
+        view.context_menu.connect ((menu, hit) => { app.rooms.add_menu (this, win, menu, hit); app.extensions.add_menu (this, menu, hit); return false; });
         view.resource_load_started.connect ((resource, request) => {
             app.extensions.follow (this, resource, request);
             if (!win.private_window && parts.size () < 4000 && resource.uri.has_prefix ("http")) parts[resource.uri.split ("#")[0]] = resource;
@@ -220,6 +220,7 @@ public class Tab : Gtk.Box {
     }
 
     public bool for_private { get { return win.private_window; } }
+    public bool in_ordinary { get { return win.ordinary; } }
     public void shut () { win.close_tab (this); }
     public void come_forward () { win.bring (this); }
     /// `other` moves to where this one is. False when it's another window's.

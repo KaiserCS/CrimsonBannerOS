@@ -297,6 +297,8 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   (`browser/test/run-selftest.sh`).*
   *23 Dec 2026: [shelves](browser/SHELVES.md) of pages, with a note on each, can be signed and given to others as a file (`browser/test/shelf-test.vala`). They hold
   links and notes. Whether they may hold whole copies of pages is a question of copyright for the committee head.*
+  *24 Dec 2026: [rooms](browser/ROOMS.md) are windows with sign-ins of their own, each in its own colour of glass (`browser/test/room-test.vala`,
+  `browser/test/run-selftest.sh`). Sending a site to its room by itself is left for later.*
   *23 Dec 2026: [downloads](browser/DOWNLOADS.md) can be paused, and go on after the network or the browser stops
   (`browser/test/run-selftest.sh`). With Orca, sign-in pages no longer crash, Tab leaves a page, and every page can be read
   (`browser/test/screen-reader.sh`). The crash is WebKitGTK's fault and is [worked round](ACCESSIBILITY.md#crimson-online-with-a-screen-reader):

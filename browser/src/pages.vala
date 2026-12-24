@@ -103,7 +103,7 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
     /// The home page, which a new tab opens with: the bookmarks as covers to flip through, the first nine with a number
     /// (Alt and the number opens one from anywhere, the number alone from here), then, outside private windows, the pages
     /// visited last. The address bar is the search.
-    public string start (Store store, Covers covers, ShelfRack rack, bool private_window, int in_store, int in_library) {
+    public string start (Store store, Covers covers, ShelfRack rack, bool private_window, Room? room, int in_store, int in_library) {
         var h = head ("Home");
         var marks = store.bookmarks ();
         int shown = int.min (marks.length, COVERS), count = shown;
@@ -131,6 +131,7 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
         foreach (var s in rack.all ()) shelf_row (h, s, covers);
         if (marks.length == 0) h.append ("<p class='note muted'>Your bookmarks go here. Press Ctrl+D on a page to add it.</p>");
         if (private_window) h.append ("<p class='note muted'>Private window. Pages, searches and permissions from here are forgotten when it closes. Files you download and pages you bookmark or pin are kept.</p>");
+        if (room != null) h.append_printf ("<p class='note muted'>The room %s. You're signed in to sites here apart from every other window.</p>", html_escape (room.name));
         if (marks.length > shown) {
             h.append ("<div class=more><h2>More bookmarks</h2>");
             for (int i = shown; i < marks.length; i++) {

@@ -41,7 +41,7 @@ and the calls are there but fail, saying so. One that can't do its job without t
 | `webNavigation`, `notifications`, `offscreen` | the page itself, not its frames. Notifications can't be clicked |
 | `alarms`, `i18n`, `permissions` | the usual calls. `permissions.request` asks the person, once |
 | `declarativeNetRequest` | rules that block or allow, from the package or added later. Others are left out, and counted in the log |
-| `cookies` | those of the sites it's allowed on, and never a private window's. No `onChanged` |
+| `cookies` | those of the sites it's allowed on, and never a private window's or a [room](ROOMS.md)'s. No `onChanged` |
 | `webRequest` | stop a request, send it elsewhere or change the headers sent. What comes back can be looked at, not changed |
 | `web_accessible_resources` | files for pages, and the extension's own pages in frames |
 

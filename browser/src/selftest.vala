@@ -762,9 +762,64 @@ private class SelfTest : Object {
         yield covers (w, here);
         yield library (w, here);
         yield shelves (w, here);
+        yield rooms (w, here, there);
         yield from_the_store (w, runner, here);
         yield own (w, runner, here);
         yield go (w.current, uri ("b.html"));
+    }
+
+    /// Two sign-ins on the same site, one of them in a room.
+    private async void rooms (BrowserWindow w, string here, string there) throws Error {
+        const string WHO = "document.cookie + '|' + (localStorage.who ?? 'nobody')";
+        var desk = app.rooms;
+        yield go (w.current, here + "/page");
+        yield ask (w.current, "document.cookie = 'who=me; max-age=9000', localStorage.who = 'me', 0");
+        w.activate_action ("new-room", null);
+        check (desk.editor != null && desk.editor.keep (" ") == null, "Make a Room asks for a name");
+        expect ("loaded");
+        var work = desk.editor.keep ("Work_1");
+        yield arrived ();
+        var r = desk.window (work);
+        check (r != null && r != w && r.has_css_class (Rooms.style (work.colour)) && "Work_1 — " in r.title && !w.has_css_class (Rooms.style (work.colour)), "it opens a window in its colour, with its name");
+        check ("Work_1" in (yield ask (r.current, "document.body.textContent")), "and its home page says so");
+        yield go (r.current, here + "/page");
+        var seen = yield ask (r.current, WHO);
+        check (!("who" in seen) && seen.has_suffix ("|nobody"), "a site there doesn't know who's signed in elsewhere (%s)".printf (seen));
+        yield ask (r.current, "document.cookie = 'who=work; max-age=9000', localStorage.who = 'work', 0");
+        yield go (w.current, here + "/page");
+        seen = yield ask (w.current, WHO);
+        check ("who=me" in seen && seen.has_suffix ("|me"), "nor here who signed in there (%s)".printf (seen));
+        expect ("loaded");
+        yield ask (r.current, "window.open('/page2'), 0");
+        yield arrived ();
+        check (r.tabs.get_n_pages () == 2 && "who=work" in (yield ask (r.current, WHO)), "a tab its page opens is in the room too");
+        expect ("loaded");
+        check (desk.open (work, here + "/page3") == r, "it has the one window");
+        yield arrived ();
+        check (desk.whose (r.session) == work.id && desk.whose (w.session) == "" && r.session.get_itp_enabled (), "a download there would go on with the room's cookies");
+
+        app.session_save ();
+        bool mixed = false;
+        foreach (var u in app.store.session ()) if (u.has_suffix ("/page3")) mixed = true;
+        check (!mixed && work.tabs.length == 3 && work.tabs[2] == here + "/page3", "its tabs are kept with it, and don't come back in an ordinary window");
+        r.activate_action ("edit-room", null);
+        var was = work.colour;
+        desk.editor.keep ("Work");
+        check ("Work — " in r.title && work.colour == was, "it can have another name");
+        r.close ();
+        yield pause (100);
+        expect ("loaded");
+        r = desk.open (work);
+        yield arrived ();
+        check (r.tabs.get_n_pages () == 3 && "who=work" in (yield ask (r.current, WHO)), "closed and opened again, it has its tabs and is still signed in");
+        var folder = Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-rooms", work.id);
+        check (FileUtils.test (folder, FileTest.IS_DIR), "what sites keep there is in a folder of its own");
+        expect ("room removed");
+        r.activate_action ("remove-room", null);
+        yield arrived ();
+        check (desk.window (work) == null && desk.list.all.length == 0 && !FileUtils.test (folder, FileTest.EXISTS), "removed, its window and its folder go");
+        seen = yield ask (w.current, WHO);
+        check ("who=me" in seen && seen.has_suffix ("|me"), "and nobody else is signed out");
     }
 
     private async void shelves (BrowserWindow w, string here) throws Error {
