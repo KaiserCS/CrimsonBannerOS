@@ -1,6 +1,6 @@
 # Crimson Banner OS apps
 
-Programs published to the Crimson Banner tab of Software. So far: [Planner](planner/README.md), [People's Archive](archive/README.md), [Atlas](atlas/README.md), [News](news/README.md), [Council](council/README.md), [Resources](resources/README.md), [Models](models/README.md), [Weather](weather/README.md), [Quizzes](quizzes/README.md), [Lessons](lessons/README.md), [Whiteboard](whiteboard/README.md) and [Theater Mode](theater/README.md). They don't belong in every install (large or specialised
+Programs published to the Crimson Banner tab of Software. So far: [Planner](planner/README.md), [People's Archive](archive/README.md), [Atlas](atlas/README.md), [News](news/README.md), [Council](council/README.md), [Resources](resources/README.md), [Models](models/README.md), [Weather](weather/README.md), [Quizzes](quizzes/README.md), [Lessons](lessons/README.md), [Whiteboard](whiteboard/README.md), [Daily Quotes](quotes/README.md) and [Theater Mode](theater/README.md). They don't belong in every install (large or specialised
 tools), so they're installed on demand. Each app is a folder here; `tools/publish-app.sh` builds it, signs it and
 publishes it, without an OS release.
 

@@ -5,11 +5,11 @@
 # is a check.sh section; .github/scripts/changes.sh picks the parts a push touched, and they run side by side.
 #   tools/ci-part.sh PART [FOLDER]     FOLDER defaults to screens/PART
 # Parts: gtk (the theme, the login screen, the gallery, redstar-comp's window frames), installer, utilities, shell,
-# software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, whiteboard, theater, models. Needs what CI's Arch container installs, and builds
+# software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, whiteboard, quotes, theater, models. Needs what CI's Arch container installs, and builds
 # redstar-comp first if it isn't built.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PART="${1:?which part (gtk, installer, utilities, shell, software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, whiteboard, theater, models)}"
+PART="${1:?which part (gtk, installer, utilities, shell, software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, whiteboard, quotes, theater, models)}"
 OUT="${2:-screens/$PART}"
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
@@ -41,7 +41,7 @@ key_presser() {
 }
 
 case "$PART" in
-  gtk|installer|utilities|shell|software|council|resources|planner|exchange|archive|atlas|news|weather|quizzes|lessons|whiteboard|theater|models) ;;
+  gtk|installer|utilities|shell|software|council|resources|planner|exchange|archive|atlas|news|weather|quizzes|lessons|whiteboard|quotes|theater|models) ;;
   *) echo "ci-part.sh: no part $PART" >&2; exit 2 ;;
 esac
 # every part but the signed exchange is drawn inside redstar-comp
@@ -281,6 +281,17 @@ whiteboard)
   for page in timer dark full; do draw whiteboard-$page $B --example --page $page; done
   draw whiteboard-light $B --example --light
   draw whiteboard-narrow $B --example --page timer --size 420x760
+  ;;
+
+quotes)
+  model apps/quotes
+  apps/quotes/build.sh
+  Q=apps/quotes/build/crimson-quotes
+  # a short quotation, and a long one where there's little room
+  draw quotes-day $Q --date 2027-01-09
+  draw quotes-light $Q --date 2027-01-09 --light
+  draw quotes-long $Q --date 2027-01-11
+  draw quotes-narrow $Q --date 2027-01-11 --size 400x620
   ;;
 
 theater)
