@@ -93,7 +93,8 @@ A site opens over the whole screen with a cursor, which the arrows move: a tap i
 the screen in about a second. What Enter would press has a ring round it, and past the top or the foot the page scrolls.
 **Settings → Arrows on web pages**, or a page's options, has the arrows go from link to link instead. Pressing a box to
 type in brings up the [keyboard](#typing), which names the site you're typing on. The gamepad's left stick moves the cursor too, and its right
-stick scrolls. When a video fills the screen, left and right skip ten seconds.
+stick scrolls. A press that starts a video, with its sound on, also has it fill the screen, as does pressing one that's playing; Back makes it small
+again, and a page's options have **Fill the screen with the video**. Then left and right skip ten seconds and Enter pauses.
 
 Going **Back** from a site's first page, or pressing **Home**, returns to the wall and leaves the site open under **Open now**. A site's
 options have its address, the size of its text and pictures (150% to begin with), and **Open in Crimson Online** for

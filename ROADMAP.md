@@ -243,6 +243,10 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
 - [ ] **Theater Mode.** Try [Theater Mode](apps/theater/README.md) on a television with an
   infrared or HDMI-CEC remote and a gamepad, with Orca, and on an older laptop's graphics.
   Try the directory's sites with the arrows. It's built and tested headless only.
+- [ ] **Films from the web on Theater Mode's own shelves.** The owner chose this on 24 Dec 2026, for after 27.1.0, since sites made
+  for a mouse stay awkward from a couch. Show films from sites with open lists (the Internet Archive, PeerTube, Blender and CCC
+  Media) as posters, and play them in our own player. First check that it plays their files and streams, and say
+  in the [guide](apps/theater/README.md) what each shelf asks for and when.
 - [ ] **Pen tablets and touchscreens.** The compositor takes both, tested with simulated ones
   (`compositor/test/pentouchtest.c`). Still open: try a Wacom tablet, a pen display beside another screen and a
   touchscreen on hardware, turned screens included, and add a Settings page to choose a tablet's screen and buttons.

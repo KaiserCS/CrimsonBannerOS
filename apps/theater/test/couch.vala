@@ -83,6 +83,14 @@ async void all () {
     yield ask ("document.getElementById ('box').blur (); document.getElementById ('box').focus ()", null);
     yield want ("couch.box (true)", "\"kind\":\"text\"", "a box the page chose by itself");
     if (wanted != 1) error ("the keyboard came up with nothing pressed");
+    // a film's screen: nothing to fill it with, then one that isn't playing, then asked for
+    yield want ("couch.fillScreen (true)", "\"filled\":false", "no film to fill the screen");
+    yield ask ("{ const v = document.createElement ('video'); v.id = 'film'; v.style = 'position:absolute;left:600px;top:260px;width:320px;height:180px'; document.body.append (v); const b = document.createElement ('button'); b.id = 'sub'; b.ariaLabel = 'Subtitles'; b.style = 'left:760px;top:390px'; document.body.append (b); }", null);
+    yield want ("couch.watching ()", "\"waiting\":true", "a film that could fill it");
+    yield point_at ("#three");
+    yield ask ("couch.press ()");
+    yield want ("couch.fillScreen (false)", "\"filled\":false", "a press that began no film leaves the page as it is");
+    yield want ("couch.fillScreen (true)", "\"filled\":true", "filled when it's asked for");
     yield want ("typeof window.couch", "undefined", "the page can't see it", null);
     print ("couch: ok\n");
 }

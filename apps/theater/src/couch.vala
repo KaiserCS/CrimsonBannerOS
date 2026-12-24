@@ -309,7 +309,7 @@ public class Couch : Layers {
             back.begin (o);
             break;
         case Action.HOME: leave.begin (); break;
-        case Action.OPTIONS: options (o); break;
+        case Action.OPTIONS: options.begin (o); break;
         case Action.SEARCH: address (); break;
         default: break;
         }
@@ -419,6 +419,15 @@ public class Couch : Layers {
         var r = yield run (o, "couch.press ()");
         if (r == null || current != o) return;
         switch (r.get_string_member_with_default ("kind", "")) {
+        case "pressed":
+            // a film it began fills the screen; it can take a moment to begin
+            for (int i = 0; i < 8 && current == o && !covered; i++) {
+                Timeout.add (250, press.callback);
+                yield;
+                r = yield run (o, "couch.fillScreen (false)");
+                if (r != null && r.get_boolean_member_with_default ("filled", false)) break;
+            }
+            break;
         case "text":
             type_in (o, r);
             break;
@@ -498,11 +507,15 @@ public class Couch : Layers {
     public signal void wall_toggled (Site site);
     public signal bool on_wall (string url);
 
-    private void options (OpenSite o) {
+    private async void options (OpenSite o) {
+        var f = yield run (o, "couch.watching ()");
+        if (current != o || covered) return;
+        bool has_film = f != null && f.get_boolean_member_with_default ("waiting", false);
         var uri = o.view.uri ?? o.site.url;
         var list = new GenericArray<Option> ();
         list.add (new Option ("Back to the wall", () => leave.begin (), "It stays open"));
         if (o.view.can_go_forward ()) list.add (new Option ("Forward", () => o.view.go_forward ()));
+        if (has_film) list.add (new Option ("Fill the screen with the video", () => run.begin (o, "couch.fillScreen (true)")));
         list.add (new Option ("Go to an address", address));
         if (web_address (uri)) {
             bool there = on_wall (uri);
