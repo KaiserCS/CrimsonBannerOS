@@ -463,6 +463,26 @@ pkgname = yay
         yes (all[1].licence == Verdict.FREE, "free when any source says so");
     });
 
+    Test.add_func ("/start-entries", () => {
+        var t = parse_owners ("/usr/share/applications/crimson-atlas.desktop is owned by crimson-atlas 1.4-1\n"
+            + "error: No package owns /usr/share/applications/mine.desktop\n"
+            + "/usr/share/applications/libreoffice-base.desktop is owned by libreoffice-fresh 25.8.3-2\n"
+            + "/usr/share/applications/libreoffice-startcenter.desktop is owned by libreoffice-fresh 25.8.3-2\n"
+            + "/usr/bin/vim is owned by vim 9.1-1\n");
+        yes (t.size () == 2, "two packages with entries");
+        eq (t.lookup ("crimson-atlas")[0], "crimson-atlas.desktop", "our own");
+        yes (t.lookup ("libreoffice-fresh").length == 2, "a package with several");
+        yes (parse_owners ("").size () == 0, "nothing");
+        var office = new Item ();
+        office.id = "libreoffice-fresh"; office.name = "LibreOffice"; office.app_id = "org.libreoffice.LibreOffice";
+        var names = new GenericArray<string> ();
+        names.add ("LibreOffice Base"); names.add ("LibreOffice");
+        yes (pick_entry (t.lookup ("libreoffice-fresh"), names, office) == 1, "by its name");
+        office.app_id = "libreoffice-base.desktop";
+        yes (pick_entry (t.lookup ("libreoffice-fresh"), names, office) == 0, "by its AppStream id first");
+        yes (pick_entry (new GenericArray<string> (), new GenericArray<string> (), office) == -1, "none to open");
+    });
+
     Test.add_func ("/pacman-steps", () => {
         var s = pacman_step ("( 12/43) upgrading gmic                     [#########-----------]  46%");
         yes (s != null && s.stage == 3 && s.n == 12 && s.total == 43 && s.package == "gmic" && s.verb == "upgrading", "an install step");

@@ -235,4 +235,29 @@ public void rank_aur (GenericArray<Item> items, string words) {
     });
 }
 
+/// Which package each Start menu entry belongs to, from `pacman -Qo FILES`: package → its entries' ids. Files no
+/// package owns are left out.
+public HashTable<string, GenericArray<string>> parse_owners (string text) {
+    var t = new HashTable<string, GenericArray<string>> (str_hash, str_equal);
+    foreach (var l in text.split ("\n")) {
+        int at = l.index_of (" is owned by ");
+        if (at <= 0 || l.has_prefix ("error:")) continue;
+        var id = Path.get_basename (l.substring (0, at));
+        var pkg = l.substring (at + " is owned by ".length).split (" ")[0];
+        if (!id.has_suffix (".desktop") || pkg.length == 0) continue;
+        if (!t.contains (pkg)) t.insert (pkg, new GenericArray<string> ());
+        t.lookup (pkg).add (id);
+    }
+    return t;
+}
+
+/// Which of a package's Start menu entries opens the program: the one with its AppStream id, its name or the
+/// package's, else the first (LibreOffice has one for each of its programs). -1 when there are none.
+public int pick_entry (GenericArray<string> ids, GenericArray<string> names, Item item) {
+    for (int i = 0; i < ids.length; i++) if (item.app_id != null && app_key (ids[i]) == app_key (item.app_id)) return i;
+    for (int i = 0; i < ids.length; i++) if (names[i].casefold () == item.name.casefold ()) return i;
+    for (int i = 0; i < ids.length; i++) if (app_key (ids[i]) == item.id.down ()) return i;
+    return ids.length > 0 ? 0 : -1;
+}
+
 }
