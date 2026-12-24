@@ -134,8 +134,8 @@ public class Offers : Object {
     private void start (string[] command) throws Error {
         var l = new SubprocessLauncher (SubprocessFlags.NONE);
         // lets the app's window come forward: the person has just asked for it here
-        var about = AppInfo.create_from_commandline (command[0], null, AppInfoCreateFlags.SUPPORTS_STARTUP_NOTIFICATION);
-        var token = Gdk.Display.get_default ().get_app_launch_context ().get_startup_notify_id (about, new List<File> ());
+        var about = new DesktopAppInfo (command[0] + ".desktop");
+        var token = about != null ? Gdk.Display.get_default ().get_app_launch_context ().get_startup_notify_id (about, new List<File> ()) : null;
         if (token != null) { l.setenv ("XDG_ACTIVATION_TOKEN", token, true); l.setenv ("DESKTOP_STARTUP_ID", token, true); }
         l.spawnv (command);
     }

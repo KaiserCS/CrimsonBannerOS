@@ -1340,7 +1340,9 @@ private class SelfTest : Object {
         });
         server.add_handler ("/loaf.png", (srv, msg) => { msg.set_status (200, null); msg.set_response ("image/png", Soup.MemoryUse.COPY, png); });
         server.add_handler ("/plain", (srv, msg) => { msg.set_status (200, null); msg.set_response ("text/html", Soup.MemoryUse.COPY, "<title>Plain</title><p>Little.".data); });
-        server.add_handler ("/film", (srv, msg) => { msg.set_status (200, null); msg.set_response ("text/html", Soup.MemoryUse.COPY, "<title>Film</title><video width=640 height=360 src=/none.webm></video>".data); });
+        // without GStreamer's plugins WebKit's page process ends at a <video>, so there the page only says that it's one
+        string film = "<title>Film</title>" + (Playback.media_ok () ? "<video width=640 height=360 src=/none.webm></video>" : "<meta property=og:type content=video.other>");
+        server.add_handler ("/film", (srv, msg) => { msg.set_status (200, null); msg.set_response ("text/html", Soup.MemoryUse.COPY, film.data); });
         server.add_handler ("/none.webm", (srv, msg) => msg.set_status (404, null));
         var bin = Path.build_filename (dir, "bin");
         DirUtils.create (bin, 0700);
