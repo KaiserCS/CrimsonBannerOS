@@ -9,22 +9,25 @@ Back up other systems and files before changing any partition. **Erase** is the 
 | --- | --- | --- |
 | Erase the disk | Replaces the partition table, creates BIOS and EFI boot partitions and installs the system | A writable disk of at least 20 GiB |
 | Install alongside | Adds one system partition in the largest unallocated area and adds a Crimson EFI loader | UEFI, GPT and at least 20 GiB of contiguous unallocated space |
-| Manual partitioning | Formats the selected Linux root and any extra partitions explicitly marked for formatting. Reuses your chosen EFI partition | UEFI, GPT and a Linux partition of at least 20 GiB |
+| Choose partitions | Formats the selected Linux root and any extra partitions explicitly marked for formatting. Reuses your chosen EFI partition | UEFI, GPT and a Linux partition of at least 20 GiB |
 | Advanced partitioning | Opens Calamares with its own choices and confirmation | Use to create, delete or resize partitions, set other mount points or encrypt a shared disk |
 
 Both shared layouts require a FAT EFI system partition of at least 256 MiB.
-Install alongside requires exactly one eligible EFI partition. Manual partitioning lets you select one.
+Install alongside requires exactly one eligible EFI partition. **Choose partitions** lets you select one.
 They leave partition sizes, the EFI filesystem, other vendors' boot files and the fallback boot path intact.
 The installer refuses a conflicting EFI/crimson-banner directory. Use the firmware boot menu to choose another OS
 if it does not appear in GRUB. Space available *inside* a filesystem is not unallocated space.
 
-## Manual partitioning on an existing GPT disk
+The page draws the disk as it is now and as it will be. **Install alongside** says how much room no partition has, and
+can't be chosen when that is under 20 GiB.
 
-1. Start the USB in UEFI mode. Select the disk and **Manual partitioning**. All partitions must be on that
+## Choosing partitions on an existing GPT disk
+
+1. Start the USB in UEFI mode. Select the disk and **Choose partitions**. All partitions must be on that
    disk and unmounted. A table lists the partitions the installer can use. Press **Change…** beside one to
    choose what it is used as. Use one EFI partition as `/boot/efi` (chosen for you when there is only one)
    and a Linux data or x86-64 root partition as `/`. **The root partition is always formatted** with your
-   chosen system filesystem. **Start over** sets every partition back to Not used.
+   chosen system filesystem. **Start over** goes back to how the table began.
 2. Leave extra partitions **Not used** to skip them. Linux data and Linux home partitions of at least
    512 MiB can be assigned once each. Choose a new ext4, Btrfs or XFS filesystem to erase and format one.
 3. For a separate `/home`, select a new format. A separate home replaces the Btrfs `@home` subvolume.
@@ -33,16 +36,19 @@ if it does not appear in GRUB. Space available *inside* a filesystem is not unal
    existing ext4, Btrfs or XFS filesystem. These partitions mount at boot by PARTUUID with
    `nosuid,nodev,nofail`, so the computer still starts if one is missing. The installer does not mount
    them during the system copy.
-5. Check the device names and actions on Review. Return to Disk to correct any selection before Install.
+5. Check the device names and actions on Review. Return to Disk to correct any selection before you press Install
+   (**Erase and install** when the whole disk is used).
 
 A disk that holds LVM volumes is left alone by the native installer, whichever layout you pick: use
 Advanced partitioning for it.
 
 ## Choices and recovery
 
-- The window is in English. Choose a UTF-8 locale for the installed system, keyboard layout and time zone.
+- The window is in English. Choose a UTF-8 locale for the installed system, keyboard layout and time zone. Pressing the
+  map picks the nearest time zone's city. The map is drawn from `data/land.txt`, which [`land-dots.py`](../tools/land-dots.py)
+  makes from Natural Earth's coastlines. Nothing is looked up online.
   Root uses the account password unless you choose a separate password. Automatic login is optional.
-- Btrfs is the default. The root, home, package cache and logs have separate subvolumes. With /boot in the
+- **File system and swap** at the foot of the Disk page opens both choices. Btrfs is the default. The root, home, package cache and logs have separate subvolumes. With /boot in the
   root subvolume, GRUB can start a Snapper snapshot with a temporary writable overlay.
   See [recovery](../RECOVERY.md) for the difference between temporary access and a permanent restore.
   Ext4 and XFS are also available. The ext4 recovery test uses Timeshift.
@@ -58,7 +64,8 @@ Advanced partitioning for it.
 ## Testing changes
 
 Build with `installer/build.sh` and run `meson test -C installer/build --print-errorlogs`.
-With the compositor built, `installer/test/ui-flow.sh installer/build` uses a fake backend.
+`installer/build/crimson-installer --sample disk` opens one page with made-up disks and touches nothing (`--help` lists
+the pages). With the compositor built, `installer/test/ui-flow.sh installer/build` uses a fake backend.
 The real backend test `sudo installer/test/backend.sh` creates disposable loop disks and stops after fstab.
 It tests shared disk preservation, filesystem signatures, subvolumes, swap, encrypted storage and refusals.
 

@@ -22,6 +22,16 @@ public class Part : Choice {
     public bool reusable () { return fstype == "ext4" || fstype == "xfs" || fstype == "btrfs"; }
 }
 
+/// One stretch of a disk as it is now: a partition, or room no partition has.
+public class Slice : Object {
+    public string path = "";       // "/dev/sda1"; "" for free room
+    public uint64 start = 0;
+    public uint64 size = 0;
+    public string holds = "";      // "Windows", "Linux", "Boot"; "" when it isn't known
+    public bool free = false;
+    public bool boot = false;
+}
+
 public class Disk : Object {
     public string path = "";       // /dev/sda
     public string name = "";       // sda
@@ -35,6 +45,9 @@ public class Disk : Object {
     public GenericArray<Choice> data_parts = new GenericArray<Choice> ();
     public GenericArray<Choice> roots = new GenericArray<Choice> ();
     public GenericArray<Part> parts = new GenericArray<Part> ();    // esp, roots and data_parts, in disk order
+    public GenericArray<Slice> slices = new GenericArray<Slice> (); // all of it, in disk order, free room included
+    public bool measured = false;  // lsblk said where each partition starts, so largest_free is known
+    public uint64 largest_free = 0;
     public bool live = false;      // holds the installer itself
     public bool in_use = false;    // something on it is mounted
     public bool lvm = false;       // holds an LVM physical volume: left to the advanced installer
@@ -47,11 +60,16 @@ public class Disk : Object {
         return "%.0f GB".printf (gb);
     }
 
-    /// "Samsung SSD 870, 500 GB (sda)"; a USB stick says so.
-    public string label () {
+    /// Its make, or what kind of drive it is.
+    public string title () {
         var m = model.strip ();
         if (m == "") m = transport == "usb" ? "USB drive" : transport == "nvme" ? "NVMe drive" : transport == "mmc" ? "Memory card" : "Disk";
-        return "%s, %s (%s)".printf (m, human_size (size), name);
+        return m;
+    }
+
+    /// "Samsung SSD 870, 500 GB (sda)"; a USB stick says so.
+    public string label () {
+        return "%s, %s (%s)".printf (title (), human_size (size), name);
     }
 
     public void add_hold (string what) {
@@ -59,6 +77,9 @@ public class Disk : Object {
         h += what;
         holds = h;
     }
+
+    /// "Windows, Linux (ext4)", for a drive's card.
+    public string holds_short () { return holds.length == 0 ? "Nothing on it yet" : string.joinv (", ", holds); }
 
     public string holds_text () {
         if (holds.length == 0) return "Nothing on it yet.";
@@ -69,7 +90,7 @@ public class Disk : Object {
 namespace Disks {
     public const uint64 MIN_SIZE = 20ULL << 30;
 
-    /// The disks in lsblk -J -b -o NAME,PATH,SIZE,MODEL,TYPE,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS,PARTTYPE,PARTUUID,DISK-SEQ output; the live one
+    /// The disks in lsblk -J -b -o NAME,PATH,SIZE,MODEL,TYPE,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS,PARTTYPE,PARTUUID,DISK-SEQ,START output; the live one
     /// is the disk holding live_source (the device archiso booted from), if given.
     public GenericArray<Disk>? parse (string json, string? live_source = null) {
         var list = new GenericArray<Disk> ();
@@ -96,6 +117,7 @@ namespace Disks {
             if (d.size == 0) return;
             var seen = new GenericSet<string> (str_hash, str_equal);
             visit (o, d, seen, live_source);
+            measure (o, d);
             list.add (d);
         });
         return list;
@@ -151,6 +173,69 @@ namespace Disks {
         }
     }
 
+    // the disk from its first byte to its last, with the room between partitions as slices of its own
+    void measure (Json.Object o, Disk d) {
+        d.measured = true;
+        if (o.has_member ("children")) {
+            o.get_array_member ("children").foreach_element ((a, i, n) => {
+                var c = n.get_object ();
+                if (str (c, "type") != "part") return;
+                var s = new Slice ();
+                s.path = str (c, "path");
+                s.size = num (c, "size");
+                s.start = num (c, "start") * 512;       // the kernel counts in 512-byte sectors, whatever the disk's own are
+                if (s.start == 0) d.measured = false;
+                s.boot = str (c, "parttype").down () == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
+                s.holds = s.boot ? "Boot" : slice_holds (c);
+                if (s.size > 4096) d.slices.add (s);     // (an MBR's extended partition says 1 KiB: what's in it follows)
+            });
+        }
+        if (d.slices.length == 0) {
+            var whole = new Slice ();
+            whole.size = d.size;
+            whole.holds = slice_holds (o);
+            whole.free = whole.holds == "" && str (o, "fstype") == "";
+            d.slices.add (whole);
+            if (whole.free) d.largest_free = d.size;
+            return;
+        }
+        if (!d.measured) return;
+        d.slices.sort ((a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
+        var all = new GenericArray<Slice> ();
+        uint64 at = 0;
+        foreach (var s in d.slices) {
+            add_free (d, all, at, s.start);
+            all.add (s);
+            at = uint64.max (at, s.start + s.size);
+        }
+        add_free (d, all, at, d.size);
+        d.slices = all;
+    }
+
+    void add_free (Disk d, GenericArray<Slice> all, uint64 from, uint64 to) {
+        if (to <= from || to - from < 64ULL << 20) return;       // alignment and the tables themselves aren't room
+        var s = new Slice ();
+        s.start = from;
+        s.size = to - from;
+        s.free = true;
+        all.add (s);
+        d.largest_free = uint64.max (d.largest_free, s.size);
+    }
+
+    string slice_holds (Json.Object o) {
+        switch (str (o, "fstype")) {
+            case "ntfs": case "BitLocker": return "Windows";
+            case "ext4": case "ext3": case "btrfs": case "xfs": case "f2fs":
+                return str (o, "label") == "crimson" ? "Crimson Banner OS" : "Linux";
+            case "apfs": case "hfsplus": return "macOS";
+            case "crypto_LUKS": return "Encrypted";
+            case "LVM2_member": return "LVM";
+            case "swap": return "Swap";
+            case "exfat": case "vfat": return "Files";
+            default: return "";
+        }
+    }
+
     /// Why the system can't go on this disk, or null.
     public string? problem (Disk d) {
         if (d.live) return "This disk holds the installer you're running.";
@@ -195,7 +280,7 @@ namespace Disks {
         }
         int status;
         try {
-            Process.spawn_sync (null, { "lsblk", "-J", "-b", "-o", "NAME,PATH,SIZE,MODEL,TYPE,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS,PARTTYPE,PARTUUID,DISK-SEQ" },
+            Process.spawn_sync (null, { "lsblk", "-J", "-b", "-o", "NAME,PATH,SIZE,MODEL,TYPE,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS,PARTTYPE,PARTUUID,DISK-SEQ,START" },
                                 null, SpawnFlags.SEARCH_PATH, null, out out_, out err, out status);
         } catch (SpawnError e) { return null; }
         if (status != 0) return null;

@@ -50,13 +50,11 @@ namespace Progress {
         return Said.NOTHING;
     }
 
-    /// "About 4 minutes left", from how long the install has taken to reach this percent.
-    public string time_left (int64 elapsed_seconds, int percent) {
-        if (percent < 12 || elapsed_seconds < 20) return "Working out how long it will take.";
+    /// How many minutes are left, from how long the install has taken to reach this percent; 0 while it's too soon to say.
+    public int minutes_left (int64 elapsed_seconds, int percent) {
+        if (percent < 12 || elapsed_seconds < 20) return 0;
         double left = elapsed_seconds * (100.0 - percent) / percent;
-        int minutes = (int) Math.ceil (left / 60.0);
-        if (minutes <= 1) return "About a minute left.";
-        return "About %d minutes left.".printf (minutes);
+        return int.max (1, (int) Math.ceil (left / 60.0));
     }
 }
 

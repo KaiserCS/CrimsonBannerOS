@@ -172,6 +172,66 @@ void test_regions () {
     assert (z[1].label == "Buenos Aires (America)");
     assert (Regions.find (z, "America/Chicago") > 0);
     assert (Regions.find (z, "Mars/Olympus") == -1);
+    // where they are, for the map
+    var chicago = (Zone) z[Regions.find (z, "America/Chicago")];
+    assert (chicago.placed && chicago.city == "Chicago");
+    assert (Math.fabs (chicago.latitude - 41.85) < 0.001 && Math.fabs (chicago.longitude + 87.65) < 0.001);
+    var aires = (Zone) z[1];
+    assert (Math.fabs (aires.latitude + 34.6) < 0.001 && Math.fabs (aires.longitude + 58.45) < 0.001);
+    assert (!((Zone) z[0]).placed);
+    assert (z[Regions.nearest (z, 48, 2)].id == "Europe/London");
+    assert (z[Regions.nearest (z, 35, -100)].id == "America/Chicago");
+    double a, b;
+    assert (!Regions.place ("", out a, out b) && !Regions.place ("+41x1-08739", out a, out b) && !Regions.place ("+4151", out a, out b));
+    // a locale as glibc's definition names it
+    assert (Regions.locale_name ("LC_IDENTIFICATION\ntitle \"x\"\nlanguage   \"German\"\nterritory  \"Germany\"\nEND LC_IDENTIFICATION") == "German (Germany)");
+    assert (Regions.locale_name ("language \"Esperanto\"\nterritory \"\"") == "Esperanto");
+    assert (Regions.locale_name ("nothing here") == null);
+    var bare = Regions.locales ("de_DE.UTF-8 UTF-8", "/nonexistent");
+    assert (bare[1].label == "de_DE.UTF-8");
+}
+
+const string SHARED = """{"blockdevices": [{"name":"sda", "path":"/dev/sda", "size":500107862016, "type":"disk", "ro":false, "children": [
+  {"name":"sda3", "path":"/dev/sda3", "start":391120896, "size":100000000000, "type":"part", "fstype":"ext4", "parttype":"0fc63daf-8483-4772-8e79-3d69d8477de4", "partuuid":"12345678-1234-1234-1234-123456789def"},
+  {"name":"sda1", "path":"/dev/sda1", "start":2048, "size":536870912, "type":"part", "fstype":"vfat", "parttype":"c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "partuuid":"12345678-1234-1234-1234-123456789abc"},
+  {"name":"sda2", "path":"/dev/sda2", "start":1050624, "size":100000000000, "type":"part", "fstype":"ntfs"}
+]}]}""";
+
+void test_layout () {
+    // in disk order whatever lsblk's, with the room between and after
+    var d = Disks.parse (SHARED)[0];
+    assert (d.measured);
+    var now = Layout.now (d);
+    assert (now.length == 5);
+    assert (now[0].kind == Kind.BOOT && now[1].name == "Windows" && now[2].kind == Kind.FREE && now[3].name == "Linux" && now[4].kind == Kind.FREE);
+    assert (now[2].size == 391120896ULL * 512 - (1050624ULL * 512 + 100000000000ULL));
+    assert (d.largest_free == now[4].size);
+    uint64 all = 2048 * 512;
+    foreach (var p in now) all += p.size;
+    assert (all == d.size);
+    // alongside takes the largest room, and only that
+    var beside = Layout.beside (d);
+    assert (beside[4].kind == Kind.SYSTEM && beside[2].kind == Kind.FREE && beside[1].name == "Windows");
+    // by hand: the system's partition, and the others as they were
+    var chosen = Layout.chosen (d, { "/dev/sda1", "/dev/sda3" }, { "/boot/efi", "/" }, { "keep", "keep" });
+    assert (chosen[0].kind == Kind.BOOT && chosen[1].kind == Kind.KEPT && chosen[3].kind == Kind.SYSTEM);
+    chosen = Layout.chosen (d, { "/dev/sda3" }, { "/data" }, { "ext4" });
+    assert (chosen[3].kind == Kind.FORMATTED && "newly formatted" in Layout.in_words (chosen));
+    // a whole disk, as the backend divides it
+    uint64 gib = 1ULL << 30;
+    var whole = Layout.erased (500 * gib, "auto", false, 16 * gib);
+    assert (whole.length == 3 && whole[1].kind == Kind.SWAP && whole[1].size == 8 * gib && whole[2].kind == Kind.SYSTEM);
+    assert (Layout.erased (500 * gib, "auto", true, 16 * gib).length == 2);
+    assert (Layout.erased (500 * gib, "file", false, 16 * gib).length == 2);
+    assert (Layout.swap_bytes ("auto", 24 * gib, 4 * gib) == 0 && Layout.swap_bytes ("small", 24 * gib, 4 * gib) == gib);
+    // drawn: it fills the width, and nothing is too thin to see
+    double sum = 0;
+    foreach (var w in Layout.widths (now, 600, 9)) { assert (w >= 9 - 0.001); sum += w; }
+    assert (Math.fabs (sum - 600) < 0.01);
+    // without starts the order is lsblk's and the room isn't guessed; an empty disk is all room
+    var old = Disks.parse (LSBLK, "/dev/sdb1");
+    assert (!old[0].measured && Layout.now (old[0]).length == 3);
+    assert (old[2].measured && old[2].largest_free == old[2].size && Layout.now (old[2])[0].kind == Kind.FREE);
 }
 
 void test_progress () {
@@ -184,9 +244,9 @@ void test_progress () {
     assert (Progress.parse ("rsync noise", out t) == Said.NOTHING);
     assert (Progress.count () == 14);
     assert (Progress.index ("finish") == 13);
-    assert (Progress.time_left (10, 5) == "Working out how long it will take.");
-    assert (Progress.time_left (240, 50) == "About 4 minutes left.");
-    assert (Progress.time_left (590, 99) == "About a minute left.");
+    assert (Progress.minutes_left (10, 5) == 0);       // too soon to say
+    assert (Progress.minutes_left (240, 50) == 4);
+    assert (Progress.minutes_left (590, 99) == 1);
 }
 
 // the steps the window shows are the backend's, in its order
@@ -208,6 +268,7 @@ int main (string[] args) {
     Test.add_func ("/plan/strength", test_strength);
     Test.add_func ("/plan/input", test_input);
     Test.add_func ("/disks/lsblk", test_disks);
+    Test.add_func ("/disks/layout", test_layout);
     Test.add_func ("/regions/lists", test_regions);
     Test.add_func ("/progress/lines", test_progress);
     Test.add_func ("/progress/steps-match-backend", test_steps_match_backend);

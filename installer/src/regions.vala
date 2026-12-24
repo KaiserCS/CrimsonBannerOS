@@ -9,8 +9,49 @@ public class Choice : Object {
     public Choice (string id, string label) { this.id = id; this.label = label; }
 }
 
+/// A time zone, and where its city is.
+public class Zone : Choice {
+    public string city;
+    public double latitude = 0;
+    public double longitude = 0;
+    public bool placed = false;       // UTC is nowhere in particular
+    public Zone (string id, string label, string city) { base (id, label); this.city = city; }
+}
+
 namespace Regions {
-    public GenericArray<Choice> locales (string definitions) {
+    /// What glibc says a locale is, from the head of its definition: "German (Germany)", or null.
+    public string? locale_name (string definition) {
+        string language = "", territory = "";
+        foreach (var raw in definition.split ("\n", 80)) {
+            var line = raw.strip ();
+            if (line.has_prefix ("END LC_IDENTIFICATION")) break;
+            if (language == "" && line.has_prefix ("language")) language = quoted (line);
+            else if (territory == "" && line.has_prefix ("territory")) territory = quoted (line);
+        }
+        if (language == "") return null;
+        return territory == "" ? language : "%s (%s)".printf (language, territory);
+    }
+
+    string quoted (string line) {
+        int a = line.index_of_char ('"'), b = line.last_index_of_char ('"');
+        return a >= 0 && b > a ? line.substring (a + 1, b - a - 1).strip () : "";
+    }
+
+    // "de_DE.UTF-8" as people say it; its own name where glibc's definitions aren't here or two would read the same
+    void name_locales (GenericArray<Choice> list, string folder) {
+        var seen = new GenericSet<string> (str_hash, str_equal);
+        foreach (var c in list) {
+            string text;
+            try { FileUtils.get_contents (Path.build_filename (folder, c.id.replace (".UTF-8", "")), out text); }
+            catch (FileError e) { seen.add (c.label); continue; }
+            var name = text.validate () ? locale_name (text) : null;
+            if (name == null) continue;
+            c.label = seen.contains (name) ? "%s, %s".printf (name, c.id) : name;
+            seen.add (c.label);
+        }
+    }
+
+    public GenericArray<Choice> locales (string definitions, string folder = "/usr/share/i18n/locales") {
         var list = new GenericArray<Choice> ();
         list.add (new Choice ("en_US.UTF-8", "en_US.UTF-8"));
         foreach (var raw in definitions.split ("\n")) {
@@ -20,6 +61,11 @@ namespace Regions {
             if (fields.length == 2 && fields[0].contains (".UTF-8") && fields[1].strip () == "UTF-8" &&
                 find (list, fields[0]) < 0) list.add (new Choice (fields[0], fields[0]));
         }
+        name_locales (list, folder);
+        var first = list[0];
+        list.remove_index (0);
+        list.sort ((a, b) => strcmp (a.label.collate_key (), b.label.collate_key ()));
+        list.insert (0, first);
         return list;
     }
 
@@ -72,11 +118,48 @@ namespace Regions {
             if (slash < 0) continue;
             var city = id.substring (slash + 1).replace ("_", " ");
             var region = id.substring (0, id.index_of_char ('/')).replace ("_", " ");
-            list.add (new Choice (id, "%s (%s)".printf (city, region)));
+            var zone = new Zone (id, "%s (%s)".printf (city, region), city);
+            zone.placed = place (f[1], out zone.latitude, out zone.longitude);
+            list.add (zone);
         }
         list.sort ((a, b) => strcmp (a.label.collate_key (), b.label.collate_key ()));
-        list.insert (0, new Choice ("UTC", "UTC (no time zone)"));
+        list.insert (0, new Zone ("UTC", "UTC (no time zone)", "UTC"));
         return list;
+    }
+
+    /// zone1970.tab's "+4151-08739" (degrees and minutes) or "+404251-0740023" (and seconds), in degrees.
+    public bool place (string text, out double latitude, out double longitude) {
+        latitude = longitude = 0;
+        int cut = int.max (text.last_index_of_char ('+'), text.last_index_of_char ('-'));
+        if (cut < 5) return false;
+        return degrees (text.substring (0, cut), 2, out latitude) && degrees (text.substring (cut), 3, out longitude);
+    }
+
+    bool degrees (string text, int wide, out double value) {
+        value = 0;
+        var digits = text.substring (1);
+        if (digits.length != wide + 2 && digits.length != wide + 4) return false;
+        for (int i = 0; i < digits.length; i++) if (!digits[i].isdigit ()) return false;
+        value = int.parse (digits.substring (0, wide)) + int.parse (digits.substring (wide, 2)) / 60.0;
+        if (digits.length == wide + 4) value += int.parse (digits.substring (wide + 2, 2)) / 3600.0;
+        if (text[0] == '-') value = -value;
+        return true;
+    }
+
+    /// The time zone whose city is nearest a place on the map, going round the world where that's shorter; -1 for none.
+    public int nearest (GenericArray<Choice> zones, double latitude, double longitude) {
+        int best = -1;
+        double least = double.MAX;
+        for (int i = 0; i < zones.length; i++) {
+            var z = zones[i] as Zone;
+            if (z == null || !z.placed) continue;
+            double across = Math.fabs (z.longitude - longitude);
+            if (across > 180) across = 360 - across;
+            across *= Math.cos ((z.latitude + latitude) / 2 * Math.PI / 180);
+            double down = z.latitude - latitude, far = across * across + down * down;
+            if (far < least) { least = far; best = i; }
+        }
+        return best;
     }
 
     public int find (GenericArray<Choice> list, string id) {
@@ -104,7 +187,7 @@ namespace Regions {
     public GenericArray<Choice> read_timezones () {
         string text;
         try { FileUtils.get_contents ("/usr/share/zoneinfo/zone1970.tab", out text); }
-        catch (FileError e) { var l = new GenericArray<Choice> (); l.add (new Choice ("UTC", "UTC (no time zone)")); return l; }
+        catch (FileError e) { var l = new GenericArray<Choice> (); l.add (new Zone ("UTC", "UTC (no time zone)", "UTC")); return l; }
         return timezones (text);
     }
 }

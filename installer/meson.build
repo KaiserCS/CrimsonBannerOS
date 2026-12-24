@@ -12,7 +12,7 @@ giounix = dependency('gio-unix-2.0')
 json = dependency('json-glib-1.0', version: '>= 1.6')
 math = meson.get_compiler('c').find_library('m', required: false)
 
-core = files('src/plan.vala', 'src/disks.vala', 'src/regions.vala', 'src/progress.vala')
+core = files('src/plan.vala', 'src/disks.vala', 'src/regions.vala', 'src/progress.vala', 'src/layout.vala')
 
 unit = executable('installer-unit', core, 'test/unit.vala', dependencies: [glib, gobject, gio, json, math])
 test('choices, disks, keyboards, time zones and progress', unit,
@@ -25,9 +25,10 @@ theme = configure_file(input: '../crimson-gtk/theme.vala', output: 'crimson-them
 theme_resources = gnome.compile_resources('crimson-gtk-resources', '../crimson-gtk/data/crimson-gtk.gresource.xml',
   source_dir: '../crimson-gtk/data', c_name: 'crimson_gtk')
 resources = gnome.compile_resources('installer-resources', 'data/installer.gresource.xml',
-  source_dir: ['data', '../iso/calamares/branding/crimson'], c_name: 'installer')
+  source_dir: ['data', '../iso/calamares/branding/crimson', '../assets/apps'], c_name: 'installer')
 executable('crimson-installer', core, theme, theme_resources, resources,
-  'src/rail.vala', 'src/window.vala', 'src/main.vala',
+  'src/parts.vala', 'src/rail.vala', 'src/worldmap.vala', 'src/diskbar.vala', 'src/regionpage.vala', 'src/diskpage.vala',
+  'src/accountpage.vala', 'src/reviewpage.vala', 'src/installpages.vala', 'src/window.vala', 'src/main.vala',
   dependencies: [glib, gobject, gio, giounix, json, gtk, math],
   install: true)
 install_data('crimson-install-system', install_dir: get_option('libexecdir') / 'crimson-installer', install_mode: 'rwxr-xr-x')
