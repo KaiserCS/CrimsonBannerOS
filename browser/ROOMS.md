@@ -36,6 +36,7 @@ Violet stays the private windows' colour. With high contrast the glass has no co
 | `src/rooms.vala` | a WebKit session for each, its window, the menus, and making and removing them |
 
 A room's folder is `~/.local/share/redstaros/online-rooms/<id>/`, with another for its cache, and only the person can open them. When a
-room is removed WebKit is told to clear it, then the folders are deleted, and once more at the next start.
+room is removed WebKit clears what's in it at once, and the folders are deleted at the next start. They can't go sooner: deleting them while
+WebKit is still closing its files can crash its network process, which every window shares.
 
 `test/room-test.vala` checks the list. `test/run-selftest.sh` signs in twice on one site and checks that neither side sees the other.

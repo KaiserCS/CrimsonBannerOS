@@ -71,6 +71,14 @@ private class SelfTest : Object {
         FileUtils.set_data (Path.build_filename (dir, "file.bin"), { 1, 2, 3, 32, 110, 111, 116, 32, 97, 32, 112, 97, 103, 101 });
     }
 
+    /// A file has these letters in it somewhere.
+    private static bool holds (string file, string what) {
+        uint8[] all;
+        try { FileUtils.get_data (file, out all); } catch (Error e) { return false; }
+        for (int k = 0; k + what.length <= all.length; k++) if (Memory.cmp (&all[k], what, what.length) == 0) return true;
+        return false;
+    }
+
     private void ready () { app.happened ("filters"); }
 
     public async void run () {
@@ -406,14 +414,7 @@ private class SelfTest : Object {
         // written down, or the person would be signed out of everything whenever the browser closes
         var jar = Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online", "cookies.sqlite");
         bool there = false;
-        for (int i = 0; i < 20 && !there; i++) {
-            try {
-                uint8[] all;
-                FileUtils.get_data (jar, out all);
-                for (int k = 0; k + 6 <= all.length && !there; k++) there = Memory.cmp (&all[k], "ticket", 6) == 0;
-            } catch (Error e) { }
-            if (!there) yield pause (100);
-        }
+        for (int i = 0; i < 20 && !there; i++) { there = holds (jar, "ticket"); if (!there) yield pause (100); }
         Posix.Stat folder = {};
         check (there && Posix.stat (Path.get_dirname (jar), out folder) == 0 && (folder.st_mode & 0077) == 0, "a lasting cookie is kept for next time, in a folder only the person can open");
         check (sum_of (u.path) == sum (big ('a')), "and the file is whole and right");
@@ -811,13 +812,25 @@ private class SelfTest : Object {
         expect ("loaded");
         r = desk.open (work);
         yield arrived ();
-        check (r.tabs.get_n_pages () == 3 && "who=work" in (yield ask (r.current, WHO)), "closed and opened again, it has its tabs and is still signed in");
+        seen = "";                      // (another of its tabs may be the first to load)
+        for (int i = 0; i < 50 && !("who=work" in seen); i++) { yield pause (100); seen = yield ask (r.current, WHO); }
+        check (r.tabs.get_n_pages () == 3 && "who=work" in seen, "closed and opened again, it has its tabs and is still signed in");
         var folder = Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-rooms", work.id);
         check (FileUtils.test (folder, FileTest.IS_DIR), "what sites keep there is in a folder of its own");
         expect ("room removed");
         r.activate_action ("remove-room", null);
         yield arrived ();
-        check (desk.window (work) == null && desk.list.all.length == 0 && !FileUtils.test (folder, FileTest.EXISTS), "removed, its window and its folder go");
+        check (desk.window (work) == null && desk.list.all.length == 0, "removed, its window goes");
+        bool left = false;
+        for (int i = 0; i < 20; i++) { left = holds (Path.build_filename (folder, "cookies.sqlite"), "who"); if (!left) break; yield pause (100); }
+        check (!left && desk.list.gone.length == 1, "its sign-ins are out of its files at once, and the folder is marked to go");
+        // as at the next start, in a folder nothing has open
+        var old = DirUtils.make_tmp ("rooms-XXXXXX");
+        var its = Path.build_filename (old, "redstaros", "online-rooms", work.id), other = Path.build_filename (old, "redstaros", "online-rooms", "0123456789abcdef");
+        foreach (unowned string at in new string[] { its, other }) { DirUtils.create_with_parents (at, 0700); FileUtils.set_contents (Path.build_filename (at, "x"), "x"); }
+        FileUtils.set_contents (Path.build_filename (old, "redstaros", "online-rooms.json"), "{\"Rooms\":[],\"Removed\":[\"%s\"]}".printf (work.id));
+        var later = new Rooms (app, old, old);
+        check (!FileUtils.test (its, FileTest.EXISTS) && FileUtils.test (other, FileTest.EXISTS) && later.list.gone.length == 0, "which it does at the next start, and no other");
         seen = yield ask (w.current, WHO);
         check ("who=me" in seen && seen.has_suffix ("|me"), "and nobody else is signed out");
     }

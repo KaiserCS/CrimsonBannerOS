@@ -19,7 +19,7 @@ public class Rooms : Object {
         this.cache = Path.build_filename (cache, "redstaros", "online-rooms");
         list = new RoomList (this.data + ".json");
         list.load ();
-        // what WebKit wrote while a room was being removed
+        // rooms removed last time
         if (list.gone.length > 0) {
             foreach (unowned string id in list.gone) delete_folders (id);
             list.gone = new GenericArray<string> ();
@@ -178,7 +178,8 @@ public class Rooms : Object {
         app.rebuild_menus ();
         yield wipe (its, (WebKit.WebsiteDataTypes) WebKit.WebsiteDataTypes.ALL);
         sessions.remove (r.id);
-        delete_folders (r.id);              // and again at the next start: WebKit may write something as it ends
+        // The folders, with nothing in them that means anything now, go at the next start. WebKit is still closing its files:
+        // deleting them under it can bring down its network process, and every page's loading with it
         app.release ();
         app.happened ("room removed");
     }
