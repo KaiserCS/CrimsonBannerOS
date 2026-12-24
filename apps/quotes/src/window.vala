@@ -8,21 +8,23 @@ private const string CSS = """
     background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.0) 60%, rgba(90, 60, 20, 0.07));
     /* the leaves under it */
     box-shadow: 0 1px #CFC6B2, 0 3px #EFE8D8, 0 4px #C4BBA6, 0 6px #E7DFCD, 0 7px #B5AC97, 0 10px 16px rgba(0, 0, 0, 0.40); }
-.day-binding { padding: 9px 18px; border-radius: 4px 4px 0 0; color: #FFFFFF; text-shadow: 0 -1px rgba(0, 0, 0, 0.45);
-    background-color: shade(@accent, 0.82);
+.day-binding { min-height: 20px; border-radius: 4px 4px 0 0; background-color: shade(@accent, 0.82);
     background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.0) 55%, rgba(0, 0, 0, 0.20));
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), 0 1px rgba(0, 0, 0, 0.35), 0 2px 4px rgba(0, 0, 0, 0.22); }
-.day-binding label { font-size: 13pt; font-weight: 600; }
+.day-number { font-family: "Noto Serif", serif; font-size: 58pt; font-weight: 700; line-height: 0.9; color: shade(@accent, 0.82); }
+.day-week { font-family: "Noto Serif", serif; font-size: 21pt; font-weight: 700; color: #26211B; }
+.day-month { font-size: 13pt; color: #3F382D; }
+.day-rule { min-height: 2px; border-top: 2px solid #26211B; border-bottom: 1px solid #26211B; background: none; }
+.day-rule.thin { min-height: 0; border-top: none; }
 .day-words { font-family: "Noto Serif", serif; color: #26211B; }
-.day-words.short { font-size: 25pt; }
-.day-words.middling { font-size: 20pt; }
-.day-words.long { font-size: 16pt; }
 .day-words selection { color: #FFFFFF; background-color: @accent; }
 .day-name { font-size: 14pt; font-weight: 700; color: #26211B; }
 .day-small { font-size: 11pt; color: #5E5545; }
 .day-source { font-family: "Noto Serif", serif; font-size: 11.5pt; font-style: italic; color: #3F382D; }
 window.high-contrast .day-block { color: white; background: black; box-shadow: none; border: 1px solid white; }
-window.high-contrast .day-binding { color: white; background: black; box-shadow: none; text-shadow: none; border-bottom: 1px solid white; }
+window.high-contrast .day-binding { color: white; background: black; box-shadow: none; border-bottom: 1px solid white; }
+window.high-contrast .day-rule { border-color: white; }
+window.high-contrast .day-number, window.high-contrast .day-week, window.high-contrast .day-month,
 window.high-contrast .day-words, window.high-contrast .day-name, window.high-contrast .day-small,
 window.high-contrast .day-source { color: white; }
 """;
@@ -38,8 +40,13 @@ public class QuotesWindow : Gtk.ApplicationWindow {
     private bool compact = false;
     private bool setting = false;           // the switch is being set by us
     private uint copied = 0;
+    private int points = 0;                 // the quotation's size
 
-    private Gtk.Label date = new Gtk.Label ("");
+    private Gtk.Label number = new Gtk.Label ("");
+    private Gtk.Label week = new Gtk.Label ("");
+    private Gtk.Label month = new Gtk.Label ("");
+    private Gtk.Label of_year = new Gtk.Label ("");
+    private Gtk.Box leaves = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
     private Gtk.Label words = new Gtk.Label ("");
     private Gtk.Label who = new Gtk.Label ("");
     private Gtk.Label about = new Gtk.Label ("");
@@ -59,7 +66,7 @@ public class QuotesWindow : Gtk.ApplicationWindow {
         this.collection = collection;
         this.fixed_day = fixed_day;
         last = now ();
-        set_default_size (640, 560);
+        set_default_size (640, 620);
         load_css ();
 
         Gtk.Box actions;
@@ -96,6 +103,8 @@ public class QuotesWindow : Gtk.ApplicationWindow {
         ((Gtk.Widget) this).realize.connect (() => {
             get_surface ().layout.connect ((w, h) => {
                 if (compact != (w < COMPACT)) Idle.add (() => { compact = w < COMPACT; lay_out (); return Source.REMOVE; });
+                // once this size has reached the leaf
+                Idle.add (() => { fit (); return Source.REMOVE; });
             });
         });
         // Settings may have turned it on or off since
@@ -125,16 +134,30 @@ public class QuotesWindow : Gtk.ApplicationWindow {
     private Gtk.Widget block () {
         var binding = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         binding.add_css_class ("day-binding");
-        date.hexpand = true;
-        date.wrap = true;
-        date.justify = Gtk.Justification.CENTER;
-        binding.append (date);
+
+        // the date as a tear-off calendar prints it: the number large, the rest beside it
+        number.add_css_class ("day-number");
+        week.add_css_class ("day-week");
+        month.add_css_class ("day-month");
+        of_year.add_css_class ("day-small");
+        var beside = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        beside.valign = Gtk.Align.CENTER;
+        beside.hexpand = true;
+        foreach (var l in new Gtk.Label[] { week, month }) { l.xalign = 0; l.wrap = true; beside.append (l); }
+        var date = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 18);
+        date.append (number);
+        date.append (beside);
+        of_year.xalign = 1;
+        of_year.ellipsize = Pango.EllipsizeMode.END;    // so it never keeps the window wide; a narrow one hides it
+        of_year.justify = Gtk.Justification.RIGHT;
+        of_year.valign = Gtk.Align.CENTER;
+        date.append (of_year);
 
         words.add_css_class ("day-words");
         words.selectable = true;
+        words.opacity = 0;                  // until it has its size
         words.vexpand = true;
         words.valign = Gtk.Align.CENTER;
-        words.max_width_chars = 40;
         who.add_css_class ("day-name");
         about.add_css_class ("day-small");
         source.add_css_class ("day-source");
@@ -147,22 +170,57 @@ public class QuotesWindow : Gtk.ApplicationWindow {
             if (l != words) signed.append (l);
         }
 
-        var leaf = new Gtk.Box (Gtk.Orientation.VERTICAL, 22);
-        leaf.margin_start = leaf.margin_end = 30;
-        leaf.margin_top = 26;
-        leaf.margin_bottom = 24;
+        var leaf = new Gtk.Box (Gtk.Orientation.VERTICAL, 14);
+        leaf.margin_start = leaf.margin_end = 28;
+        leaf.margin_top = 12;
+        leaf.margin_bottom = 18;
         leaf.vexpand = true;
+        leaf.append (date);
+        leaf.append (rule (false));
         leaf.append (words);
+        leaf.append (rule (true));
         leaf.append (signed);
-        var whole = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        whole.add_css_class ("day-block");
-        whole.append (binding);
-        whole.append (leaf);
+        leaves.add_css_class ("day-block");
+        leaves.append (binding);
+        leaves.append (leaf);
 
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
         scroll.vexpand = true;
-        scroll.child = whole;
+        scroll.child = leaves;
         return scroll;
+    }
+
+    private static Gtk.Widget rule (bool thin) {
+        var r = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+        r.add_css_class ("day-rule");
+        if (thin) r.add_css_class ("thin");
+        return r;
+    }
+
+    /// Sets the quotation as large as the leaf has room for, from 15 to 40 points; past that the leaf scrolls.
+    private void fit () {
+        int width = words.get_width ();
+        if (width <= 0) return;
+        int all, own;
+        leaves.measure (Gtk.Orientation.VERTICAL, scroll.get_width (), out all, null, null, null);
+        words.measure (Gtk.Orientation.VERTICAL, width, out own, null, null, null);
+        int room = scroll.get_height () - (all - own);
+        var layout = words.create_pango_layout (words.label);
+        layout.set_width (width * Pango.SCALE);
+        layout.set_wrap (Pango.WrapMode.WORD);
+        var sizes = new Pango.AttrList ();
+        int pt = 40;
+        for (;; pt--) {
+            sizes = new Pango.AttrList ();
+            sizes.insert (new Pango.AttrSize (pt * Pango.SCALE));
+            layout.set_attributes (sizes);
+            int w, h;
+            layout.get_pixel_size (out w, out h);
+            if ((w <= width && h <= room) || pt == 15) break;
+        }
+        // only a change: setting it lays the window out again, which comes back here
+        if (pt != points) { points = pt; words.attributes = sizes; }
+        words.opacity = 1;
     }
 
     private Gtk.Widget build_foot () {
@@ -197,6 +255,7 @@ public class QuotesWindow : Gtk.ApplicationWindow {
     }
 
     private void lay_out () {
+        of_year.visible = !compact;
         foot.orientation = compact ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL;
     }
 
@@ -230,14 +289,15 @@ public class QuotesWindow : Gtk.ApplicationWindow {
     private void show_day () {
         var day = shown ();
         var q = collection.for_day (day);
-        date.label = day.format ("%A, %-d %B %Y");
+        number.label = day.format ("%-d");
+        week.label = day.format ("%A");
+        month.label = day.format ("%B %Y");
+        of_year.label = "Day %d of the year\nWeek %d".printf (day.get_day_of_year (), day.get_week_of_year ());
         words.label = q.text;
-        int n = q.text.char_count ();
-        foreach (var c in new string[] { "short", "middling", "long" }) words.remove_css_class (c);
-        words.add_css_class (n <= 90 ? "short" : n <= 170 ? "middling" : "long");
         who.label = q.by.name;
         about.label = "%s. %s".printf (q.by.years, q.by.about);
         source.label = q.source ();
+        fit ();
         // off keys can't hold the focus
         if (back == 0 && (later.has_focus || today.has_focus)) earlier.grab_focus ();
         later.sensitive = today.sensitive = back > 0;
