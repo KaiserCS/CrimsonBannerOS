@@ -17,6 +17,7 @@
   let host = null, ring = null, arrow = null;
   let px = 0, py = 0, pointing = false;
   let resting = 0;
+  let quiet = false;        // nothing was playing aloud before the last press
   let pressed = 0;          // when something was last pressed: a box the page then puts its focus in is to be typed in
 
   const say = (o) => JSON.stringify(o);
@@ -86,7 +87,10 @@
     else if (!px) { px = innerWidth / 2; py = innerHeight / 2; }
     pointing = true;
   }
-  addEventListener("fullscreenchange", () => { if (pointing) show(); });
+  addEventListener("fullscreenchange", () => {
+    if (ring && couch.film()) arrow.style.display = ring.style.display = "none";     // until it's moved
+    else { if (pointing) show(); place(); }
+  });
   // a real mouse has a cursor of its own: ours goes, and starts from there when the arrows are used again
   addEventListener("mousemove", (e) => {
     if (!e.isTrusted || !pointing || (e.movementX === 0 && e.movementY === 0)) return;
@@ -148,7 +152,7 @@
   }
 
   // how far a thing is from another in a direction; null when it isn't that way
-  function distance(from, to, way) {
+  function distance(from, to, way, film) {
     let along, across, overlap;
     if (way === "left" || way === "right") {
       along = way === "right" ? to.left - from.right : from.left - to.right;
@@ -162,6 +166,8 @@
       overlap = Math.min(from.right, to.right) - Math.max(from.left, to.left);
       across = Math.max(0, Math.max(from.left, to.left) - Math.min(from.right, to.right)) + 0.1 * Math.abs(from.left - to.left);
     }
+    // a film's own buttons lie over it
+    if (film && to.left >= from.left - 2 && to.right <= from.right + 2 && to.top >= from.top - 2 && to.bottom <= from.bottom + 2) along = 0;
     if (along < -Math.min(from.height, to.height) * 0.6) return null;
     return Math.max(0, along) + (overlap > 0 ? 0.3 : 2) * across;
   }
@@ -234,6 +240,20 @@
     return e;
   }
 
+  // the film being played with its sound on; the silent ones on front pages play by themselves
+  function aloud() { const m = couch.media(); return m && m.tagName === "VIDEO" && !m.paused && !m.muted ? m : null; }
+
+  // the film itself or what's spread over it, rather than one of its buttons
+  function over(film, e) {
+    const f = film.getBoundingClientRect(), r = e.getBoundingClientRect();
+    const x = pointing ? px : (r.left + r.right) / 2, y = pointing ? py : (r.top + r.bottom) / 2;
+    if (x < f.left || x > f.right || y < f.top || y > f.bottom || f.width < innerWidth * 0.25) return false;
+    const k = pressable(e);
+    if (!k || k === film) return r.width * r.height <= f.width * f.height * 1.5;
+    const b = k.getBoundingClientRect(), size = b.width * b.height / (f.width * f.height);
+    return size > 0.5 && size < 1.5;
+  }
+
   // ── what the window calls ──
 
   const couch = {
@@ -251,7 +271,7 @@
       let best = null, least = Infinity;
       for (const c of all) {
         if (c.e === at || within(at, c.e)) continue;
-        const d = distance(here.r, c.r, way);
+        const d = distance(here.r, c.r, way, at.tagName === "VIDEO");
         if (d !== null && d < least) { least = d; best = c.e; }
       }
       // far off down the page: scroll there rather than leap over what's between
@@ -294,6 +314,9 @@
       if (!e || !e.isConnected) return couch.move("down");
       if (pointing) e = pressable(e) || e;
       at = e;
+      const playing = aloud();
+      quiet = !playing;
+      if (playing && !couch.film() && over(playing, e)) { couch.fillScreen(true); return say({ kind: "filled" }); }
       if (e.tagName === "LABEL" && e.control) e = e.control;
       if (typing(e)) return asked(e);
       if (e.tagName === "SELECT") return say({ kind: "select", name: name(e), at: e.selectedIndex, options: [...e.options].map((o) => o.label) });
@@ -361,6 +384,24 @@
       return all.find((e) => !e.paused && !e.muted) || all.find((e) => !e.paused) || all.sort((a, b) => size(b) - size(a))[0] || null;
     },
     playPause() { const m = couch.media(); if (!m) return say({ playing: null }); m.paused ? m.play() : m.pause(); return say({ playing: !m.paused }); },
+    // a press that began a film has it fill the screen, as there's no reaching for its small button from a couch; its
+    // player goes with it when that's no larger than the film, for its subtitles
+    fillScreen(asked) {
+      const m = asked ? couch.media() : quiet ? aloud() : null;
+      if (!m || m.tagName !== "VIDEO" || document.fullscreenElement) return say({ filled: false });
+      const r = m.getBoundingClientRect();
+      if (!asked && (r.width < innerWidth * 0.25 || r.height < 120)) return say({ filled: false });
+      let whole = m;
+      for (let n = m.parentElement; n && n !== document.body; n = n.parentElement) {
+        const o = n.getBoundingClientRect();
+        if (Math.abs(o.width - r.width) > 8 || Math.abs(o.height - r.height) > 8) break;
+        whole = n;
+      }
+      quiet = false;
+      const go = whole.requestFullscreen ? whole.requestFullscreen() : null;
+      if (go) go.catch(() => {});
+      return say({ filled: true });
+    },
     // a film filling the screen: the arrows skip through it rather than hop round the page under it
     film() {
       const m = couch.media();
@@ -368,7 +409,8 @@
       const r = m.getBoundingClientRect(), full = document.fullscreenElement;
       return !!(full && (full === m || within(full, m))) || (r.width >= innerWidth * 0.95 && r.height >= innerHeight * 0.9);
     },
-    watching() { return say({ watching: couch.film() }); },
+    // (waiting: there's a film that could)
+    watching() { const m = couch.media(), full = couch.film(); return say({ watching: full, waiting: !!m && m.tagName === "VIDEO" && !full }); },
     // the screen is wanted for something else: films stop, and sound alone goes on unless it's to be quiet too
     hush(all) {
       (function look(root) {
