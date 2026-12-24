@@ -92,13 +92,6 @@ These come from Software and update separately from the system.
 - Writer draws centred and right-aligned text where it belongs, on the page and in print.
 - With Orca, pages with a password box no longer crash.
 
-### Know before you rely on it
-
-- **Nobody outside the project has reviewed** the browser's saved passwords, passkeys and security keys, or the code that runs
-  extensions. An extension can read everything on the sites you allow it, passwords included.
-- **Not yet tried on real equipment:** tablet mode, pen tablets and touchscreens, and Theater Mode with a remote or gamepad.
-- **Local models can be wrong**, small ones most often. Check what matters.
-
 ## 26.12.7 (2026-12-18)
 
 - **Desktop.** Move the taskbar to any screen edge, adjust its opacity and drag pinned
