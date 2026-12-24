@@ -19,6 +19,8 @@
 #                                      --testing /srv/crimson-banner-os-testing): nothing uploaded, e.g. to serve
 #                                      it from your own server or to try it
 #
+# The packages run on any x86-64 processor: a computer that builds for newer ones (CachyOS) builds them in a clean
+# copy of Arch, which needs devtools (tools/lib/portable.sh).
 # Needs: makepkg and repo-add (Arch), gpg with the project's key, and for uploading gh (GitHub's CLI, signed in:
 # gh auth login). $REDSTAR_OS_DIR / $REDSTAR_OS_TESTING_DIR change the folders, $REDSTAR_REPO_KEY the key,
 # $REDSTAR_GITHUB_REPO the repository.
@@ -53,6 +55,8 @@ if [ "$TESTING" = 1 ]; then OUT="$TESTING_OUT"; TAG="$TESTING_TAG"; else OUT="$S
 
 # shellcheck source=tools/lib/gh-release.sh
 . tools/lib/gh-release.sh
+# shellcheck source=tools/lib/portable.sh
+. tools/lib/portable.sh
 step() { printf '\n\033[1;31m==>\033[0m \033[1m%s\033[0m\n' "$*"; }
 die() { echo "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 is missing: $2"; }
@@ -115,8 +119,10 @@ if [ "$LOCAL" = 0 ] && [ "$(published "$OUT")" = "$VER" ]; then
 else
   step "Building and signing Crimson Banner OS $VER ($ARCH)${FROM:+, from $FROM}"
   (cd "$SRC" && REDSTAR_REPO="$OUT" REDSTAR_REPO_KEY="$KEY" REDSTAR_REPO_WORK="${XDG_CACHE_HOME:-$HOME/.cache}/redstaros/publish-os" \
-    tools/repo.sh build)
+    tools/repo.sh build --portable)
 fi
+# also what an earlier run built, and a tag from before --portable
+check_portable "$OUT/$ARCH"/*.pkg.tar.zst || die "These packages would stop older computers from starting the desktop, so nothing was uploaded. Publish a newer release (or, for testing, a newer commit), which is built for every processor."
 (cd "$SRC" && REDSTAR_REPO="$OUT" REDSTAR_REPO_KEY="$KEY" tools/repo.sh check)
 export_public_key "$KEY"
 

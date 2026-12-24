@@ -268,7 +268,7 @@ sec_greeter-scripts() {
 }
 
 sec_publishing() {
-  check static "the publishing, ISO and repository scripts parse" bash -c 'for f in .github/scripts/iso-install-test.sh .github/scripts/iso-snapshot-test.sh .github/scripts/iso-recovery-guest.sh .github/scripts/iso-live-restore.sh tools/publish-app.sh tools/publish-os.sh tools/lib/gh-release.sh packaging/crimson-repo tools/split-iso.sh; do bash -n "$f" || exit 1; done; sh -n packaging/crimson-apps-repo && sh -n tools/merge-iso.sh'
+  check static "the publishing, ISO and repository scripts parse" bash -c 'for f in .github/scripts/iso-install-test.sh .github/scripts/iso-snapshot-test.sh .github/scripts/iso-recovery-guest.sh .github/scripts/iso-live-restore.sh tools/publish-app.sh tools/publish-os.sh tools/lib/gh-release.sh tools/lib/portable.sh packaging/crimson-repo tools/split-iso.sh; do bash -n "$f" || exit 1; done; sh -n packaging/crimson-apps-repo && sh -n tools/merge-iso.sh'
   check static "every app's PKGBUILD parses" bash -c 'for f in apps/*/PKGBUILD; do bash -n "$f" || exit 1; done'
   check unit "tools/test-install-updates.sh" bash tools/test-install-updates.sh
   check unit "tools/test-signing-key.sh" tools/test-signing-key.sh
@@ -278,6 +278,7 @@ sec_publishing() {
   check unit "tools/test-update-space.py" python3 tools/test-update-space.py
   check unit "tools/test-hardware-report.py" python3 tools/test-hardware-report.py
   check unit "tools/test-publish-app.sh" tools/test-publish-app.sh
+  check unit "packages for any processor (tools/test-portable.sh)" tools/test-portable.sh
   check unit "ISOs split and joined (tools/test-split-iso.sh)" tools/test-split-iso.sh
 }
 

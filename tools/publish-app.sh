@@ -11,6 +11,8 @@
 #                                        to serve it from your own server or to test
 #   tools/publish-app.sh --catalog-only  don't build: write, sign and upload the catalogue (after editing an app.json)
 #
+# The packages run on any x86-64 processor: a computer that builds for newer ones (CachyOS) builds them in a clean
+# copy of Arch, which needs devtools (tools/lib/portable.sh).
 # Needs: makepkg and repo-add (Arch), gpg, python3, and for uploading gh (GitHub's CLI, signed in: gh auth login).
 # $REDSTAR_APPS_DIR changes the folder, $REDSTAR_REPO_KEY the key, $REDSTAR_GITHUB_REPO the repository.
 set -euo pipefail
@@ -40,6 +42,8 @@ done
 
 # shellcheck source=tools/lib/gh-release.sh
 . tools/lib/gh-release.sh
+# shellcheck source=tools/lib/portable.sh
+. tools/lib/portable.sh
 step() { printf '\n\033[1;31m==>\033[0m \033[1m%s\033[0m\n' "$*"; }
 die() { echo "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 is missing: $2"; }
@@ -94,9 +98,10 @@ if [ "$CATALOG_ONLY" = 0 ]; then
         sed -i "s/^pkgrel=.*/pkgrel=$((prel + 1))/" "$work/PKGBUILD"
         echo "$pname $pver was published before: this build is release $((prel + 1))"
       fi
-      SIGN=(); [ "$UNSIGNED" = 1 ] || SIGN=(--sign --key "$KEY")
-      # CRIMSON_TREE: apps that share the shell's parts (Planner, its styles) are built from the tree
-      (cd "$work" && CRIMSON_TREE="$PWD_TREE" PKGDEST="$work/out" makepkg --syncdeps --noconfirm --needed --cleanbuild "${SIGN[@]}")
+      # the tree: apps that share the shell's parts (Planner, its styles) are built from it
+      build_portable "$work" "$work/out" "$PWD_TREE"
+      check_portable "$work"/out/*.pkg.tar.zst
+      [ "$UNSIGNED" = 1 ] || sign_packages "$KEY" "$work"/out/*.pkg.tar.zst
       cp "$work"/out/*.pkg.tar.zst* "$OUT/$ARCH/"
       REPOARGS=(); [ "$UNSIGNED" = 1 ] || REPOARGS=(--sign --key "$KEY" --verify)
       (cd "$OUT/$ARCH" && repo-add --remove "${REPOARGS[@]}" "$NAME.db.tar.zst" $(cd "$work/out" && ls -1 ./*.pkg.tar.zst | sed 's#^\./##'))

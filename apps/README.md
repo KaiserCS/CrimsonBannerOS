@@ -58,6 +58,8 @@ tools/publish-app.sh apps/planner     # one app (all of them: no argument)
 tools/publish-app.sh --local          # everything, into /srv/crimson-banner-apps only (nothing uploaded)
 ```
 
+On CachyOS, install `devtools` first ([why](../DEVELOPMENT.md#versions)).
+
 It builds the package, signs it and adds it to the `[crimson-banner-apps]` repository. It writes the catalogue
 (`catalog.json`, with every app's details and each download's checksum) and signs that too. Then it uploads the lot
 to two GitHub releases that are kept up to date in place:
