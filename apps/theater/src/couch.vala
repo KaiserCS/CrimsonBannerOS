@@ -28,7 +28,8 @@ public class Couch : Layers {
 
     public signal void left ();                                     // back to the wall
     public signal void ask_options (string title, string? body, GenericArray<Option> options, int at);
-    public signal void ask_text (string prompt, string start, bool secret, bool address, string done_word, TypedBox then);
+    public signal void ask_text (Asked asked);
+    public signal void address_wanted (TypedBox then);
     public signal void notice (string words);
     public signal void sites_changed ();
     /// A page on the wall says where its own pictures are, for its key.
@@ -42,7 +43,12 @@ public class Couch : Layers {
     private WebKit.Settings settings;
     private Online.Filters filters;
     private string script;
-    private bool typing;                // on a real keyboard, in a box on the page
+    /// The page's own focus is in a box, where a real keyboard's letters go.
+    public bool in_box { get; private set; }
+    /// A list or the keyboard is over the page.
+    public bool covered;
+    private string early = "";          // typed on a real keyboard before ours is up
+    private bool raising;
 
     public Couch (bool sample) {
         add_css_class ("couch");
@@ -105,10 +111,12 @@ public class Couch : Layers {
         if (related != null) o.view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "related-view", related, "user-content-manager", ucm, "website-policies", policies);
         else o.view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "network-session", session, "user-content-manager", ucm, "settings", settings, "website-policies", policies);
         ucm.script_message_received.connect ((v) => {
-            if (v.is_string ()) {               // the page is there, though its pictures may still be coming
+            if (v.is_string () && v.to_string () == "type") {
+                if (current == o && !covered) raise.begin (o, false);
+            } else if (v.is_string ()) {        // the page is there, though its pictures may still be coming
                 run.begin (o, "couch.accent (%s)".printf (quoted (accent)));
                 run.begin (o, "couch.cursor (%s)".printf (cursor.to_string ()));
-            } else if (current == o) typing = v.is_boolean () && v.to_boolean ();
+            } else if (current == o) in_box = v.is_boolean () && v.to_boolean ();
         });
         follow (o);
         open_sites.insert (0, o);
@@ -122,7 +130,7 @@ public class Couch : Layers {
     public void bring (OpenSite o) {
         let_go ();
         current = o;
-        typing = false;
+        in_box = false;
         stack.visible_child = o.view;
         o.view.zoom_level = page_size * Look.factor;
         show_progress ();
@@ -146,7 +154,7 @@ public class Couch : Layers {
         var o = current;
         let_go ();
         current = null;
-        typing = false;
+        in_box = false;
         if (o != null) {
             run.begin (o, "couch.hush (false)");
             try { o.shot = yield o.view.get_snapshot (WebKit.SnapshotRegion.VISIBLE, WebKit.SnapshotOptions.NONE); } catch (Error e) { }
@@ -167,7 +175,7 @@ public class Couch : Layers {
         view.notify["is-loading"].connect (show_progress);
         view.load_changed.connect ((e) => {
             if (e == WebKit.LoadEvent.COMMITTED) {
-                typing = false;
+                in_box = false;
                 if (current == o) say_where (o);
             } else if (e == WebKit.LoadEvent.FINISHED) {
                 picture.begin (o);
@@ -283,9 +291,6 @@ public class Couch : Layers {
             return n != null && n.get_node_type () == Json.NodeType.OBJECT ? n.get_object () : null;
         } catch (Error e) { return null; }
     }
-
-    /// Whether the page has a real keyboard's keys: someone clicked into a box and is typing.
-    public bool has_keys { get { return current != null && typing; } }
 
     public void act (Action a) {
         var o = current;
@@ -415,13 +420,7 @@ public class Couch : Layers {
         if (r == null || current != o) return;
         switch (r.get_string_member_with_default ("kind", "")) {
         case "text":
-            bool secret = r.get_boolean_member_with_default ("secret", false);
-            var name = r.get_string_member_with_default ("name", "");
-            // the site's address as well, since a page can say it's anyone
-            string prompt = "Typing on " + o.host;
-            if (secret) prompt = "Password for " + o.host; else if (name != "") prompt = name + ", on " + o.host;
-            var box = new TypedBox ((t) => { if (t != null) run.begin (o, "couch.fill (%s, true)".printf (quoted (t))); });
-            ask_text (prompt, r.get_string_member_with_default ("text", ""), secret, false, "Enter", box);
+            type_in (o, r);
             break;
         case "select":
             var options = new GenericArray<Option> ();
@@ -440,10 +439,56 @@ public class Couch : Layers {
         }
     }
 
+    // ── typing ──
+
+    /// A real keyboard's letter, for the box the page's focus is in. The first brings the on-screen keyboard up, so
+    /// typing is the same whichever is used.
+    public void write (string letter) {
+        early += letter;
+        if (current != null) raise.begin (current, true);
+    }
+
+    /// The keyboard for a box that was clicked, or that the page put its focus in when something was pressed.
+    private async void raise (OpenSite o, bool focused) {
+        if (raising) return;
+        raising = true;
+        var r = yield run (o, "couch.box (%s)".printf (focused.to_string ()));
+        raising = false;
+        if (r != null && current == o && !covered) type_in (o, r);
+        early = "";
+    }
+
+    private void type_in (OpenSite o, Json.Object r) {
+        bool secret = r.get_boolean_member_with_default ("secret", false), next = r.get_boolean_member_with_default ("next", false);
+        var name = r.get_string_member_with_default ("name", "");
+        // the site's address as well, since a page can say it's anyone
+        string prompt = "Typing on " + o.host;
+        if (secret) prompt = "Password for " + o.host; else if (name != "") prompt = name + ", on " + o.host;
+        bool many = r.get_boolean_member_with_default ("many", false);
+        var a = new Asked (prompt, next ? "Next" : many ? "Done" : "Enter", (t) => { if (t != null) fill.begin (o, t, next); });
+        a.start = r.get_string_member_with_default ("text", "");
+        a.hint = r.get_string_member_with_default ("hint", "");
+        a.secret = secret;
+        a.many = r.get_boolean_member_with_default ("lines", false);
+        var keys = r.get_string_member_with_default ("keys", "");
+        a.kind = keys == "address" ? Kind.ADDRESS : keys == "email" ? Kind.EMAIL : keys == "number" ? Kind.NUMBER : Kind.WORDS;
+        a.early = early;
+        ask_text (a);
+    }
+
+    private async void fill (OpenSite o, string text, bool next) {
+        var r = yield run (o, "couch.fill (%s, %s)".printf (quoted (text), (!next).to_string ()));
+        if (r == null || current != o) return;
+        if (!r.get_boolean_member_with_default ("taken", true)) { notice ("The page didn't take that. Press the box to try again."); return; }
+        if (!next || covered) return;
+        r = yield run (o, "couch.after ()");
+        if (r != null && current == o && !covered) type_in (o, r);
+    }
+
     public void scroll (double dy) { if (current != null) run.begin (current, "couch.scroll (%d)".printf ((int) dy)); }
 
     public void address () {
-        ask_text ("Go to", "", false, true, "Go", new TypedBox ((t) => {
+        address_wanted (new TypedBox ((t) => {
             if (t == null) return;
             var url = Online.url_from_input (t, online.search_template ());
             if (url != null && web_address (url)) open (new Site (site_host (url), url));

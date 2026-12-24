@@ -21,11 +21,38 @@ television.
 | Search | `/`, Search | Y, View |
 | Home | Home | Guide |
 
+The on-screen keyboard has [keys of its own](#typing).
+
 Infrared and HDMI-CEC remotes work when the system presents them as a keyboard. The mouse works throughout.
 
 The marquee at the top names what you point at, so posters need no captions. It goes out while a film plays. The wall
 round it takes its light from the chosen picture, and the panes over it are the desktop's glass, in the tint and
 opacity set in Settings.
+
+## Typing
+
+An on-screen keyboard comes up wherever there's something to type: a search, an address, or a box on a web page. The
+arrows go from key to key, starting in the middle, and Enter types. Going past one end of a row comes out at the other.
+
+- **Whole answers are offered above the keys** when you search or type an address: titles and artists in your library,
+  the sites on your wall, those in the directory, and your bookmarks. They come from this computer; nothing you type is
+  sent anywhere until you finish, and nothing typed into a web page is kept.
+- **The keys suit the box.** An email has `@`, an address has `/` and `.org`, and numbers and dates have a number pad.
+  **áé** has accented letters and **!?#** the other signs. Shift pressed once makes one capital, twice keeps them on.
+- **‹** and **›** move through what's typed, to change something in the middle. **Clear** takes all of it away.
+- **A password shows as dots** until you press **Show**.
+- **Next** goes on to the form's next box, as from a name to its password.
+
+| | Keyboard or remote | Gamepad |
+| --- | --- | --- |
+| Finish | Menu, F10 | Menu (☰) |
+| Give up | Esc, Back | B |
+| Move through what's typed | Page Up, Page Down | LB, RB |
+| Delete, space | Backspace, Space | X, Y |
+
+A real keyboard types into it too, with Home, End and Delete, and Shift+Enter for a new line. On a web page it also comes
+up when a mouse clicks a box, when pressing a button puts the page's focus in one, and with the first letter typed on a
+real keyboard when a page has a box ready.
 
 ## Films and shows
 
@@ -65,7 +92,7 @@ A key carries the site's own picture. Until that comes, or when a site has none,
 A site opens over the whole screen with a cursor, which the arrows move: a tap is a small step, and holding one crosses
 the screen in about a second. What Enter would press has a ring round it, and past the top or the foot the page scrolls.
 **Settings → Arrows on web pages**, or a page's options, has the arrows go from link to link instead. Pressing a box to
-type in brings up the on-screen keyboard, which names the site you're typing on. The gamepad's left stick moves the cursor too, and its right
+type in brings up the [keyboard](#typing), which names the site you're typing on. The gamepad's left stick moves the cursor too, and its right
 stick scrolls. When a video fills the screen, left and right skip ten seconds.
 
 Going **Back** from a site's first page, or pressing **Home**, returns to the wall and leaves the site open under **Open now**. A site's
@@ -124,6 +151,7 @@ apps/theater/build/crimson-theater --sample home                # an example lib
 | `src/marquee.vala`, `src/wall.vala`, `src/look.vala` | the marquee, tiles and rows, and sizes in 1/1080ths of the screen's height |
 | `src/pages.vala`, `src/window.vala` | each place's page, and moving, playing and gamepads |
 | `src/pictures.vala`, `src/icons.vala` | the pictures on the sites' keys: which a page names, asking for them, and drawing the key |
+| `src/keyboard.vala`, `src/keys.vala` | the on-screen keyboard, and its keys, editing and offers without GTK |
 | `src/couch.vala`, `data/couch.js` | the websites, and moving around inside a page |
 | `data/sites.json` | the directory |
 | `data/fonts/` | the marquee's typeface, Noto Sans ExtraCondensed Bold, under the SIL Open Font License |

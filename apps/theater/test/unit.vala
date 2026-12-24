@@ -170,12 +170,65 @@ void remote () {
     yes (nearest ({ 0, 100, 200 }, { 90, 90, 90 }, 150) == 1 && nearest ({}, {}, 1) == -1, "the nearest below");
     yes (scrolled (0, 1000, 3000, 950, 200, 96) == 246, "scrolled just enough");
     yes (scrolled (500, 1000, 3000, 550, 200, 96) == 454 && scrolled (0, 1000, 900, 700, 200, 96) == 0 && scrolled (0, 1000, 3000, 2900, 100, 96) == 2000, "back, and to the ends");
+}
 
-    foreach (var symbols in new bool[] { false, true }) foreach (var shift in new bool[] { false, true }) foreach (var address in new bool[] { false, true }) {
-        var rows = keyboard_rows (symbols, shift, address);
-        yes (rows.length == 5 && rows[4].has_suffix ("done"), "the keyboard's rows");
-    }
-    yes ("Q W" in keyboard_rows (false, true, false)[1] && ".com" in keyboard_rows (false, false, true)[4], "capitals, and an address's keys");
+void keyboard () {
+    foreach (var kind in new Kind[] { Kind.WORDS, Kind.ADDRESS, Kind.EMAIL, Kind.NUMBER }) foreach (var face in new Face[] { Face.LETTERS, Face.SYMBOLS, Face.ACCENTS })
+        foreach (var capitals in new bool[] { false, true }) foreach (var secret in new bool[] { false, true }) foreach (var many in new bool[] { false, true }) {
+            var rows = keyboard_rows (kind, face, capitals, secret, many);
+            yes (rows.length == EDIT_ROWS.length, "a row for each of the editing keys");
+            bool pad = kind == Kind.NUMBER && face == Face.LETTERS;
+            foreach (var r in rows) {
+                int wide = 0;
+                bool space = false;
+                foreach (var w in r.split (" ")) { wide += key_span (w, kind, face); if (w == "space") space = true; }
+                int across = pad ? PAD_ACROSS : KEYS_ACROSS;
+                yes (space ? wide < across : wide == across, "a full row: " + r);
+            }
+        }
+    yes ("Q W" in keyboard_rows (Kind.WORDS, Face.LETTERS, true)[1] && "É" in keyboard_rows (Kind.WORDS, Face.ACCENTS, true)[1], "capitals, accented too");
+    yes (keyboard_rows (Kind.WORDS, Face.LETTERS, true)[3].has_prefix ("shift Z"), "but not of the keys that do something");
+    yes (".com" in keyboard_rows (Kind.ADDRESS, Face.LETTERS)[4] && "@" in keyboard_rows (Kind.EMAIL, Face.LETTERS)[4], "an address's keys");
+    yes ("show" in keyboard_rows (Kind.WORDS, Face.LETTERS, false, true)[4] && "line" in keyboard_rows (Kind.WORDS, Face.LETTERS, false, false, true)[4], "a password's, and a longer text's");
+
+    var t = new Typing ("Pelí");
+    t.left ();
+    t.type ("ó");
+    eq (t.before + "|" + t.after, "Peló|í", "typed in the middle");
+    t.rub_out ();
+    t.rub_out_after ();
+    t.rub_out_after ();
+    eq (t.text, "Pel", "rubbed out on either side");
+    t.to_start ();
+    t.rub_out ();
+    t.left ();
+    t.right ();
+    eq (t.before + "|" + t.after, "P|el", "from the start");
+    t.to_end ();
+    t.right ();
+    eq (t.before, "Pel", "to the end");
+    t.clear ();
+    t.rub_out ();
+    eq (t.text, "", "cleared");
+
+    var g = new Guesses ();
+    g.add ("The Internet Archive", "https://archive.org/", "archive.org");
+    g.add ("ARTE", "https://www.arte.tv/", "arte.tv");
+    g.add ("Los Olvidados", "Los Olvidados");
+    g.add ("Ártico", "Ártico");
+    g.add ("Again", "Ártico");
+    eq (offered (g, ""), "", "nothing before a letter");
+    eq (offered (g, "ar"), "The Internet Archive, ARTE, Ártico", "by the address, and whatever the accents");
+    eq (offered (g, "INT"), "The Internet Archive", "a word further on");
+    eq (offered (g, "olv"), "Los Olvidados", "and another");
+    eq (offered (g, "rte"), "", "not the middle of a word");
+    g.at_once = true;
+    eq (offered (g, "", 2), "The Internet Archive, ARTE", "the first, at once");
+}
+string offered (Guesses g, string so_far, int most = 4) {
+    string[] s = {};
+    foreach (var o in g.best (so_far, most)) s += o.label;
+    return string.joinv (", ", s);
 }
 
 void clear (string d) {
@@ -243,6 +296,7 @@ int main (string[] args) {
     library ();
     sites (args[1]);
     remote ();
+    keyboard ();
     lit_wall ();
     icons ();
     clear (dir);

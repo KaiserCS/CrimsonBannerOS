@@ -92,7 +92,8 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         choices.added.connect (ask_for_pictures);
         couch.notice.connect ((w) => notice (w));
         couch.ask_options.connect ((t, b, o, at) => ask_list (t, b, o, at));
-        couch.ask_text.connect ((p, s, secret, address, word, box) => ask_text (p, s, secret, address, word, (t) => box.call (t)));
+        couch.ask_text.connect ((a) => ask_text (a));
+        couch.address_wanted.connect ((then) => ask_address ("Go to", "Go", (t) => then.call (t)));
         couch.on_wall.connect ((url) => choices.on_wall (url) != null);
         couch.on_wall_host.connect ((host) => { foreach (var s in choices.sites) if (site_host (s.url) == host) return true; return false; });
         couch.wall_toggled.connect ((s) => choices.toggle (choices.on_wall (s.url) ?? s));
@@ -236,25 +237,14 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
 
     /// What the keys do, with the names of the one in the person's hand.
     private void lay_legend () {
-        Gtk.Widget? c;
-        while ((c = legend.get_first_child ()) != null) legend.remove (c);
         var t = trail.length > 0 ? trail[trail.length - 1].wall.chosen : null;
-        string[,] keys = {
-            { pad_used ? "A" : "Enter", "Open" }, { pad_used ? "B" : "Esc", trail.length > 1 ? "Back" : "Places" },
-            { pad_used ? "☰" : "Menu", "Options" }, { pad_used ? "LB RB" : "Page up, Page down", "Next place" }
-        };
-        for (int i = 0; i < keys.length[0]; i++) {
-            if (i == 2 && (t == null || !t.has_options)) continue;
-            var k = new Gtk.Label (keys[i, 0]);
-            k.add_css_class ("cap");
-            legend.append (k);
-            var w = new Gtk.Label (keys[i, 1]);
-            w.add_css_class ("cap-words");
-            legend.append (w);
-        }
+        var back = trail.length > 1 ? "Back" : "Places";
+        string[,] open = { { pad_used ? "A" : "Enter", "Open" }, { pad_used ? "B" : "Esc", back }, { pad_used ? "LB RB" : "Page up, Page down", "Next place" } };
+        string[,] more = { { open[0, 0], open[0, 1] }, { open[1, 0], open[1, 1] }, { pad_used ? "☰" : "Menu", "Options" }, { open[2, 0], open[2, 1] } };
+        lay_caps (legend, t != null && t.has_options ? more : open);
     }
 
-    private void saw_pad (bool pad) { if (pad != pad_used) { pad_used = pad; lay_legend (); } }
+    private void saw_pad (bool pad) { if (pad == pad_used) return; pad_used = pad; lay_legend (); if (sheet is KeyboardSheet) ((KeyboardSheet) sheet).hints (pad); }
 
     private void say (string title, string line, string detail) { marquee.show_words (title, line, detail); }
 
@@ -396,9 +386,13 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         saw_pad (false);
         if (sheet is KeyboardSheet && ((KeyboardSheet) sheet).key (value, state)) return true;
         bool page = screens.visible_child_name == "web" && sheet == null;
-        // someone typing into a page on a real keyboard has all of it but the way out
-        if (page && couch.has_keys && value != Gdk.Key.Escape && value != Gdk.Key.Menu && value != Gdk.Key.F10) return false;
         if (page && (control || (state & Gdk.ModifierType.ALT_MASK) != 0)) return false;
+        // someone typing on a real keyboard into a box the page has ready; the arrows and the rest stay the couch's
+        if (page && couch.in_box) {
+            unichar c = Gdk.keyval_to_unicode (value);
+            if (value == Gdk.Key.BackSpace) { couch.write ("\b"); return true; }
+            if (c > 0x20 && c != 0x7f) { couch.write (c.to_string ()); return true; }
+        }
         var a = arrow_of (value);
         if (page && a != Action.NONE && couch.cursor) { couch.hold (a, true); return true; }
         switch (value) {
@@ -495,6 +489,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         couch.let_go ();
         before_sheet = focus_widget;
         sheet = s;
+        couch.covered = true;
         frost = new Frost (screens, s);
         over.add_overlay (frost);
         over.add_overlay (s);
@@ -503,6 +498,7 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
     private void take_down () {
         var s = sheet;
         sheet = null;
+        couch.covered = false;
         over.remove_overlay (s);
         over.remove_overlay (frost);
         frost = null;
@@ -514,8 +510,23 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
     }
 
     public void ask_list (string title, string? body, GenericArray<Option> options, int at = 0) { put_over (new ListSheet (title, body, options, at)); }
-    public void ask_text (string prompt, string start, bool secret, bool address, string done_word, owned Typed then) {
-        put_over (new KeyboardSheet (prompt, start, secret, address, done_word, (owned) then));
+    public void ask_text (Asked a) { put_over (new KeyboardSheet (a, pad_used)); }
+
+    /// An address, or words to search the web for: the sites already known are offered.
+    public void ask_address (string prompt, string done_word, owned Typed then) {
+        var a = new Asked (prompt, done_word, (owned) then);
+        a.kind = Kind.ADDRESS;
+        a.hint = "example.org";
+        a.guesses = new Guesses ();
+        a.guesses.at_once = true;
+        foreach (var o in couch.open_sites) a.guesses.add (o.name, o.site.url, o.host);
+        foreach (var s in choices.sites) a.guesses.add (s.title, s.url, site_host (s.url));
+        foreach (var g in directory) foreach (var s in g.sites) a.guesses.add (s.title, s.url, site_host (s.url));
+        if (!sample) {
+            couch.online.refresh ();
+            foreach (unowned var l in couch.online.bookmarks ()) if (l.url != null && web_address (l.url)) a.guesses.add (l.title ?? "", l.url, site_host (l.url));
+        }
+        ask_text (a);
     }
 
     public void notice (string words) {
@@ -526,12 +537,19 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
     }
 
     public void search () {
-        ask_text ("Search films, shows, music and sites", "", false, false, "Search", (t) => {
+        var a = new Asked ("Search films, shows, music and sites", "Search", (t) => {
             if (t == null || t.strip () == "") return;
             keep_place ();
             if (!showing_front ()) show_front ();
             go (pages.found (t.strip ()));
         });
+        a.guesses = new Guesses ();
+        foreach (var f in library.films) a.guesses.add (f.title, f.title);
+        foreach (var s in library.shows) a.guesses.add (s.title, s.title);
+        foreach (var m in albums) { a.guesses.add (m.title, m.title); a.guesses.add (m.artist, m.artist); }
+        foreach (var s in choices.sites) a.guesses.add (s.title, s.title);
+        foreach (var f in library.others) a.guesses.add (f.title, f.title);
+        ask_text (a);
     }
 
     private void leaving () {
@@ -945,7 +963,8 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         case "found": place (Place.HOME); go (pages.found ("the")); break;
         case "empty": place (Place.HOME); break;
         case "options": place (Place.FILMS); enter_wall (); Idle.add (() => { act (Action.OPTIONS); return Source.REMOVE; }); return;
-        case "keyboard": place (Place.WEB); enter_wall (); ask_text ("Go to", "archive.o", false, true, "Go", (t) => { }); return;
+        case "keyboard": place (Place.WEB); enter_wall (); ask_address ("Go to", "Go", (t) => { }); return;
+        case "keyboard-search": place (Place.HOME); enter_wall (); search (); return;
         case "film":
             var f = library.films[0];
             screens.visible_child_name = "film";

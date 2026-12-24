@@ -448,7 +448,7 @@ public class Pages : Object {
         p.line = "One press puts it on the wall";
         var keys = new Row (null, 20, "keys");
         var type = word_key ("Type an address", true, "Type an address", "Any site can go on the wall", "");
-        type.clicked.connect (() => win.ask_text ("Put on the wall", "", false, true, "Add", (t) => {
+        type.clicked.connect (() => win.ask_address ("Put on the wall", "Add", (t) => {
             if (t == null) return;
             var url = Online.url_from_input (t, "");
             if (url == null || !web_address (url) || !("." in site_host (url))) { win.notice ("“%s” isn't a site's address.".printf (t)); return; }

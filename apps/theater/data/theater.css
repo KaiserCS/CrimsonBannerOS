@@ -158,20 +158,27 @@ window.theater { background-color: #000000; color: @fg; font-size: 26u; }
 .theater button.option:hover { background-color: rgba(255, 255, 255, 0.08); }
 .theater button.option.here { background-color: rgba(255, 255, 255, 0.12); box-shadow: 0 0 0 4u #FFFFFF; outline: 5u solid @accent; outline-offset: 4u; }
 .option-note { color: @quiet; font-size: 24u; }
-.keyboard { margin: 40u; padding: 30u 0 34u; }
+/* the keyboard: letters lit, the keys that do something darker, and the crimson one that ends it two rows tall */
+.keyboard { margin: 40u; padding: 32u 44u 26u; }
 .keyboard-prompt { font-size: 27u; color: @quiet; }
-.keyboard-text { font-size: 42u; font-weight: 500; margin: 14u 0 26u; padding: 14u 28u; border-radius: 16u; background-color: rgba(0, 0, 0, 0.45);
+.keyboard-text { font-size: 44u; font-weight: 500; margin: 14u 0 22u; padding: 14u 28u; border-radius: 16u; color: #FFFFFF; background-color: rgba(0, 0, 0, 0.45);
     box-shadow: inset 0 2u 6u rgba(0, 0, 0, 0.6), 0 1px rgba(255, 255, 255, 0.12); }
-.keyboard-text.faint { color: #9A9CA2; }
-.keyboard-row { margin: 7u; }
-.theater button.letter-key { min-width: 104u; min-height: 74u; padding: 0; border: none; outline: none; border-radius: 14u; font-size: 34u; font-weight: 500; color: #FFFFFF; background-color: rgba(255, 255, 255, 0.10);
+.guesses { margin-bottom: 22u; }
+.guess-none { font-size: 26u; color: @quiet; }
+.theater button.guess-key { min-height: 60u; margin: 4u 0; padding: 0 30u; border: none; outline: none; border-radius: 999u; font-size: 27u; font-weight: 600; color: #FFFFFF;
+    background-color: rgba(255, 255, 255, 0.10); background-image: none; box-shadow: inset 0 1px rgba(255, 255, 255, 0.24); }
+.theater button.letter-key { min-width: 104u; min-height: 74u; padding: 0; border: none; outline: none; border-radius: 14u; font-size: 36u; font-weight: 500; color: #FFFFFF; background-color: rgba(255, 255, 255, 0.12);
     background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.06) 49%, rgba(255, 255, 255, 0) 50%);
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.32), 0 3u rgba(0, 0, 0, 0.45); }
-.theater button.letter-key.named { font-size: 26u; padding: 0 22u; }
-.theater button.letter-key.space { min-width: 440u; }
-.theater button.letter-key.done { background-color: @accent; min-width: 150u; }
-.theater button.letter-key.on { box-shadow: inset 0 0 0 3u @accent; }
-.theater button.letter-key.here { box-shadow: 0 0 0 4u #FFFFFF; outline: 5u solid @accent; outline-offset: 4u; }
+.theater button.letter-key.named { font-size: 27u; background-color: rgba(0, 0, 0, 0.35);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04) 49%, rgba(255, 255, 255, 0) 50%);
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), 0 3u rgba(0, 0, 0, 0.45); }
+.theater button.letter-key.space { font-size: 27u; }
+.theater button.letter-key.done { background-color: @accent; font-size: 34u; font-weight: 600; }
+.theater button.letter-key.on { background-color: #FFFFFF; background-image: none; color: #17171A; }
+.theater button.letter-key.here, .theater button.guess-key.here { box-shadow: 0 0 0 4u #FFFFFF; outline: 5u solid @accent; outline-offset: 4u; }
+.keyboard-legend { margin-top: 26u; }
+.keyboard-legend > .cap-words:last-child { margin-right: 0; }
 .toast-line { font-size: 27u; margin: 0 96u 96u; padding: 18u 34u; border-radius: 999u; }
 
 /* films, pictures and pages have the whole screen */
@@ -201,8 +208,10 @@ window.high-contrast.theater button.place, .high-contrast .line-end, .high-contr
 .high-contrast .card-about, .high-contrast .option-note, .high-contrast .sheet-body, .high-contrast .begin-words { color: #FFFFFF; }
 .high-contrast .site-gloss { background: none; box-shadow: none; }
 .high-contrast .lettered, .high-contrast .site-key, .high-contrast .card-key { background-color: #000000; box-shadow: inset 0 0 0 2u #FFFFFF; }
-window.high-contrast.theater button.word-key, window.high-contrast.theater button.letter-key, .high-contrast .cap { background: #000000; box-shadow: 0 0 0 2u #FFFFFF; }
+window.high-contrast.theater button.word-key, window.high-contrast.theater button.letter-key, window.high-contrast.theater button.guess-key, .high-contrast .cap { background: #000000; box-shadow: 0 0 0 2u #FFFFFF; }
 window.high-contrast.theater button.place.here, window.high-contrast.theater button.line.here, window.high-contrast.theater button.option.here,
-window.high-contrast.theater button.word-key.here, window.high-contrast.theater button.letter-key.here, window.high-contrast.theater button.card-tile.here .card,
+window.high-contrast.theater button.word-key.here, window.high-contrast.theater button.letter-key.here, window.high-contrast.theater button.guess-key.here, window.high-contrast.theater button.card-tile.here .card,
 window.high-contrast.theater button.tile.here .tile-face, window.high-contrast.theater button.site.here .site-key { box-shadow: 0 0 0 8u #FFD700; outline: none; }
+window.high-contrast.theater button.letter-key.on { background: #FFFFFF; color: #000000; }
+.high-contrast .guess-none, .high-contrast .keyboard-prompt { color: #FFFFFF; }
 .high-contrast .keyboard-text { background: #000000; box-shadow: 0 0 0 2u #FFFFFF; }

@@ -17,7 +17,7 @@
   let host = null, ring = null, arrow = null;
   let px = 0, py = 0, pointing = false;
   let resting = 0;
-  let filling = false;      // the focus is on a box because fill () put it there
+  let pressed = 0;          // when something was last pressed: a box the page then puts its focus in is to be typed in
 
   const say = (o) => JSON.stringify(o);
 
@@ -204,7 +204,34 @@
     return (e.getAttribute("aria-label") || e.getAttribute("title") || e.placeholder || e.innerText || e.alt || "").trim().replace(/\s+/g, " ").slice(0, 120);
   }
   function typing(e) {
-    return (e.tagName === "INPUT" && TYPED.has((e.getAttribute("type") || "").toLowerCase())) || e.tagName === "TEXTAREA" || e.isContentEditable;
+    return (e.tagName === "INPUT" && TYPED.has((e.getAttribute("type") || "").toLowerCase()) && !e.readOnly) ||
+      (e.tagName === "TEXTAREA" && !e.readOnly) || e.isContentEditable;
+  }
+
+  // how a page wants these written, as its own value is; other kinds of box say so themselves
+  const HINTS = { date: "2026-12-31", time: "20:30", month: "2026-12", week: "2026-W52", "datetime-local": "2026-12-31T20:30" };
+
+  // a box, for the on-screen keyboard: what's in it, and which keys suit it
+  function asked(e) {
+    at = e;
+    pressed = 0;
+    const type = (e.getAttribute("type") || "").toLowerCase(), mode = (e.getAttribute("inputmode") || "").toLowerCase();
+    const secret = type === "password";
+    const keys = /^(numeric|decimal|tel)$/.test(mode) || /^(number|tel|date|time|month)$/.test(type) ? "number"
+      : type === "email" || mode === "email" ? "email" : type === "url" || mode === "url" ? "address" : "words";
+    return say({ kind: "text", text: secret ? "" : e.isContentEditable ? e.innerText : e.value, secret, name: name(e), keys,
+      hint: HINTS[type] || "", many: e.tagName === "TEXTAREA" || e.isContentEditable, lines: e.tagName === "TEXTAREA", next: !!following(e) });
+  }
+  // the next box of the same form, as a password after a name
+  function following(e) {
+    if (e.tagName !== "INPUT" || !e.form) return null;
+    const all = [...e.form.elements];
+    return all.slice(all.indexOf(e) + 1).find((n) => typing(n) && !n.disabled && box(n) && n.checkVisibility({ opacityProperty: true, visibilityProperty: true })) || null;
+  }
+  function focused() {
+    let e = document.activeElement;
+    while (e && e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement;
+    return e;
   }
 
   // ── what the window calls ──
@@ -268,17 +295,14 @@
       if (pointing) e = pressable(e) || e;
       at = e;
       if (e.tagName === "LABEL" && e.control) e = e.control;
-      if (typing(e)) {
-        const secret = e.type === "password";
-        return say({ kind: "text", text: secret ? "" : e.isContentEditable ? e.innerText : e.value, secret, name: name(e),
-          many: e.tagName === "TEXTAREA" || e.isContentEditable });
-      }
+      if (typing(e)) return asked(e);
       if (e.tagName === "SELECT") return say({ kind: "select", name: name(e), at: e.selectedIndex, options: [...e.options].map((o) => o.label) });
       if (e.tagName === "IFRAME") return say({ kind: "frame", url: e.src });
       const r = e.getBoundingClientRect();
       const where = { bubbles: true, cancelable: true, composed: true, view: window, button: 0, detail: 1,
         clientX: pointing ? px : r.left + r.width / 2, clientY: pointing ? py : r.top + r.height / 2 };
       if (e.tagName === "VIDEO" && e.controls) { e.paused ? e.play() : e.pause(); return say({ kind: "pressed" }); }
+      pressed = performance.now();
       e.dispatchEvent(new PointerEvent("pointerdown", { ...where, buttons: 1, pointerId: 1, isPrimary: true }));
       e.dispatchEvent(new MouseEvent("mousedown", { ...where, buttons: 1 }));
       e.dispatchEvent(new PointerEvent("pointerup", { ...where, pointerId: 1, isPrimary: true }));
@@ -287,13 +311,20 @@
       return say({ kind: "pressed" });
     },
 
-    // what was typed, put where the ring is; `go` as Enter would
+    // the box to type in: the one the focus is in, or the one just clicked
+    box(focus) {
+      const e = focus ? focused() : at;
+      return e && e.isConnected && typing(e) ? asked(e) : say({ kind: "none" });
+    },
+    // and the one after it
+    after() { const e = at && following(at); return e ? asked(e) : say({ kind: "none" }); },
+
+    // what was typed, put in that box; `go` as Enter would
     fill(text, go) {
       const e = at;
-      if (!e || !e.isConnected || !typing(e)) return;
-      filling = true;
+      if (!e || !e.isConnected || !typing(e)) return say({ taken: false });
+      pressed = 0;
       e.focus({ preventScroll: true });
-      filling = false;
       if (e.isContentEditable) e.textContent = text;
       else {
         // the element's own setter, which frameworks that watch the value see
@@ -302,11 +333,14 @@
       }
       e.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, data: text, inputType: "insertReplacementText" }));
       e.dispatchEvent(new Event("change", { bubbles: true }));
-      if (!go || e.tagName === "TEXTAREA" || e.isContentEditable) return;
+      // (a box for numbers or dates empties itself of anything else)
+      const taken = text === "" || e.isContentEditable || e.value !== "" || !/^(number|date|time|month|week|datetime-local)$/.test(e.type);
+      if (!go || !taken || e.tagName === "TEXTAREA" || e.isContentEditable) return say({ taken });
       const key = { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true, composed: true };
       const on = e.dispatchEvent(new KeyboardEvent("keydown", key));
       e.dispatchEvent(new KeyboardEvent("keyup", key));
       if (on && e.form) e.form.requestSubmit();
+      return say({ taken });
     },
 
     choose(i) {
@@ -359,9 +393,22 @@
   };
   window.couch = couch;
 
-  // a person typing on a real keyboard into a box they clicked: the window leaves the keys alone meanwhile
-  const tell = (on) => window.webkit.messageHandlers.couch.postMessage(on);
-  addEventListener("focusin", (e) => { const t = e.composedPath()[0]; tell(!filling && !!(t && t.tagName && typing(t))); }, true);
+  // whether the focus is in a box, for a real keyboard's letters; and "type" when one is to be typed in now: a mouse
+  // clicked it, or a press elsewhere (a magnifying glass, say) had the page put its focus there
+  const tell = (what) => window.webkit.messageHandlers.couch.postMessage(what);
+  const type = (e) => { at = e; pressed = 0; tell("type"); };
+  addEventListener("focusin", (e) => {
+    const t = e.composedPath()[0], on = !!(t && t.tagName && typing(t));
+    tell(on);
+    if (on && pressed && performance.now() - pressed < 800) type(t);
+  }, true);
+  addEventListener("click", (e) => {
+    if (!e.isTrusted) return;
+    const t = e.composedPath()[0], b = t && t.tagName ? pressable(t) : null;
+    // (a date's own calendar opens under a mouse)
+    if (b && typing(b)) { if (!HINTS[b.type]) type(b); } else pressed = performance.now();
+  }, true);
   addEventListener("focusout", () => tell(false), true);
-  window.webkit.messageHandlers.couch.postMessage("ready");
+  tell("ready");
+  if (focused() && typing(focused())) tell(true);      // the page put it there before this was listening
 })();
