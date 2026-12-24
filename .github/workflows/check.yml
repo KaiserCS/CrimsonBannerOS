@@ -203,7 +203,7 @@ jobs:
     steps:
       - name: Vala, GTK 4 and build tools (and wlroots for the compositor it runs in)
         run: |
-          pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala gtk4 gtk3 vte4 nettle gstreamer gst-plugins-base-libs gst-plugins-base json-glib libsoup3 webkitgtk-6.0 gst-plugins-good libxml2 libarchive libspelling hunspell hunspell-en_us gnupg polkit \
+          pacman -Syu --noconfirm --needed git gcc diffutils meson ninja pkgconf vala gtk4 gtk3 vte4 nettle gstreamer gst-plugins-base-libs gst-plugins-base json-glib libsoup3 webkitgtk-6.0 gst-plugins-good libxml2 libarchive libspelling hunspell hunspell-en_us gnupg polkit \
             wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland \
             mesa ttf-dejavu noto-fonts grim python-gobject xorg-server-xvfb xorg-xauth xdotool dbus
 
@@ -406,7 +406,7 @@ jobs:
           rm /etc/crimson-ext4-recovery.uuid
           pacman -Qi crimson-banner crimson-banner-shell redstar-comp crimson-online | grep -E '^(Name|Version)'
           for f in /usr/bin/crimson-shell /usr/bin/redstaros-session /usr/bin/redstar-comp \
-                   /usr/bin/redstar-online /usr/share/backgrounds/crimson-banner/crimson-banner-4k.jpg \
+                   /usr/bin/redstar-online /usr/share/backgrounds/crimson-banner/cone-nebula-4k.jpg \
                    /usr/share/wayland-sessions/redstaros-wayland.desktop /etc/pam.d/crimson-banner \
                    /usr/share/applications/org.redstaros.Online.desktop; do
             test -e "$f" || { echo "missing: $f"; exit 1; }

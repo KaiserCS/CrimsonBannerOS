@@ -2,7 +2,8 @@
 
 Crimson Banner OS's mark, icon, wallpapers and boot pictures. Every picture is drawn from the sources in `src/`, so
 they can be changed and made again. They're under the project's licence, GPL-3.0-or-later. Nothing is a photograph or
-someone else's artwork, except the woodcut in News's masthead, which its maker gave under CC0 1.0.
+someone else's artwork, except the woodcut in News's masthead, which its maker gave under CC0 1.0, and the six
+[pictures by others](#pictures-by-others) in the wallpaper collection.
 
 | Source | What it makes |
 |---|---|
@@ -27,10 +28,11 @@ someone else's artwork, except the woodcut in News's masthead, which its maker g
 | `src/app-quizzes.svg` | Quizzes (`apps/quizzes`): a question card, the chosen answer crimson |
 | `src/app-whiteboard.svg` | Whiteboard (`apps/whiteboard`): a board on its stand with a crimson arrow |
 | `src/avatars/*.svg` | **Account pictures** to choose from in Settings → Account: each emblem on a disc of its own colour (`assets/avatars/`, installed to `/usr/share/crimson-banner/avatars` beside the default `avatar.png`) |
-| `src/wallpaper-banner.svg` | **Banner**, the default wallpaper (`assets/wallpapers/crimson-banner-4k.jpg`), and, blurred and dimmed, the login screen's backdrop |
+| `src/wallpaper-banner.svg` | **Banner**, a wallpaper (`assets/wallpapers/crimson-banner-4k.jpg`), and, blurred and dimmed, the login screen's backdrop |
 | `src/wallpaper-folds.svg` | **Folds**: the banner's cloth up close |
 | `src/wallpaper-deck.svg` | **Deck**: plain graphite with one red line of light, like Music's panel |
 | `src/wallpaper-daylight.svg` | **Daylight**: the banner in a pale room, for the light theme |
+| `abstracts.py` | **The abstract wallpapers**, drawn from numbers alone, shown in the person's accent ([below](#the-abstract-wallpapers)): run `python3 branding/abstracts.py` after changing one |
 
 ```bash
 python3 branding/render.py    # needs rsvg-convert (librsvg), Pillow and NumPy
@@ -57,7 +59,46 @@ tools: run it again only after changing a source.
   drawn inside 2.5 to 21.5; they take the colour of the text around them.
 - **The mark** stands on its own; keep clear space of half its width around it, and don't recolour the banner.
 
-The earlier wallpapers (the red-star collection and the galaxy picture) stay in Settings → Wallpaper.
+## The abstract wallpapers
+
+Our own, under the project's licence, made by `branding/abstracts.py` from fixed numbers, so they come out the same
+every time. Name one or more to make only those (`python3 branding/abstracts.py ember threads`).
+
+| File in `assets/wallpapers` | What it is | Goes with |
+|---|---|---|
+| `ember-4k.jpg` | **Ember**: veils of glowing gas on graphite | Cone Nebula, Blazing Starbirth, Prawn Nebula |
+| `threads-4k.jpg` | **Threads**: ribbons of lit thread on graphite | Banner and the nebulae |
+| `porcelain-4k.jpg` | **Porcelain**: the same thread on white, for the light theme | Daylight |
+
+## Wallpapers in the person's accent
+
+The three above, **Folds** and the three nebulae [below](#pictures-by-others) follow the accent. The files are crimson on greys, and the desktop and Wallpapers turn the crimson into whatever
+accent is chosen as they show them, a theme pack's own too (`crimson-gtk/accentpicture.vala`, which names the files that
+do). Banner, Deck and Daylight show the emblem, so they stay crimson. Flatirons, Paranal Sunset and Twilight keep their
+own colours.
+
+## Pictures by others
+
+Since 23 Dec 2026 the wallpaper collection has five photographs and a painting beside our own. The **Cone Nebula**
+in the person's accent (crimson until they pick another) and graphite is the default. They replace the red-star collection, and a galaxy picture whose source and
+licence nobody had recorded. A person who had chosen one of those gets the default.
+
+| File in `assets/wallpapers` | Picture | Made by | Licence |
+|---|---|---|---|
+| `cone-nebula-4k.jpg` | [Cone Nebula](https://esahubble.org/images/heic0206c/), recoloured | NASA, Holland Ford (JHU), the ACS Science Team and ESA | CC BY 4.0 |
+| `blazing-starbirth-4k.jpg` | [Tapestry of Blazing Starbirth](https://esahubble.org/images/heic2007a/), recoloured | NASA, ESA, and STScI | CC BY 4.0 |
+| `prawn-nebula-4k.jpg` | [Prawn Nebula](https://www.eso.org/public/images/eso1340a/), recoloured | ESO. Acknowledgement: Martin Pugh | CC BY 4.0 |
+| `flatirons-4k.jpg` | [Flatirons Sunrise](https://commons.wikimedia.org/wiki/File:Flatirons_Sunrise.jpg), cropped | Tyler Cipriani | CC BY-SA 4.0 |
+| `paranal-sunset-4k.jpg` | [Deep fiery sunset at Paranal](https://www.eso.org/public/images/uhd_img1228_babak_cc/), cropped | ESO/B. Tafreshi (twanight.org) | CC BY 4.0 |
+| `twilight-4k.jpg` | [Twilight in the Wilderness](https://www.clevelandart.org/art/1965.233), 1860, cropped | Frederic Edwin Church; the Cleveland Museum of Art's photograph | CC0 1.0 |
+
+- **Credits:** ESO and ESA ask for a credit people can see, so `credits.txt` is installed beside the pictures and
+  Wallpapers shows each one's line under it. It's the format Wallpapers keeps for pictures saved from Openverse.
+  Add a line with every picture you add.
+- **What may be added:** a picture whose maker has given it a free licence (CC0, CC BY or CC BY-SA), checked on its own
+  page. A credit alone isn't permission, and licences marked NC or ND don't fit a system anyone may sell or change.
+- **To make them again,** put the originals in a folder and run `python3 branding/photos.py FOLDER`. It lists where
+  each comes from, how it's cut and how the nebulae are recoloured.
 
 ## The icon theme
 

@@ -48,7 +48,20 @@ public int run (string app_id, string[] args, owned Build build) {
         if (light) Crimson.Theme.apply_mode (Crimson.Mode.LIGHT); else Crimson.Theme.apply ();
         add_css ();
         made = build (app, sample);
-        if (shot != null) Timeout.add (2000, () => { Crimson.save_screenshot (made, shot); app.quit (); return GLib.Source.REMOVE; });
+        if (shot != null) {
+            // a program that refreshes at this very moment (Task Manager, every two seconds) has nothing to draw until
+            // it's laid out again: then a little later
+            int tries = 0;
+            Timeout.add (2000, () => {
+                if (Crimson.save_screenshot (made, shot)) { app.quit (); return GLib.Source.REMOVE; }
+                Timeout.add (50, () => {
+                    if (!Crimson.save_screenshot (made, shot) && ++tries < 20) return GLib.Source.CONTINUE;
+                    app.quit ();
+                    return GLib.Source.REMOVE;
+                });
+                return GLib.Source.REMOVE;
+            });
+        }
         return made;
     };
     app.activate.connect (() => window ().present ());

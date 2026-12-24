@@ -1056,6 +1056,15 @@ int main (string[] args) {
         }
         var found = wall_images_in (tmp);
         eq (string.joinv (",", found).replace (tmp + "/", ""), "a.png,b.JPG,c.webp", "a folder's pictures, by name");
+        eq (wall_credits_in (tmp).size ().to_string (), "0", "no credits kept");
+        try {
+            FileUtils.set_contents (Path.build_filename (tmp, "credits.txt"), wall_credit (ov.items[0], "/w/openverse-o1.jpg") + "not a credit\n");
+        } catch (Error e) { error (e.message); }
+        var credits = wall_credits_in (tmp);
+        eq (credits.size ().to_string (), "1", "the credits kept beside the pictures");
+        eq (credits["openverse-o1.jpg"], "“Lake” by Ana, CC BY-SA 4.0, https://f/l", "a picture's own");
+        eq (wall_credit_short (credits["openverse-o1.jpg"]), "“Lake” by Ana, CC BY-SA 4.0", "shown without the address");
+        eq (wall_credit_short ("“Lake” by Ana"), "“Lake” by Ana", "one without an address");
         eq (wall_images_in (tmp, 1).length.to_string (), "1", "at most max");
     });
 

@@ -29,7 +29,10 @@ class PicLoader : Object {
     private HashTable<string, Gdk.Texture> made = new HashTable<string, Gdk.Texture> (str_hash, str_equal);
     private bool started;
 
-    public void load (string file, Gtk.Picture into) {
+    /// The picture small; with an `accent`, in that accent (Crimson.AccentPicture).
+    public void load (string path, Gtk.Picture into, string accent = "") {
+        // the accent is part of what's asked for, so one drawn in the last accent isn't shown for the next
+        var file = accent == "" ? path : accent + "\t" + path;
         var t = made.lookup (file);
         if (t != null) { into.paintable = t; return; }
         var w = waiting.lookup (file);
@@ -50,11 +53,13 @@ class PicLoader : Object {
     private void* work () {
         while (true) {
             var file = queue.pop ();
+            int tab = file[0] == '#' ? file.index_of_char ('\t') : -1;
             Gdk.Pixbuf? pb = null;
             try {
-                pb = new Gdk.Pixbuf.from_file_at_scale (file, 480, 300, true);
+                pb = new Gdk.Pixbuf.from_file_at_scale (file.substring (tab + 1), 480, 300, true);
                 var turned = pb.apply_embedded_orientation ();
                 if (turned != null) pb = turned;
+                if (tab > 0) pb = Crimson.AccentPicture.tinted (pb, file.substring (0, tab));
             } catch (Error e) { pb = null; }
             var done = pb;
             var f = file;
@@ -119,6 +124,7 @@ class WallpaperWindow : Gtk.ApplicationWindow {
     private Gtk.SpinButton minutes = new Gtk.SpinButton.with_range (1, 1440, 1);
     private string? folder;
     private bool local_dirty = true;
+    private string accent = "";
 
     public WallpaperWindow (Gtk.Application app, bool sample, string start) {
         Object (application: app, title: "Wallpapers");
@@ -156,6 +162,13 @@ class WallpaperWindow : Gtk.ApplicationWindow {
         keys.key_pressed.connect ((k, c, m) => { if (k == Gdk.Key.Escape) { close (); return true; } return false; });
         ((Gtk.Widget) b).add_controller (keys);
         close_request.connect (() => { if (searching != null) searching.cancel (); return false; });
+        // the accent may change while this is open: back at the window, the prints that follow it are drawn again
+        accent = chosen_accent ();
+        notify["is-active"].connect (() => {
+            if (!is_active || chosen_accent () == accent) return;
+            accent = chosen_accent ();
+            if (folder != null) load_folder (folder, false);
+        });
         show_tab (start == "local" || start == "choose" ? "local" : "online");
         if (start == "choose" && !sample) map.connect (() => { if (!asked) { asked = true; choose_picture.begin (); } });
         if (start == "online") search.begin (true);
@@ -179,6 +192,7 @@ class WallpaperWindow : Gtk.ApplicationWindow {
             .wall-badge { color: #2B2112; border-radius: 2px; padding: 1px 7px; font-size: 10.5px; font-weight: bold; margin: 10px;
                 background-image: linear-gradient(to bottom, #EED58C, #C9A24A 55%, #A88234);
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.55), 0 0 0 1px rgba(60, 40, 10, 0.55), 0 1px 2px rgba(0, 0, 0, 0.4); }
+            .wall-credit { margin: 7px 0 0 0; font-weight: normal; }
             .wall-saved { color: #FFFFFF; background-image: linear-gradient(to bottom, #3DA35A, #1D7A3A);
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.35), 0 0 0 1px rgba(0, 40, 10, 0.6); }
             .wall-preview { background-color: @panel; border: 1px solid @panel_border; border-radius: 12px; padding: 22px; }
@@ -235,6 +249,13 @@ class WallpaperWindow : Gtk.ApplicationWindow {
             string k, v;
             while (iter.next ("{ss}", out k, out v)) prefs.insert (k, v);
         } catch (Error e) { }
+    }
+
+    private static string chosen_accent () {
+        Crimson.Mode mode;
+        string accent;
+        Crimson.Theme.from_settings (out mode, out accent);
+        return accent;
     }
 
     private void set_setting (string key, string value) {
@@ -796,12 +817,37 @@ class WallpaperWindow : Gtk.ApplicationWindow {
             local_grid.append (l);
             return;
         }
+        var credits = wall_credits_in (dir);
         foreach (var f in files) {
             var b = new Gtk.Button ();
             b.add_css_class ("wall-card");
-            b.tooltip_text = Path.get_basename (f);
+            var name = Path.get_basename (f);
+            bool follows = Crimson.AccentPicture.follows (f, prefs.lookup ("CollectionFolder") ?? "");
+            // the plaque's lines, and the tooltip's, whose credit keeps its web address
+            string[] plaque_lines = {}, lines = { name };
+            if (credits[name] != null) { plaque_lines += wall_credit_short (credits[name]); lines += credits[name]; }
+            if (follows) { plaque_lines += "Follows your accent colour"; lines += "Follows your accent colour"; }
+            b.tooltip_text = string.joinv ("\n", lines);
+            b.update_property (Gtk.AccessibleProperty.LABEL,
+                               plaque_lines.length > 0 ? name + ", " + string.joinv (", ", plaque_lines) : name, -1);
             var pic = new Gtk.Picture ();
-            b.child = frame (pic);
+            if (plaque_lines.length > 0) {
+                // who made it, on a plaque under the print: their licences ask for it where the picture is shown
+                // (or, on those that do, that it follows the accent)
+                var card = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+                card.append (frame (pic));
+                var plaque = new Gtk.Label (string.joinv ("\n", plaque_lines));
+                plaque.add_css_class ("wall-badge");
+                plaque.add_css_class ("wall-credit");
+                plaque.wrap = true;
+                plaque.wrap_mode = Pango.WrapMode.WORD_CHAR;
+                plaque.max_width_chars = 30;
+                plaque.justify = Gtk.Justification.CENTER;
+                plaque.halign = Gtk.Align.CENTER;
+                card.append (plaque);
+                b.child = card;
+            } else b.child = frame (pic);
+            b.valign = Gtk.Align.START;
             b.halign = Gtk.Align.CENTER;
             b.set_data<string> ("file", f);
             var file = f;
@@ -809,7 +855,7 @@ class WallpaperWindow : Gtk.ApplicationWindow {
                 if (!set_wallpaper (file)) { folder_label.label = "The desktop isn't running to show it."; return; }
                 mark_current ();
             });
-            pics.load (f, pic);
+            pics.load (f, pic, follows ? accent : "");
             local_grid.append (b);
         }
         mark_current ();

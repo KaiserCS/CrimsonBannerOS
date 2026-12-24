@@ -171,15 +171,39 @@ public class Desktop : Gtk.ApplicationWindow {
         fill ();
     }
 
+    /// The picture and the accent `wallpaper` was last drawn in, when it's one that follows the accent (else "").
+    private string drawn_in = "";
+
     private void show_wallpaper (string? path) {
         if (path != null && FileUtils.test (path, FileTest.EXISTS)) {
-            wallpaper.set_filename (path);
+            if (!show_in_accent (path)) {
+                drawn_in = "";
+                wallpaper.set_filename (path);
+            }
             plain (false);
         } else {
             // none installed (or the chosen one gone): the theme's own deep red, drawn by the style sheet
+            drawn_in = "";
             wallpaper.paintable = null;
             plain (true);
         }
+    }
+
+    /// A wallpaper that follows the accent (Crimson.AccentPicture), in the chosen one; false for any other picture, or one that can't be read.
+    /// Every change of a setting comes through here, so it's drawn again only for another picture or accent.
+    private bool show_in_accent (string path) {
+        if (!Crimson.AccentPicture.follows (path, Session.Paths.wallpapers_dir ())) return false;
+        var accent = desk.settings.accent;
+        var wanted = accent + "\t" + path;
+        if (drawn_in == wanted) return true;
+        try {
+            wallpaper.paintable = Gdk.Texture.for_pixbuf (Crimson.AccentPicture.tinted (new Gdk.Pixbuf.from_file (path), accent));
+        } catch (Error e) {
+            warning ("wallpaper: %s", e.message);
+            return false;
+        }
+        drawn_in = wanted;
+        return true;
     }
 
     // ── the icons ──
