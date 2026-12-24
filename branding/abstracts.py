@@ -4,6 +4,9 @@
 
     python3 branding/abstracts.py [NAME...] [--out FOLDER]    all of them, or those named; into assets/wallpapers
 
+They are drawn in crimson on greys, and the desktop shows them in whatever accent is chosen by turning the crimson into
+it (crimson-gtk/accentpicture.vala). So keep to crimson and near-greys here: any other colour would be lost.
+
 The same numbers make the same picture every time. The results are committed, so building needs none of this.
 Needs Pillow and NumPy.
 """
@@ -63,7 +66,7 @@ def finish(rgb, name, folder, seed=3, amount=1.6):
     """Fine grain, so slow gradients don't band, and out as a JPEG."""
     noise = np.random.default_rng(seed).standard_normal(rgb.shape[:2], np.float32)[..., None] * amount
     im = Image.fromarray(np.clip(rgb + noise, 0, 255).astype(np.uint8))
-    path = os.path.join(folder, f"crimson-{name}-4k.jpg")
+    path = os.path.join(folder, f"{name}-4k.jpg")
     im.save(path, quality=90, optimize=True, progressive=True)
     print(os.path.relpath(path), im.size)
 
@@ -144,75 +147,7 @@ def porcelain():
     return paper * (1 - k) + red * k
 
 
-def strata():
-    """Ridges one behind another under a burning sky: with Paranal Sunset."""
-    x, y = grid()
-    rgb = ramp(np.broadcast_to(y / 0.62, (H, W)), [0, 0.35, 0.7, 1], hexes("#F6D9A0", "#FBA94A", "#F2602A", "#C4242C"))
-    sun = np.exp(-(((x - 1.32) / 0.55) ** 2 + ((y - 0.40) / 0.30) ** 2))[..., None]
-    rgb = rgb + (np.array([255, 214, 130], np.float32) - rgb) * 0.55 * sun
-    layers = 9
-    top = hexes("#D8402E", "#B22A34", "#8A1E38", "#5F1A38", "#3E1834", "#28162C", "#181422", "#0F1019", "#0A0A0E")
-    for k in range(layers):
-        edge = 0.36 + 0.072 * k + (0.030 + 0.006 * k) * waves(100 + 7 * k, x + 0.3 * k, 5, 1.9 - 0.08 * k)
-        d = y - edge
-        body = top[k] + (top[min(k + 1, layers - 1)] - top[k]) * (smooth(0, 0.20, d) * 0.85)[..., None]
-        rim = (np.exp(-np.clip(d, 0, None) / 0.012) * (0.30 - 0.028 * k) * (0.35 + 0.65 * np.exp(-((x - 1.32) / 0.6) ** 2)))[..., None]
-        body = body + (np.array([255, 150, 80], np.float32) - body) * rim
-        shade = (np.exp(np.clip(d, None, 0) / 0.03) * 0.16)[..., None]          # the ridge behind, dimmer near this one
-        cover = np.clip(d * H + 0.5, 0, 1)[..., None]
-        rgb = rgb * (1 - shade) * (1 - cover) + body * cover
-    return rgb
-
-
-def alpenglow():
-    """Folded paper in the colours of first light on rock and snow: with Flatirons."""
-    x, y = grid()
-    rgb = ramp(np.broadcast_to(y, (H, W)), [0, 1], hexes("#8E93B8", "#D9B3BC"))
-    # each sheet's edge passes through (px, py) at an angle; its colour runs from the edge inwards
-    sheets = [(0.10, 0.50, -24, "#E9B7AE", "#B9737C"), (1.30, 0.22, 38, "#F0A58C", "#A8434A"), (0.55, 0.62, -33, "#E07A62", "#8C2A38"),
-              (1.42, 0.60, 27, "#C94B44", "#6E1A2C"), (0.20, 0.86, -14, "#9C2C3A", "#45121F"), (1.20, 0.93, 11, "#5A1826", "#1C0E14")]
-    for px, py, angle, near, far in sheets:
-        s, c = np.sin(np.radians(angle)), np.cos(np.radians(angle))
-        d = (y - py) * c - (x - px) * s
-        along = (x - px) * c + (y - py) * s
-        body = ramp(np.clip(d / 0.75 + 0.10 * along, 0, 1), [0, 1], hexes(near, far))
-        body += (30 * np.exp(-np.clip(d, 0, None) / 0.0025))[..., None]          # light on the paper's edge
-        shade = (0.42 * np.exp(np.clip(d, None, 0) / 0.055))[..., None]
-        cover = np.clip(d * H + 0.5, 0, 1)[..., None]
-        rgb = rgb * (1 - shade * (1 - cover)) * (1 - cover) + body * cover
-    return rgb
-
-
-def brushwork():
-    """Paint drawn out along a slow wind, in a painter's dusk: with Twilight in the Wilderness."""
-    w, h = W // 2, H // 2
-    x = np.broadcast_to(np.arange(w, dtype=np.float32) / h, (h, w))
-    y = np.broadcast_to(np.arange(h, dtype=np.float32)[:, None] / h, (h, w))
-    wind, tint, bristle = cloud(31, 2.6, 512), cloud(32, 2.2, 512), cloud(33, 0.75, 1024, coarsest=24)
-    # each point's paint is the average of the bristles upwind and downwind of it
-    paint = np.zeros((h, w), np.float32)
-    steps = 36
-    for way in (1, -1):
-        px, py = x, y
-        for k in range(steps):
-            a = 0.95 * sample(wind, px * 0.28, py * 0.45) - 0.10
-            px, py = px + way * 0.006 * np.cos(a), py + way * 0.006 * np.sin(a)
-            paint += sample(bristle, px * 0.55, py * 0.55) * (1 - k / steps)
-    # then smoothed along the wind over one step, which hides the steps
-    a = 0.95 * sample(wind, x * 0.28, y * 0.45) - 0.10
-    smear = np.zeros_like(paint)
-    for along in (np.arange(8) - 3.5) * 0.006 / 8 * h:
-        smear += paint[np.clip(np.rint(y * h + along * np.sin(a)), 0, h - 1).astype(np.int32),
-                       np.clip(np.rint(x * h + along * np.cos(a)), 0, w - 1).astype(np.int32)]
-    paint = smear / smear.std()
-    stops = [0, 0.14, 0.32, 0.50, 0.62, 0.69, 0.76, 0.86, 1]
-    colours = hexes("#2B5056", "#3A2A2E", "#7A1C20", "#A92A20", "#CE5A28", "#DDAE52", "#5C5430", "#22231A", "#0D0E0C")
-    rgb = ramp(y + 0.13 * sample(tint, x * 0.4, y * 0.9) + 0.022 * paint, stops, colours) * (1 + 0.13 * paint)[..., None]
-    im = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).resize((W, H), Image.BICUBIC)
-    return np.asarray(im, np.float32)
-
-
-DRAWN = {"ember": ember, "threads": threads_dark, "porcelain": porcelain, "strata": strata, "alpenglow": alpenglow, "brushwork": brushwork}
+DRAWN = {"ember": ember, "threads": threads_dark, "porcelain": porcelain}
 
 
 def main():

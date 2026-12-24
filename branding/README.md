@@ -32,7 +32,7 @@ someone else's artwork, except the woodcut in News's masthead, which its maker g
 | `src/wallpaper-folds.svg` | **Folds**: the banner's cloth up close |
 | `src/wallpaper-deck.svg` | **Deck**: plain graphite with one red line of light, like Music's panel |
 | `src/wallpaper-daylight.svg` | **Daylight**: the banner in a pale room, for the light theme |
-| `abstracts.py` | **The abstract wallpapers**, drawn from numbers alone, each to go with a picture in the collection ([below](#the-abstract-wallpapers)): run `python3 branding/abstracts.py` after changing one |
+| `abstracts.py` | **The abstract wallpapers**, drawn from numbers alone, shown in the person's accent ([below](#the-abstract-wallpapers)): run `python3 branding/abstracts.py` after changing one |
 
 ```bash
 python3 branding/render.py    # needs rsvg-convert (librsvg), Pillow and NumPy
@@ -62,16 +62,17 @@ tools: run it again only after changing a source.
 ## The abstract wallpapers
 
 Our own, under the project's licence, made by `branding/abstracts.py` from fixed numbers, so they come out the same
-every time. Name one or more to make only those (`python3 branding/abstracts.py ember strata`).
+every time. Name one or more to make only those (`python3 branding/abstracts.py ember threads`).
 
 | File in `assets/wallpapers` | What it is | Goes with |
 |---|---|---|
-| `crimson-ember-4k.jpg` | **Ember**: veils of crimson gas on graphite | Cone Nebula, Blazing Starbirth, Prawn Nebula |
-| `crimson-threads-4k.jpg` | **Threads**: ribbons of lit thread on graphite | Banner and the nebulae |
-| `crimson-porcelain-4k.jpg` | **Porcelain**: the same thread on white, for the light theme | Daylight |
-| `crimson-alpenglow-4k.jpg` | **Alpenglow**: folded paper in the colours of first light | Flatirons |
-| `crimson-strata-4k.jpg` | **Strata**: ridges one behind another under a burning sky | Paranal Sunset |
-| `crimson-brushwork-4k.jpg` | **Brushwork**: paint drawn out along a slow wind | Twilight in the Wilderness |
+| `ember-4k.jpg` | **Ember**: veils of glowing gas on graphite | Cone Nebula, Blazing Starbirth, Prawn Nebula |
+| `threads-4k.jpg` | **Threads**: ribbons of lit thread on graphite | Banner and the nebulae |
+| `porcelain-4k.jpg` | **Porcelain**: the same thread on white, for the light theme | Daylight |
+
+They follow the accent. The files are crimson on greys, and the desktop and Wallpapers turn the crimson into whatever
+accent is chosen as they show them, a theme pack's own too (`crimson-gtk/accentpicture.vala`, which names the files that
+do). The other wallpapers keep their own colours.
 
 ## Pictures by others
 

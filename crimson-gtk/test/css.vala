@@ -67,6 +67,34 @@ int main (string[] args) {
         // a bad accent falls back to crimson
         assert (Crimson.Theme.css_for (Crimson.Mode.DARK, "nope").contains ("@define-color accent #C8102E;"));
     });
+    // the wallpapers that follow the accent: the greys stay, the crimson becomes the accent, and the picture given is
+    // never changed
+    Test.add_data_func ("/theme/accent-picture", () => {
+        assert (Crimson.AccentPicture.follows ("/usr/pictures/ember-4k.jpg", "/usr/pictures"));
+        assert (!Crimson.AccentPicture.follows ("/usr/pictures/cone-nebula-4k.jpg", "/usr/pictures"));
+        assert (!Crimson.AccentPicture.follows ("/home/comrade/ember-4k.jpg", "/usr/pictures"));
+        var drawn = new Gdk.Pixbuf (Gdk.Colorspace.RGB, false, 8, 3, 2);      // 3 wide: its rows are padded
+        drawn.fill ((uint32) 0x808080FF);
+        new Gdk.Pixbuf.subpixbuf (drawn, 2, 1, 1, 1).fill ((uint32) 0xC81020FF);
+        foreach (var a in accents) {
+            if (a == "not a colour" || a == "#C8102E") {
+                assert (Crimson.AccentPicture.tinted (drawn, a) == drawn);
+                continue;
+            }
+            var made = Crimson.AccentPicture.tinted (drawn, a);
+            uint8* p = made.get_pixels ();
+            assert (p[0] == 0x80 && p[1] == 0x80 && p[2] == 0x80);
+            p += made.rowstride + 6;
+            var c = Gdk.RGBA ();
+            assert (c.parse (a));
+            // the colours in the accent's own order, and lit
+            assert ((p[0] > p[2]) == (c.red > c.blue) && (p[1] > p[2]) == (c.green > c.blue));
+            assert (int.max (p[0], int.max (p[1], p[2])) > 0x80);
+            uint8* before = drawn.get_pixels ();
+            before += drawn.rowstride + 6;
+            assert (before[0] == 0xC8 && before[1] == 0x10 && before[2] == 0x20);
+        }
+    });
     // an app's window as a pane of the desktop's glass (DESIGN.md, "Glass"): GTK reads its sheet, and the words on it keep
     // 4.5:1 over a white window, in every tint and at every opacity the taskbar takes
     Test.add_func ("/theme/window-glass", () => {

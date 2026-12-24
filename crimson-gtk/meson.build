@@ -31,7 +31,7 @@ install_data(files('data/themes/crimson-banner.crimson-theme', 'data/themes/harb
 # the tests: the style sheet as GTK reads it, and the theme folder read by GTK 4 and GTK 3 themselves
 theme_folder = custom_target('theme-for-tests', output: 'theme-for-tests', command: [theme_tool, '@OUTPUT@'],
   build_by_default: true)
-css_test = executable('crimson-gtk-test', 'theme.vala', 'test/css.vala', resources, dependencies: deps)
+css_test = executable('crimson-gtk-test', 'theme.vala', 'accentpicture.vala', 'test/css.vala', resources, dependencies: deps)
 test('the style sheet, in both themes and every accent', css_test, args: [theme_folder.full_path()], depends: theme_folder)
 pack_test = executable('crimson-gtk-themepack-test', 'themepack.vala', 'test/themepack.vala',
   dependencies: [dependency('glib-2.0'), dependency('gobject-2.0'), dependency('gio-2.0'),
