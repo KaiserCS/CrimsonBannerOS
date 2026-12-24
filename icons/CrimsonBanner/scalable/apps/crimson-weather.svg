@@ -7,5 +7,5 @@
   <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#key-gloss)"/>
   <rect x="9.5" y="9.5" width="237" height="237" rx="52.5" fill="none" stroke="url(#key-rim)" stroke-width="2"/>
   <rect x="8.5" y="8.5" width="239" height="239" rx="53.5" fill="none" stroke="#000000" stroke-opacity="0.75"/>
-  <g filter="url(#lift)"><circle cx="98" cy="98" r="60" fill="url(#glow-red)"/><circle cx="98" cy="98" r="40" fill="url(#dome-red)" stroke="#5E0614" stroke-width="1.5"/><path d="M 70 196 A 32 32 0 0 1 82 134 A 46 46 0 0 1 168 118 A 40 40 0 0 1 196 196 Z" fill="url(#porcelain)" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M 84 136 A 46 46 0 0 1 166 120 A 40 40 0 0 1 200 160 L 60 160 A 32 32 0 0 1 84 136 Z" fill="url(#soft-sheen)"/></g>
+  <g filter="url(#lift)"><circle cx="104" cy="92" r="44" fill="url(#dome-red)" stroke="#5E0614" stroke-width="1.5"/><path d="M 78 204 A 35 35 0 0 1 82 134 A 48 48 0 0 1 172 124 A 40 40 0 0 1 174 204 Z" fill="url(#porcelain)" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g>
 </svg>

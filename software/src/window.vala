@@ -777,8 +777,8 @@ public class Window : Gtk.ApplicationWindow {
         frame.overflow = Gtk.Overflow.HIDDEN;
         frame.valign = Gtk.Align.CENTER;
         frame.add_css_class ("app-icon");
-        frame.vexpand = false;          // set, so the picture's own vexpand doesn't spread up through the page
-        if (show_picture (frame, item.icon_path)) return frame;
+        frame.vexpand = false;          // set, so the letter's own vexpand doesn't spread up through the page
+        if (show_icon (frame, item.icon_path, size)) return frame;
         frame.add_css_class ("letter-icon");
         var letter = new Gtk.Label (item.name.length > 0 ? item.name.get_char ().toupper ().to_string () : "?");
         letter.add_css_class (size > 80 ? "letter-big" : "letter-small");
@@ -789,21 +789,37 @@ public class Window : Gtk.ApplicationWindow {
                 var path = fetch_picture.end (r);
                 if (path == null) return;
                 frame.remove (letter);
-                if (show_picture (frame, path)) frame.remove_css_class ("letter-icon"); else frame.append (letter);
+                if (show_icon (frame, path, size)) frame.remove_css_class ("letter-icon"); else frame.append (letter);
             });
         return frame;
     }
 
+    /// A picture from a file as large as it fits in <frame>. False when there's none that can be shown.
     private static bool show_picture (Gtk.Box frame, string? path) {
-        if (path == null || path.has_suffix (".svg") || !FileUtils.test (path, FileTest.EXISTS)) return false;
-        try {
-            var pic = new Gtk.Picture.for_paintable (Gdk.Texture.from_filename (path));
-            pic.content_fit = Gtk.ContentFit.CONTAIN;
-            pic.vexpand = true;
-            pic.hexpand = true;
-            frame.append (pic);
-            return true;
-        } catch (Error e) { return false; }
+        var picture = load_picture (path);
+        if (picture == null) return false;
+        var pic = new Gtk.Picture.for_paintable (picture);
+        pic.content_fit = Gtk.ContentFit.CONTAIN;
+        pic.vexpand = true;
+        pic.hexpand = true;
+        frame.append (pic);
+        return true;
+    }
+
+    /// The same for an icon, at exactly <size>: a Gtk.Picture asks for its file's own size and takes the room a card
+    /// has to spare, so icons side by side came out in different sizes and places.
+    private static bool show_icon (Gtk.Box frame, string? path, int size) {
+        var picture = load_picture (path);
+        if (picture == null) return false;
+        var pic = new Gtk.Image.from_paintable (picture);
+        pic.pixel_size = size;
+        frame.append (pic);
+        return true;
+    }
+
+    private static Gdk.Texture? load_picture (string? path) {
+        if (path == null || path.has_suffix (".svg") || !FileUtils.test (path, FileTest.EXISTS)) return null;
+        try { return Gdk.Texture.from_filename (path); } catch (Error e) { return null; }
     }
 
     private static bool has_picture (Program p) {
@@ -1088,6 +1104,7 @@ public class Window : Gtk.ApplicationWindow {
         var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
         head.append (icon_for (it, 56));
         var t = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+        t.hexpand = true;
         t.valign = Gtk.Align.CENTER;
         var n = new Gtk.Label (it.name);
         n.add_css_class ("card-name");
