@@ -393,6 +393,9 @@ void status_tests () {
          "pactl's volume");
     yes (Session.Status.parse_volume ("Connection failure") == -1, "no sound server");
     yes (Session.Status.parse_mute ("Mute: yes\n") && !Session.Status.parse_mute ("Mute: no"), "muted or not");
+    yes (Session.SoundVolume.concerns ("Event 'change' on sink #45") && Session.SoundVolume.concerns ("Event 'change' on server #4294967295")
+         && !Session.SoundVolume.concerns ("Event 'new' on client #84") && !Session.SoundVolume.concerns ("Event 'change' on sink-input #90"),
+         "an output's change, and not what reading the volume causes");
     yes (Session.Status.volume_icon (50, false) == "audio-volume-medium-symbolic" && Session.Status.volume_icon (80, true) == "audio-volume-muted-symbolic",
          "the volume's icon");
     yes (Session.Status.battery_icon (87, true) == "battery-level-90-charging-symbolic", "the battery's icon");

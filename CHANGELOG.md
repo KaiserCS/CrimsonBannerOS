@@ -37,6 +37,7 @@ study circles joins the catalogue.
 - **VPN.** Add WireGuard and OpenVPN connections in Settings → VPN. There is no kill switch: if the VPN drops, traffic uses
   the ordinary connection.
 - **Sound.** Choose where sound plays from the sidebar.
+- **Less work while idle.** The taskbar waits to be told that the volume changed, where it used to ask every 8 seconds.
 
 ### Crimson Online
 
