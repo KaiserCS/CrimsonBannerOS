@@ -341,6 +341,11 @@ APPS = {
         white(rect, 44, 48, 168, 136, 12),
         path("M 70 148 C 88 96 108 96 122 122 S 156 140 180 90", "none", RED, 14),
         path("M 150 88 L 182 84 L 190 116", "none", RED, 14))),
+
+    "app-quotes": ("a speech bubble, its quotation marks crimson", lift(
+        white(path, "M 62 48 L 194 48 A 18 18 0 0 1 212 66 L 212 158 A 18 18 0 0 1 194 176 L 122 176 L 84 210 L 84 176 L 62 176 A 18 18 0 0 1 44 158 L 44 66 A 18 18 0 0 1 62 48 Z"),
+        *[path(f"M {x} 112 A 20 20 0 1 0 {x + 20} 92 C {x + 20} 82 {x + 26} 76 {x + 36} 74 L {x + 33} 62 C {x + 10} 66 {x} 84 {x} 112 Z", "url(#red)", RED_EDGE, 1.5) for x in (78, 134)],
+        lines(78, [146], [100], 12, SOFT))),
 }
 
 # Task Manager's Specifications: the parts of a computer. Storage is Disks' picture, and System the mark on its tile

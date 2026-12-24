@@ -1,0 +1,17 @@
+{
+  "id": "quotes",
+  "name": "Daily Quotes",
+  "summary": "A quotation a day from the Marxist-Leninist tradition",
+  "description": "Daily Quotes opens when you sign in with a quotation for the day, from Marx, Engels, Lenin, Stalin, Mao, Ho Chi Minh, Castro, Guevara, Sankara, Cabral, Luxemburg, Kollontai and others.\n\nEach one names the work it's from and the year. Read the source opens the page in the Marxists Internet Archive, so you can go on from a sentence to the whole text.\n\nThere are 194 quotations by 27 people. Each comes once before any comes again, and everyone has the same one on the same day. Turn back to the days before, or copy a quotation with its source to pass it on.\n\nTurn off Open when I sign in to see it only when you open it from Start. The quotations are all on your computer: Daily Quotes needs no internet or account, and keeps no record of what you read.",
+  "license": "GPL-3.0-or-later",
+  "developer": "Crimson Banner OS",
+  "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/quotes",
+  "categories": [
+    "Education"
+  ],
+  "icon": "icon.png",
+  "screenshots": [
+    "screenshot-1.png"
+  ],
+  "package": "crimson-quotes"
+}

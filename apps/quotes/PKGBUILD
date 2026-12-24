@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Daily Quotes, for Software's Crimson Banner tab (tools/publish-app.sh builds it).
+# It's built on Crimson Banner's GTK theme (crimson-gtk/), so it's built from the source tree:
+# tools/publish-app.sh sets $CRIMSON_TREE to it; by hand: CRIMSON_TREE=/path/to/CrimsonBannerOS makepkg
+pkgname=crimson-quotes
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='Daily Quotes: a quotation a day from the Marxist-Leninist tradition (Crimson Banner OS)'
+arch=(x86_64 aarch64)
+url='https://github.com/KaiserCS/CrimsonBannerOS'
+license=(GPL-3.0-or-later)
+depends=(gtk4 json-glib glib2)
+makedepends=(vala meson ninja)
+
+prepare() {
+  : "${CRIMSON_TREE:?Daily Quotes is built from the source tree: set CRIMSON_TREE to it (tools/publish-app.sh does)}"
+  # the parts of the tree Daily Quotes is built from, laid out as in it
+  rm -rf "$srcdir/tree"
+  mkdir -p "$srcdir/tree/apps"
+  cp -a "$CRIMSON_TREE/crimson-gtk" "$srcdir/tree/"
+  cp -a "$CRIMSON_TREE/apps/quotes" "$srcdir/tree/apps/"
+  rm -rf "$srcdir/tree/apps/quotes/build" "$srcdir/tree/apps/quotes/build-model" "$srcdir/tree/crimson-gtk/build"
+}
+
+build() {
+  cd "$srcdir/tree/apps/quotes"
+  meson setup build --prefix=/usr --buildtype=release
+  meson compile -C build
+}
+
+check() {
+  meson test -C "$srcdir/tree/apps/quotes/build" --print-errorlogs
+}
+
+package() {
+  meson install -C "$srcdir/tree/apps/quotes/build" --destdir "$pkgdir"
+}

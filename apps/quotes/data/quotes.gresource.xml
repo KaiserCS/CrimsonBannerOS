@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<gresources>
+  <gresource prefix="/org/redstaros/Quotes">
+    <file compressed="true">quotes.json</file>
+    <file alias="autostart.desktop">../crimson-quotes-autostart.desktop</file>
+    <file alias="icon.png">../icon.png</file>
+  </gresource>
+</gresources>

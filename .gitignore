@@ -49,6 +49,8 @@ apps/news/build-model/
 apps/weather/build-model/
 apps/quizzes/build/
 apps/quizzes/build-model/
+apps/quotes/build/
+apps/quotes/build-model/
 apps/lessons/build/
 apps/lessons/build-model/
 apps/whiteboard/build/

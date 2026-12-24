@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Daily Quotes
+GenericName=Quotation of the day
+Comment=A quotation a day from the Marxist-Leninist tradition
+Exec=crimson-quotes
+Icon=crimson-quotes
+Terminal=false
+Categories=Education;Literature;
+Keywords=quote;quotation;daily;today;Marx;Engels;Lenin;Stalin;Mao;Guevara;Sankara;communism;
+StartupWMClass=crimson-quotes
+X-CrimsonBanner-App=true

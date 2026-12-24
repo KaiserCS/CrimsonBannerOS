@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Daily Quotes
+Comment=Shows the day's quotation when you sign in
+Exec=crimson-quotes
+TryExec=crimson-quotes
+Icon=crimson-quotes
+Terminal=false

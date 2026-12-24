@@ -27,6 +27,7 @@ someone else's artwork, except the woodcut in News's masthead, which its maker g
 | `src/app-lessons.svg` | Lessons (`apps/lessons`): a graduate's cap with a crimson tassel |
 | `src/app-quizzes.svg` | Quizzes (`apps/quizzes`): a question card, the chosen answer crimson |
 | `src/app-whiteboard.svg` | Whiteboard (`apps/whiteboard`): a board on its stand with a crimson arrow |
+| `src/app-quotes.svg` | Daily Quotes (`apps/quotes`): a speech bubble with crimson quotation marks |
 | `src/avatars/*.svg` | **Account pictures** to choose from in Settings → Account: each emblem on a disc of its own colour (`assets/avatars/`, installed to `/usr/share/crimson-banner/avatars` beside the default `avatar.png`) |
 | `src/wallpaper-banner.svg` | **Banner**, a wallpaper (`assets/wallpapers/crimson-banner-4k.jpg`) |
 | `src/wallpaper-folds.svg` | **Folds**: the banner's cloth up close |

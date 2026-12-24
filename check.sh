@@ -83,6 +83,7 @@ section weather     "unit screenshot"         "Weather (apps/weather)"          
 section quizzes     "unit screenshot"         "Quizzes (apps/quizzes)"                         "$GTK_SHARED|^apps/(quizzes|learning)/"
 section lessons     "unit screenshot"         "Lessons (apps/lessons)"                         "$GTK_SHARED|^apps/(lessons|learning)/"
 section whiteboard  "unit screenshot"         "Whiteboard (apps/whiteboard)"                   "$GTK_SHARED|^apps/whiteboard/"
+section quotes      "unit screenshot"         "Daily Quotes (apps/quotes)"                     "$GTK_SHARED|^apps/quotes/"
 section theater     "unit ui screenshot"      "Theater Mode (apps/theater)"                    "$GTK_SHARED|^apps/theater/|^utilities/src/(model|videomodel|musicmodel|videoplayer|mpris)\.vala$|^browser/(vapi/|data/|src/(playback\.vala|(store|util|adblock|filters)\.[ch])$)"
 section software    "unit screenshot"         "Software (software/)"                           "$GTK_SHARED|^software/|^utilities/src/settings|^shell/test/(app-accessibility\.py|keys\.c)$"
 section sounds      "unit"                    "System sounds (tools/make-sounds.py)"           '^(assets/sounds/|tools/make-sounds\.py$)'
@@ -460,6 +461,12 @@ sec_whiteboard() {
   requires "$GTK_NEEDS" gtk_ok || return 0
   build_and_test "Whiteboard" apps/whiteboard || return 0
   with_comp screenshot "Whiteboard drawn" && shot "a board drawn" apps/whiteboard/build/crimson-whiteboard --example
+}
+
+sec_quotes() {
+  requires "$GTK_NEEDS" gtk_ok || return 0
+  build_and_test "Daily Quotes" apps/quotes || return 0
+  with_comp screenshot "Daily Quotes drawn" && shot "a day drawn" apps/quotes/build/crimson-quotes --date 2027-01-09
 }
 
 sec_theater() {

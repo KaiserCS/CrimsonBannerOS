@@ -1,0 +1,515 @@
+{
+  "people": {
+    "marx": {"name": "Karl Marx", "years": "1818–1883", "about": "Founder, with Engels, of scientific socialism"},
+    "engels": {"name": "Friedrich Engels", "years": "1820–1895", "about": "Founder, with Marx, of scientific socialism"},
+    "marx-engels": {"name": "Karl Marx and Friedrich Engels", "years": "1818–1883 and 1820–1895", "about": "Founders of scientific socialism"},
+    "lenin": {"name": "V. I. Lenin", "years": "1870–1924", "about": "Leader of the Bolsheviks and the October Revolution"},
+    "stalin": {"name": "J. V. Stalin", "years": "1878–1953", "about": "General Secretary of the Communist Party of the Soviet Union"},
+    "mao": {"name": "Mao Zedong", "years": "1893–1976", "about": "Leader of the Chinese Revolution"},
+    "ho": {"name": "Hồ Chí Minh", "years": "1890–1969", "about": "Leader of the Vietnamese Revolution"},
+    "leduan": {"name": "Lê Duẩn", "years": "1907–1986", "about": "General Secretary of the Communist Party of Vietnam"},
+    "castro": {"name": "Fidel Castro", "years": "1926–2016", "about": "Leader of the Cuban Revolution"},
+    "guevara": {"name": "Ernesto Che Guevara", "years": "1928–1967", "about": "Commander in the Cuban Revolution"},
+    "mella": {"name": "Julio Antonio Mella", "years": "1903–1929", "about": "A founder of the first Communist Party of Cuba"},
+    "sankara": {"name": "Thomas Sankara", "years": "1949–1987", "about": "President of Burkina Faso and leader of its revolution"},
+    "cabral": {"name": "Amílcar Cabral", "years": "1924–1973", "about": "Leader of the liberation of Guinea-Bissau and Cape Verde"},
+    "machel": {"name": "Samora Machel", "years": "1933–1986", "about": "Leader of FRELIMO and first President of Mozambique"},
+    "nkrumah": {"name": "Kwame Nkrumah", "years": "1909–1972", "about": "First President of Ghana"},
+    "rodney": {"name": "Walter Rodney", "years": "1942–1980", "about": "Guyanese Marxist historian and organiser"},
+    "luxemburg": {"name": "Rosa Luxemburg", "years": "1871–1919", "about": "A founder of the Communist Party of Germany"},
+    "liebknecht": {"name": "Karl Liebknecht", "years": "1871–1919", "about": "A founder of the Communist Party of Germany"},
+    "zetkin": {"name": "Clara Zetkin", "years": "1857–1933", "about": "German communist and organiser of working women"},
+    "kollontai": {"name": "Alexandra Kollontai", "years": "1872–1952", "about": "People’s Commissar and organiser of working women"},
+    "krupskaya": {"name": "Nadezhda Krupskaya", "years": "1869–1939", "about": "Bolshevik organiser and educator"},
+    "dimitrov": {"name": "Georgi Dimitrov", "years": "1882–1949", "about": "General Secretary of the Communist International"},
+    "gramsci": {"name": "Antonio Gramsci", "years": "1891–1937", "about": "A founder of the Communist Party of Italy"},
+    "ibarruri": {"name": "Dolores Ibárruri", "years": "1895–1989", "about": "“La Pasionaria”, leader of the Communist Party of Spain"},
+    "connolly": {"name": "James Connolly", "years": "1868–1916", "about": "Irish socialist and a leader of the Easter Rising"},
+    "singh": {"name": "Bhagat Singh", "years": "1907–1931", "about": "Indian revolutionary socialist"},
+    "hampton": {"name": "Fred Hampton", "years": "1948–1969", "about": "Chairman of the Illinois Black Panther Party"}
+  },
+  "works": [
+    {"by": "marx-engels", "title": "Manifesto of the Communist Party, chapter 1", "year": 1848, "url": "https://www.marxists.org/archive/marx/works/1848/communist-manifesto/ch01.htm", "quotes": [
+      "The history of all hitherto existing society is the history of class struggles.",
+      "All that is solid melts into air, all that is holy is profaned, and man is at last compelled to face with sober senses his real conditions of life, and his relations with his kind.",
+      "The proletarian movement is the self-conscious, independent movement of the immense majority, in the interest of the immense majority."
+    ]},
+    {"by": "marx-engels", "title": "Manifesto of the Communist Party, chapter 2", "year": 1848, "url": "https://www.marxists.org/archive/marx/works/1848/communist-manifesto/ch02.htm", "quotes": [
+      "In place of the old bourgeois society, with its classes and class antagonisms, we shall have an association, in which the free development of each is the condition for the free development of all.",
+      "In bourgeois society, therefore, the past dominates the present; in Communist society, the present dominates the past.",
+      "The ruling ideas of each age have ever been the ideas of its ruling class."
+    ]},
+    {"by": "marx-engels", "title": "Manifesto of the Communist Party, chapter 4", "year": 1848, "url": "https://www.marxists.org/archive/marx/works/1848/communist-manifesto/ch04.htm", "quotes": [
+      "The proletarians have nothing to lose but their chains. They have a world to win. Working Men of All Countries, Unite!"
+    ]},
+    {"by": "marx-engels", "title": "The German Ideology", "year": 1845, "url": "https://www.marxists.org/archive/marx/works/1845/german-ideology/ch01a.htm", "quotes": [
+      "We call communism the real movement which abolishes the present state of things.",
+      "Life is not determined by consciousness, but consciousness by life."
+    ]},
+    {"by": "marx", "title": "Theses on Feuerbach", "year": 1845, "url": "https://www.marxists.org/archive/marx/works/1845/theses/theses.htm", "quotes": [
+      "The philosophers have only interpreted the world, in various ways; the point is to change it.",
+      "The coincidence of the changing of circumstances and of human activity or self-changing can be conceived and rationally understood only as revolutionary practice.",
+      "It is essential to educate the educator himself."
+    ]},
+    {"by": "marx", "title": "The Eighteenth Brumaire of Louis Bonaparte", "year": 1852, "url": "https://www.marxists.org/archive/marx/works/1852/18th-brumaire/ch01.htm", "quotes": [
+      "Men make their own history, but they do not make it as they please; they do not make it under self-selected circumstances, but under circumstances existing already, given and transmitted from the past.",
+      "The social revolution of the nineteenth century cannot take its poetry from the past but only from the future."
+    ]},
+    {"by": "marx", "title": "Critique of the Gotha Programme", "year": 1875, "url": "https://www.marxists.org/archive/marx/works/1875/gotha/ch01.htm", "quotes": [
+      "From each according to his ability, to each according to his needs!"
+    ]},
+    {"by": "marx", "title": "Letter to Wilhelm Bracke", "year": 1875, "url": "https://www.marxists.org/archive/marx/works/1875/letters/75_05_05.htm", "quotes": [
+      "Every step of real movement is more important than a dozen programmes."
+    ]},
+    {"by": "marx", "title": "Preface to A Contribution to the Critique of Political Economy", "year": 1859, "url": "https://www.marxists.org/archive/marx/works/1859/critique-pol-economy/preface.htm", "quotes": [
+      "It is not the consciousness of men that determines their existence, but their social existence that determines their consciousness.",
+      "Mankind thus inevitably sets itself only such tasks as it is able to solve."
+    ]},
+    {"by": "marx", "title": "Capital, preface to the French edition", "year": 1872, "url": "https://www.marxists.org/archive/marx/works/1867-c1/p2.htm", "quotes": [
+      "There is no royal road to science, and only those who do not dread the fatiguing climb of its steep paths have a chance of gaining its luminous summits."
+    ]},
+    {"by": "marx", "title": "Capital, volume 1, chapter 7", "year": 1867, "url": "https://www.marxists.org/archive/marx/works/1867-c1/ch07.htm", "quotes": [
+      "What distinguishes the worst architect from the best of bees is this, that the architect raises his structure in imagination before he erects it in reality."
+    ]},
+    {"by": "marx", "title": "Capital, volume 1, chapter 10", "year": 1867, "url": "https://www.marxists.org/archive/marx/works/1867-c1/ch10.htm", "quotes": [
+      "Labour cannot emancipate itself in the white skin where in the black it is branded.",
+      "Capital is dead labour, that, vampire-like, only lives by sucking living labour, and lives the more, the more labour it sucks."
+    ]},
+    {"by": "marx", "title": "Capital, volume 1, chapter 31", "year": 1867, "url": "https://www.marxists.org/archive/marx/works/1867-c1/ch31.htm", "quotes": [
+      "Capital comes dripping from head to foot, from every pore, with blood and dirt."
+    ]},
+    {"by": "marx", "title": "Introduction to A Contribution to the Critique of Hegel’s Philosophy of Right", "year": 1844, "url": "https://www.marxists.org/archive/marx/works/1843/critique-hpr/intro.htm", "quotes": [
+      "Theory also becomes a material force as soon as it has gripped the masses.",
+      "To be radical is to grasp the root of the matter. But, for man, the root is man himself."
+    ]},
+    {"by": "marx", "title": "Inaugural Address of the International Working Men’s Association", "year": 1864, "url": "https://www.marxists.org/archive/marx/works/1864/10/27.htm", "quotes": [
+      "One element of success they possess — numbers; but numbers weigh in the balance only if united by combination and led by knowledge."
+    ]},
+    {"by": "marx", "title": "Rules of the International Working Men’s Association", "year": 1864, "url": "https://www.marxists.org/history/international/iwma/documents/1864/rules.htm", "quotes": [
+      "The emancipation of the working classes must be conquered by the working classes themselves."
+    ]},
+    {"by": "marx", "title": "Letter to Arnold Ruge", "year": 1843, "url": "https://www.marxists.org/archive/marx/works/1843/letters/43_09.htm", "quotes": [
+      "I am referring to ruthless criticism of all that exists, ruthless both in the sense of not being afraid of the results it arrives at and in the sense of being just as little afraid of conflict with the powers that be."
+    ]},
+    {"by": "marx", "title": "Reflections of a Young Man on the Choice of a Profession", "year": 1835, "url": "https://www.marxists.org/archive/marx/works/1837-pre/marx/1835-ref.htm", "quotes": [
+      "If we have chosen the position in life in which we can most of all work for mankind, no burdens can bow us down, because they are sacrifices for the benefit of all."
+    ]},
+    {"by": "marx", "title": "Value, Price and Profit", "year": 1865, "url": "https://www.marxists.org/archive/marx/works/1865/value-price-profit/ch03.htm", "quotes": [
+      "Instead of the conservative motto: “A fair day’s wage for a fair day’s work!” they ought to inscribe on their banner the revolutionary watchword: “Abolition of the wages system!”"
+    ]},
+    {"by": "marx", "title": "Economic and Philosophic Manuscripts, Estranged Labour", "year": 1844, "url": "https://www.marxists.org/archive/marx/works/1844/manuscripts/labour.htm", "quotes": [
+      "The worker becomes all the poorer the more wealth he produces, the more his production increases in power and size."
+    ]},
+    {"by": "marx", "title": "Economic and Philosophic Manuscripts, Human Requirements", "year": 1844, "url": "https://www.marxists.org/archive/marx/works/1844/manuscripts/needs.htm", "quotes": [
+      "The brotherhood of man is no mere phrase with them, but a fact of life, and the nobility of man shines upon us from their work-hardened bodies."
+    ]},
+    {"by": "marx", "title": "Economic and Philosophic Manuscripts, Private Property and Communism", "year": 1844, "url": "https://www.marxists.org/archive/marx/works/1844/manuscripts/comm.htm", "quotes": [
+      "Communism is the riddle of history solved, and it knows itself to be this solution."
+    ]},
+    {"by": "marx", "title": "Grundrisse", "year": 1857, "url": "https://www.marxists.org/archive/marx/works/1857/grundrisse/ch03.htm", "quotes": [
+      "Economy of time, to this all economy ultimately reduces itself."
+    ]},
+    {"by": "marx", "title": "Letter to Sigfrid Meyer and August Vogt", "year": 1870, "url": "https://www.marxists.org/archive/marx/works/1870/letters/70_04_09.htm", "quotes": [
+      "For them the national emancipation of Ireland is not a question of abstract justice or humanitarian sentiment but the first condition of their own social emancipation."
+    ]},
+    {"by": "marx", "title": "Letter to Ludwig Kugelmann", "year": 1868, "url": "https://www.marxists.org/archive/marx/works/1868/letters/68_12_12.htm", "quotes": [
+      "Great social revolutions are impossible without the feminine ferment."
+    ]},
+    {"by": "engels", "title": "Socialism: Utopian and Scientific", "year": 1880, "url": "https://www.marxists.org/archive/marx/works/1880/soc-utop/ch03.htm", "quotes": [
+      "It is the ascent of man from the kingdom of necessity to the kingdom of freedom.",
+      "State interference in social relations becomes, in one domain after another, superfluous, and then dies out of itself."
+    ]},
+    {"by": "engels", "title": "Speech at the grave of Karl Marx", "year": 1883, "url": "https://www.marxists.org/archive/marx/works/1883/death/burial.htm", "quotes": [
+      "Mankind must first of all eat, drink, have shelter and clothing, before it can pursue politics, science, art, religion, etc.",
+      "Science was for Marx a historically dynamic, revolutionary force."
+    ]},
+    {"by": "engels", "title": "The Part Played by Labour in the Transition from Ape to Man", "year": 1876, "url": "https://www.marxists.org/archive/marx/works/1876/part-played-labour/index.htm", "quotes": [
+      "Let us not, however, flatter ourselves overmuch on account of our human victories over nature. For each such victory nature takes its revenge on us."
+    ]},
+    {"by": "engels", "title": "The Principles of Communism", "year": 1847, "url": "https://www.marxists.org/archive/marx/works/1847/11/prin-com.htm", "quotes": [
+      "Communism is the doctrine of the conditions of the liberation of the proletariat."
+    ]},
+    {"by": "engels", "title": "The Origin of the Family, Private Property and the State, chapter 9", "year": 1884, "url": "https://www.marxists.org/archive/marx/works/1884/origin-family/ch09.htm", "quotes": [
+      "The society which organizes production anew on the basis of free and equal association of the producers will put the whole state machinery where it will then belong – into the museum of antiquities, next to the spinning wheel and the bronze ax."
+    ]},
+    {"by": "engels", "title": "The Origin of the Family, Private Property and the State, chapter 2", "year": 1884, "url": "https://www.marxists.org/archive/marx/works/1884/origin-family/ch02d.htm", "quotes": [
+      "The first condition for the liberation of the wife is to bring the whole female sex back into public industry."
+    ]},
+    {"by": "engels", "title": "Ludwig Feuerbach and the End of Classical German Philosophy", "year": 1886, "url": "https://www.marxists.org/archive/marx/works/1886/ludwig-feuerbach/ch04.htm", "quotes": [
+      "The world is not to be comprehended as a complex of readymade things, but as a complex of processes."
+    ]},
+    {"by": "lenin", "title": "What Is to Be Done?, chapter 1", "year": 1902, "url": "https://www.marxists.org/archive/lenin/works/1901/witbd/i.htm", "quotes": [
+      "Without revolutionary theory there can be no revolutionary movement.",
+      "The role of vanguard fighter can be fulfilled only by a party that is guided by the most advanced theory.",
+      "We are marching in a compact group along a precipitous and difficult path, firmly holding each other by the hand."
+    ]},
+    {"by": "lenin", "title": "What Is to Be Done?, chapter 4", "year": 1902, "url": "https://www.marxists.org/archive/lenin/works/1901/witbd/iv.htm", "quotes": [
+      "Give us an organisation of revolutionaries, and we will overturn Russia!"
+    ]},
+    {"by": "lenin", "title": "Where to Begin", "year": 1901, "url": "https://www.marxists.org/archive/lenin/works/1901/may/04.htm", "quotes": [
+      "A newspaper is not only a collective propagandist and a collective agitator, it is also a collective organiser."
+    ]},
+    {"by": "lenin", "title": "One Step Forward, Two Steps Back", "year": 1904, "url": "https://www.marxists.org/archive/lenin/works/1904/onestep/r.htm", "quotes": [
+      "In its struggle for power the proletariat has no other weapon but organisation."
+    ]},
+    {"by": "lenin", "title": "Two Tactics of Social-Democracy in the Democratic Revolution", "year": 1905, "url": "https://www.marxists.org/archive/lenin/works/1905/tactics/ch13.htm", "quotes": [
+      "Revolutions are the festivals of the oppressed and the exploited."
+    ]},
+    {"by": "lenin", "title": "The State and Revolution, chapter 1", "year": 1917, "url": "https://www.marxists.org/archive/lenin/works/1917/staterev/ch01.htm", "quotes": [
+      "During the lifetime of great revolutionaries, the oppressing classes constantly hounded them, received their theories with the most savage malice, the most furious hatred and the most unscrupulous campaigns of lies and slander."
+    ]},
+    {"by": "lenin", "title": "The State and Revolution, chapter 5", "year": 1917, "url": "https://www.marxists.org/archive/lenin/works/1917/staterev/ch05.htm", "quotes": [
+      "Democracy for an insignificant minority, democracy for the rich – that is the democracy of capitalist society.",
+      "So long as the state exists there is no freedom. When there is freedom, there will be no state."
+    ]},
+    {"by": "lenin", "title": "The State and Revolution, postscript", "year": 1917, "url": "https://www.marxists.org/archive/lenin/works/1917/staterev/postscpt.htm", "quotes": [
+      "It is more pleasant and useful to go through the “experience of revolution” than to write about it."
+    ]},
+    {"by": "lenin", "title": "The Three Sources and Three Component Parts of Marxism", "year": 1913, "url": "https://www.marxists.org/archive/lenin/works/1913/mar/x01.htm", "quotes": [
+      "The Marxist doctrine is omnipotent because it is true.",
+      "People always have been the foolish victims of deception and self-deception in politics, and they always will be until they have learnt to seek out the interests of some class or other behind all moral, religious, political and social phrases, declarations and promises."
+    ]},
+    {"by": "lenin", "title": "The Tasks of the Youth Leagues", "year": 1920, "url": "https://www.marxists.org/archive/lenin/works/1920/oct/02.htm", "quotes": [
+      "You can become a Communist only when you enrich your mind with a knowledge of all the treasures created by mankind."
+    ]},
+    {"by": "lenin", "title": "A Great Beginning", "year": 1919, "url": "https://www.marxists.org/archive/lenin/works/1919/jun/28.htm", "quotes": [
+      "Communism is the higher productivity of labour—compared with that existing under capitalism—of voluntary, class-conscious and united workers employing advanced techniques."
+    ]},
+    {"by": "lenin", "title": "To the Working Women", "year": 1920, "url": "https://www.marxists.org/archive/lenin/works/1920/feb/21.htm", "quotes": [
+      "The proletariat cannot achieve complete freedom, unless it achieves complete freedom for women."
+    ]},
+    {"by": "lenin", "title": "Lecture on the 1905 Revolution", "year": 1917, "url": "https://www.marxists.org/archive/lenin/works/1917/jan/09.htm", "quotes": [
+      "We of the older generation may not live to see the decisive battles of this coming revolution."
+    ]},
+    {"by": "lenin", "title": "Imperialism, the Highest Stage of Capitalism, preface", "year": 1920, "url": "https://www.marxists.org/archive/lenin/works/1916/imp-hsc/pref02.htm", "quotes": [
+      "Imperialism is the eve of the social revolution of the proletariat."
+    ]},
+    {"by": "lenin", "title": "Imperialism, the Highest Stage of Capitalism, chapter 7", "year": 1916, "url": "https://www.marxists.org/archive/lenin/works/1916/imp-hsc/ch07.htm", "quotes": [
+      "Imperialism is the monopoly stage of capitalism."
+    ]},
+    {"by": "lenin", "title": "Better Fewer, But Better", "year": 1923, "url": "https://www.marxists.org/archive/lenin/works/1923/mar/02.htm", "quotes": [
+      "We must follow the rule: Better fewer, but better.",
+      "We must at all costs set out, first, to learn, secondly, to learn, and thirdly, to learn, and then see to it that learning shall not remain a dead letter."
+    ]},
+    {"by": "lenin", "title": "Fourth Anniversary of the October Revolution", "year": 1921, "url": "https://www.marxists.org/archive/lenin/works/1921/oct/14.htm", "quotes": [
+      "The important thing is that the ice has been broken; the road is open, the way has been shown."
+    ]},
+    {"by": "lenin", "title": "Our Foreign and Domestic Position and Party Tasks", "year": 1920, "url": "https://www.marxists.org/archive/lenin/works/1920/nov/21.htm", "quotes": [
+      "Communism is Soviet power plus the electrification of the whole country."
+    ]},
+    {"by": "lenin", "title": "“Left-Wing” Communism: an Infantile Disorder, chapter 7", "year": 1920, "url": "https://www.marxists.org/archive/lenin/works/1920/lwc/ch07.htm", "quotes": [
+      "A political party’s attitude towards its own mistakes is one of the most important and surest ways of judging how earnest the party is."
+    ]},
+    {"by": "lenin", "title": "“Left-Wing” Communism: an Infantile Disorder, chapter 9", "year": 1920, "url": "https://www.marxists.org/archive/lenin/works/1920/lwc/ch09.htm", "quotes": [
+      "For a revolution to take place it is not enough for the exploited and oppressed masses to realise the impossibility of living in the old way, and demand changes."
+    ]},
+    {"by": "lenin", "title": "“Left-Wing” Communism: an Infantile Disorder, chapter 10", "year": 1920, "url": "https://www.marxists.org/archive/lenin/works/1920/lwc/ch10.htm", "quotes": [
+      "History as a whole, and the history of revolutions in particular, is always richer in content, more varied, more multiform, more lively and ingenious than is imagined by even the best parties."
+    ]},
+    {"by": "lenin", "title": "Notes of a Publicist", "year": 1922, "url": "https://www.marxists.org/archive/lenin/works/1922/feb/x01.htm", "quotes": [
+      "Communists who have no illusions, who do not give way to despondency, and who preserve their strength and flexibility “to begin from the beginning” over and over again in approaching an extremely difficult task, are not doomed."
+    ]},
+    {"by": "lenin", "title": "Socialism and Religion", "year": 1905, "url": "https://www.marxists.org/archive/lenin/works/1905/dec/03.htm", "quotes": [
+      "Unity in this really revolutionary struggle of the oppressed class for the creation of a paradise on earth is more important to us than unity of proletarian opinion on paradise in heaven."
+    ]},
+    {"by": "lenin", "title": "The Right of Nations to Self-Determination", "year": 1914, "url": "https://www.marxists.org/archive/lenin/works/1914/self-det/ch04.htm", "quotes": [
+      "Can a nation be free if it oppresses other nations? It cannot."
+    ]},
+    {"by": "lenin", "title": "The State", "year": 1919, "url": "https://www.marxists.org/archive/lenin/works/1919/jul/11.htm", "quotes": [
+      "The state is a machine for maintaining the rule of one class over another."
+    ]},
+    {"by": "lenin", "title": "Kommunismus", "year": 1920, "url": "https://www.marxists.org/archive/lenin/works/1920/jun/12.htm", "quotes": [
+      "The very gist, the living soul, of Marxism – a concrete analysis of a concrete situation."
+    ]},
+    {"by": "stalin", "title": "The Foundations of Leninism, chapter 3", "year": 1924, "url": "https://www.marxists.org/reference/archive/stalin/works/1924/foundations-leninism/ch03.htm", "quotes": [
+      "Theory becomes purposeless if it is not connected with revolutionary practice, just as practice gropes in the dark if its path is not illumined by revolutionary theory."
+    ]},
+    {"by": "stalin", "title": "The Foundations of Leninism, chapter 9", "year": 1924, "url": "https://www.marxists.org/reference/archive/stalin/works/1924/foundations-leninism/ch09.htm", "quotes": [
+      "The combination of Russian revolutionary sweep with American efficiency is the essence of Leninism in Party and state work."
+    ]},
+    {"by": "stalin", "title": "The Tasks of Economic Executives", "year": 1931, "url": "https://www.marxists.org/reference/archive/stalin/works/1931/02/04.htm", "quotes": [
+      "We are fifty or a hundred years behind the advanced countries. We must make good this distance in ten years.",
+      "There are no fortresses that Bolsheviks cannot capture."
+    ]},
+    {"by": "stalin", "title": "Address to the Graduates from the Red Army Academies", "year": 1935, "url": "https://www.marxists.org/reference/archive/stalin/works/1935/05/04.htm", "quotes": [
+      "Of all the valuable capital the world possesses, the most valuable and most decisive is people, cadres."
+    ]},
+    {"by": "stalin", "title": "Interview with H. G. Wells", "year": 1934, "url": "https://www.marxists.org/reference/archive/stalin/works/1934/07/23.htm", "quotes": [
+      "Education is a weapon the effect of which is determined by the hands which wield it."
+    ]},
+    {"by": "stalin", "title": "Interview with Roy Howard", "year": 1936, "url": "https://www.marxists.org/reference/archive/stalin/works/1936/03/01.htm", "quotes": [
+      "Real liberty can exist only where exploitation has been abolished, where there is no oppression of some by others, where there is no unemployment and poverty."
+    ]},
+    {"by": "stalin", "title": "Speech at the Eighth Congress of the Young Communist League", "year": 1928, "url": "https://www.marxists.org/reference/archive/stalin/works/1928/05/16.htm", "quotes": [
+      "Before us stands a fortress. That fortress is called science, with its numerous branches of knowledge. We must capture that fortress at all costs."
+    ]},
+    {"by": "stalin", "title": "Dialectical and Historical Materialism", "year": 1938, "url": "https://www.marxists.org/reference/archive/stalin/works/1938/09.htm", "quotes": [
+      "New social ideas and theories arise only after the development of the material life of society has set new tasks before society."
+    ]},
+    {"by": "stalin", "title": "Speech at the First All-Union Conference of Stakhanovites", "year": 1935, "url": "https://www.marxists.org/reference/archive/stalin/works/1935/11/17.htm", "quotes": [
+      "Life has improved, comrades. Life has become more joyous. And when life is joyous, work goes well."
+    ]},
+    {"by": "mao", "title": "Analysis of the Classes in Chinese Society", "year": 1926, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-1/mswv1_1.htm", "quotes": [
+      "Who are our enemies? Who are our friends? This is a question of the first importance for the revolution."
+    ]},
+    {"by": "mao", "title": "Report on an Investigation of the Peasant Movement in Hunan", "year": 1927, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-1/mswv1_2.htm", "quotes": [
+      "A revolution is not a dinner party, or writing an essay, or painting a picture, or doing embroidery."
+    ]},
+    {"by": "mao", "title": "A Single Spark Can Start a Prairie Fire", "year": 1930, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-1/mswv1_6.htm", "quotes": [
+      "A single spark can start a prairie fire."
+    ]},
+    {"by": "mao", "title": "On Practice", "year": 1937, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-1/mswv1_16.htm", "quotes": [
+      "If you want to know the taste of a pear, you must change the pear by eating it yourself.",
+      "If you want knowledge, you must take part in the practice of changing reality.",
+      "Discover the truth through practice, and again through practice verify and develop the truth.",
+      "Knowledge is a matter of science, and no dishonesty or conceit whatsoever is permissible. What is required is definitely the reverse—honesty and modesty."
+    ]},
+    {"by": "mao", "title": "On Contradiction", "year": 1937, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-1/mswv1_17.htm", "quotes": [
+      "In a suitable temperature an egg changes into a chicken, but no temperature can change a stone into a chicken, because each has a different basis."
+    ]},
+    {"by": "mao", "title": "Be Concerned with the Well-Being of the Masses, Pay Attention to Methods of Work", "year": 1934, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-1/mswv1_10.htm", "quotes": [
+      "What is a true bastion of iron? It is the masses, the millions upon millions of people who genuinely and sincerely support the revolution."
+    ]},
+    {"by": "mao", "title": "Combat Liberalism", "year": 1937, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-2/mswv2_03.htm", "quotes": [
+      "We stand for active ideological struggle because it is the weapon for ensuring unity within the Party and the revolutionary organizations in the interest of our fight."
+    ]},
+    {"by": "mao", "title": "In Memory of Norman Bethune", "year": 1939, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-2/mswv2_25.htm", "quotes": [
+      "What kind of spirit is this that makes a foreigner selflessly adopt the cause of the Chinese people’s liberation as his own? It is the spirit of internationalism, the spirit of communism.",
+      "A man’s ability may be great or small, but if he has this spirit, he is already noble-minded and pure."
+    ]},
+    {"by": "mao", "title": "On Protracted War", "year": 1938, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-2/mswv2_09.htm", "quotes": [
+      "Weapons are an important factor in war, but not the decisive factor; it is people, not things, that are decisive."
+    ]},
+    {"by": "mao", "title": "The Role of the Chinese Communist Party in the National War", "year": 1938, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-2/mswv2_10.htm", "quotes": [
+      "Complacency is the enemy of study. We cannot really learn anything until we rid ourselves of complacency."
+    ]},
+    {"by": "mao", "title": "The Orientation of the Youth Movement", "year": 1939, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-2/mswv2_14.htm", "quotes": [
+      "How should we judge whether a youth is a revolutionary? How can we tell? There can only be one criterion, namely, whether or not he is willing to integrate himself with the broad masses of workers and peasants."
+    ]},
+    {"by": "mao", "title": "Talks at the Yenan Forum on Literature and Art", "year": 1942, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-3/mswv3_08.htm", "quotes": [
+      "There is in fact no such thing as art for art’s sake, art that stands above classes or art that is detached from or independent of politics.",
+      "The thoughts and feelings of our writers and artists should be fused with those of the masses of workers, peasants and soldiers."
+    ]},
+    {"by": "mao", "title": "Some Questions Concerning Methods of Leadership", "year": 1943, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-3/mswv3_13.htm", "quotes": [
+      "In all the practical work of our Party, all correct leadership is necessarily “from the masses, to the masses”."
+    ]},
+    {"by": "mao", "title": "Serve the People", "year": 1944, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-3/mswv3_19.htm", "quotes": [
+      "We hail from all corners of the country and have joined together for a common revolutionary objective.",
+      "To die for the people is weightier than Mount Tai.",
+      "If we have shortcomings, we are not afraid to have them pointed out and criticized, because we serve the people."
+    ]},
+    {"by": "mao", "title": "On Coalition Government", "year": 1945, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-3/mswv3_25.htm", "quotes": [
+      "The people, and the people alone, are the motive force of world history.",
+      "Our point of departure is to serve the people whole-heartedly and never for a moment divorce ourselves from the masses."
+    ]},
+    {"by": "mao", "title": "The Foolish Old Man Who Removed the Mountains", "year": 1945, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-3/mswv3_26.htm", "quotes": [
+      "Our God is none other than the masses of the Chinese people. If they stand up and dig together with us, why can’t these two mountains be cleared away?"
+    ]},
+    {"by": "mao", "title": "Preface and Postscript to Rural Surveys", "year": 1941, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-3/mswv3_01.htm", "quotes": [
+      "The masses are the real heroes, while we ourselves are often childish and ignorant."
+    ]},
+    {"by": "mao", "title": "Rectify the Party’s Style of Work", "year": 1942, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-3/mswv3_06.htm", "quotes": [
+      "Learn from past mistakes to avoid future ones."
+    ]},
+    {"by": "mao", "title": "Talk with the American Correspondent Anna Louise Strong", "year": 1946, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-4/mswv4_13.htm", "quotes": [
+      "All reactionaries are paper tigers."
+    ]},
+    {"by": "mao", "title": "Report to the Second Plenary Session of the Seventh Central Committee", "year": 1949, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-4/mswv4_58.htm", "quotes": [
+      "The comrades must be taught to remain modest, prudent and free from arrogance and rashness in their style of work."
+    ]},
+    {"by": "mao", "title": "On the Correct Handling of Contradictions Among the People", "year": 1957, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-5/mswv5_58.htm", "quotes": [
+      "Letting a hundred flowers blossom and a hundred schools of thought contend is the policy for promoting progress in the arts and sciences and a flourishing socialist culture in our land."
+    ]},
+    {"by": "mao", "title": "Oppose Book Worship", "year": 1930, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-6/mswv6_11.htm", "quotes": [
+      "No investigation, no right to speak."
+    ]},
+    {"by": "mao", "title": "Where Do Correct Ideas Come From?", "year": 1963, "url": "https://www.marxists.org/reference/archive/mao/selected-works/volume-9/mswv9_01.htm", "quotes": [
+      "Where do correct ideas come from? Do they drop from the skies? No. Are they innate in the mind? No. They come from social practice, and from it alone."
+    ]},
+    {"by": "ho", "title": "The Path Which Led Me to Leninism", "year": 1960, "url": "https://www.marxists.org/reference/archive/ho-chi-minh/works/1960/04/x01.htm", "quotes": [
+      "What emotion, enthusiasm, clear-sightedness and confidence it instilled into me! I was overjoyed to tears.",
+      "Only socialism and communism can liberate the oppressed nations and the working people throughout the world from slavery."
+    ]},
+    {"by": "ho", "title": "Declaration of Independence of the Democratic Republic of Vietnam", "year": 1945, "url": "https://www.marxists.org/reference/archive/ho-chi-minh/works/1945/declaration-independence.htm", "quotes": [
+      "Vietnam has the right to be a free and independent country and in fact it is so already."
+    ]},
+    {"by": "ho", "title": "Appeal for nation-wide resistance", "year": 1946, "url": "https://www.marxists.org/reference/archive/ho-chi-minh/works/1946/december/19.htm", "quotes": [
+      "Whatever hardships we must endure, we are ready to endure them.",
+      "We would rather sacrifice everything than lose our country, than return to slavery."
+    ]},
+    {"by": "ho", "title": "Twelve Recommendations", "year": 1948, "url": "https://www.marxists.org/reference/archive/ho-chi-minh/works/1948/04/05.htm", "quotes": [
+      "In the Resistance war and national reconstruction, the main force lies in the people.",
+      "Victory is built with the people as foundation."
+    ]},
+    {"by": "ho", "title": "Instructions at the Conference Reviewing Mass Education", "year": 1956, "url": "https://www.marxists.org/reference/archive/ho-chi-minh/works/1956/07/16.htm", "quotes": [
+      "In any work, close connection with the people is essential."
+    ]},
+    {"by": "ho", "title": "Instructions at the Conference Reviewing the Second Le Hong Phong Campaign", "year": 1950, "url": "https://www.marxists.org/reference/archive/ho-chi-minh/works/1950/10/x01.htm", "quotes": [
+      "Public property is the fruit of the collective labour of the people."
+    ]},
+    {"by": "leduan", "title": "Letters to the South", "year": 1965, "url": "https://www.marxists.org/reference/archive/le-duan/works/1965/10/x01.htm", "quotes": [
+      "Our belief in the revolution must be absolute and our will to win must be high."
+    ]},
+    {"by": "castro", "title": "History Will Absolve Me", "year": 1953, "url": "https://www.marxists.org/history/cuba/archive/castro/1953/10/16.htm", "quotes": [
+      "Condemn me. It does not matter. History will absolve me.",
+      "These are the people, the ones who know misfortune and, therefore, are capable of fighting with limitless courage!"
+    ]},
+    {"by": "castro", "title": "Speech to the General Assembly of the United Nations", "year": 1960, "url": "https://www.marxists.org/history/cuba/archive/castro/1960/09/26.htm", "quotes": [
+      "Freedom does not consist in the possession of a flag, a coat of arms, and representation in the United Nations.",
+      "When people are united and are defending a just right, they can trust their own energies."
+    ]},
+    {"by": "castro", "title": "When the People Rule", "year": 1959, "url": "https://www.marxists.org/history/cuba/archive/castro/1959/01/21.htm", "quotes": [
+      "The revolution cannot depend upon one man."
+    ]},
+    {"by": "guevara", "title": "Socialism and Man in Cuba", "year": 1965, "url": "https://www.marxists.org/archive/guevara/1965/03/man-socialism.htm", "quotes": [
+      "At the risk of seeming ridiculous, let me say that the true revolutionary is guided by great feelings of love.",
+      "Society as a whole must be converted into a gigantic school.",
+      "The revolution is made through human beings, but individuals must forge their revolutionary spirit day by day."
+    ]},
+    {"by": "guevara", "title": "Speech at the Afro-Asian Conference in Algeria", "year": 1965, "url": "https://www.marxists.org/archive/guevara/1965/02/24.htm", "quotes": [
+      "There are no borders in this struggle to the death."
+    ]},
+    {"by": "guevara", "title": "Speech to the General Assembly of the United Nations", "year": 1964, "url": "https://www.marxists.org/archive/guevara/1964/12/11.htm", "quotes": [
+      "This great mass of humanity has said, “Enough!” and has begun to march."
+    ]},
+    {"by": "guevara", "title": "On Revolutionary Medicine", "year": 1960, "url": "https://www.marxists.org/archive/guevara/1960/08/19.htm", "quotes": [
+      "For one to be a revolutionary doctor or to be a revolutionary at all, there must first be a revolution.",
+      "We should go instead with an inquiring mind and a humble spirit to learn at that great source of wisdom that is the people.",
+      "We have done it practising charity, and what we have to practice today is solidarity."
+    ]},
+    {"by": "mella", "title": "The Socialist Concept of the University Reform", "year": 1928, "url": "https://www.marxists.org/archive/mella/1928/september/000a.htm", "quotes": [
+      "Never has a class sustained an institution, let alone educational institutions, if it does not function in its benefit."
+    ]},
+    {"by": "sankara", "title": "Speech to the General Assembly of the United Nations", "year": 1984, "url": "https://www.marxists.org/archive/sankara/1984/october/04.htm", "quotes": [
+      "The slave who will not shoulder responsibility to rebel does not deserve pity.",
+      "We know that there is no suffering that has no end.",
+      "We are trying to learn from the great upheavals that have transformed the world."
+    ]},
+    {"by": "sankara", "title": "Imperialism Is the Arsonist of Our Forests and Savannas", "year": 1986, "url": "https://www.marxists.org/archive/sankara/1986/february/05.htm", "quotes": [
+      "This struggle to defend the trees and Forests is above all a struggle against imperialism."
+    ]},
+    {"by": "sankara", "title": "A United Front Against Debt", "year": 1987, "url": "https://www.marxists.org/archive/sankara/1987/july/29.htm", "quotes": [
+      "We cannot repay but the others owe us what the greatest wealth could never repay, that is blood debt."
+    ]},
+    {"by": "cabral", "title": "Tell No Lies, Claim No Easy Victories", "year": 1965, "url": "https://www.marxists.org/subject/africa/cabral/1965/tnlcnev.htm", "quotes": [
+      "Hide nothing from the masses of our people. Tell no lies. Expose lies whenever they are told. Mask no difficulties, mistakes, failures. Claim no easy victories.",
+      "Always bear in mind that the people are not fighting for ideas, for the things in anyone’s head. They are fighting to win material benefits, to live better and in peace, to see their lives go forward, to guarantee the future of their children.",
+      "We must practice revolutionary democracy in every aspect of our Party life.",
+      "Create schools and spread education in all liberated areas."
+    ]},
+    {"by": "cabral", "title": "The Weapon of Theory", "year": 1966, "url": "https://www.marxists.org/subject/africa/cabral/1966/weapon-theory.htm", "quotes": [
+      "Nobody has yet made a successful revolution without a revolutionary theory."
+    ]},
+    {"by": "cabral", "title": "National Liberation and Culture", "year": 1970, "url": "https://www.marxists.org/subject/africa/cabral/1970/cabral-nat-lib-culture.htm", "quotes": [
+      "National liberation is necessarily an act of culture.",
+      "Culture, like history, is an expanding and developing phenomenon."
+    ]},
+    {"by": "machel", "title": "The Liberation of Women Is a Fundamental Necessity for the Revolution", "year": 1973, "url": "https://www.marxists.org/subject/africa/machel/1973/liberation-women.htm", "quotes": [
+      "Just as there can be no revolution without the liberation of women, the struggle for women’s emancipation can’t succeed without the victory of the revolution."
+    ]},
+    {"by": "machel", "title": "Solidarity Is Mutual Aid Between Forces Fighting for the Same Objective", "year": 1973, "url": "https://www.marxists.org/subject/africa/machel/1973/solidarity.htm", "quotes": [
+      "No people stand alone."
+    ]},
+    {"by": "machel", "title": "Sowing the Seeds of Revolution", "year": 1972, "url": "https://www.marxists.org/subject/africa/machel/1972/sowing-seeds.htm", "quotes": [
+      "It is by going to the people, that we both learn and teach the people.",
+      "We are fighting our insufficient knowledge through study, learning, discussion and practice."
+    ]},
+    {"by": "machel", "title": "Our Health Service’s Role in the Revolution", "year": 1971, "url": "https://www.marxists.org/subject/africa/machel/1971/health-service.htm", "quotes": [
+      "So long as there are diseases, so long as people are dying, we must study, we must learn."
+    ]},
+    {"by": "machel", "title": "Educate Man to Win the War, Create a New Society and Develop Our Country", "year": 1970, "url": "https://www.marxists.org/subject/africa/machel/1970/educate-win-war.htm", "quotes": [
+      "What we want is a revolutionary mentality which uses science to serve the people."
+    ]},
+    {"by": "nkrumah", "title": "I Speak of Freedom", "year": 1961, "url": "https://www.marxists.org/subject/africa/nkrumah/1961/speak-freedom.htm", "quotes": [
+      "Divided we are weak; united, Africa could become one of the greatest forces for good in the world."
+    ]},
+    {"by": "nkrumah", "title": "Neo-Colonialism, the Last Stage of Imperialism", "year": 1965, "url": "https://www.marxists.org/subject/africa/nkrumah/neo-colonialism/introduction.htm", "quotes": [
+      "The neo-colonialism of today represents imperialism in its final and perhaps its most dangerous stage."
+    ]},
+    {"by": "nkrumah", "title": "African Socialism Revisited", "year": 1967, "url": "https://www.marxists.org/subject/africa/nkrumah/1967/african-socialism-revisited.htm", "quotes": [
+      "It is the elimination of fancifulness from socialist action that makes socialism scientific."
+    ]},
+    {"by": "rodney", "title": "People’s Power, No Dictator", "year": 1979, "url": "https://www.marxists.org/subject/africa/rodney-walter/works/peoplespowernodictator.htm", "quotes": [
+      "A united working class is the base on which national unity is to be built.",
+      "Workers have to learn not to fear when their strike action is called ‘political’."
+    ]},
+    {"by": "luxemburg", "title": "The Russian Revolution", "year": 1918, "url": "https://www.marxists.org/archive/luxemburg/1918/russian-revolution/ch06.htm", "quotes": [
+      "Freedom is always and exclusively freedom for the one who thinks differently."
+    ]},
+    {"by": "luxemburg", "title": "Order Prevails in Berlin", "year": 1919, "url": "https://www.marxists.org/archive/luxemburg/1919/01/14.htm", "quotes": [
+      "Tomorrow the revolution will “rise up again, clashing its weapons,” and to your horror it will proclaim with trumpets blazing: I was, I am, I shall be!"
+    ]},
+    {"by": "luxemburg", "title": "Reform or Revolution", "year": 1900, "url": "https://www.marxists.org/archive/luxemburg/1900/reform-revolution/intro.htm", "quotes": [
+      "The struggle for reforms is its means; the social revolution, its aim."
+    ]},
+    {"by": "luxemburg", "title": "Women’s Suffrage and Class Struggle", "year": 1912, "url": "https://www.marxists.org/archive/luxemburg/1912/05/12.htm", "quotes": [
+      "Fighting for women’s suffrage, we will also hasten the coming of the hour when the present society falls in ruins under the hammer strokes of the revolutionary proletariat."
+    ]},
+    {"by": "liebknecht", "title": "The Main Enemy Is at Home!", "year": 1915, "url": "https://www.marxists.org/archive/liebknecht-k/works/1915/05/main-enemy-home.htm", "quotes": [
+      "The main enemy of every people is in their own country!"
+    ]},
+    {"by": "zetkin", "title": "Only in Conjunction with the Proletarian Woman Will Socialism Be Victorious", "year": 1896, "url": "https://www.marxists.org/archive/zetkin/1896/10/women.htm", "quotes": [
+      "The main task is, indeed, to awaken the women’s class consciousness and to incorporate them into the class struggle."
+    ]},
+    {"by": "kollontai", "title": "Communism and the Family", "year": 1920, "url": "https://www.marxists.org/archive/kollonta/1920/communism-family.htm", "quotes": [
+      "The worker-mother must learn not to differentiate between yours and mine; she must remember that there are only our children, the children of Russia’s communist workers.",
+      "Marriage will be a union of two persons who love and trust each other."
+    ]},
+    {"by": "kollontai", "title": "Women’s Day", "year": 1913, "url": "https://www.marxists.org/archive/kollonta/1913/womens-day.htm", "quotes": [
+      "The requirements of working women are part and parcel of the common workers’ cause!",
+      "For women workers, political rights are a step along the rocky and difficult path that leads to the desired kingdom of labour."
+    ]},
+    {"by": "kollontai", "title": "International Women’s Day", "year": 1920, "url": "https://www.marxists.org/archive/kollonta/1920/womens-day.htm", "quotes": [
+      "On this day the Russian women raised the torch of proletarian revolution and set the world on fire."
+    ]},
+    {"by": "kollontai", "title": "Our Memorial to the Fighters for Freedom", "year": 1917, "url": "https://www.marxists.org/archive/kollonta/1917/memorial.htm", "quotes": [
+      "Our grief is their grief, but also our victory is the victory of workers’ democracy throughout the world!"
+    ]},
+    {"by": "kollontai", "title": "The Social Basis of the Woman Question", "year": 1909, "url": "https://www.marxists.org/archive/kollonta/1909/social-basis.htm", "quotes": [
+      "The women’s world is divided, just as is the world of men, into two camps."
+    ]},
+    {"by": "krupskaya", "title": "Preface to The Emancipation of Women", "year": 1933, "url": "https://www.marxists.org/archive/krupskaya/works/krup1.htm", "quotes": [
+      "The emancipation of women is inseparably bound up with the entire struggle for the workers’ cause, for socialism."
+    ]},
+    {"by": "krupskaya", "title": "On Communist Ethics", "url": "https://www.marxists.org/archive/krupskaya/works/ethics.htm", "quotes": [
+      "To know how to merge one’s life with work for communism, with the work and struggle of the working people to build communism, is one of the tasks that face us."
+    ]},
+    {"by": "dimitrov", "title": "The Fascist Offensive and the Tasks of the Communist International", "year": 1935, "url": "https://www.marxists.org/reference/archive/dimitrov/works/1935/08_02.htm", "quotes": [
+      "Fascism is the power of finance capital itself.",
+      "There cannot be a successful fight against fascism and war unless the wide masses of women are drawn into the struggle."
+    ]},
+    {"by": "gramsci", "title": "Workers’ Democracy", "year": 1919, "url": "https://www.marxists.org/archive/gramsci/1919/06/workers-democracy.htm", "quotes": [
+      "To tell the truth, to arrive together at the truth, is to achieve a communist and revolutionary act.",
+      "Only from a united and common work of clarification, persuasion and reciprocal education will the concrete action of construction be born."
+    ]},
+    {"by": "ibarruri", "title": "Better Die Standing, Than Live Kneeling!", "year": 1936, "url": "https://www.marxists.org/archive/ibarruri/1936/09/03.htm", "quotes": [
+      "Fascism shall not pass! “Better die standing, than live kneeling!”"
+    ]},
+    {"by": "ibarruri", "title": "Danger! To Arms!", "year": 1936, "url": "https://www.marxists.org/archive/ibarruri/1936/07/19.htm", "quotes": [
+      "They shall not pass!"
+    ]},
+    {"by": "connolly", "title": "Socialism and Nationalism", "year": 1897, "url": "https://www.marxists.org/archive/connolly/1897/01/socnat.htm", "quotes": [
+      "If you remove the English army to-morrow and hoist the green flag over Dublin Castle, unless you set about the organisation of the Socialist Republic your efforts would be in vain."
+    ]},
+    {"by": "connolly", "title": "The Re-Conquest of Ireland", "year": 1915, "url": "https://www.marxists.org/archive/connolly/1915/rcoi/chap06.htm", "quotes": [
+      "The worker is the slave of capitalist society, the female worker is the slave of that slave."
+    ]},
+    {"by": "connolly", "title": "The Irish Flag", "year": 1916, "url": "https://www.marxists.org/archive/connolly/1916/04/irshflag.htm", "quotes": [
+      "The cause of labour is the cause of Ireland, the cause of Ireland is the cause of labour. They cannot be dissevered."
+    ]},
+    {"by": "singh", "title": "Joint Statement with B. K. Dutt", "year": 1929, "url": "https://www.marxists.org/archive/bhagat-singh/1929/06/06.htm", "quotes": [
+      "Freedom is an imperishable birth right of all.",
+      "By “Revolution” we mean that the present order of things, which is based on manifest injustice, must change."
+    ]},
+    {"by": "singh", "title": "To Young Political Workers", "year": 1931, "url": "https://www.marxists.org/archive/bhagat-singh/1931/02/02.htm", "quotes": [
+      "You must know that revolution means action."
+    ]},
+    {"by": "hampton", "title": "You Can Murder a Liberator, but You Can’t Murder Liberation", "year": 1969, "url": "https://www.marxists.org/archive/hampton/1969/04/27.htm", "quotes": [
+      "You can murder a liberator, but you can’t murder liberation.",
+      "Not theory and theory alone, but theory and practice."
+    ]},
+    {"by": "hampton", "title": "Power Anywhere Where There’s People", "year": 1969, "url": "https://www.marxists.org/archive/hampton/1969/misc/power-anywhere-where-theres-people.htm", "quotes": [
+      "We say you don’t fight racism with racism—we’re gonna fight racism with solidarity."
+    ]}
+  ]
+}
