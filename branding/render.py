@@ -150,6 +150,16 @@ def welcome(w, h):
     return im
 
 
+def login_backdrop():
+    """The login screen's backdrop: the default wallpaper (branding/photos.py makes it), out of focus and dimmed, so the
+    clock and the sign-in card stand out."""
+    with Image.open(os.path.join(ROOT, "assets", "wallpapers", "cone-nebula-4k.jpg")) as im:
+        bg = im.convert("RGB").resize((1920, 1080), Image.LANCZOS)
+    bg = bg.filter(ImageFilter.GaussianBlur(14))
+    bg = Image.blend(bg, Image.new("RGB", bg.size, (6, 6, 7)), 0.35)
+    return grain(bg, 1.8, seed=11)
+
+
 def main():
     if subprocess.run(["which", "rsvg-convert"], capture_output=True).returncode != 0:
         sys.exit("rsvg-convert is missing: install librsvg (pacman -S librsvg)")
@@ -161,10 +171,7 @@ def main():
         papers[name] = grain(svg(f"wallpaper-{name}.svg", 3840, 2160))
         save(papers[name], "assets", "wallpapers", f"crimson-{name}-4k.jpg")
 
-    # the login screen's backdrop: the banner, out of focus and dimmed, so the sign-in card stands out
-    bg = papers["banner"].resize((1920, 1080), Image.LANCZOS).filter(ImageFilter.GaussianBlur(26))
-    bg = Image.blend(bg, Image.new("RGB", bg.size, (6, 6, 7)), 0.30)
-    save(grain(bg, 1.8, seed=11), "assets", "login-bg.jpg", quality=88)
+    save(login_backdrop(), "assets", "login-bg.jpg", quality=88)
 
     # the mark, the icon and a new account's picture
     save(svg("mark.svg", 512), "branding", "mark-512.png")
