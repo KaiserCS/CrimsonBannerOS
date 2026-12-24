@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "softkey.h"
+#include <openssl/crypto.h>
+#include <openssl/evp.h>
+#include <openssl/ec.h>
+#include <openssl/x509.h>
+
+static void wipe(gpointer p) { OPENSSL_clear_free(((GByteArray *)p)->data, ((GByteArray *)p)->len); g_free(p); }
+
+GBytes *online_soft_key_new(void)
+{
+	EVP_PKEY *k = EVP_EC_gen("P-256");
+	unsigned char *der = NULL;
+	int n = k ? i2d_PrivateKey(k, &der) : 0;
+	EVP_PKEY_free(k);
+	if (n <= 0) return NULL;
+	/* cleared from memory when it's let go of */
+	GByteArray *held = g_new0(GByteArray, 1);
+	held->data = der;
+	held->len = (guint)n;
+	return g_bytes_new_with_free_func(der, (gsize)n, wipe, held);
+}
+
+static EVP_PKEY *read_key(GBytes *key)
+{
+	gsize n;
+	const unsigned char *p = g_bytes_get_data(key, &n);
+	if (!p || n > 1024) return NULL;
+	EVP_PKEY *k = d2i_PrivateKey(EVP_PKEY_EC, NULL, &p, (long)n);
+	char curve[32] = "";
+	if (k && (!EVP_PKEY_get_group_name(k, curve, sizeof curve, NULL) || !g_str_equal(curve, "prime256v1"))) { EVP_PKEY_free(k); return NULL; }
+	return k;
+}
+
+GBytes *online_soft_key_public(GBytes *key)
+{
+	EVP_PKEY *k = read_key(key);
+	unsigned char *der = NULL;
+	int n = k ? i2d_PUBKEY(k, &der) : 0;
+	EVP_PKEY_free(k);
+	GBytes *b = n == 91 ? g_bytes_new(der, (gsize)n) : NULL;
+	OPENSSL_free(der);
+	return b;
+}
+
+GBytes *online_soft_key_sign(GBytes *key, const guint8 *data, gsize len)
+{
+	EVP_PKEY *k = read_key(key);
+	EVP_MD_CTX *c = k ? EVP_MD_CTX_new() : NULL;
+	unsigned char sig[128];
+	size_t n = sizeof sig;
+	gboolean ok = c && EVP_DigestSignInit(c, NULL, EVP_sha256(), NULL, k) == 1 && EVP_DigestSign(c, sig, &n, data, len) == 1;
+	EVP_MD_CTX_free(c);
+	EVP_PKEY_free(k);
+	return ok ? g_bytes_new(sig, n) : NULL;
+}

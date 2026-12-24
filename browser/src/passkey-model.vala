@@ -72,6 +72,9 @@ public class Ask : Object {
     public Wish verify;
     public Wish keep = Wish.NO;
     public uint seconds;
+    /// Where the site lets a new one be: on this computer, on a key that can be taken along.
+    public bool here = true;
+    public bool away = true;
 
     /// Reads a site's request. `host` is the browser's own word for who's asking.
     public Ask (Json.Object o, string host) throws Refusal {
@@ -103,10 +106,12 @@ public class Ask : Object {
         if (o.has_member ("algs") && o.get_member ("algs").get_node_type () == Json.NodeType.ARRAY)
             o.get_array_member ("algs").foreach_element ((a, i, n) => { if (n.get_value_type () == typeof (int64) && kinds.length < 32) kinds += (int) n.get_int (); });
         algorithms = kinds;
+        // (the ones made here are of the first kind, which every site takes)
         if (!(-7 in algorithms) && !(-8 in algorithms)) throw new Refusal.NOT_SUPPORTED ("None of the site's kinds of signature can be made");
         keep = wish (text (o, "keep"), Wish.NO);
-        // nothing here is built into the computer
-        if (o.get_boolean_member_with_default ("builtIn", false)) throw new Refusal.NOT_ALLOWED (NOT_ALLOWED);
+        var where = text (o, "where");
+        here = where != "cross-platform";
+        away = where != "platform";
     }
 
     private static string text (Json.Object o, string name) {
@@ -165,10 +170,11 @@ public uint8[] attestation (uint8[] auth) {
     return b.data;
 }
 
-public string told (string[] names, string[] values, int algorithm = 0, bool kept = false) {
+public string told (string[] names, string[] values, int algorithm = 0, bool kept = false, bool here = false) {
     var o = new Json.Object ();
     for (int i = 0; i < names.length; i++) o.set_string_member (names[i], values[i]);
     if (algorithm != 0) { o.set_int_member ("alg", algorithm); o.set_boolean_member ("kept", kept); }
+    if (here) o.set_boolean_member ("here", true);
     var n = new Json.Node (Json.NodeType.OBJECT);
     n.set_object (o);
     return Json.to_string (n, false);

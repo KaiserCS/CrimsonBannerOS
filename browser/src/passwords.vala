@@ -34,6 +34,7 @@ public class PasswordDesk : Object {
         if (w == null) {
             w = new PasswordWindow (app, over);
             manager = w;
+            w.close_request.connect (() => { manager = null; return false; });
         }
         w.present ();
     }
@@ -292,6 +293,7 @@ public class PasswordWindow : Gtk.Window {
     private Gtk.ListBox list = new Gtk.ListBox ();
     private Gtk.Box note = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
     private Gtk.Box quiet = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+    private Gtk.Box passkeys = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
     private bool closed;
 
     private class Row : Gtk.ListBoxRow {
@@ -349,6 +351,7 @@ public class PasswordWindow : Gtk.Window {
         var all = new Gtk.Box (Gtk.Orientation.VERTICAL, 14);
         all.append (note);
         all.append (list);
+        all.append (passkeys);
         all.append (quiet);
         var scroll = new Gtk.ScrolledWindow ();
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
@@ -404,7 +407,49 @@ public class PasswordWindow : Gtk.Window {
         } else if (!some)
             note.append (Crimson.empty_state ("dialog-password-symbolic", "No saved passwords", "When you sign in to a site, Crimson Online offers to save the password here."));
         show_quiet ();
+        yield show_passkeys ();
         app.happened ("passwords-listed");
+    }
+
+    /// Those kept on this computer (passkey-safe.vala).
+    private async void show_passkeys () {
+        GenericArray<Keys.Held> all;
+        try { all = yield app.keys.safe.find (null, false); } catch (Error e) { all = new GenericArray<Keys.Held> (); }
+        if (closed) return;
+        Gtk.Widget? old;
+        while ((old = passkeys.get_first_child ()) != null) passkeys.remove (old);
+        passkeys.visible = all.length > 0;
+        if (all.length == 0) return;
+        passkeys.append (Crimson.kicker ("Passkeys on this computer"));
+        foreach (var h in all) {
+            var one = h;
+            var words = new Gtk.Label ("%s on %s".printf (h.title, h.rp));
+            words.xalign = 0;
+            words.hexpand = true;
+            words.ellipsize = Pango.EllipsizeMode.END;
+            var drop = new Gtk.Button.from_icon_name ("user-trash-symbolic");
+            drop.add_css_class ("flat");
+            drop.tooltip_text = "Remove";
+            drop.update_property (Gtk.AccessibleProperty.LABEL, "Remove the passkey for " + words.label, -1);
+            drop.clicked.connect (() => remove_passkey.begin (one));
+            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+            row.margin_start = 12;
+            row.margin_end = 6;
+            row.append (words);
+            row.append (drop);
+            passkeys.append (row);
+        }
+    }
+
+    internal async void remove_passkey (Keys.Held h) {
+        if (!app.self_test && (yield Crimson.ask (this, "Remove the passkey for %s on %s?".printf (h.title, h.rp),
+            "It can't be brought back. Make sure that you can sign in there another way first.", { "Cancel", "Remove" }, 0, 1, true)) != 1) return;
+        try { yield app.keys.safe.remove (h); }
+        catch (Error e) {
+            printerr ("online: the keyring: %s\n", e.message);
+            Crimson.tell.begin (this, "The passkey wasn't removed", "The keyring didn't open.");
+        }
+        yield show_passkeys ();
     }
 
     private void show_quiet () {

@@ -33,6 +33,7 @@ public class FormDesk : Object {
         if (w == null) {
             w = new AddressWindow (app, over);
             window = w;
+            w.close_request.connect (() => { window = null; return false; });
         }
         w.present ();
     }

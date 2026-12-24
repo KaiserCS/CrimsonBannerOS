@@ -15,7 +15,7 @@ url='https://github.com/KaiserCS/CrimsonBannerOS'
 license=(GPL-3.0-or-later)
 makedepends=(meson ninja pkgconf vala vte4 nettle gstreamer gst-plugins-base-libs libspelling libarchive
              wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman
-             webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 libsecret libxml2 gnupg gstreamer glib2
+             webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 openssl libsecret libxml2 gnupg gstreamer glib2
              polkit python librsvg)
 # Cordon, the blocker that comes with Crimson Online, is made from these (browser/blocker/README.md says how to take newer
 # ones): uBlock Origin 1.78.2, and its filter lists as they were on 23 December 2026
@@ -238,8 +238,9 @@ package_redstar-comp() {
 
 package_crimson-online() {
   pkgdesc="Crimson Online, Crimson Banner OS's web browser (GTK 4 + WebKitGTK)"
-  depends=(webkitgtk-6.0 'gtk4>=4.14' json-glib libsoup3 libfido2 libsecret glib2 gstreamer glibc)
-  optdepends=('gnome-keyring: saving passwords for sites'
+  depends=(webkitgtk-6.0 'gtk4>=4.14' json-glib libsoup3 libfido2 openssl libsecret glib2 gstreamer glibc)
+  optdepends=('gnome-keyring: saving passwords and passkeys for sites'
+              'polkit: checking who is there before a passkey kept on this computer is used'
               'crimson-models: explain or translate a page with a model on this computer'
               'gst-plugins-good: sound and video in pages'
               'gst-plugins-bad: sound and video in pages'

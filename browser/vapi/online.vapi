@@ -90,6 +90,18 @@ namespace Online {
 		[CCode (cname = "online_key_is_fake", cheader_filename = "seckey.h")]
 		public bool is_fake ();
 
+		// a passkey kept on this computer
+		[CCode (lower_case_cprefix = "online_soft_key_", cheader_filename = "softkey.h")]
+		namespace Soft {
+			[CCode (cname = "online_soft_key_new")]
+			public GLib.Bytes? make ();
+			[CCode (cname = "online_soft_key_public")]
+			public GLib.Bytes? public_half (GLib.Bytes key);
+			public GLib.Bytes? sign (GLib.Bytes key, [CCode (array_length_type = "gsize")] uint8[] data);
+			[CCode (cname = "getentropy", cheader_filename = "unistd.h")]
+			public int random (void* to, size_t n);
+		}
+
 		// the tests' pretend key: only when is_fake ()
 		[CCode (lower_case_cprefix = "online_fake_key_", cheader_filename = "fake-key.h")]
 		namespace Fake {

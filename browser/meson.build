@@ -19,6 +19,7 @@ json = dependency('json-glib-1.0', version: '>= 1.6')
 soup = dependency('libsoup-3.0')
 secret = dependency('libsecret-1', version: '>= 0.20')     # saved passwords, in the desktop's keyring
 fido = dependency('libfido2', version: '>= 1.12')     # security keys on USB
+crypto = dependency('libcrypto', version: '>= 3.0')     # passkeys kept on this computer
 gst = dependency('gstreamer-1.0')     # only to check that WebKit's media plugins are there
 
 gnome = import('gnome')
@@ -29,6 +30,8 @@ resources = gnome.compile_resources('online-resources', 'data/online.gresource.x
 # the C parts, with more warnings than Vala's generated C can take
 engine = static_library('online-engine', 'src/store.c', 'src/filters.c', 'src/adblock.c', 'src/util.c', 'src/seckey.c',
   dependencies: [glib, gio, webkit, json, soup, fido], override_options: ['warning_level=2'])
+
+softkey = static_library('online-softkey', 'src/softkey.c', dependencies: [glib, crypto], override_options: ['warning_level=2'])
 
 # Crimson Banner's GTK theme, compiled in (copied into the build: Meson's Vala won't compile a source from outside the
 # project's folder)
@@ -47,11 +50,12 @@ vala = meson.get_compiler('vala')
 needs = [glib, gio, gio_unix, gtk, webkit, json, soup, gst, secret, meson.get_compiler('c').find_library('m', required: false)]
 browser = static_library('online-browser',
   'src/app.vala', 'src/window.vala', 'src/rack.vala', 'src/tuner.vala', 'src/tab.vala', 'src/pages.vala', 'src/covers.vala', 'src/library-model.vala', 'src/library.vala', 'src/finds.vala', 'src/dial-model.vala', 'src/dial.vala', 'src/epub.vala', 'src/offers.vala', 'src/page-text.vala', 'src/explain.vala', 'src/permissions.vala', 'src/download-model.vala', 'src/resume.vala', 'src/downloads.vala',
-  'src/playback.vala', 'src/selftest.vala', 'src/ext-model.vala', 'src/ext-package.vala', 'src/ext-ports.vala', 'src/ext-cookies.vala', 'src/ext-requests.vala', 'src/ext-catalogue.vala', 'src/ext-shop.vala', 'src/extensions.vala', 'src/extension-pages.vala', 'src/cordon-panel.vala', 'src/passkey-model.vala', 'src/passkeys.vala', 'src/password-model.vala', 'src/page-list.vala', 'src/passwords.vala', 'src/form-model.vala', 'src/forms.vala', 'src/import-model.vala', 'src/import.vala', theme, theme_resources, models_client, resources, version_h,
+  'src/playback.vala', 'src/selftest.vala', 'src/ext-model.vala', 'src/ext-package.vala', 'src/ext-ports.vala', 'src/ext-cookies.vala', 'src/ext-requests.vala', 'src/ext-catalogue.vala', 'src/ext-shop.vala', 'src/extensions.vala', 'src/extension-pages.vala', 'src/cordon-panel.vala', 'src/passkey-model.vala', 'src/passkey-safe.vala', 'src/passkeys.vala', 'src/password-model.vala', 'src/page-list.vala', 'src/passwords.vala', 'src/form-model.vala', 'src/forms.vala', 'src/import-model.vala', 'src/import.vala', theme, theme_resources, models_client, resources, version_h,
   dependencies: needs + [vala.find_library('posix'), vala.find_library('online', dirs: meson.current_source_dir() / 'vapi'),
     vala.find_library('webkit-more', dirs: meson.current_source_dir() / 'vapi')],
   include_directories: include_directories('src', 'test'))
-executable('redstar-online', link_whole: browser, link_with: engine, dependencies: needs + [fido], install: true)
+executable('redstar-online', link_whole: browser, link_with: [engine, softkey], dependencies: needs + [fido], install: true)
+install_data('data/org.redstaros.online.passkey.policy', install_dir: get_option('datadir') / 'polkit-1/actions')     # who may use a passkey kept here
 
 # what runs beside each page, in WebKit's own process, to ask about its requests for extensions (request-watch.c)
 shared_module('crimson-online-requests', 'src/request-watch.c', 'src/screen-reader.c', install: true, install_dir: get_option('prefix') / 'lib/crimson-online',
@@ -59,8 +63,7 @@ shared_module('crimson-online-requests', 'src/request-watch.c', 'src/screen-read
 
 # the same browser with a pretend security key in it, for the self-test: never installed
 cbor = dependency('libcbor')
-crypto = dependency('libcrypto')
-executable('redstar-online-fake-key', 'test/fake-key.c', link_whole: browser, link_with: engine, dependencies: needs + [fido, cbor, crypto])
+executable('redstar-online-fake-key', 'test/fake-key.c', link_whole: browser, link_with: [engine, softkey], dependencies: needs + [fido, cbor, crypto])
 
 unit = executable('online-unit', 'test/unit.c', 'src/adblock.c', 'src/util.c', 'src/screen-reader.c', dependencies: [glib, gio])
 store_test = executable('online-store-test', 'test/store-test.c', 'src/store.c', dependencies: [glib, gio, json])
@@ -76,6 +79,10 @@ epub_test = executable('online-epub-test', 'test/epub-test.vala', 'src/epub.vala
 page_text_test = executable('online-page-text-test', 'test/page-text-test.vala', 'src/page-text.vala', dependencies: [glib, gio, json])
 dial_test = executable('online-dial-test', 'test/dial-test.vala', 'src/dial-model.vala', dependencies: [glib, gio, json, vala.find_library('posix')])
 password_test = executable('online-password-test', 'test/password-test.vala', 'src/password-model.vala', dependencies: [glib, gio, secret])
+safe_test = executable('online-safe-test', 'test/passkey-safe-test.vala', 'src/passkey-safe.vala', 'src/passkey-model.vala', link_with: softkey,
+  dependencies: [glib, gio, json, soup, webkit, gtk, secret, vala.find_library('online', dirs: meson.current_source_dir() / 'vapi')],
+  include_directories: include_directories('src'))
+test('passkeys kept on this computer', safe_test)     # (test/keyring.sh, with a real keyring)
 import_test = executable('online-import-test', 'test/import-test.vala', 'src/import-model.vala', 'src/password-model.vala', 'src/passkey-model.vala',
   dependencies: [glib, gio, json, soup, webkit, gtk, secret, vala.find_library('online', dirs: meson.current_source_dir() / 'vapi')],
   include_directories: include_directories('src'))

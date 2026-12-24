@@ -308,7 +308,9 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   export (`browser/test/import-test.vala`). It [fills in names and addresses](browser/ADDRESSES.md) too (`browser/test/form-test.vala`).*
   *22 Dec 2026: sites can use [security keys on USB](browser/SECURITY-KEYS.md), through a WebAuthn of our own, at the
   owner's decision, as WebKitGTK has none. Tested with a pretend key (`browser/test/run-selftest.sh`). The owner tried
-  a YubiKey with Google on 23 Dec 2026, and it worked. Still open: other makes, and an independent security review. Passkeys kept on the computer come after.*
+  a YubiKey with Google on 23 Dec 2026, and it worked. Still open: other makes, and an independent security review.*
+  *23 Dec 2026: [passkeys can be kept on this computer](browser/SECURITY-KEYS.md#passkeys-on-this-computer) too, in the desktop's keyring (`browser/test/passkey-safe-test.vala`,
+  `browser/test/keyring.sh`). Still open: trying them on an installed system with real sites, and the same security review.*
 - [ ] **Messenger.** Arrange independent review of [documented protections](MESSENGER.md).
   Improve identity-change notices, delivery status, connection diagnostics, attachments,
   local search and user-controlled history backup and restoration.

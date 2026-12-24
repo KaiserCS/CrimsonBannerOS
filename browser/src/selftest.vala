@@ -1030,6 +1030,10 @@ private class SelfTest : Object {
         }
         </script>""";
 
+    private async string ask_page (Tab t, string promise) throws Error {
+        return (yield t.view.call_async_javascript_function ("return String(await " + promise + ")", -1, null, null, null)).to_string ();
+    }
+
     /// The prompt, once it says `words`.
     private async Keys.Prompt? prompted (string words) {
         for (int i = 0; i < 60; i++) {
@@ -1110,6 +1114,63 @@ private class SelfTest : Object {
         got = yield left_on (w.current, "said");
         check (got.has_prefix ("di|") && got.has_suffix ("|5|true"), "and signs in as that one (%s)".printf (got));
         Keys.Fake.pin (null);
+
+        // kept on this computer
+        var safe = (Keys.PretendSafe) app.keys.safe;
+        safe.there = true;
+        check ((yield ask_page (w.current, "PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()")) == "true", "with a keyring, a site hears that passkeys can be kept here");
+        yield start (w.current, "register('el', { authenticatorSelection: { residentKey: 'required', userVerification: 'required' } })");
+        p = yield prompted ("Where should it be kept");
+        check (p != null && safe.asked == 0, "the person says where a new one goes");
+        if (p != null) p.press_account (0);
+        got = yield left_on (w.current, "said");
+        check (got == "true|webauthn.create,make el,true,false|true|5|true|true|true|-7" && safe.asked == 1 && safe.all.length == 1 && safe.all[0].rp == "localhost", "one is made here, once it's certain who's there (%s)".printf (got));
+        yield start (w.current, "login(null, { userVerification: 'required' })");
+        p = yield prompted ("Which one");
+        if (p != null) p.press_account (0);
+        got = yield left_on (w.current, "said");
+        check (got == "el|webauthn.get,sign in,true,false|5|true", "it signs in, and the signature is right (%s)".printf (got));
+        yield start (w.current, "login('el', { userVerification: 'discouraged' }).then(s => s + known.el.authenticatorAttachment + known.el.response.getTransports())");
+        p = yield prompted ("Which one");
+        if (p != null) p.press_account (0);
+        got = yield left_on (w.current, "said");
+        check (got == "el|webauthn.get,sign in,true,false|1|trueplatforminternal" && safe.asked == 2, "a site that doesn't want the person checked isn't told that they were (%s)".printf (got));
+        safe.agrees = false;
+        yield start (w.current, "login('el')");
+        p = yield prompted ("Which one");
+        if (p != null) p.press_account (0);
+        p = yield prompted ("wasn't confirmed");
+        check (p != null && p.has_failed, "someone else can't use it");
+        if (p != null) p.press_cancel ();
+        check ((yield left_on (w.current, "said")) == "NotAllowedError", "and the site isn't told why");
+        safe.agrees = true;
+        yield start (w.current, "register('el', { excludeCredentials: allowed('el') })");
+        p = yield prompted ("Where should it be kept");
+        if (p != null) p.press_account (0);
+        p = yield prompted ("already has a passkey");
+        check (p != null && safe.all.length == 1, "one that's registered already isn't made again");
+        if (p != null) p.press_cancel ();
+        check ((yield left_on (w.current, "said")) == "InvalidStateError", "which the site then hears");
+        yield start (w.current, "login('bo')");
+        got = yield left_on (w.current, "said");
+        check (got.has_prefix ("bo|"), "a security key is asked straight away when none here would do (%s)".printf (got));
+        yield start (w.current, "login(null)");
+        p = yield prompted ("Which one");
+        if (p != null) p.press_account (1);
+        p = yield prompted ("Which account");
+        check (p != null, "or when it's chosen");
+        if (p != null) p.press_cancel ();
+        yield left_on (w.current, "said");
+        expect ("passwords-listed");
+        w.activate_action ("passwords", null);
+        yield arrived ();
+        yield app.passwords.open_manager.remove_passkey (safe.all[0]);
+        check (safe.all.length == 0, "the Passwords window removes one");
+        app.passwords.open_manager.close ();
+        w.present ();
+        safe.there = false;
+        yield start (w.current, "register('x', { authenticatorSelection: { authenticatorAttachment: 'platform' } })");
+        check ((yield left_on (w.current, "said")) == "NotAllowedError", "with no keyring, a site that wants one here is turned down");
 
         // sites that lie, or ask from where they may not
         int asked = Keys.Fake.asked ();
