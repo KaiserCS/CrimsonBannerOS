@@ -69,6 +69,8 @@ public class Book : Object {
     public string author = "";
     public string language = "";
     public string rights = "";
+    /// Where it came from, when the book says: a web page's address, for one Crimson Online made of a page.
+    public string source = "";
     public string? cover_path;
     public GenericArray<Chapter> chapters = new GenericArray<Chapter> ();
     public GenericArray<TocEntry> contents = new GenericArray<TocEntry> ();
@@ -127,6 +129,7 @@ public class Book : Object {
         author = join (creators, ", ");
         language = meta (metadata, "language");
         rights = meta (metadata, "rights");
+        source = meta (metadata, "source");
 
         // the manifest: id → path, type, properties
         var paths = new HashTable<string, string> (str_hash, str_equal);

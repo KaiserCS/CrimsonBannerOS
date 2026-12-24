@@ -46,6 +46,7 @@ checks completed so far.
 Orca reads pages and the browser's own controls. **Tab** goes through a page and out to the toolbar. Typing in the address says how many
 kept pages, bookmarks and visited pages were found, and **Down** chooses one. Keeping, bookmarking and finished downloads are spoken.
 **Ctrl+Shift+H** turns back the [dial](browser/DIAL.md): each time it stops at is spoken with how many tabs were open, and **Down** goes to them.
+**Ctrl+Shift+O** lists the other apps that can take the page, and the arrows go through them.
 On a sign-in page it says how many passwords are saved, and **Down** goes to them. An offer to save one is spoken too. Its
 buttons are above the page.
 

@@ -445,7 +445,11 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
     private ShelfBook? add_file (string file) {
         if (!FileUtils.test (file, FileTest.IS_REGULAR)) { say ("There's no file %s.".printf (file), true); return null; }
         try {
-            var b = lib.add (file, "This computer", "", "");
+            var from = Book.open (file).source;
+            if (!from.has_prefix ("https://") && !from.has_prefix ("http://")) from = "";
+            var had = lib.from_url (from);
+            if (had != null) { say ("%s is on the shelf already. Remove it first to add the page as it is now.".printf (had.title)); return had; }
+            var b = lib.add (file, from != "" ? "The web" : "This computer", from, "");
             say ("Added %s to the shelf.".printf (b.title));
             return b;
         } catch (Error e) {

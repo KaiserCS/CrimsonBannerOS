@@ -33,6 +33,10 @@ public class Tab : Gtk.Box {
     public Kept? copy { get; private set; }
     /// A copy is being made of the page.
     public bool keeping;
+    /// The page names a feed (offers.vala).
+    public bool has_feed;
+    /// An ordinary window's web page, or a copy from the Library, can go to another app.
+    public bool can_offer { get { return can_keep || (!gone && !in_private && copy != null && arrived); } }
     public bool can_keep {
         get {
             if (gone || in_private || copy != null || trouble == view.uri || !arrived || !shown_uri.has_prefix ("http")) return false;
@@ -312,7 +316,7 @@ public class Tab : Gtk.Box {
 
     private void load_changed (WebKit.LoadEvent ev) {
         if (ev == WebKit.LoadEvent.STARTED) {
-            recorded = arrived = false;
+            recorded = arrived = has_feed = false;
             asked = view.uri;
             parts.remove_all ();
         }
@@ -335,6 +339,7 @@ public class Tab : Gtk.Box {
                 recorded = true;
             }
             app.covers.look.begin (this);
+            app.offers.glance.begin (this);
             app.happened ("loaded");
         }
         if (ev == WebKit.LoadEvent.COMMITTED || ev == WebKit.LoadEvent.FINISHED) app.extensions.tab_event (this, "updated");

@@ -70,7 +70,8 @@ stick scrolls. When a video fills the screen, left and right skip ten seconds.
 
 Going **Back** from a site's first page, or pressing **Home**, returns to the wall and leaves the site open under **Open now**. A site's
 options have its address, the size of its text and pictures (150% to begin with), and **Open in Crimson Online** for
-whatever needs a desk.
+whatever needs a desk. Crimson Online passes a page with a video the other way, with **Play in Theater Mode**
+(`crimson-theater --site ADDRESS`). Theater Mode keeps sign-ins of its own.
 
 Some things don't work from the couch:
 

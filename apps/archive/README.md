@@ -24,7 +24,10 @@ error.
 ## The shelf and the reading room
 
 - Books are kept in `~/Documents/People's Archive`, with `library.json` beside them. Any EPUB or `.txt` file dropped
-  in the folder, on the window, or opened with the app joins the shelf.
+  in the folder, on the window, or opened with the app joins the shelf. One already open takes it, so only one program
+  writes the shelf.
+- Crimson Online's **Add to People's Archive** makes a web page's article into a book
+  ([Passing a page on](../../browser/PASSING-ON.md)). A page that's on the shelf already is opened rather than added twice.
 - The reading room reads EPUB 2 and 3 (spine, contents, pictures, cover) and plain text, including Project
   Gutenberg's headers. A chapter becomes headings, paragraphs, quotes, lists and pictures, set in a book face (Noto
   Serif); the book's own styles are left out.

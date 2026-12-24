@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // crimson-archive: People's Archive. It goes online only when a person searches or downloads; no telemetry.
-//   crimson-archive [FILE]              open the shelf, and a book given (an EPUB or text file) on it
+//   crimson-archive [FILE]              open the shelf, and a book given (an EPUB or text file) on it; a second start does it in
+//                                       the first one's window, so the shelf is only ever written by one
 //   crimson-archive --sample PAGE       a sample shelf (shelf, find, sources, reader, summary); nothing fetched or saved
 //   crimson-archive --screenshot FILE   draw the window to FILE (PNG) once it's on screen, then close (CI's check)
 //   crimson-archive --light             light, whatever the desktop says (with --screenshot)
@@ -20,9 +21,11 @@ int main (string[] args) {
         else if (!args[i].has_prefix ("-")) file = args[i];
     }
 
-    var app = new Gtk.Application ("org.redstaros.Archive", ApplicationFlags.NON_UNIQUE);
+    var app = new Gtk.Application ("org.redstaros.Archive", sample != null || shot != null ? ApplicationFlags.NON_UNIQUE : ApplicationFlags.HANDLES_OPEN);
     string? sample_dir = null;
+    ArchiveWindow? shelf = null;
     app.activate.connect (() => {
+        if (shelf != null) { shelf.present (); return; }
         if (light) Crimson.Theme.apply_mode (Crimson.Mode.LIGHT); else Crimson.Theme.apply ();
         Gtk.Window shown;
         if (sample != null) {
@@ -46,7 +49,8 @@ int main (string[] args) {
         } else {
             var win = new ArchiveWindow (app, new Library (Library.default_folder ()));
             shown = win;
-            if (file != null && FileUtils.test (file, FileTest.IS_REGULAR)) {
+            if (shot == null) { shelf = win; win.close_request.connect (() => { shelf = null; return false; }); }
+            else if (file != null && FileUtils.test (file, FileTest.IS_REGULAR)) {
                 var f = file;
                 Idle.add (() => { win.open_file (f); return GLib.Source.REMOVE; });
             }
@@ -54,7 +58,15 @@ int main (string[] args) {
         shown.present ();
         if (shot != null) Timeout.add (2500, () => { Crimson.save_screenshot (shown, shot); app.quit (); return GLib.Source.REMOVE; });
     });
-    var r = app.run (new string[] { args[0] });
+    app.open.connect ((files) => {
+        app.activate ();
+        var path = files[0].get_path ();
+        // once the window is there: the book opens in one of its own, over it
+        if (path != null) Idle.add (() => { if (shelf != null) shelf.open_file (path); return GLib.Source.REMOVE; });
+    });
+    string[] rest = { args[0] };
+    if (file != null && sample == null && shot == null) rest += file;
+    var r = app.run (rest);
     if (sample_dir != null) {
         try { new Subprocess.newv ({ "rm", "-rf", sample_dir }, SubprocessFlags.NONE).wait (); } catch (Error e) { }
     }
