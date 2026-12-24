@@ -19,7 +19,15 @@ from deck_art import (RED, INK, block, circle, gear, graticule, key, lamp, lift,
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "branding", "src")
 
+# Software's own apps are one set, since its Crimson Banner page shows them side by side (DESIGN.md, "Icons"): a white
+# porcelain object seen from the front and filling 44 to 212, its details in one grey and one part in crimson
+SOFT = "#A4A4AE"
+RED_EDGE = "#5E0614"
 
+
+def white(shape, *at):
+    """The porcelain part of one of Software's icons: <shape> (rect, circle or path) in the set's white and edge."""
+    return shape(*at, "url(#porcelain)", "#000000", 1.5)
 
 
 APPS = {
@@ -256,56 +264,45 @@ APPS = {
         path("M 112 32 L 144 32 L 144 60 L 112 60 Z", "#FFFFFF", extra=' fill-opacity="0.35"'))),
 
     # ───────────── our apps in Software (apps/*) ─────────────
-    "app-planner": ("a board of a plan's columns rising to a crimson target line", lift(
-        rect(36, 44, 184, 168, 14, "url(#paper-w)", "#000000", 1.5, ' stroke-opacity="0.4"'),
-        key(58, 140, 30, 54, 6, "url(#silver)"), key(102, 112, 30, 82, 6, "url(#silver)"), key(146, 86, 30, 108, 6, "url(#porcelain)"),
-        path("M 50 74 L 206 74", "none", RED, 6, ' stroke-dasharray="14 9"'),
-        lamp(190, 74, 8))),
+    "app-planner": ("a chart's columns rising to a crimson target line", lift(
+        white(rect, 44, 52, 168, 152, 12),
+        *[rect(x, y, 28, 186 - y, 5, SOFT) for x, y in ((64, 146), (114, 122), (164, 98))],
+        rect(60, 72, 136, 14, 7, "url(#red)", RED_EDGE, 1.5))),
 
     "app-archive": ("an open book with a crimson ribbon", lift(
-        path("M 128 72 C 104 56 68 54 36 62 L 36 196 C 68 188 104 190 128 206 Z", "url(#paper)", "#000000", 1.5),
-        path("M 128 72 C 152 56 188 54 220 62 L 220 196 C 188 188 152 190 128 206 Z", "url(#paper)", "#000000", 1.5),
-        path("M 36 196 L 36 206 C 68 198 104 200 128 214 C 152 200 188 198 220 206 L 220 196 C 188 190 152 192 128 206 C 104 192 68 190 36 196 Z", "url(#leather)"),
-        lines(54, [88, 108, 128, 148], [56, 50, 56, 40], 6), lines(146, [88, 108, 128, 148], [56, 50, 56, 40], 6),
-        path("M 124 70 L 132 70 L 136 224 L 128 214 L 120 224 Z", "url(#red)"),
-        path("M 128 72 L 128 206", "none", "#000000", 2, ' stroke-opacity="0.25"'))),
+        white(path, "M 128 72 C 106 56 74 52 44 58 L 44 192 C 74 186 106 190 128 206 C 150 190 182 186 212 192 L 212 58 C 182 52 150 56 128 72 Z"),
+        lines(62, [90, 114, 138], [44, 44, 30], 10, SOFT), lines(150, [90, 114, 138], [44, 44, 30], 10, SOFT),
+        path("M 118 65 Q 124 68 128 72 Q 132 68 138 65 L 138 214 L 128 204 L 118 214 Z", "url(#red)", RED_EDGE, 1.5))),
 
-    "app-atlas": ("a folded map with a road and a river, and a crimson pin", lift(
-        path("M 36 72 L 96 52 L 160 72 L 220 52 L 220 184 L 160 204 L 96 184 L 36 204 Z", "url(#paper)", "#000000", 1.5),
-        path("M 96 52 L 160 72 L 160 204 L 96 184 Z", "#000000", extra=' fill-opacity="0.08"'),
-        path("M 160 72 L 220 52 L 220 184 L 160 204 Z", "#000000", extra=' fill-opacity="0.15"'),
-        path("M 40 150 C 80 130 110 170 150 140 S 200 110 216 120", "none", "#7FA6CC", 7),
-        path("M 60 196 L 110 100 L 210 76", "none", "#B9B2A0", 6),
-        path("M 128 160 C 128 160 98 128 98 104 A 30 30 0 0 1 158 104 C 158 128 128 160 128 160 Z", "url(#red)", "#5E0614", 2),
-        circle(128, 104, 10, "url(#ball)"))),
+    "app-atlas": ("a folded map with a road across it and a crimson pin", lift(
+        white(path, "M 44 74 L 100 56 L 156 74 L 212 56 L 212 184 L 156 202 L 100 184 L 44 202 Z"),
+        path("M 100 56 L 156 74 L 156 202 L 100 184 Z", "#000000", extra=' fill-opacity="0.10"'),
+        path("M 58 176 C 84 168 92 150 128 166 S 176 160 198 132", "none", SOFT, 10),
+        path("M 128 160 C 128 160 92 124 92 94 A 36 36 0 0 1 164 94 C 164 124 128 160 128 160 Z", "url(#red)", RED_EDGE, 1.5),
+        circle(128, 94, 13, "url(#ball)"))),
 
     "app-news": ("a newspaper with a crimson masthead", lift(
-        rect(48, 44, 160, 172, 6, "#D8D2BE"), rect(40, 36, 160, 172, 6, "url(#paper)", "#000000", 1.5, ' stroke-opacity="0.4"'),
-        rect(54, 50, 132, 24, 3, "url(#red)"), rect(54, 82, 132, 3, 0, "#3A3A42"),
-        rect(54, 94, 62, 46, 3, "url(#steel)"), lines(124, [96, 110, 124, 138], [62, 54, 62, 48], 6),
-        lines(54, [152, 166, 180, 194], [132, 120, 132, 96], 6))),
+        white(rect, 52, 44, 152, 168, 12),
+        rect(68, 60, 120, 28, 6, "url(#red)", RED_EDGE, 1.5),
+        rect(68, 104, 52, 46, 5, SOFT), lines(132, [104, 122, 140], [56, 56, 56], 10, SOFT),
+        lines(68, [164, 184], [120, 84], 10, SOFT))),
 
     "app-weather": ("a crimson sun behind a porcelain cloud", lift(
-        circle(98, 98, 60, "url(#glow-red)"), circle(98, 98, 40, "url(#dome-red)", "#5E0614", 1.5),
-        path("M 70 196 A 32 32 0 0 1 82 134 A 46 46 0 0 1 168 118 A 40 40 0 0 1 196 196 Z", "url(#porcelain)", "#000000", 1.5),
-        path("M 84 136 A 46 46 0 0 1 166 120 A 40 40 0 0 1 200 160 L 60 160 A 32 32 0 0 1 84 136 Z", "url(#soft-sheen)"))),
+        circle(104, 92, 44, "url(#dome-red)", RED_EDGE, 1.5),
+        white(path, "M 78 204 A 35 35 0 0 1 82 134 A 48 48 0 0 1 172 124 A 40 40 0 0 1 174 204 Z"))),
 
-    "app-theater": ("a lit marquee with black letters over crimson curtains, drawn back from the screen", lift(
-        rect(48, 112, 160, 100, 4, "url(#glass)", "#000000", 1.5), rect(84, 122, 88, 74, 2, "url(#sky)"),
-        path("M 48 112 L 118 112 C 112 156 88 180 74 212 L 48 212 Z", "url(#red)", "#5E0614", 1.5),
-        path("M 208 112 L 138 112 C 144 156 168 180 182 212 L 208 212 Z", "url(#red)", "#5E0614", 1.5),
-        path("M 70 114 C 70 150 62 180 58 210 M 94 114 C 92 146 78 176 66 210 M 186 114 C 186 150 194 180 198 210 M 162 114 C 164 146 178 176 190 210",
-             "none", "#5E0614", 4, ' stroke-opacity="0.55"'),
-        rect(30, 44, 196, 76, 10, "url(#bezel)", "#000000", 1.5), rect(38, 52, 180, 60, 4, "url(#porcelain)"),
-        *[rect(x, 62, w, 24, 2, "#141416") for x, w in ((50, 18), (74, 18), (98, 8), (112, 18), (136, 18))],
-        rect(50, 96, 96, 7, 2, "url(#red)"), rect(38, 89, 180, 2, 0, "#000000", extra=' fill-opacity="0.3"'))),
+    "app-theater": ("a porcelain stage, crimson curtains drawn back from its dark screen", lift(
+        white(rect, 44, 52, 168, 152, 12),
+        rect(60, 80, 136, 108, 6, "url(#glass)"),
+        path("M 60 80 L 118 80 C 116 120 100 142 88 188 L 66 188 Q 60 188 60 182 Z", "url(#red)", RED_EDGE, 1.5),
+        path("M 196 80 L 138 80 C 140 120 156 142 168 188 L 190 188 Q 196 188 196 182 Z", "url(#red)", RED_EDGE, 1.5),
+        rect(60, 62, 136, 10, 5, SOFT))),
 
-    "app-models": ("a processor on its pins, the core under its lid lit crimson", lift(
-        *[rect(x, y, 14, 30, 4, "url(#brass)", "#000000", 1) for x in (81, 121, 161) for y in (38, 188)],
-        *[rect(x, y, 30, 14, 4, "url(#brass)", "#000000", 1) for x in (38, 188) for y in (81, 121, 161)],
-        key(56, 56, 144, 144, 20, "url(#steel)"),
-        rect(80, 80, 96, 96, 14, "url(#glass)", "#000000", 1.5),
-        key(98, 98, 60, 60, 10, "url(#red)"))),
+    "app-models": ("a processor on its pins, its core lit crimson", lift(
+        *[rect(x, y, 16, 32, 5, "url(#steel)", "#000000", 1.5) for x in (78, 120, 162) for y in (44, 180)],
+        *[rect(x, y, 32, 16, 5, "url(#steel)", "#000000", 1.5) for x in (44, 180) for y in (78, 120, 162)],
+        white(rect, 60, 60, 136, 136, 18),
+        rect(94, 94, 68, 68, 12, "url(#red)", RED_EDGE, 1.5))),
 
     "app-assistant": ("a chrome microphone in a ring lit crimson, the taskbar's button while it listens", lift(
         circle(128, 128, 88, "url(#glass)", "#000000", 2), circle(128, 128, 80, "none", "url(#red)", 12),
@@ -314,42 +311,36 @@ APPS = {
         rect(104, 66, 48, 80, 24, "url(#chrome-h)", "#000000", 1.5),
         *[rect(110, y, 36, 4, 2, "#000000", extra=' fill-opacity="0.4"') for y in (86, 98, 110)])),
 
-    "app-resources": ("boxes on walnut shelves, one crimson", lift(
-        rect(36, 104, 184, 12, 3, "url(#walnut)", "#2A160A", 1.5), rect(36, 196, 184, 12, 3, "url(#walnut)", "#2A160A", 1.5),
-        key(56, 62, 40, 42, 6, "url(#steel)"), key(104, 52, 48, 52, 6, "url(#red)"),
-        key(60, 152, 40, 44, 6, "url(#steel)"), key(108, 140, 50, 56, 6, "url(#porcelain)"), key(166, 160, 36, 36, 6, "url(#steel)"),
-        *[rect(x, y, 12, 6, 2, "#000000", extra=' fill-opacity="0.35"') for x, y in ((70, 70), (122, 60), (74, 160), (127, 148), (178, 168))])),
+    "app-resources": ("three stacked boxes, the top one crimson", lift(
+        white(rect, 44, 130, 80, 74, 10), white(rect, 132, 130, 80, 74, 10),
+        rect(88, 48, 80, 74, 10, "url(#red)", RED_EDGE, 1.5),
+        *[rect(x, 146, 32, 10, 5, SOFT) for x in (68, 156)], rect(112, 64, 32, 10, 5, "#FFFFFF", extra=' fill-opacity="0.75"'))),
 
-    "app-council": ("a walnut table seen from above, seats round it and a crimson hand raised", lift(
-        '<ellipse cx="128" cy="138" rx="66" ry="42" fill="url(#walnut)" stroke="#2A160A" stroke-width="2"/>',
-        '<ellipse cx="128" cy="130" rx="56" ry="28" fill="#FFFFFF" fill-opacity="0.12"/>',
-        *[circle(x, y, 13, "url(#ball)", "#000000", 1) for x, y in ((50, 138), (206, 138), (84, 196), (128, 204), (172, 196), (84, 82), (172, 82))],
-        rect(120, 36, 16, 34, 8, "url(#red)", "#5E0614", 1.5), circle(128, 80, 15, "url(#dome-red)", "#4A0410", 1.5))),
+    "app-council": ("three people at a table, the middle one crimson", lift(
+        *[white(circle, x, 92, 19) + white(path, f"M {x - 30} 172 L {x - 30} 146 A 28 28 0 0 1 {x - 2} 118 L {x + 2} 118 A 28 28 0 0 1 {x + 30} 146 L {x + 30} 172 Z")
+          for x in (74, 182)],
+        circle(128, 72, 23, "url(#dome-red)", RED_EDGE, 1.5),
+        path("M 92 172 L 92 136 A 34 34 0 0 1 126 102 L 130 102 A 34 34 0 0 1 164 136 L 164 172 Z", "url(#red)", RED_EDGE, 1.5),
+        white(rect, 44, 160, 168, 44, 12), rect(68, 177, 120, 10, 5, SOFT))),
 
-    "app-quizzes": ("a stack of cream question cards, the top one's right answer ringed crimson", lift(
-        rect(70, 46, 134, 150, 10, "#CFC5A8", "#000000", 1), rect(60, 54, 134, 150, 10, "#E0D7BD", "#000000", 1),
-        rect(50, 62, 134, 150, 10, "url(#paper)", "#000000", 1.5),
-        rect(66, 80, 102, 12, 6, "#3A3A42"), rect(66, 100, 66, 12, 6, "#3A3A42"),
-        *[circle(78, y, 9, "none", "#6A6A74", 4) for y in (134, 190)],
-        circle(78, 162, 11, "url(#dome-red)", "#5E0614", 1.5),
-        *[rect(98, y, w, 9, 4.5, "#8A8A94") for y, w in ((130, 62), (186, 54))], rect(98, 157, 70, 10, 5, RED))),
+    "app-quizzes": ("a question card, the answer chosen crimson", lift(
+        white(rect, 52, 44, 152, 168, 12),
+        lines(70, [64], [116], 14, "#6E6E78"),
+        *[circle(82, y, 10, "none", SOFT, 6) for y in (104, 184)], lines(108, [99, 179], [78, 78], 10, SOFT),
+        circle(82, 144, 15, "url(#dome-red)", RED_EDGE, 1.5), rect(108, 137, 78, 14, 7, "url(#red)"))),
 
-    "app-lessons": ("an open cream book on a walnut lectern, a crimson ribbon down its fold", lift(
-        path("M 44 176 L 212 176 L 224 206 L 32 206 Z", "url(#walnut)", "#2A160A", 1.5),
-        path("M 128 74 C 104 56 68 54 42 62 L 42 176 C 70 168 104 170 128 186 Z", "url(#paper)", "#000000", 1.5),
-        path("M 128 74 C 152 56 188 54 214 62 L 214 176 C 186 168 152 170 128 186 Z", "url(#paper)", "#000000", 1.5),
-        *[rect(x, y, w, 8, 4, "#8A8A94") for x, y, w in ((60, 104, 48), (60, 124, 52), (60, 144, 40), (150, 124, 48), (150, 144, 40))],
-        rect(60, 82, 40, 10, 5, "#3A3A42"), rect(150, 86, 46, 26, 5, "url(#sky)", "#5A5A63", 1),
-        path("M 121 70 L 121 212 L 128 203 L 135 212 L 135 70 Z", "url(#red)", "#5E0614", 1))),
-    "app-whiteboard": ("a white board on walnut legs, a crimson arrow drawn on it and a pen in its tray", lift(
-        path("M 84 184 L 60 226 L 76 226 L 100 184 Z", "url(#walnut)", "#2A160A", 1.5),
-        path("M 172 184 L 196 226 L 180 226 L 156 184 Z", "url(#walnut)", "#2A160A", 1.5),
-        rect(34, 46, 188, 134, 10, "url(#walnut)", "#2A160A", 1.5),
-        rect(44, 56, 168, 114, 5, "url(#paper)", "#000000", 1),
-        path("M 62 142 C 84 90 104 90 116 118 S 150 142 184 88", "none", "#C8102E", 9),
-        path("M 160 88 L 186 84 L 190 110", "none", "#C8102E", 9),
-        rect(58, 72, 52, 8, 4, "#3A3A42"),
-        rect(52, 178, 152, 11, 4, "#5A5A63", "#2A2A2E", 1), rect(120, 171, 58, 9, 4, "url(#red)", "#5E0614", 1))),
+    "app-lessons": ("a graduate's cap, its tassel crimson", lift(
+        path("M 84 122 L 172 122 L 172 178 C 158 200 98 200 84 178 Z", "url(#steel)", "#000000", 1.5),
+        white(path, "M 128 58 L 216 104 L 128 150 L 40 104 Z"),
+        path("M 128 104 L 196 122 L 196 164", "none", "#7E0A1C", 9), path("M 128 104 L 196 122 L 196 164", "none", RED, 6),
+        circle(128, 104, 9, "url(#dome-red)", RED_EDGE, 1.5),
+        path("M 187 160 L 205 160 L 210 204 L 182 204 Z", "url(#red)", RED_EDGE, 1.5))),
+
+    "app-whiteboard": ("a white board on its stand, a crimson arrow drawn on it", lift(
+        path("M 92 176 L 76 208 M 164 176 L 180 208", "none", "#000000", 17), path("M 92 176 L 76 208 M 164 176 L 180 208", "none", "#A4A4AE", 14),
+        white(rect, 44, 48, 168, 136, 12),
+        path("M 70 148 C 88 96 108 96 122 122 S 156 140 180 90", "none", RED, 14),
+        path("M 150 88 L 182 84 L 190 116", "none", RED, 14))),
 }
 
 # Task Manager's Specifications: the parts of a computer. Storage is Disks' picture, and System the mark on its tile

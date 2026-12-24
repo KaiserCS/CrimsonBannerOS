@@ -87,9 +87,8 @@ DRAWN = {
         circle(128, 104, 10, "url(#ball)"))),
 
     "weather": ("a crimson sun behind a porcelain cloud", lift(
-        circle(98, 98, 60, "url(#glow-red)"), circle(98, 98, 40, "url(#dome-red)", "#5E0614", 1.5),
-        path("M 70 196 A 32 32 0 0 1 82 134 A 46 46 0 0 1 168 118 A 40 40 0 0 1 196 196 Z", "url(#porcelain)", "#000000", 1.5),
-        path("M 84 136 A 46 46 0 0 1 166 120 A 40 40 0 0 1 200 160 L 60 160 A 32 32 0 0 1 84 136 Z", "url(#soft-sheen)"))),
+        circle(104, 92, 44, "url(#dome-red)", "#5E0614", 1.5),
+        path("M 78 204 A 35 35 0 0 1 82 134 A 48 48 0 0 1 172 124 A 40 40 0 0 1 174 204 Z", "url(#porcelain)", "#000000", 1.5))),
 
     "help": ("a lifebuoy with crimson bands", lift(
         circle(128, 128, 64, "none", "url(#porcelain)", 40),

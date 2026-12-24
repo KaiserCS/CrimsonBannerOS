@@ -12,16 +12,20 @@ someone else's artwork, except the woodcut in News's masthead, which its maker g
 | `file_art.py` | draws the icon theme's folders, Trash and files: run `icon-theme.py` after changing one |
 | `src/apps/*.svg` | **The shell's app icons**, one per app (`assets/apps/{id}.png`, shown wherever the app appears: Start menu, taskbar, switcher, notifications, Settings); Writer, Sheets and Slides also make Studio's three pictures |
 | `src/parts/*.svg` | **The parts of a computer** in Task Manager's Specifications (`utilities/data/parts/`): the case, the processor, memory and a graphics card. Storage uses Disks' picture, and System the app icon |
-| `src/app-planner.svg` | Planner (`apps/planner`): a plan's columns rising to a crimson target line |
+| `src/app-planner.svg` | Planner (`apps/planner`): a chart's columns rising to a crimson target line |
 | `src/app-archive.svg` | People's Archive (`apps/archive`): an open book with a crimson ribbon |
-| `src/app-atlas.svg` | Atlas (`apps/atlas`): a folded map with a road, a river and a crimson pin |
-| `src/app-news.svg` | News (`apps/news`): two pages of a newspaper with a crimson masthead |
+| `src/app-atlas.svg` | Atlas (`apps/atlas`): a folded map with a road and a crimson pin |
+| `src/app-news.svg` | News (`apps/news`): a newspaper with a crimson masthead |
 | `src/news-press.svg`, `news-press.py` | News's masthead (`apps/news/data/press-*.png`): printers at a hand press, adapted from [Early printing press](https://openclipart.org/detail/272404) by Firkin on Openclipart (CC0 1.0), with a crimson sheet on the press. Run `python3 branding/news-press.py` after a change |
 | `src/app-models.svg` | Models (`apps/models`): a processor on its pins, its core lit crimson |
 | `src/app-assistant.svg` | Voice Assistant (`apps/models/assistant.png`, Models' second entry in Start): a chrome microphone in a crimson ring |
-| `src/app-resources.svg` | Resources (`apps/resources`): boxes on walnut shelves, one crimson |
+| `src/app-resources.svg` | Resources (`apps/resources`): three stacked boxes, the top one crimson |
 | `src/app-weather.svg` | Weather (`apps/weather`): a crimson sun behind a cloud, the icon theme's weather picture |
-| `src/app-theater.svg` | Theater Mode (`apps/theater`): a lit marquee over crimson curtains drawn back from the screen |
+| `src/app-theater.svg` | Theater Mode (`apps/theater`): crimson curtains drawn back from a dark screen in a porcelain frame |
+| `src/app-council.svg` | Council (`apps/council`): three people at a table, the middle one crimson |
+| `src/app-lessons.svg` | Lessons (`apps/lessons`): a graduate's cap with a crimson tassel |
+| `src/app-quizzes.svg` | Quizzes (`apps/quizzes`): a question card, the chosen answer crimson |
+| `src/app-whiteboard.svg` | Whiteboard (`apps/whiteboard`): a board on its stand with a crimson arrow |
 | `src/avatars/*.svg` | **Account pictures** to choose from in Settings → Account: each emblem on a disc of its own colour (`assets/avatars/`, installed to `/usr/share/crimson-banner/avatars` beside the default `avatar.png`) |
 | `src/wallpaper-banner.svg` | **Banner**, the default wallpaper (`assets/wallpapers/crimson-banner-4k.jpg`), and, blurred and dimmed, the login screen's backdrop |
 | `src/wallpaper-folds.svg` | **Folds**: the banner's cloth up close |

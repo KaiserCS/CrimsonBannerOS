@@ -142,6 +142,10 @@ def sha256(path):
         for block in iter(lambda: f.read(1 << 20), b""): h.update(block)
     return h.hexdigest()
 
+def picture_url(name):
+    """A picture's address, marked with its content: Software keeps each address's picture, so a changed one needs a new address."""
+    return f"{base}{name}?v={sha256(os.path.join(cat, name))[:12]}"
+
 software = []
 for d in sorted(os.listdir(apps_dir)):
     meta_path = os.path.join(apps_dir, d, "app.json")
@@ -163,8 +167,8 @@ for d in sorted(os.listdir(apps_dir)):
     shots = sorted((f for f in pictures if f.startswith(app_id + "-screenshot-")), key=lambda f: int(re.search(r"-(\d+)\.", f).group(1)))
     entry = {k: meta[k] for k in ("id", "name", "summary", "description", "license", "developer", "homepage", "categories") if k in meta}
     entry["version"] = version
-    if icon: entry["icon"] = base + icon
-    if shots: entry["screenshots"] = [base + s for s in shots]
+    if icon: entry["icon"] = picture_url(icon)
+    if shots: entry["screenshots"] = [picture_url(s) for s in shots]
     entry["install"] = install
     software.append(entry)
 

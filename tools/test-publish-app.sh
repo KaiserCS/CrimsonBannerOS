@@ -38,8 +38,8 @@ eq "its id" "$(j 'd["software"][0]["id"]')" "planner"
 eq "its version" "$(j 'd["software"][0]["version"]')" "1.0.0"
 eq "the AppImage's address" "$(j 'd["software"][0]["install"][0]["url"]')" "https://github.com/example/repo/releases/download/apps/planner-1.0.0-$(uname -m).AppImage"
 eq "its checksum" "$(j 'd["software"][0]["install"][0]["sha256"]')" "$(sha256sum "$app/Planner.AppImage" | cut -d' ' -f1)"
-eq "the icon" "$(j 'd["software"][0]["icon"]')" "https://github.com/example/repo/releases/download/apps/planner-icon.png"
-eq "the screenshots, in order" "$(j '" ".join(s.rsplit("/",1)[1] for s in d["software"][0]["screenshots"])')" "planner-screenshot-1.png planner-screenshot-2.png"
+eq "the icon" "$(j 'd["software"][0]["icon"]')" "https://github.com/example/repo/releases/download/apps/planner-icon.png?v=$(sha256sum "$app/icon.png" | cut -c1-12)"
+eq "the screenshots, in order" "$(j '" ".join(s.rsplit("/",1)[1].split("?")[0] for s in d["software"][0]["screenshots"])')" "planner-screenshot-1.png planner-screenshot-2.png"
 eq "the files are there" "$(cd "$T/out/catalog" && ls | tr '\n' ' ')" "catalog.json catalog.json.sig planner-1.0.0-$(uname -m).AppImage planner-icon.png planner-screenshot-1.png planner-screenshot-2.png "
 mkdir -p "$T/gpgv"; gpgv --homedir "$T/gpgv" --keyring "$tree/software/crimson-banner.gpg" "$cat.sig" "$cat" 2>/dev/null && v=good || v=bad
 eq "the signature checks out with the exported key" "$v" "good"
@@ -48,11 +48,14 @@ gpgv --homedir "$T/gpgv" --keyring "$tree/software/crimson-banner.gpg" "$cat.sig
 eq "a changed catalogue doesn't" "$v" "bad"
 eq "the shell's copy matches" "$(cmp -s "$cat" "$tree/software/catalog.json" && echo same)" "same"
 
-# a new version replaces the old AppImage
+# a new version replaces the old AppImage, and a redrawn icon has a new address (Software keeps pictures by address)
+old_icon="$(j 'd["software"][0]["icon"]')"
+printf '\x89PNG redrawn' > "$app/icon.png"
 sed -i 's/"1.0.0"/"1.1.0"/' "$app/app.json"
 "$tree/tools/publish-app.sh" --local apps/planner >/dev/null
 eq "a new version replaces the old file" "$(cd "$T/out/catalog" && ls *.AppImage)" "planner-1.1.0-$(uname -m).AppImage"
 eq "and the catalogue has it" "$(j 'd["software"][0]["version"]')" "1.1.0"
+eq "a redrawn icon has a new address" "$([ "$(j 'd["software"][0]["icon"]')" != "$old_icon" ] && echo new)" "new"
 
 # --unsigned is for --local only
 "$tree/tools/publish-app.sh" --unsigned >/dev/null 2>&1 && r=allowed || r=refused
