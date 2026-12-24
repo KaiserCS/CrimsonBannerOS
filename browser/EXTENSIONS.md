@@ -15,9 +15,13 @@ Each extension is a folder in `/usr/share/crimson-online/extensions/`, named in 
 arrive with system updates. The browser downloads one only when a person asks for it in the store. A person turns one on in the menu, under **Extensions…**,
 and then allows sites one at a time or all at once. Their own can be in any folder (see [developer mode](#developer-mode)).
 
+Each that opens something has a small icon on the bar, next to the Extensions button: in colour where it works, and grey and faint where it
+isn't allowed or has nothing to do. Resting on one says which. A right click, or Shift+F10, shows what it may do here. The pin
+in the list keeps an icon off the bar. There are five at most, fewer in a small window, and the list always has them all.
+
 | Kept in | What |
 |---|---|
-| `~/.config/redstaros/online-extensions.json` | which are on, the sites allowed, what was agreed to, and developer mode with its folders |
+| `~/.config/redstaros/online-extensions.json` | which are on, the sites allowed, icons kept off the bar, what was agreed to, and developer mode with its folders |
 | `~/.local/share/redstaros/online-extensions/` | what each one stores. Removing it deletes this |
 | `~/.local/share/redstaros/online-extensions/packages/` | the ones from the store or opened from a file. Removing one deletes it |
 

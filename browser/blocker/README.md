@@ -30,9 +30,8 @@ what people set in it is kept under that name.
 
 ## Its panel
 
-The Extensions button opens a panel of the browser's own for Cordon: what it did on the page, its switch for the site, the two ways to
-hide something, and five things it may do there. If Cordon is the only extension that's on and may work everywhere, the button opens
-the panel at once. What's switched there is kept for that site.
+Its icon on the bar opens a panel of the browser's own for Cordon: what it did on the page, its switch for the site, the two ways to
+hide something, and five things it may do there. So does **Open** in the Extensions button's list. What's switched there is kept for that site.
 
 **Sites This Page Reaches** names each site the page asked for something:
 

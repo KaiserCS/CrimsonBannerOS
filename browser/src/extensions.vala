@@ -512,6 +512,8 @@ public class Runner : Object {
     public void allow_everywhere (Extension x, bool on) throws Error { x.choice.everywhere = on; widened (x); }
     public void allow_private (Extension x, bool on) throws Error { x.choice.in_private = on; choices.save (); settle_all (); }
 
+    public void show_on_bar (Extension x, bool on) throws Error { x.choice.off_bar = !on; choices.save (); changed (); }
+
     private static unowned string find_in (GenericArray<string> list, string s) {
         uint i;
         list.find_with_equal_func (s, str_equal, out i);

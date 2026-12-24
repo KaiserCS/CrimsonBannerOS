@@ -118,3 +118,21 @@ window.passwords .room-colour { min-height: 22px; border-radius: 7px; box-shadow
 /* the sites a page reached (cordon-sites.vala) */
 popover.extension-tray .cordon button.cordon-more { padding: 8px 12px; border-radius: 10px; font-weight: normal; }
 popover.extension-tray .cordon .cordon-reached { padding: 6px 4px 6px 6px; }
+
+popover.extension-tray button.extension-pin { color: @fg; text-shadow: none; -gtk-icon-shadow: none; min-width: 30px; min-height: 30px; padding: 0; border-radius: 999px; background: none; border-color: transparent; box-shadow: none; opacity: 0.4; }
+popover.extension-tray button.extension-pin:checked { opacity: 1; }
+popover.extension-tray button.extension-pin:hover { background: alpha(currentColor, 0.12); }
+
+/* the extensions' icons, in one piece with their button (extension-icon.vala) */
+window.online-window .extension-bar { border-radius: 999px; }
+window.online-window .extension-bar.with-icons { background: rgba(0, 0, 0, 0.28); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 1px rgba(255, 255, 255, 0.10); padding-left: 6px; }
+window.online-window .extension-bar.with-icons menubutton.online-tool > button { min-width: 34px; background: none; border-color: transparent; box-shadow: none; }
+window.online-window .extension-bar.with-icons menubutton.online-tool > button:hover, window.online-window .extension-bar.with-icons:not(.from-icon) menubutton.online-tool > button:checked { background: rgba(255, 255, 255, 0.14); }
+window.online-window .extension-bar button.extension-icon { min-width: 28px; min-height: 28px; padding: 0; border-radius: 999px; background: none; border: none; box-shadow: none; }
+window.online-window .extension-bar button.extension-icon:hover, window.online-window .extension-bar button.extension-icon.open { background: rgba(255, 255, 255, 0.14); }
+window.online-window .extension-bar button.extension-icon.away image { filter: grayscale(1); opacity: 0.45; }
+window.online-window .extension-bar button.extension-icon.away:hover image, window.online-window .extension-bar button.extension-icon.away:focus-visible image { filter: none; opacity: 1; }
+window.online-window .extension-bar .extension-count { font-size: 8px; font-weight: 700; color: white; background: rgba(20, 20, 22, 0.88); border-radius: 999px; padding: 0 3px; min-height: 10px; margin: 0 0 2px 0; text-shadow: none; }
+window.online-window.high-contrast .extension-bar.with-icons { background: black; border: 1px solid white; box-shadow: none; }
+window.online-window.high-contrast .extension-bar button.extension-icon:hover, window.online-window.high-contrast .extension-bar button.extension-icon.open { background: white; }
+window.online-window.high-contrast .extension-bar button.extension-icon.away image { opacity: 0.7; }

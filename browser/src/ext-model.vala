@@ -518,6 +518,8 @@ public class Choice : Object {
     /// On every site it asks for, not only those in `sites`.
     public bool everywhere;
     public bool in_private;
+    /// Its icon is kept off the bar. It's in the Extensions button's list all the same.
+    public bool off_bar;
     /// The person's own extension: the folder they chose. Null for one that came with the system.
     public string? folder;
     /// Its name in the store's list, when it came from there: tried by us, so it needs no developer mode.
@@ -584,6 +586,7 @@ public class Choices : Object {
                 c.on = e.get_boolean_member_with_default ("On", false);
                 c.everywhere = e.get_boolean_member_with_default ("Everywhere", false);
                 c.in_private = e.get_boolean_member_with_default ("Private", false);
+                c.off_bar = e.get_boolean_member_with_default ("OffBar", false);
                 c.agreed = Manifest.texts (e, "Agreed");
                 c.granted = Manifest.texts (e, "Granted");
                 if (is_own (id)) {
@@ -631,6 +634,7 @@ public class Choices : Object {
             b.set_member_name ("On").add_boolean_value (c.on);
             b.set_member_name ("Everywhere").add_boolean_value (c.everywhere);
             b.set_member_name ("Private").add_boolean_value (c.in_private);
+            if (c.off_bar) b.set_member_name ("OffBar").add_boolean_value (true);
             b.set_member_name ("Sites").begin_array ();
             for (int i = 0; i < c.sites.length; i++) b.add_string_value (c.sites[i]);
             b.end_array ().set_member_name ("Agreed").begin_array ();

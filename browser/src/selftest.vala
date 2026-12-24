@@ -83,8 +83,8 @@ private class SelfTest : Object {
 
     public async void run () {
         app.hold ();
-        // GLib's timer, not a step's: a page that never loads ends the test too
-        Timeout.add_seconds (90, () => {
+        // GLib's timer, not a step's: a page that never loads ends the test too. (All of it takes 70 seconds here, and longer under gdb or a sanitizer.)
+        Timeout.add_seconds (150, () => {
             print ("FAIL timed out after: %s\n%d failed\n", step, failed + 1);
             stdout.flush ();
             Posix._exit (1);
@@ -690,12 +690,26 @@ private class SelfTest : Object {
         yield pause (300);
         check ((yield ask (w.current, "'' + document.documentElement.dataset.house")) == "undefined", "so is a site that wasn't allowed");
 
+        // its icon on the bar
+        check ("%s|2|Not allowed on this site;".printf (notes.name) == w.extensions.in_words (), "its icon is on the bar, and says it isn't allowed here (%s)".printf (w.extensions.in_words ()));
+        yield go (w.current, here + "/page");
+        yield left_on (w.current, "count");
+        check (w.extensions.in_words ().has_suffix ("|On for this site;"), "and on a site where it is, that it's on");
+        runner.show_on_bar (notes, false);
+        check (w.extensions.in_words () == "" && w.extensions.visible, "it can be kept off the bar, and is still in the button's list");
+        runner.show_on_bar (notes, true);
+        w.set_default_size (600, 600);
+        yield pause (200);
+        check (w.extensions.in_words () == "", "in a small window the address has the room instead");
+        w.set_default_size (1100, 760);
+        yield pause (200);
+        check (w.extensions.in_words () != "", "and the icon is back in a larger one");
+
         // the popup: opened by the person, it may use the page in front until that's left
         yield go (w.current, here + "/page");
         yield left_on (w.current, "count");
         expect ("popup");
-        w.extensions.button.popup ();
-        w.extensions.show_popup (notes);
+        w.extensions.press_icon (notes);
         yield arrived ();
         string said = "";
         for (int i = 0; i < 50 && !said.has_prefix ("yes"); i++) {
@@ -960,10 +974,10 @@ private class SelfTest : Object {
         check ((yield ask (w.current, ADVERT)) == "block", "allowed everywhere, the built-in blocker makes way for it");
 
         expect ("cordon");
-        w.extensions.button.popup ();           // nothing else is on, so there's no list first
+        w.extensions.press_icon (x);
         yield arrived ();
         var panel = w.extensions.shown_cordon;
-        check (panel != null && w.extensions.shown_page == null && panel.in_words () == "127.0.0.1|on|Blocking on this site|3|75%|1/2|yes|no|no|no|no|", "the Extensions button opens a panel of the browser's own for it, with what it did here");
+        check (panel != null && w.extensions.shown_page == null && panel.in_words () == "127.0.0.1|on|Blocking on this site|3|75%|1/2|yes|no|no|no|no|", "its icon opens a panel of the browser's own for it, with what it did here");
         if (panel != null) {
             panel.switch_at (4).active = true;
             yield pause (400);

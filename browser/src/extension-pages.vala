@@ -52,22 +52,32 @@ private async bool agreed (Gtk.Window w, Extension x, Catalogue store) {
     return true;
 }
 
-/// The toolbar's button: each extension that's on, whether it may see the site in front, and what it opens.
+/// The extensions' place on the bar: a few small icons, and the button whose list has every one that's on, whether it may
+/// see the site in front, and what it opens.
 public class Tray : Gtk.Box {
     public Gtk.MenuButton button = new Gtk.MenuButton ();
     private unowned BrowserWindow win;
     private Gtk.Popover pop = new Gtk.Popover ();
     private Extension? open;
     private WebKit.WebView? page;
+    private int most = 5;
+    private Gtk.Box icons = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+    private GenericArray<Icon> shown = new GenericArray<Icon> ();
+    /// The icon the popover is for, and whether it's to say what that one may do rather than open it.
+    private Icon? from;
+    private bool about;
 
     public Tray (BrowserWindow win) {
         this.win = win;
         button.icon_name = "application-x-addon-symbolic";
         button.popover = pop;
+        add_css_class ("extension-bar");
+        valign = Gtk.Align.CENTER;
+        append (icons);
         append (button);
         pop.add_css_class ("extension-tray");
         pop.show.connect (list);
-        pop.closed.connect (() => Idle.add (() => { if (!pop.visible) shut (); return Source.REMOVE; }));      // not under the click that closed it
+        pop.closed.connect (() => Idle.add (() => { if (!pop.visible) put_away (); return Source.REMOVE; }));      // not under the click that closed it
         win.app.extensions.changed.connect (show_state);
         show_state ();
     }
@@ -78,18 +88,87 @@ public class Tray : Gtk.Box {
         for (int i = 0; i < r.all.length; i++) if (r.shown_in (r.all[i], win.private_window)) any = true;
         visible = any;
         if (!any && pop.visible) pop.popdown ();
+        fill_icons ();
+    }
+
+    public void show_most (int n) { if (n == most) return; most = n; fill_icons (); }
+
+    private void fill_icons () {
+        var r = win.app.extensions;
+        var want = new GenericArray<Extension> ();
+        for (int i = 0; i < r.all.length && want.length < most; i++) {
+            var x = r.all[i];
+            if (r.shown_in (x, win.private_window) && x.manifest.has_action && !x.choice.off_bar) want.add (x);
+        }
+        bool same = want.length == shown.length;
+        for (int i = 0; same && i < want.length; i++) same = shown[i].ext == want[i] && shown[i].of == want[i].manifest;
+        if (!same) {
+            if (from != null) { pop.popdown (); point (null); }
+            for (int i = 0; i < shown.length; i++) icons.remove (shown[i]);
+            shown.length = 0;
+            for (int i = 0; i < want.length; i++) add_icon (new Icon (want[i]));
+            icons.visible = shown.length > 0;
+            if (shown.length > 0) add_css_class ("with-icons"); else remove_css_class ("with-icons");
+        }
+        var at = win.current != null ? win.current.shown_uri : "";
+        for (int i = 0; i < shown.length; i++) shown[i].show_at (at);
+    }
+
+    private void add_icon (Icon i) {
+        // (each is handed the icon: holding on to it here would keep it, and the window's bar, for good)
+        i.clicked.connect ((b) => press ((Icon) b));
+        i.about.connect ((b) => rise (b, true));
+        shown.add (i);
+        icons.append (i);
+    }
+
+    private void press (Icon i) {
+        var t = win.current;
+        if (t == null) return;
+        // nothing opens: it's told, as it is from the list
+        if (i.ext.popup == null && i.ext.id != BLOCKER) { win.app.extensions.opened_on (i.ext, t); return; }
+        rise (i, false);
+    }
+
+    private void rise (Icon i, bool about) {
+        if (pop.visible) pop.popdown ();
+        shut ();
+        point (i);
+        this.about = about;
+        button.popup ();
+    }
+
+    private void put_away () {
+        var f = win.get_focus ();
+        if (from != null && (f == null || f == button || f.is_ancestor (button))) from.grab_focus ();       // back where it was opened, not on the button
+        shut ();
+        point (null);
+    }
+
+    /// The popover belongs to the button, and points at an icon when it's that one's.
+    private void point (Icon? i) {
+        if (from != null) { from.remove_css_class ("open"); from.has_tooltip = true; }
+        from = i;
+        about = false;
+        if (i == null) { pop.set_pointing_to (null); remove_css_class ("from-icon"); return; }
+        i.add_css_class ("open");
+        i.has_tooltip = false;              // it would lie over what opens
+        add_css_class ("from-icon");
+        Graphene.Rect r;
+        if (i.compute_bounds (button, out r)) pop.set_pointing_to ({ (int) r.origin.x, (int) r.origin.y, (int) r.size.width, (int) r.size.height });
     }
 
     private void list () {
-        // Cordon alone needs no list
+        if (from != null && !about) { show_popup (from.ext); return; }
+        // Cordon alone needs no list, unless its icon opens it
         var r = win.app.extensions;
         Extension? only = null;
         int n = 0;
         for (int i = 0; i < r.all.length; i++) if (r.shown_in (r.all[i], win.private_window)) { only = r.all[i]; n++; }
-        if (n == 1 && only.id == BLOCKER && only.choice.everywhere && win.current != null) { show_popup (only); return; }
+        if (n == 1 && shown.length == 0 && only.id == BLOCKER && only.choice.everywhere && win.current != null) { show_popup (only); return; }
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         box.width_request = 300;
-        for (int i = 0; i < r.all.length; i++) if (r.shown_in (r.all[i], win.private_window)) box.append (row (r.all[i]));
+        for (int i = 0; i < r.all.length; i++) if (r.shown_in (r.all[i], win.private_window) && (from == null || r.all[i] == from.ext)) box.append (row (r.all[i]));
         var all = new Gtk.Button.with_label ("Extensions…");
         all.add_css_class ("flat");
         all.clicked.connect (() => { pop.popdown (); win.app.show_extensions (win); });
@@ -116,6 +195,19 @@ public class Tray : Gtk.Box {
             go.update_property (Gtk.AccessibleProperty.LABEL, "Open " + x.name, -1);
             go.clicked.connect (() => show_popup (x));
             top.append (go);
+            var pin = new Gtk.ToggleButton ();
+            pin.icon_name = "view-pin-symbolic";
+            pin.add_css_class ("flat");
+            pin.add_css_class ("extension-pin");
+            pin.valign = Gtk.Align.CENTER;
+            pin.active = !x.choice.off_bar;
+            pin.tooltip_text = "Show its icon on the bar";
+            pin.update_property (Gtk.AccessibleProperty.LABEL, "Show %s on the bar".printf (x.name), -1);
+            pin.toggled.connect ((b) => {
+                bool on = b.active;
+                Idle.add (() => { try { win.app.extensions.show_on_bar (x, on); } catch (Error e) { said.begin (win, e); } return Source.REMOVE; });
+            });
+            top.append (pin);
         }
         box.append (top);
 
@@ -186,7 +278,15 @@ public class Tray : Gtk.Box {
         } catch (Error e) { }
     }
 
-    /// For the self-test.
+    /// For the self-test: the icons as "Name|badge|state", and one of them pressed.
+    public string in_words () {
+        var s = new StringBuilder ();
+        for (int i = 0; i < shown.length; i++) s.append ("%s|%s|%s;".printf (shown[i].ext.name, shown[i].ext.badge, shown[i].tooltip_text.substring (shown[i].tooltip_text.last_index_of_char ('\n') + 1)));
+        return s.str;
+    }
+    public void press_icon (Extension x, bool what = false) {
+        for (int i = 0; i < shown.length; i++) if (shown[i].ext == x) { if (what) shown[i].about (); else shown[i].clicked (); return; }
+    }
     public WebKit.WebView? shown_page { get { return page; } }
     public CordonPanel? shown_cordon { get { return pop.child as CordonPanel; } }
 
