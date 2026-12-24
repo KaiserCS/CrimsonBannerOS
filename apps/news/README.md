@@ -24,6 +24,10 @@ Articles from every feed come together, newest first, under **Unread**, **All ar
 own name, with a search over titles, summaries, authors and feed names (case and accents aside). A newly added
 feed's articles older than a week come in as read, so a new feed doesn't bury the rest.
 
+In Crimson Online, the key beside the address has **Follow in News** when a page names a feed
+([Passing a page on](../../browser/PASSING-ON.md)). It starts `crimson-news --follow ADDRESS`, which adds the feed in the window
+that's open, or in a new one.
+
 ## What leaves the computer
 
 | When | What |

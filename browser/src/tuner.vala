@@ -68,6 +68,7 @@ public class Tuner : Gtk.Box {
     private Gtk.Label percent = new Gtk.Label (null);
     private Gtk.Button keep = new Gtk.Button ();
     private Gtk.Button star = new Gtk.Button ();
+    public Gtk.MenuButton offers = new Gtk.MenuButton ();
     public Dial dial = new Dial ();
     private Gtk.Box row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
     private Gtk.Box readout = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
@@ -99,6 +100,11 @@ public class Tuner : Gtk.Box {
         row.append (security);
         row.append (address);
         row.append (percent);
+        offers.icon_name = "send-to-symbolic";
+        offers.add_css_class ("flat");
+        offers.add_css_class ("tuner-offers");
+        offers.valign = Gtk.Align.CENTER;
+        row.append (offers);
         row.append (keep);
         row.append (star);
         var over = new Gtk.Overlay ();
@@ -142,6 +148,15 @@ public class Tuner : Gtk.Box {
         star.icon_name = on ? "starred-symbolic" : "non-starred-symbolic";
         star.tooltip_text = on ? "Remove bookmark (Ctrl+D)" : "Bookmark this page (Ctrl+D)";
         star.update_property (Gtk.AccessibleProperty.LABEL, on ? "Remove bookmark" : "Bookmark this page", -1);
+    }
+
+    /// The key for the other apps: lit when the page has a feed to follow.
+    public void show_offers (bool can, bool feed) {
+        offers.visible = can;
+        if (feed) offers.add_css_class ("lit"); else offers.remove_css_class ("lit");
+        var say = feed ? "Pass on to another app. This page has a feed to follow" : "Pass on to another app";
+        offers.tooltip_text = say + " (Ctrl+Shift+O)";
+        offers.update_property (Gtk.AccessibleProperty.LABEL, say, -1);
     }
 
     /// The key that keeps the page: lit when there's a copy, from `day`.

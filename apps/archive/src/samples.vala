@@ -4,7 +4,7 @@
 namespace PeoplesArchive.Samples {
 
 /// Writes an EPUB 3: its chapters (title, XHTML body, in turn), a navigation document, and a cover if given.
-public void write_epub (string file, string title, string author, string[] chapters, string language = "en", Bytes? cover_png = null) throws Error {
+public void write_epub (string file, string title, string author, string[] chapters, string language = "en", Bytes? cover_png = null, string source = "") throws Error {
     FileUtils.remove (file);
     var zip = new Archive.Write ();
     zip.set_format_zip ();
@@ -53,7 +53,7 @@ public void write_epub (string file, string title, string author, string[] chapt
     <dc:title>%s</dc:title>
     <dc:creator>%s</dc:creator>
     <dc:language>%s</dc:language>
-    <dc:rights>Public domain</dc:rights>
+    <dc:rights>Public domain</dc:rights>%s
   </metadata>
   <manifest>
     <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
@@ -61,7 +61,7 @@ public void write_epub (string file, string title, string author, string[] chapt
   <spine>
 %s  </spine>
 </package>
-""").printf (t, t, Markup.escape_text (author), language, manifest.str, spine.str).data);
+""").printf (t, t, Markup.escape_text (author), language, source != "" ? "<dc:source>" + Markup.escape_text (source) + "</dc:source>" : "", manifest.str, spine.str).data);
     if (zip.close () != Archive.Result.OK) throw new IOError.FAILED ("%s couldn't be finished: %s", file, zip.error_string ());
 }
 

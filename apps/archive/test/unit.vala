@@ -74,7 +74,7 @@ string epub3 () {
         Samples.write_epub (f, "A Test Book", "Ann Author", {
             "Opening", "<p>It was&nbsp;a  dark\n   night &mdash; <em>very</em> dark.</p><blockquote><p>A quoted line.</p></blockquote><hr/><p><img src=\"../images/cover.png\" alt=\"x\"/></p>",
             "Lists", "<ol><li>First</li><li>Second <strong>strong</strong></li></ol><ul><li>Dot</li></ul><pre>  kept   as is\nline two</pre><table><tr><th>A</th><td>B</td></tr></table>"
-        }, "en", new Bytes (Base64.decode (PNG)));
+        }, "en", new Bytes (Base64.decode (PNG)), "https://example.org/a?b=1&c=2");
     } catch (Error e) { error ("writing the sample: %s", e.message); }
     return f;
 }
@@ -224,6 +224,7 @@ int main (string[] args) {
         eq (b.title, "A Test Book", "title");
         eq (b.author, "Ann Author", "author");
         eq (b.language, "en", "language");
+        eq (b.source, "https://example.org/a?b=1&c=2", "where it came from");
         eq (b.cover_path, "OEBPS/images/cover.png", "cover");
         yes (b.read_bytes (b.cover_path) != null, "the cover can be read");
         var ch = new GenericArray<string> (); var co = new GenericArray<string> ();

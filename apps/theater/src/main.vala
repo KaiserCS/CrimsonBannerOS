@@ -2,6 +2,7 @@
 // crimson-theater: Theater Mode, the person's films, shows, music, pictures and sites from the couch. It goes online
 // only for the sites they open, and then for the ad blocker's lists; no telemetry, no looking films up.
 //   crimson-theater                      open it, over the whole screen
+//   crimson-theater --site ADDRESS       go to a web page, in the Theater Mode that's open or a new one (Crimson Online)
 //   crimson-theater --window             in a window (F11 changes it)
 //   crimson-theater --sample PAGE        an example library: home, films, shows, show, music, album, pictures, web,
 //                                        directory, settings, found, options, keyboard, film, empty; nothing read or saved
@@ -17,15 +18,16 @@ extern void add_face ();
 int main (string[] args) {
     bool windowed = false;
     int width = 0, height = 0;
-    string? shot = null, sample = null, press = null;
+    string? shot = null, sample = null, press = null, site = null;
     for (int i = 1; i < args.length; i++) {
         if (args[i] == "--window") windowed = true;
         else if (args[i] == "--size" && i + 1 < args.length) { args[++i].scanf ("%dx%d", out width, out height); windowed = true; }
         else if (args[i] == "--screenshot" && i + 1 < args.length) shot = args[++i];
         else if (args[i] == "--sample" && i + 1 < args.length) { sample = args[++i]; windowed = true; }
+        else if (args[i] == "--site" && i + 1 < args.length) site = args[++i];
         else if (args[i] == "--press" && i + 1 < args.length) press = args[++i];
         else if (args[i] == "--help" || args[i] == "-h") {
-            print ("crimson-theater [--window] [--size WxH] [--sample PAGE] [--press KEYS] [--screenshot FILE]\n");
+            print ("crimson-theater [--site ADDRESS] [--window] [--size WxH] [--sample PAGE] [--press KEYS] [--screenshot FILE]\n");
             return 0;
         }
     }
@@ -64,6 +66,17 @@ int main (string[] args) {
         }
         if (shot != null) Timeout.add (2500, () => { Crimson.save_screenshot (win, shot); app.quit (); return Source.REMOVE; });
     });
+    var asked = new SimpleAction ("site", VariantType.STRING);
+    asked.activate.connect ((address) => {
+        app.activate ();
+        var url = address.get_string ();
+        if (win != null && web_address (url)) win.open_site (new Site (site_host (url), url));
+    });
+    app.add_action (asked);
+    if (site != null && sample == null) {
+        try { app.register (); app.activate_action ("site", new Variant.string (site)); }
+        catch (Error e) { printerr ("theater: %s\n", e.message); return 1; }
+    }
     int status = app.run (new string[] { args[0] });
     Sample.clear ();
     return status;

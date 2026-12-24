@@ -993,6 +993,12 @@ public class NewsWindow : Gtk.ApplicationWindow {
         return r;
     }
 
+    /// From another program: shown on the Feeds page, as if it had been typed there.
+    public void follow (string address) {
+        if (adding) { say ("Wait for the feed being added, then try %s again.".printf (Feeds.host_of (address)), true); show_page ("feeds"); return; }
+        add_feed.begin (address);
+    }
+
     private async void add_feed (string typed) {
         if (offline || adding) return;
         if (typed.strip ().length == 0) { say ("Give the address of a site or a feed first.", true); show_page ("feeds"); return; }

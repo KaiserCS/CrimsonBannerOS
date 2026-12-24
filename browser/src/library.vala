@@ -33,9 +33,12 @@ public class Library : Object {
         else if (!stays) Crimson.tell.begin (t.window, "This page wasn't kept", "It went on to another page before the copy was done.");
     }
 
+    /// Pictures that load when they're scrolled to are asked for, and given a few seconds.
+    public async void pictures_come (Tab t) throws Error { yield ask (t, "wait", "{}"); }
+
     private async bool copy (Tab t) throws Error {
         var url = t.view.uri;
-        yield ask (t, "wait", "{}");
+        yield pictures_come (t);
         var sheets = new Json.Object ();
         Json.Object? got = null;
         for (int i = 0; i < 8; i++) {

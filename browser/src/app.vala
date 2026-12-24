@@ -25,6 +25,7 @@ public class App : Gtk.Application {
     public Ext.Shop shop;
     public Covers covers;
     public Library library;
+    public Offers offers;
     public DialRecord dial;
     /// Security keys, for sites (passkeys.vala).
     public Keys.Desk keys;
@@ -110,6 +111,7 @@ public class App : Gtk.Application {
         filters = new Filters (cache);
         covers = new Covers (this, cache);
         library = new Library (this, Environment.get_user_data_dir ());
+        offers = new Offers (this, cache);
         dial = new DialRecord (Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-dial.json"));
         dial.refresh (time_now ());
         extensions = new Ext.Runner (this, cache);
@@ -199,7 +201,7 @@ public class App : Gtk.Application {
             { "win.zoom-in", "<Control>plus <Control>equal <Control>KP_Add" }, { "win.zoom-out", "<Control>minus <Control>KP_Subtract" },
             { "win.zoom-reset", "<Control>0 <Control>KP_0" }, { "win.print", "<Control>p" }, { "win.reader", "F9 <Control><Alt>r" },
             { "win.save-pdf", "<Control>s" }, { "win.inspector", "F12 <Control><Shift>i" }, { "win.bookmark", "<Control>d" }, { "win.pin", "<Control><Shift>d" },
-            { "win.keep", "<Control><Shift>s" }, { "win.library", "<Control><Shift>l" }, { "win.dial", "<Control><Shift>h" },
+            { "win.keep", "<Control><Shift>s" }, { "win.library", "<Control><Shift>l" }, { "win.dial", "<Control><Shift>h" }, { "win.pass-on", "<Control><Shift>o" },
             { "win.next-tab", "<Control>Tab <Control>Page_Down" }, { "win.prev-tab", "<Control><Shift>Tab <Control>Page_Up" },
             { "win.move-tab-back", "<Control><Shift>Page_Up" }, { "win.move-tab-on", "<Control><Shift>Page_Down" },
             { "win.fold-tabs", "F4" }, { "win.fullscreen", "F11" }, { "win.downloads", "<Control>j" }, { "app.new-window", "<Control>n" },

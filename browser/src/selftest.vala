@@ -238,6 +238,7 @@ private class SelfTest : Object {
             "it has the page's text and none of its scripts");
 
         yield extensions (w);
+        yield passing_on (w);
         yield turning_back (w);
         yield passwords (w);
         if (Keys.is_fake ()) yield keys (w); else print ("SKIP security keys: they need redstar-online-fake-key\n");
@@ -1317,6 +1318,93 @@ private class SelfTest : Object {
         if (m != null) m.close ();
         app.store.set_permission ("localhost", "passwords", true);
         yield vault.remove (site, "ana");
+    }
+
+    private const string ARTICLE_PAGE = """<!doctype html><html lang=en><head><title>Bread — The Example</title><meta property=og:type content=article>
+        <meta property=og:site_name content="The Example"><meta name=author content="Ana &amp; Bo"><meta property=article:published_time content="2026-11-02T10:00:00Z">
+        <link rel=alternate type=application/rss+xml title="All the news" href=/feed.xml><link rel=alternate type=application/rss+xml title="Bread comments feed" href=/comments.xml>
+        <link rel=alternate type=application/atom+xml href="javascript:alert(1)"></head><body><nav><a href=/x>Elsewhere</a></nav><main><h1>Bread</h1>TEXT
+        <figure><img src=/loaf.png alt="A loaf"><figcaption>One <o:p>loaf</o:p><br>only</figcaption></figure><p onclick="x()">The <a href="/more?a=1&amp;b=2">end</a> &lt;here&gt;.&#1;</p><script>1</script></main></body></html>""";
+
+    /// What other programs are given. They're stood in for by scripts that write down what they were started with.
+    private async void passing_on (BrowserWindow w) throws Error {
+        uint port = server.get_uris ().data.get_port ();
+        string site = "http://localhost:%u".printf (port), log = Path.build_filename (dir, "passed.txt"), path = Environment.get_variable ("PATH");
+        uint8[] png;
+        FileUtils.get_data (Path.build_filename (dir, "ok.png"), out png);
+        server.add_handler ("/article", (srv, msg) => {
+            msg.set_status (200, null);
+            var text = new StringBuilder ();
+            for (int i = 0; i < 12; i++) text.append ("<p>Flour, water, salt and time, and a warm place to leave them in, is all it takes.</p>");
+            msg.set_response ("text/html", Soup.MemoryUse.COPY, ARTICLE_PAGE.replace ("TEXT", text.str).data);
+        });
+        server.add_handler ("/loaf.png", (srv, msg) => { msg.set_status (200, null); msg.set_response ("image/png", Soup.MemoryUse.COPY, png); });
+        server.add_handler ("/plain", (srv, msg) => { msg.set_status (200, null); msg.set_response ("text/html", Soup.MemoryUse.COPY, "<title>Plain</title><p>Little.".data); });
+        // without GStreamer's plugins WebKit's page process ends at a <video>, so there the page only says that it's one
+        string film = "<title>Film</title>" + (Playback.media_ok () ? "<video width=640 height=360 src=/none.webm></video>" : "<meta property=og:type content=video.other>");
+        server.add_handler ("/film", (srv, msg) => { msg.set_status (200, null); msg.set_response ("text/html", Soup.MemoryUse.COPY, film.data); });
+        server.add_handler ("/none.webm", (srv, msg) => msg.set_status (404, null));
+        var bin = Path.build_filename (dir, "bin");
+        DirUtils.create (bin, 0700);
+        Environment.set_variable ("PATH", bin, true);
+        yield go (w.current, site + "/article");
+        check (!Offers.any () && !w.lookup_action ("pass-on").enabled, "with none of the other apps here, there's no key for them");
+        Environment.set_variable ("PATH", bin + ":" + path, true);
+        foreach (unowned string name in new string[] { Offers.NEWS, Offers.ARCHIVE, Offers.THEATER }) {
+            var file = Path.build_filename (bin, name);
+            FileUtils.set_contents (file, "#!/bin/sh\nfor last; do :; done\ncase \"$last\" in *.epub) cp \"$last\" '%s/passed.epub';; esac\necho \"${0##*/} $*\" >>'%s'\n".printf (dir, log));
+            FileUtils.chmod (file, 0700);
+        }
+        yield go (w.current, site + "/article");
+        for (int i = 0; i < 20 && !w.current.has_feed; i++) yield pause (50);
+        check (w.current.has_feed && w.lookup_action ("pass-on").enabled, "a page that names a feed lights the key");
+        check ((yield offers (w)) == "Follow in News: All the news\nAdd to People's Archive: The article, to read as a book\n", "what the apps can take is listed: " + w.offer_list.rows ());
+        check (!FileUtils.test (log, FileTest.EXISTS), "and nothing is handed over until it's chosen");
+        yield pass (w, "Follow in News");
+        check ((yield passed (log)) == Offers.NEWS + " --follow " + site + "/feed.xml\n", "News is given the feed's address");
+        yield offers (w);
+        yield pass (w, "Add to People's Archive");
+        var said = yield passed (log);
+        check (said.has_prefix (Offers.ARCHIVE + " ") && said.has_suffix (".epub\n") && !w.offer_list.visible, "People's Archive is given a book");
+        uint8[] book = {};
+        try { FileUtils.get_data (Path.build_filename (dir, "passed.epub"), out book); } catch (Error e) { }
+        var text = new StringBuilder ();
+        foreach (var c in book) if (c != 0) text.append_c ((char) c);
+        check (text.str.contains ("<dc:creator>Ana &amp; Bo</dc:creator><dc:date>2026-11-02</dc:date><dc:publisher>The Example</dc:publisher><dc:source>" + site + "/article</dc:source><dc:language>en<"),
+            "with who wrote it, when, and where it's from");
+        check (text.str.contains ("<figure><img src=\"pictures/1.png\" alt=\"A loaf\"/><figcaption>One loaf<br />only</figcaption></figure>") && text.str.contains ("&lt;here&gt;.</p>")
+            && text.str.contains ("href=\"" + site + "/more?a=1&amp;b=2\"") && !text.str.contains ("Elsewhere") && !text.str.contains ("onclick"), "the article's words, links and pictures, and nothing round it");
+        yield go (w.current, site + "/plain");
+        check (!w.current.has_feed && (yield offers (w)).has_prefix ("There's no feed"), "a page with nothing for them says so");
+        w.offer_list.popdown ();
+        yield go (w.current, site + "/film");
+        check ((yield offers (w)) == "Play in Theater Mode: This page, over the whole screen\n", "a page with a video can go to Theater Mode: " + w.offer_list.rows ());
+        yield pass (w, "Play in Theater Mode");
+        check ((yield passed (log)) == Offers.THEATER + " --site " + site + "/film\n", "which is given its address");
+        var p = app.open_window (true);
+        expect ("loaded");
+        p.add_tab (site + "/article", true);
+        p.present ();
+        yield arrived ();
+        check (!p.lookup_action ("pass-on").enabled && !p.current.has_feed, "a private window passes nothing on");
+        p.close ();
+        w.present ();
+        Environment.set_variable ("PATH", path, true);
+    }
+
+    private async string offers (BrowserWindow w) {
+        expect ("offers");
+        w.activate_action ("pass-on", null);
+        yield arrived ();
+        return w.offer_list.rows ();
+    }
+    private async void pass (BrowserWindow w, string title) { expect ("passed on"); w.offer_list.press (title); yield arrived (); }
+    /// What the stand-ins wrote, and the paper clean again.
+    private async string passed (string log) {
+        string text = "";
+        for (int i = 0; i < 40 && text == ""; i++) { yield pause (50); try { FileUtils.get_contents (log, out text); } catch (Error e) { text = ""; } }
+        FileUtils.unlink (log);
+        return text;
     }
 
     /// The scale turned back to the day's earlier tabs.

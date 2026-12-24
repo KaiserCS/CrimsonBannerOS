@@ -299,6 +299,8 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   it still has to be reported to them. Orca on real hardware is still to be tried.*
   *23 Dec 2026: the scale under the address [turns back](browser/DIAL.md) to the tabs that were open earlier, for a week, at the owner's
   request (`browser/test/dial-test.vala`, `browser/test/run-selftest.sh`). Still to be tried on real hardware, with touch too.*
+  *24 Dec 2026: a key beside the address [passes a page on](browser/PASSING-ON.md) to News, People's Archive or Theater Mode, at the
+  owner's request (`browser/test/run-selftest.sh`). Explaining and translating a page with Models comes next.*
   *23 Dec 2026: it saves [passwords](browser/PASSWORDS.md) in the desktop's keyring, at the owner's decision, and puts one in
   only when it's chosen (`browser/test/run-selftest.sh`, `browser/test/keyring.sh`). The keyring opens with the sign-in password. Still open:
   an independent security review, trying it on an installed system, and bringing passwords in from another browser.*
