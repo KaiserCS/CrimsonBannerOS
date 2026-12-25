@@ -79,8 +79,8 @@ void manifests (string tests) throws Error {
     check (m.in_words ()[0] == "Read and change pages on any site you allow", "in plain words, pages first");
 
     check ("vpn" in refusal ("{\"manifest_version\":3,\"name\":\"a\",\"version\":\"1\",\"permissions\":[\"proxy\"]}").down (), "one that can't do its job without what isn't offered is refused, saying so");
-    var some = new Manifest (made ("some", "{\"manifest_version\":3,\"name\":\"a\",\"version\":\"1\",\"permissions\":[\"nativeMessaging\",\"storage\",\"madeUp\"]}"));
-    check (!some.has ("nativeMessaging") && some.has ("storage") && some.wont_work ().length == 2 && some.wont_work ()[0].has_prefix ("Working with another program"), "one that may do without is told of first");
+    var some = new Manifest (made ("some", "{\"manifest_version\":3,\"name\":\"a\",\"version\":\"1\",\"permissions\":[\"downloads\",\"storage\",\"madeUp\"]}"));
+    check (!some.has ("downloads") && some.has ("storage") && some.wont_work ().length == 2 && some.wont_work ()[0].has_prefix ("Saving files"), "one that may do without is told of first");
     check (refusal ("{\"manifest_version\":3,\"version\":\"1\"}") != "" && refusal ("[]") != "" && refusal ("{") != "", "and one that's broken");
     check (refusal ("{\"manifest_version\":3,\"name\":5,\"version\":{},\"permissions\":\"x\",\"background\":[],\"action\":7}") != "", "wrong types don't crash it");
 }
@@ -104,6 +104,94 @@ void older () throws Error {
     check (m.has ("tabs") && there, "and has it once the person agrees");
     var three = new Manifest (made ("three", """{"manifest_version":3,"name":"Three","version":"1","web_accessible_resources":[{"resources":["a.js"],"matches":["https://a.net/*"]}]}"""));
     check (three.open_files[0].gives ("/a.js", "https://a.net/x") && !three.open_files[0].gives ("/a.js", "https://b.net/x"), "in a newer one, only on the sites it names");
+}
+
+/// Keys, and what else a manifest says that has no words of its own.
+void keys () throws Error {
+    string[,] good = { { "Ctrl+Shift+Y", "Ctrl+Shift+Y", "<Control><Shift>y" }, { " command + shift+u", "Ctrl+Shift+U", "<Control><Shift>u" }, { "Shift+Alt+9", "Alt+Shift+9", "<Alt><Shift>9" },
+        { "F2", "F2", "F2" }, { "Ctrl+Alt+PageUp", "Ctrl+Alt+PageUp", "<Control><Alt>Page_Up" }, { "Alt+comma", "Alt+Comma", "<Alt>comma" } };
+    for (int i = 0; i < good.length[0]; i++) {
+        var key = Shortcuts.read (good[i, 0]);
+        check (key == good[i, 1] && Shortcuts.accelerator (key) == good[i, 2], "the key \"%s\"".printf (good[i, 0]));
+    }
+    foreach (var bad in new string[] { "", "+", "Y", "Shift+Y", "Ctrl", "Ctrl+", "Ctrl+Ctrl+Y", "Ctrl+Y+Shift", "Ctrl+Nonsense", "F0", "F13", "F1x", "Alt+ü", "MediaPlayPause", "Ctrl+C", "Ctrl+Shift+V" })
+        check (Shortcuts.read (bad) == null, "\"%s\" isn't one it may have".printf (bad));
+    check (Shortcuts.pressed ("Page_Up", true, true, false) == "Ctrl+Alt+PageUp" && Shortcuts.pressed ("y", true, false, true) == "Ctrl+Shift+Y" && Shortcuts.pressed ("Control_L", true, false, false) == null
+        && Shortcuts.pressed ("a", false, false, false) == null, "a key as it's pressed");
+    var m = new Manifest (made ("keys", """{"manifest_version":2,"name":"Keys","version":"1","permissions":["history","browsingData","clipboardRead","identity","idle"],
+        "browser_specific_settings":{"gecko":{"id":"keys@example.org"}},"options_ui":{"page":"o.html","open_in_tab":true},
+        "commands":{"_execute_browser_action":{"suggested_key":{"default":"Ctrl+Shift+Y"}},"_execute_sidebar_action":{"suggested_key":{"default":"Alt+S"}},
+        "go":{"description":"Go","suggested_key":{"default":"Alt+G","linux":"Alt+L","mac":"Alt+M"}},"bad":{"suggested_key":{"default":"Q"}},"none":{},"wrong":5}}"""));
+    var said = "";
+    for (int i = 0; i < m.commands.length; i++) said += "%s=%s%s ".printf (m.commands[i].name, m.commands[i].key, m.commands[i].opens ? "!" : "");
+    check (said == "_execute_browser_action=Ctrl+Shift+Y! go=Alt+L bad= none= ", "a manifest's keys, those for Linux first: " + said);
+    check (m.commands[1].description == "Go" && m.options_in_tab && m.gecko_id == "keys@example.org" && m.wont_work ().length == 0, "with its name at Mozilla, and settings for a tab");
+    check (m.in_words ().length >= 5, "each new thing it may do is said before it's added");
+    check (Choice.is_here ("http://127.0.0.1:80/x") && Choice.is_here ("http://localhost/") && !Choice.is_here ("http://localhost.evil.net/") && !Choice.is_here ("http://127.0.0.1@evil.net/"), "this computer, and nothing that only looks like it");
+}
+
+/// A program's own file, and what it does as a script. Gives the folder.
+string program (string name, string script, string more = "\"allowed_extensions\":[\"keys@example.org\"]") throws Error {
+    var d = Path.build_filename (dir, "programs");
+    DirUtils.create_with_parents (d, 0700);
+    var run = Path.build_filename (d, name + ".sh");
+    FileUtils.set_contents (run, "#!/bin/sh\n" + script + "\n");
+    FileUtils.chmod (run, 0700);
+    FileUtils.set_contents (Path.build_filename (d, name + ".json"), "{\"name\":\"%s\",\"type\":\"stdio\",\"path\":\"%s\",%s}".printf (name, run, more));
+    return d;
+}
+
+string found (string place, string name, string id) { string path; try { return Program.find ({ place + "-none", place }, name, id, out path) != "" ? path : ""; } catch (Error e) { return "no: " + e.message; } }
+
+/// What it says to `tell`, until it ends or has said `enough` things; what's too long only by its length.
+string[] talk (string place, string name, string[] tell, int enough) throws Error {
+    string path;
+    var file = Program.find ({ place }, name, "keys@example.org", out path);
+    string[] list = {};
+    var loop = new MainLoop ();
+    var p = new Program (file, path, "keys@example.org");
+    p.said.connect ((t) => { list += t.length > 200 ? t.length.to_string () : t; if (list.length == enough) p.stop (); });
+    p.ended.connect (() => { list += "."; loop.quit (); });
+    uint late = Timeout.add_seconds (10, () => { list += "late"; loop.quit (); return Source.CONTINUE; });
+    foreach (var t in tell) p.tell (t);
+    loop.run ();
+    Source.remove (late);
+    return list;
+}
+
+/// Programs on the computer.
+void programs () throws Error {
+    var place = program ("org.test.echo", "exec cat");
+    check (found (place, "org.test.echo", "keys@example.org") == place + "/org.test.echo.sh", "a program that lets an extension use it is found");
+    check (found (place, "org.test.echo", "other@example.org").has_prefix ("no:") && found (place, "org.test.echo", "").has_prefix ("no:"), "one it doesn't name can't, nor one without a name");
+    check (found (place, "org.test.none", "keys@example.org") == "no: No such native application org.test.none", "one that isn't there is said not to be");
+    foreach (var bad in new string[] { "../programs/org.test.echo", "org..test", ".org", "org.", "", "org/test", "org.test.echo\n" }) check (found (place, bad, "keys@example.org").has_prefix ("no: That can't"), "\"%s\" can't be a program".printf (bad));
+    program ("chrome", "exec cat", "\"allowed_origins\":[\"chrome-extension://x/\"]");
+    check (found (place, "chrome", "keys@example.org").has_prefix ("no:"), "nor one made for another browser");
+    FileUtils.set_contents (place + "/here.json", "{\"name\":\"here\",\"type\":\"stdio\",\"path\":\"here.sh\",\"allowed_extensions\":[\"keys@example.org\"]}");
+    check (found (place, "here", "keys@example.org").has_prefix ("no:"), "nor one that doesn't say where it is");
+    FileUtils.set_contents (place + "/hurt.json", "{");
+    check (found (place, "hurt", "keys@example.org").has_prefix ("no:"), "nor a damaged file");
+
+    check (joined (talk (place, "org.test.echo", { "{\"a\":\"é\"}", "2" }, 2)) == "{\"a\":\"é\"} 2 .", "what's said to it arrives whole and in order, and so does what it says");
+    check (joined (talk (place, "org.test.echo", { "\"" + string.nfill (1000000, 'x') + "\"" }, 1)) == "1000002 .", "a long one too");
+    check (joined (talk (place, "org.test.echo", { "\"" + string.nfill (1100000, 'x') + "\"" }, 1)) == ".", "but not past what Firefox takes");
+    program ("args", "printf '%b' \"\\\\0$(printf %o ${#2})\\\\0000\\\\0000\\\\0000$2\"");
+    check (joined (talk (place, "args", {}, 5)) == "keys@example.org .", "it's told who asks, and what it said is heard after it ends");
+    program ("gone", "exit 0");
+    check (joined (talk (place, "gone", { "\"" + string.nfill (900000, 'x') + "\"", "1" }, 1)) == ".", "one that ends at once takes nothing with it");
+    program ("cut", "printf '\\011\\000\\000\\000\"a\"'");
+    check (joined (talk (place, "cut", {}, 1)) == ".", "half a message isn't passed on");
+    program ("stays", "trap '' TERM; printf '\\001\\000\\000\\0001'; while :; do read x || sleep 0.2; done");
+    string path;
+    var file = Program.find ({ place }, "stays", "keys@example.org", out path);
+    var p = new Program (file, path, "keys@example.org");
+    var loop = new MainLoop ();
+    p.said.connect (() => p.stop ());
+    int left = 80;
+    Timeout.add (100, () => { if (p.alive && --left > 0) return Source.CONTINUE; loop.quit (); return Source.REMOVE; });
+    loop.run ();
+    check (!p.alive && left < 60, "one that won't end when it's asked to is made to");
 }
 
 class Zip {
@@ -280,12 +368,15 @@ void kinds () {
 }
 
 int main (string[] args) {
+    Posix.signal (Posix.Signal.PIPE, Posix.SIG_IGN);           // as the browser does
     try {
         dir = DirUtils.make_tmp ("online-ext-XXXXXX");
         patterns ();
         manifests (args[1]);
         catalogue (args[2]);
         older ();
+        keys ();
+        programs ();
         packages ();
         files ();
         chosen ();

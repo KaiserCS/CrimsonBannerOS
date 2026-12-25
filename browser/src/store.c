@@ -423,6 +423,19 @@ void online_store_flush(OnlineStore *s)
 	save(s);
 }
 
+void online_store_forget_visit(OnlineStore *s, const char *url)
+{
+	if (!url || !*url) return;
+	for (guint i = s->pending->len; i > 0; i--)
+		if (!g_strcmp0(((Visit *)g_ptr_array_index(s->pending, i - 1))->url, url)) g_ptr_array_remove_index(s->pending, i - 1);
+	online_store_refresh(s);
+	JsonArray *a = array_member(root_obj(s), "History");
+	int at = find_url(a, url);
+	if (at < 0) return;
+	json_array_remove_element(a, (guint)at);
+	save(s);
+}
+
 void online_store_clear_history(OnlineStore *s)
 {
 	g_ptr_array_set_size(s->pending, 0);

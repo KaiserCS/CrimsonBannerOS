@@ -215,6 +215,16 @@ public class App : Gtk.Application {
         } catch (Error e) { return false; }
     }
 
+    /// One of the browser's own keys, as GTK writes them.
+    public bool has_key (string accelerator) {
+        uint key, other;
+        Gdk.ModifierType mods, others;
+        if (!Gtk.accelerator_parse (accelerator, out key, out mods)) return true;
+        foreach (var action in list_action_descriptions ())
+            foreach (var a in get_accels_for_action (action)) if (Gtk.accelerator_parse (a, out other, out others) && other == key && others == mods) return true;
+        return false;
+    }
+
     private void set_keys () {
         string[,] keys = {
             { "win.new-tab", "<Control>t" }, { "win.close-tab", "<Control>w <Control>F4" }, { "win.reopen-tab", "<Control><Shift>t" },
@@ -500,10 +510,12 @@ public class App : Gtk.Application {
         manager.transient_for = over;
         manager.present ();
     }
-    public void show_extension_settings (Ext.Extension x) { show_extension_page (x, x.manifest.options); }
-    public void show_extension_page (Ext.Extension x, string path) {
-        new Ext.PageWindow (this, x, path).present ();
+    public void show_extension_settings (Ext.Extension x) {
+        if (x.manifest.options_in_tab) { show_extension_page (x, x.manifest.options); ordinary_window ().present (); }
+        else new Ext.PageWindow (this, x, x.manifest.options).present ();
     }
+    /// One of its own pages, in a tab. Not in a private window or a room: what it keeps is the same everywhere.
+    public Tab show_extension_page (Ext.Extension x, string path, bool front = true) { return ordinary_window ().add_tab (null, front, null, x, path); }
 
     // ── the blocker, and what's cleared ──
 
@@ -556,6 +568,10 @@ public class App : Gtk.Application {
     private void act_new_window () { var w = open_window (false); w.add_tab (START_URL, true); w.present (); }
     private void act_new_private () { var w = open_window (true); w.add_tab (START_URL, true); w.present (); }
     private void act_clear_history () { store.clear_history (); dial.clear (); covers.tidy (); rebuild_menus (); }
+    /// One page out of the history, and everything that's kept because it's in there.
+    public void forget_page (string url) { store.forget_visit (url); dial.forget (url); covers.tidy (); rebuild_menus (); }
+    /// What the pages took in to be faster, the rooms' too.
+    public async void clear_cache () { yield clear_data ({ "cache" }); }
     protected override void shutdown () {
         downloads.leave ();
         library.films.leave ();

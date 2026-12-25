@@ -85,6 +85,19 @@ public class DialRecord : Object {
         shifted ();
     }
 
+    /// Takes one page out of every moment.
+    public void forget (string url) {
+        if (known[url] == null) return;
+        known.remove (url);
+        for (int i = moments.length - 1; i >= 0; i--) {
+            var pages = moments[i].pages;
+            for (int k = pages.length - 1; k >= 0; k--) if (pages[k].url == url) { pages.remove_index (k); unsaved = true; }
+            if (pages.length == 0) moments.remove_index (i);
+        }
+        save ();
+        shifted ();
+    }
+
     // ── the days ──
 
     /// The first and last moments of the day that moment `i` is in.

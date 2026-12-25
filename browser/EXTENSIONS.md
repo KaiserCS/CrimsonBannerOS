@@ -19,13 +19,18 @@ Each that opens something has a small icon on the bar, next to the Extensions bu
 isn't allowed or has nothing to do. Resting on one says which. A right click, or Shift+F10, shows what it may do here. The pin
 in the list keeps an icon off the bar. There are five at most, fewer in a small window, and the list always has them all.
 
+What an extension does by a key is listed under it in the Extensions window. Press a key there to choose another, Backspace to
+have none, or Escape to leave it. A key that the browser, another extension, or typing and copying already uses can't be
+chosen, and an extension that suggests one has none until the person picks (Bitwarden's Ctrl+Shift+L is our Library's).
+
 | Kept in | What |
 |---|---|
-| `~/.config/redstaros/online-extensions.json` | which are on, the sites allowed, icons kept off the bar, what was agreed to, and developer mode with its folders |
+| `~/.config/redstaros/online-extensions.json` | which are on, the sites allowed, icons kept off the bar, what was agreed to, keys chosen, and developer mode with its folders |
 | `~/.local/share/redstaros/online-extensions/` | what each one stores. Removing it deletes this |
 | `~/.local/share/redstaros/online-extensions/packages/` | the ones from the store or opened from a file. Removing one deletes it |
 
-If a new version asks for more than was agreed to, it stays off until the person agrees again.
+If a new version asks for more than was agreed to, it stays off until the person agrees again. The same goes when a new version
+of the browser can do something the extension always asked for: it then says so and waits.
 
 ## What an extension can use
 
@@ -38,10 +43,15 @@ and the calls are there but fail, saying so. One that can't do its job without t
 | Background | `service_worker` (with `importScripts`), `scripts` or `page`. It runs as an ordinary page that stays open |
 | `runtime` | messages, ports (`connect`), `getURL`, `getManifest`, `openOptionsPage`, `onInstalled`, `onStartup`, `lastError` |
 | `storage` | `local` and `session`. `sync` works but stays on the computer. `managed` is empty |
-| `tabs`, `windows` | `query`, `get`, `create`, `update`, `reload`, `remove`, `sendMessage`, `connect` and four events. `windows` can look |
+| `tabs`, `windows` | `query`, `get`, `create`, `update`, `reload`, `remove`, `move`, `highlight`, `getZoom`, `captureVisibleTab`, `sendMessage` and `connect` (to a frame too, by `frameId`) and four events. `windows` can look, and `create` a popup |
 | `scripting`, `userScripts` | run scripts and styles in the page itself, in either world, and keep a list of them. Version 2's `tabs.executeScript` and `contentScripts` too |
 | `action` | a popup, a badge, a title and `onClicked`. Version 2's `browserAction` and `pageAction` are the same button |
+| `commands` | keys, chosen by the person. Those for a sidebar are left out |
 | `contextMenus`, `menus` | entries in the menu over a page |
+| `identity` | `launchWebAuthFlow`, in a window that always shows whose page it is, and `getRedirectURL` as Firefox has it |
+| `history`, `browsingData` | add a page, take one out or clear all, and clear the cache. Nothing can be read, and nothing else cleared |
+| `nativeMessaging` | `connectNative` and `sendNativeMessage`, to [programs on the computer](#programs-on-the-computer) |
+| `idle` | whether the screen is locked. It never says a person is away from the keyboard |
 | `webNavigation`, `notifications`, `offscreen` | the page itself, not its frames. Notifications can't be clicked |
 | `alarms`, `i18n`, `permissions` | the usual calls. `permissions.request` asks the person, once |
 | `declarativeNetRequest` | rules that block or allow, from the package or added later. Others are left out, and counted in the log |
@@ -49,12 +59,27 @@ and the calls are there but fail, saying so. One that can't do its job without t
 | `webRequest` | stop a request, send it elsewhere or change the headers sent. What comes back can be looked at, not changed |
 | `web_accessible_resources` | files for pages, and the extension's own pages in frames |
 
-Not available: programs on the computer, downloads, bookmarks, history, keyboard shortcuts, a panel at the side, sign-in windows,
-messages between extensions, `getBackgroundPage`, and code from the internet. Messages to a tab reach the page, not its frames.
+Not available: downloads, bookmarks, reading the history, a panel at the side, the browser's own colours
+(`theme`), messages between extensions, `getBackgroundPage`, and code from the internet.
 Styles (`tabs.insertCSS`, `scripting.insertCSS`) can go over a frame, named by the `frameId` its own message came with. Two frames at
 the same address count as one. `webRequest` doesn't see WebSockets. On sites without a secure connection it guesses what a request
 is for from its address and what it accepts, as WebKit doesn't say. `filterResponseData` isn't there at all, so those that can do
 without it know.
+
+### Programs on the computer
+
+On 25 December 2026 the owner decided that any extension may ask to use programs, once the person agrees. It works as in Firefox. A
+program leaves a small file in `~/.mozilla/native-messaging-hosts/` or `/usr/lib/mozilla/native-messaging-hosts/`, which names the
+extensions that may start it by their names at Mozilla. Ones made for Chrome have no such name, so they can't.
+
+- The extension can start only programs that name it, and can't say with what else to start them. Scripts in pages can't at all.
+- A program isn't held by the browser's walls: it can do whatever the person can. The consent says so.
+- Anyone can write any name in a manifest. One from the store is the very file we listed, but one opened in developer mode could
+  pass for another and be let in by its program. Firefox has Mozilla's signature against that, which we don't check.
+- A program is asked to end with the extension, and made to three seconds later.
+
+For Bitwarden's fingerprint unlock, turn on browser integration in its desktop app. The app writes its file only where there's a
+`~/.mozilla` folder, so without Firefox make that folder first.
 
 ## How they are kept apart
 
@@ -68,6 +93,12 @@ without it know.
 - `webRequest` works through a small part of the browser that WebKit runs beside each page (`src/request-watch.c`). It
   holds a request while the browser asks the extension. If no answer comes in four seconds, the request goes ahead: a
   blocker that hangs blocks nothing. While no extension watches requests, it asks nothing.
+- A site's strict rules (its Content-Security-Policy) stop styles and `import()` that an extension puts in the page. For those the
+  runner adds the same style or the extension's own file another way, for the extension's script only. The page's rules stay as
+  they were for everything else, and an extension's frame or picture there is still stopped.
+- A script can be run in a frame only at a site the person allowed. The page can't see that it was asked for.
+- A sign-in window tells the extension one thing: the address the service sent the person back to, and only if it's the extension's
+  own. That address is made from its name at Mozilla, and is never fetched.
 - Every request goes through the browser, which knows which extension and tab it came from without being told, and
   checks it against the manifest and the person's choices.
 - Private windows have no extensions unless one is allowed there.
@@ -81,6 +112,9 @@ They don't make a dishonest extension safe on a site it was given, so review com
 | `src/ext-package.vala` | reading `.xpi`, `.crx` and `.zip` files, without GTK |
 | `src/extensions.vala` | the runner |
 | `src/ext-ports.vala`, `src/ext-cookies.vala` | lines held open between scripts, and cookies |
+| `src/ext-frames.vala`, `src/ext-shortcuts.vala` | messages and scripts for frames, and keys (without GTK) |
+| `src/ext-programs.vala` | programs on the computer, without GTK |
+| `src/ext-extras.vala`, `src/ext-signin.vala` | keys, history, cache and the lock as extensions see them, and the sign-in window |
 | `src/ext-requests.vala`, `src/request-watch.c` | requests: the browser's side, and the side in the page's process |
 | `src/extension-pages.vala` | its windows |
 | `src/cordon-panel.vala` | Cordon's panel |
@@ -113,7 +147,7 @@ On 23 December 2026 the owner asked for the ones that ran without faults. Of the
 are listed for everyone. Left out are:
 
 - ones tried only as made for Chrome, whose store keeps no fixed address for one version;
-- ones whose main work needs what isn't here: a program on the computer, saving files, a proxy, a search engine or theme of
+- ones whose main work needed what wasn't here: a program on the computer, saving files, a proxy, a search engine or theme of
   their own, or a panel in the developer tools;
 - AdBlocker Ultimate, DuckDuckGo and Ghostery, which started without faults but weren't seen to block anything on the test page.
 
@@ -124,8 +158,27 @@ of its own. It doesn't mean that every part works or that it's safe.
 
 The same day the owner asked for more in developer mode. While that's on, the store also lists 10 that have known faults or limits
 but were seen at their main job: Absolute Enable Right Click & Copy, Adblock Plus, Bitwarden, Dark Background and Light Text,
-Dark Reader, JSON Lite, Link Gopher, Stylebot, Stylus and Web Developer. Bitwarden is the exception: it was only seen as far as
-logging in, as the rest needs an account.
+Dark Reader, JSON Lite, Link Gopher, Stylebot, Stylus and Web Developer. Bitwarden is the exception: nobody has tried it with an
+account.
+
+On 25 December 2026 the owner asked what each needs to work fully. Most of it was the runner's to add:
+
+| Extension | What it lacked, there now | What's still missing |
+|---|---|---|
+| Absolute Enable Right Click & Copy | nothing: both its modes work, in frames too | |
+| Adblock Plus | its settings in a tab | blocking by what a server answers, which WebKit doesn't offer |
+| Bitwarden | filling in frames, keys, `idle`, its desktop app | an account and a fingerprint reader to try it with. Its suggestions inside boxes are a frame, which strict sites stop |
+| Dark Background and Light Text | keys, strict sites | |
+| Dark Reader | keys, strict sites, frames | the browser's own colours, left to the desktop. It's off by default there |
+| JSON Lite | nothing: a file of 30,000 rows opens | |
+| Link Gopher | its list in a tab | |
+| Return YouTube Dislike | the sign-in window | somebody to try it on YouTube |
+| Stylebot | keys, strict sites, `import()`, its command-line tool (not tried) | its code editor on strict sites, a frame. Syncing needs an account |
+| Stylus | its manager and editor in tabs, keys, strict sites | |
+| Unhook | nothing found | somebody to try it on YouTube |
+| Web Developer | clearing the history and the cache, its lists in a tab | most of its many tools weren't tried |
+
+They stay experimental until the owner says otherwise.
 
 - In `data/catalogue.json` an entry with a `fault` is experimental. The fault is said in the store, before it's added and in the
   Extensions window.
@@ -133,7 +186,7 @@ logging in, as the rest needs an account.
 - They come last, are marked on their covers, and can be shown alone.
 - Tried and left out, as their main job wasn't seen to work: AdGuard, AdBlocker Ultimate, DuckDuckGo, Ghostery, CanvasBlocker, ColorZilla,
   DeepL, JSONView, LeechBlock, Read Aloud, Redirector, RSSPreview, Skip Redirect, User-Agent Switcher, Vimium, Web Archives and
-  screenshot tools (`tabs.captureVisibleTab` isn't here).
+  screenshot tools. That was before keys, frames and `tabs.captureVisibleTab` were here, so some may do better now.
 - Return YouTube Dislike and Unhook are listed too, at the owner's request. They load and their settings open, but nobody has seen
   them work on YouTube, which turned the test computer away. Their faults say so.
 
@@ -184,7 +237,7 @@ From a build that isn't installed, set `REDSTAR_ONLINE_MODULES` to its build fol
 The second way shows the extensions in that folder instead of the system's, and prints what their own pages log. Quit a running
 browser first. Developer Tools work in the popup and settings through their context menu.
 
-`test/extensions/` holds four for the tests. `blocker` stands in for Cordon, whose id it has: it checks styles in frames and that the
+`test/extensions/` holds five for the tests. `blocker` stands in for Cordon, whose id it has: it checks styles in frames and that the
 built-in blocker makes way. `notes` uses the common parts of the API. `visitor` is written the older way and uses
-ports, frames, cookies and requests. `climber` tries to get past each wall, and the
+ports, frames, cookies and requests. `traveller` goes where others don't: frames, strict pages, tabs, keys, programs and signing in. `climber` tries to get past each wall, and the
 self-test fails if any attempt succeeds. Add an attempt there with every new part of the API.

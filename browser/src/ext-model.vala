@@ -139,8 +139,11 @@ public class Injection : Object {
     public bool at_start;
     /// Among the page's own scripts, where the page can see and change it.
     public bool main_world;
-    /// Text the extension made, not a file: a person's user scripts.
+    /// Text the extension made, not a file.
     public GenericArray<string> code = new GenericArray<string> ();
+    public GenericArray<string> css_code = new GenericArray<string> ();
+    /// The person's own scripts (userScripts), which run apart from the extension's.
+    public bool from_person;
 
     /// From a manifest, or as the scripting, contentScripts and userScripts calls give it.
     public static Injection read (Json.Object c) throws ManifestError {
@@ -152,6 +155,10 @@ public class Injection : Object {
         foreach (var part in Manifest.objects (c, "js")) {
             var file = Manifest.member_text (part, "file"), text = Manifest.member_text (part, "code");
             if (file != null) one.js.add (file); else if (text != null) one.code.add (text);
+        }
+        foreach (var part in Manifest.objects (c, "css")) {
+            var file = Manifest.member_text (part, "file"), text = Manifest.member_text (part, "code");
+            if (file != null) one.css.add (file); else if (text != null) one.css_code.add (text);
         }
         one.all_frames = Manifest.flag (c, "all_frames") || Manifest.flag (c, "allFrames");
         one.at_start = (Manifest.member_text (c, "run_at") ?? Manifest.member_text (c, "runAt")) == "document_start";
@@ -169,6 +176,12 @@ public class Manifest : Object {
     public string? popup { get; private set; }
     public bool has_action { get; private set; }
     public string? options { get; private set; }
+    /// Its settings are made for a tab.
+    public bool options_in_tab { get; private set; }
+    /// What it does by a key.
+    public GenericArray<Command> commands = new GenericArray<Command> ();
+    /// The name its maker gave it for Firefox, "" when there's none.
+    public string gecko_id { get; private set; default = ""; }
     public string? background_page { get; private set; }
     public bool background_module { get; private set; }
     /// Its background was written as a service worker.
@@ -200,7 +213,7 @@ public class Manifest : Object {
     /// What the runner gives an extension.
     public const string[] KNOWN = { "storage", "unlimitedStorage", "tabs", "activeTab", "scripting", "alarms", "declarativeNetRequest",
         "declarativeNetRequestWithHostAccess", "contextMenus", "menus", "webNavigation", "notifications", "offscreen", "clipboardWrite",
-        "cookies", "webRequest", "webRequestBlocking", "userScripts" };
+        "cookies", "webRequest", "webRequestBlocking", "userScripts", "identity", "history", "browsingData", "clipboardRead", "idle", "nativeMessaging" };
 
     /// What an extension is for when it asks for these, so without them there's no use in it.
     private const string[,] NEEDED = {
@@ -211,14 +224,13 @@ public class Manifest : Object {
 
     /// What won't work, in plain words, for the commonest. The rest are named as they are.
     private const string[,] MISSING = {
-        { "nativeMessaging", "Working with another program on this computer" }, { "downloads", "Saving files by itself" },
-        { "identity", "Signing in through a window of the browser" }, { "bookmarks", "Using your bookmarks" }, { "history", "Using your history" },
-        { "topSites", "Using your history" }, { "sessions", "Bringing back closed tabs" }, { "browsingData", "Clearing your browsing data" },
+        { "downloads", "Saving files by itself" },
+        { "bookmarks", "Using your bookmarks" }, { "topSites", "Using your history" }, { "sessions", "Bringing back closed tabs" },
         { "privacy", "Changing the browser's privacy settings" }, { "browserSettings", "Changing the browser's settings" }, { "theme", "Changing how the browser looks" },
         { "sidePanel", "A panel at the side" }, { "tabGroups", "Groups of tabs" }, { "management", "Seeing your other extensions" }, { "search", "Searching for you" },
-        { "clipboardRead", "Reading what you copied" }, { "webRequestFilterResponse", "Changing pages as they arrive" }, { "tabCapture", "Recording a tab" },
+        { "webRequestFilterResponse", "Changing pages as they arrive" }, { "tabCapture", "Recording a tab" },
         { "contextualIdentities", "Keeping sites apart in containers" },
-        { "tts", "Reading aloud with the browser's voice" }, { "idle", "Knowing when you're away" }, { "fontSettings", "Changing fonts" },
+        { "tts", "Reading aloud with the browser's voice" }, { "fontSettings", "Changing fonts" },
     };
 
     /// The manifest of the extension in `root`.
@@ -256,6 +268,11 @@ public class Manifest : Object {
         if (action != null) popup = member_path (action, "default_popup");
         var ui = member_object (o, "options_ui");
         options = ui != null ? member_path (ui, "page") : member_path (o, "options_page");
+        options_in_tab = ui != null && flag (ui, "open_in_tab");
+        commands = Shortcuts.from_manifest (member_object (o, "commands"));
+        for (int i = 0; i < commands.length; i++) commands[i].description = local (commands[i].description);
+        var gecko = other != null ? member_object (other, "gecko") : null;
+        if (gecko != null) gecko_id = member_text (gecko, "id") ?? "";
         var icons = member_object (o, "icons");
         int best = 0;
         if (icons != null)
@@ -398,6 +415,12 @@ public class Manifest : Object {
         if (blocks) list += "Stop pages on any site from loading some things";
         if (has ("userScripts")) list += "Run scripts that you add to it, in pages on those sites";
         if (has ("webNavigation") && !has ("tabs")) list += "See when tabs on those sites go to another page";
+        if (has ("nativeMessaging")) list += "Start programs on this computer that accept it, and talk to them. They can do whatever you can, beyond the browser";
+        if (has ("history")) list += "Add to your history, take pages out of it, and clear all of it. It can't read it";
+        if (has ("browsingData")) list += "Clear the browser's cache";
+        if (has ("clipboardRead")) list += "Read what you've copied";
+        if (has ("identity")) list += "Open a window for you to sign in to another service";
+        if (has ("idle")) list += "See when the screen is locked";
         if (has ("notifications")) list += "Show notifications";
         if (has ("storage") || has ("unlimitedStorage")) list += "Keep its own settings and data on this computer";
         if (list.length == 0) list += "Nothing on your pages";
@@ -544,6 +567,8 @@ public class Choice : Object {
         return false;
     }
 
+    /// On this very computer, where nothing goes over a network.
+    public static bool is_here (string url) { return url.has_prefix ("http:") && site_of (url) in new string[] { "127.0.0.1", "localhost" }; }
     public static string site_of (string url) {
         try { return (Uri.parse (url, UriFlags.ENCODED).get_host () ?? "").down (); } catch (Error e) { return ""; }
     }

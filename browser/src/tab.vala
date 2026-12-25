@@ -21,6 +21,8 @@ public class Tab : Gtk.Box {
     public string? uri { get; private set; }
     /// Closed, or its window is: what was still on its way (a question, a script's answer) leaves it alone.
     public bool gone = false;
+    /// The extension whose own page this is, when it's one.
+    public Ext.Extension? guest { get; private set; }
     /// What extensions have in this tab (extensions.vala).
     public Ext.Seat seat = new Ext.Seat ();
     /// The site in the tab, when it's one that what's saved may go back to: encrypted, or on this very computer. Else "".
@@ -90,9 +92,10 @@ public class Tab : Gtk.Box {
     private string? reader_of;
 
     // (the window isn't called "win" here: a signal handler that uses a parameter keeps the whole tab alive for good)
-    public Tab (BrowserWindow owner, WebKit.WebView? related) {
+    public Tab (BrowserWindow owner, WebKit.WebView? related, Ext.Extension? of = null, string path = "") {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 0);
         win = owner;
+        guest = of;
         app = win.app;
         seat.tab = this;
         app.filters.follow (seat.ucm);
@@ -101,7 +104,10 @@ public class Tab : Gtk.Box {
         forms = app.forms.follow (this);
         app.extensions.settle (seat, win.private_window);
         // (one a page opened would share the other tab's, and its extensions' messages would seem to come from there)
-        if (related != null)
+        if (guest != null) {
+            view = app.extensions.open_page (guest, path);
+            app.extensions.put_in_tab (view, this);
+        } else if (related != null)
             view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "related-view", related, "user-content-manager", seat.ucm);
         else
             view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "network-session", win.session,
@@ -192,6 +198,7 @@ public class Tab : Gtk.Box {
             return true;
         });
         view.web_process_terminated.connect ((why) => {
+            if (gone) return;
             var at = view.uri ?? uri;
             string detail;
             if (Playback.crashed (app.web_settings, why, at, out detail)) {
@@ -210,16 +217,17 @@ public class Tab : Gtk.Box {
             app.extensions.follow (this, resource, request);
             if (!win.private_window && parts.size () < 4000 && resource.uri.has_prefix ("http")) parts[resource.uri.split ("#")[0]] = resource;
         });
+        view.close.connect (shut);
+        key = new RackKey (this);
+        view.get_find_controller ().counted_matches.connect ((n) => win.find_counted (this, n));
+        if (guest != null) return;          // where it may go and what it may do is settled in open_page
         // (not connect (): Vala would hand WebKit a reference of its own to the new view, which nobody gives back)
         Signal.connect (view, "create", (Callback) open_popup, this);
-        view.close.connect (shut);
         view.decide_policy.connect (decide);
         view.permission_request.connect ((req) => {
             win.permissions.ask.begin (req, host (view.uri), win, app.self_test);
             return true;
         });
-        key = new RackKey (this);
-        view.get_find_controller ().counted_matches.connect ((n) => win.find_counted (this, n));
     }
 
     /// target=_blank and window.open: a new tab next to this one.
@@ -248,11 +256,34 @@ public class Tab : Gtk.Box {
         w.add_controller (keys);
     }
     public void ask_menu (Gtk.Widget from, double x, double y) { win.tab_menu.open (this, from, x, y); }
+    /// To this place in its window; -1 for the end.
+    public void move_to (int at) { win.tabs.reorder_child (this, at); }
+    /// Its extension is stopping. The window stays, even with nothing else in it.
+    public void leave () {
+        if (win.tabs.get_n_pages () == 1) win.add_tab (START_URL, true);
+        shut ();
+    }
+    /// It's closed, or its window is.
+    public void let_go () {
+        gone = true;
+        app.extensions.forget (view);
+        app.keys.left (this);
+        passwords.shut ();
+        forms.shut ();
+        if (panel != null) panel.shut ();
+        if (guest != null) app.extensions.close_page (guest, view);
+    }
     public void come_forward () { win.bring (this); }
     /// `other` moves to where this one is. False when it's another window's.
     public bool take_place (Tab other) { return win.move_tab (other, this); }
 
     public void load (string address) {
+        if (guest != null && !address.has_prefix (guest.base_uri)) {        // a page of the web gets a tab of its own in this one's place
+            var t = win.add_tab (address, in_front);
+            t.move_to (place);
+            shut ();
+            return;
+        }
         recorded = false;
         view.load_uri (address);
     }
@@ -282,6 +313,7 @@ public class Tab : Gtk.Box {
     /// The page's address, "" for a new tab.
     public string address () {
         if (copy != null) return copy.url;
+        if (guest != null) return "";
         var u = view.uri ?? uri ?? "";
         return own_page (u) || u == "about:blank" ? "" : u;
     }
@@ -343,10 +375,11 @@ public class Tab : Gtk.Box {
         bool has_title = view.title != null && view.title != "";
         if (has_title) title.label = view.title;
         else if (address () != "") title.label = address ();
+        else if (guest != null) title.label = guest.name;
         else title.label = "New tab";
         head.tooltip_text = title.label;
         key.show_tab ();
-        if (!win.private_window && has_title) {
+        if (!win.private_window && guest == null && has_title) {
             app.store.update_title (u, view.title);
             app.dial.name (to_reopen (), view.title);
         }
@@ -376,7 +409,7 @@ public class Tab : Gtk.Box {
             key_refusals = 0;
             if (entering_reader) entering_reader = false; else reader = false;
             var site = host (view.uri);
-            view.zoom_level = site != "" ? app.store.zoom (site) : 1.0;
+            view.zoom_level = site != "" && guest == null ? app.store.zoom (site) : 1.0;
         }
         if (ev == WebKit.LoadEvent.FINISHED) {
             arrived = true;             // (one that became a download leaves the page before it)
@@ -384,8 +417,7 @@ public class Tab : Gtk.Box {
                 app.store.record_visit (view.uri, view.title, app.self_test);
                 recorded = true;
             }
-            app.covers.look.begin (this);
-            app.offers.glance.begin (this);
+            if (guest == null) { app.covers.look.begin (this); app.offers.glance.begin (this); }
             app.happened ("loaded");
         }
         if (ev == WebKit.LoadEvent.COMMITTED || ev == WebKit.LoadEvent.FINISHED) app.extensions.tab_event (this, "updated");
@@ -440,7 +472,7 @@ public class Tab : Gtk.Box {
         double z = factor == 0 ? 1.0 : (view.zoom_level * factor).clamp (0.3, 5.0);
         view.zoom_level = z;
         var site = host (view.uri);
-        if (site != "" && !win.private_window) app.store.set_zoom (site, z);
+        if (site != "" && guest == null && !win.private_window) app.store.set_zoom (site, z);
     }
 
     // ── explaining and translating ──

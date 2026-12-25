@@ -45,7 +45,7 @@
   const nothing = v => both(() => v);
 
   // a line held open: this end's names for it, or a promise of them
-  const port = (names, name, sender) => {
+  const port = (names, name, sender, as_text) => {
     const heard = [], ended = [];
     let open = true, id, end;
     const over = () => { if (open) { open = false; call(ended, p); } };
@@ -59,7 +59,7 @@
     let last = Promise.resolve(names).then(got => { [id, end] = got; listen(); });
     last.catch(e => { lastError = p.error = { message: String(e && e.message || e) }; try { over(); } finally { lastError = undefined; } });
     const listen = async () => {
-      try { for (let got; open && (got = await ask('port.next', id, end));) for (const m of got) if (open) call(heard, m, p); } catch (e) { }
+      try { for (let got; open && (got = await ask('port.next', id, end));) for (const m of got) if (open) call(heard, as_text ? JSON.parse(m) : m, p); } catch (e) { }
       over();
     };
     return p;
@@ -68,15 +68,15 @@
   const where = () => info.kind === 'content' && globalThis !== top ? { frame: location.href } : {};
 
   // a message for this context. 0 when nobody listens; else the answer goes back by its token, once: a value, what went
-  // wrong, or that nobody has anything to say
-  const hear = (text, sender, token) => {
+  // wrong, or that nobody has anything to say. `frame` is the name a script in a frame goes by
+  const hear = (text, sender, token, frame) => {
     const list = [...events.message];
     if (!list.length) return 0;
     let settled = false, waiting = 0;
     const answer = (value, failed) => {
       if (settled) return;
       settled = true;
-      ask('answer', token, failed ? String(value && value.message || value) : value, !!failed).catch(() => {});
+      ask('answer', token, failed ? String(value && value.message || value) : value, !!failed, false, frame).catch(() => {});
     };
     for (const f of list) {
       let held = false;
@@ -87,13 +87,14 @@
       } catch (e) { console.error(e); }
       if (held) waiting++;
     }
-    if (!waiting && !settled) { settled = true; ask('answer', token, null, false, true).catch(() => {}); }
+    if (!waiting && !settled) { settled = true; ask('answer', token, null, false, true, frame).catch(() => {}); }
     return list.length;
   };
+  const knock = (line, end, name, from) => { const list = events.connect; if (list.length) call(list, port([line, end], name, JSON.parse(from))); return list.length; };
   Object.defineProperty(globalThis, '__crimson', { value: Object.freeze({
     hear: (text, sender, token) => hear(text, JSON.parse(sender), token),
     request: text => request(text),
-    knock: (line, end, name, from) => { const list = events.connect; if (list.length) call(list, port([line, end], name, JSON.parse(from))); return list.length; },
+    knock,
     tell: (name, text) => { run(name, JSON.parse(text)); return true; },
   }) });
 
@@ -168,30 +169,45 @@
       onInstalled: event('installed'), onUpdateAvailable: listeners([]), onSuspend: listeners([]), onSuspendCanceled: listeners([]), requestUpdateCheck: nothing({ status: 'no_update' }),
       OnInstalledReason: { INSTALL: 'install', UPDATE: 'update', CHROME_UPDATE: 'chrome_update', SHARED_MODULE_UPDATE: 'shared_module_update' }, PlatformOs: { LINUX: 'linux', MAC: 'mac', WIN: 'win' },
       ContextType: { TAB: 'TAB', POPUP: 'POPUP', BACKGROUND: 'BACKGROUND', OFFSCREEN_DOCUMENT: 'OFFSCREEN_DOCUMENT', SIDE_PANEL: 'SIDE_PANEL' },
-      setUninstallURL: nothing(), onUserScriptMessage: never('messages from user scripts'), onUserScriptConnect: never('messages from user scripts'), reload: () => lacking('runtime.reload'),
+      setUninstallURL: nothing(), onUserScriptMessage: never('messages from user scripts'), onUserScriptConnect: never('messages from user scripts'), reload: () => { ask('runtime.restart').catch(() => {}); },
       getContexts: both(async f => (!f || !f.contextTypes || f.contextTypes.includes('OFFSCREEN_DOCUMENT')) && has('offscreen') && await ask('hidden.is') ? [{ contextType: 'OFFSCREEN_DOCUMENT', documentUrl: '' }] : []),
-      sendNativeMessage: refuses('other programs'), connectNative: () => { lacking('other programs'); return port(Promise.reject(new Error('Crimson Online doesn\'t offer other programs')), ''); },
+      connectNative: name => port(ask('program.open', name), name, undefined, true),
+      // a program of its own for each message, which ends when it has answered
+      sendNativeMessage: both((name, message) => new Promise((done, failed) => {
+        const p = runtime.connectNative(name);
+        p.onMessage.addListener(m => { done(m); p.disconnect(); });
+        p.onDisconnect.addListener(() => failed(new Error(p.error ? p.error.message : 'The program ended without an answer')));
+        p.postMessage(message);
+      })),
     });
     if (info.firefox) runtime.getBrowserInfo = nothing({ name: 'Firefox', vendor: 'Mozilla', version: '140.0', buildID: '20250101000000' });
     Object.assign(api.extension, { getViews: () => [globalThis], isAllowedIncognitoAccess: nothing(false), isAllowedFileSchemeAccess: nothing(false),
       getBackgroundPage: () => { if (info.kind === 'background') return globalThis; lacking('the background\'s window'); return null; } });
     runtime.getBackgroundPage = both(() => api.extension.getBackgroundPage());
+    // one frame by its number, or null for the page and all of them
+    const one_frame = o => o && typeof o.frameId === 'number' ? o.frameId : null;
     api.tabs = {
       TAB_ID_NONE: -1,
       query: both((q = {}) => ask('tabs.query', q)),
       get: both(id => ask('tabs.get', id)),
-      create: both((o = {}) => ask('tabs.create', { ...o, url: o.url && url_of(o.url) })),
+      create: both((o = {}) => ask('tabs.create', { ...o, url: o.url && url_of(o.url) })), MAX_CAPTURE_VISIBLE_TAB_CALLS_PER_SECOND: 2,
+      // (window, options), or either alone
+      captureVisibleTab: both((...a) => ask('tabs.capture', null, a.find(o => o && typeof o === 'object') || {})),
+      captureTab: both((...a) => ask('tabs.capture', typeof a[0] === 'number' ? a[0] : null, a.find(o => o && typeof o === 'object') || {})),
+      highlight: both(async o => { await ask('tabs.highlight', [].concat(o.tabs)[0]); return a_window(); }),
+      move: both(async (ids, o) => { const moved = []; for (const id of [].concat(ids)) moved.push(await ask('tabs.move', id, o.index)); return Array.isArray(ids) ? moved : moved[0]; }),
+      getZoom: both(id => ask('tabs.zoom', id === undefined ? null : id)),
       getCurrent: both(() => ask('tabs.current')), TAB_INDEX_NONE: -1, TabStatus: { LOADING: 'loading', COMPLETE: 'complete', UNLOADED: 'unloaded' },
       getSelected: both(async () => (await ask('tabs.query', { active: true, currentWindow: true }))[0]),
-      connect: (id, o) => { if (o && o.frameId) throw new Error('Only the page itself, not its frames'); return port(ask('port.open', o && o.name || '', id), o && o.name); },
-      update: both((id, o) => ask('tabs.update', o === undefined ? null : id, o === undefined ? id : o)),
+      connect: (id, o) => port(ask('port.open', o && o.name || '', id, {}, one_frame(o)), o && o.name),
+      update: both((id, o) => { if (o === undefined) [id, o] = [null, id]; return ask('tabs.update', id, { ...o, ...o.url && { url: url_of(o.url) } }); }),
       reload: both(id => ask('tabs.reload', id === undefined ? null : id)),
       remove: both(ids => ask('tabs.remove', [].concat(ids))),
-      sendMessage: both((id, m, o) => { if (o && o.frameId) throw new Error('Only the page itself, not its frames'); return ask('tabs.send', id, m); }),
+      sendMessage: both((id, m, o) => ask('tabs.send', id, m, {}, one_frame(o))),
       onCreated: event('tabs.created'),
       onUpdated: event('tabs.updated'), onActivated: event('tabs.activated'), onRemoved: event('tabs.removed'),
     };
-    for (const n of ['captureVisibleTab', 'duplicate', 'move', 'highlight', 'group', 'ungroup', 'discard', 'detectLanguage', 'getZoom', 'setZoom', 'goBack', 'goForward']) api.tabs[n] = refuses('tabs.' + n);
+    for (const n of ['duplicate', 'group', 'ungroup', 'discard', 'detectLanguage', 'setZoom', 'goBack', 'goForward']) api.tabs[n] = refuses('tabs.' + n);
     for (const n of ['onReplaced', 'onMoved', 'onAttached', 'onDetached', 'onHighlighted', 'onZoomChange']) api.tabs[n] = never('tabs.' + n);
     api.permissions = {
       contains: both((p = {}) => ask('permissions.contains', p)),
@@ -206,7 +222,7 @@
         setBadgeText: both(o => ask('action.badge', badge = String(o && o.text || ''))), getBadgeText: both(() => badge),
         setTitle: both(o => ask('action.title', title = String(o && o.title || ''))), getTitle: both(() => title === undefined ? runtime.getManifest().name : title),
         setPopup: both(o => ask('action.popup', o && o.popup ? url_of(o.popup).slice(info.base.length) : '')), getPopup: nothing(''),
-        onClicked: event('clicked'), isEnabled: nothing(true), getUserSettings: nothing({ isOnToolbar: true }), openPopup: refuses('action.openPopup'),
+        onClicked: event('clicked'), isEnabled: nothing(true), getUserSettings: nothing({ isOnToolbar: true }), openPopup: both(() => ask('action.open')),
       };
       // the button keeps its own picture and colours
       for (const n of ['setIcon', 'setBadgeBackgroundColor', 'setBadgeTextColor', 'enable', 'disable', 'show', 'hide']) a[n] = nothing();
@@ -233,10 +249,9 @@
     if (has('scripting')) {
       const inject = (o, css, off) => {
         const t = o.target || {};
-        const frame = t.frameIds && !t.frameIds.includes(0) ? t.frameIds[0] : 0;
-        if (frame && !css) throw new Error('Only the page itself, not its frames');
+        const frame = css && t.frameIds && !t.frameIds.includes(0) ? t.frameIds[0] : 0, frames = t.allFrames ? 'all' : t.frameIds || null;
         const f = o.func || o.function, text = css ? o.css : f ? '(' + f + ')' : undefined;
-        return ask(css ? 'scripting.css' : 'scripting.run', t.tabId, text === undefined ? null : text, files(o.files) || [], css ? !!off : JSON.stringify(o.args || []), css ? frame : o.world === 'MAIN', css && o.origin === 'USER');
+        return ask(css ? 'scripting.css' : 'scripting.run', t.tabId, text === undefined ? null : text, files(o.files) || [], css ? !!off : JSON.stringify(o.args || []), css ? frame : o.world === 'MAIN', css && o.origin === 'USER', frames);
       };
       const kept = by_id('scripts', tidy);
       if (!info.two || (info.manifest.permissions || []).includes('scripting')) api.scripting = {
@@ -246,14 +261,13 @@
       if (info.two) {
         const put = (css, off) => both(async (...a) => {
           const o = a.pop() || {}, id = typeof a[0] === 'number' ? a[0] : -1;
-          const got = await ask(css ? 'scripting.css' : 'scripting.run', id, o.code === undefined ? null : o.code, o.file ? [new URL(o.file, location.href).pathname.slice(1)] : [], css ? !!off : '[]', css ? o.frameId || 0 : false, css ? o.cssOrigin === 'user' : true);
+          const got = await ask(css ? 'scripting.css' : 'scripting.run', id, o.code === undefined ? null : o.code, o.file ? [new URL(o.file, location.href).pathname.slice(1)] : [], css ? !!off : '[]', css ? o.frameId || 0 : false, css ? o.cssOrigin === 'user' : true, o.allFrames ? 'all' : o.frameId ? [o.frameId] : null);
           return css ? undefined : (got || []).map(r => r.result);
         });
         Object.assign(api.tabs, { executeScript: put(false), insertCSS: put(true), removeCSS: put(true, true) });
         api.contentScripts = { register: both(async o => {
           const id = 'registered-' + crypto.randomUUID();
-          if ((o.css || []).some(c => c.code)) lacking('contentScripts.register with css code');
-          await kept.add([{ ...o, id, js: o.js, css: (o.css || []).filter(c => c.file).map(c => c.file) }]);
+          await kept.add([{ ...o, id }]);
           return { unregister: () => kept.remove({ ids: [id] }) };
         }) };
       }
@@ -267,10 +281,16 @@
     const window_of = async () => { const t = (await ask('tabs.query', { active: true, currentWindow: true }))[0]; return { id: t ? t.windowId : -1, focused: true, type: 'normal', state: 'normal', incognito: false, alwaysOnTop: false }; };
     const a_window = both(async (...a) => { const w = await window_of(), o = a.find(v => v && typeof v === 'object'); if (o && o.populate) w.tabs = await ask('tabs.query', { currentWindow: true }); return w; });
     api.windows = { WINDOW_ID_NONE: -1, WINDOW_ID_CURRENT: -2, get: a_window, getCurrent: a_window, getLastFocused: a_window, getAll: both(async o => [await a_window(o)]),
-      create: both(async (o = {}) => { for (const u of [].concat(o.url || [])) await ask('tabs.create', { url: url_of(u) }); return window_of(); }),
+      // a small one for a page of its own; anything else is a tab
+      create: both(async (o = {}) => {
+        const small = o.type === 'popup' || o.type === 'panel', opened = [];
+        for (const u of [].concat(o.url || [])) { const at = url_of(u); opened.push(await (small && at.startsWith(info.base) ? ask('page.window', at.slice(info.base.length), o.width || 0, o.height || 0) : ask('tabs.create', { url: at }))); }
+        return { ...await window_of(), tabs: opened };
+      }),
       update: both(window_of), remove: refuses('windows.remove') };
     for (const n of ['onCreated', 'onRemoved', 'onFocusChanged', 'onBoundsChanged']) api.windows[n] = never('windows.' + n);
-    api.commands = { getAll: both(() => Object.entries(info.manifest.commands || {}).map(([name, c]) => ({ name, description: c.description || '', shortcut: '' }))), update: refuses('commands.update'), reset: nothing(), onCommand: info.manifest.commands ? never('keyboard shortcuts for extensions') : listeners([]) };
+    api.commands = { getAll: both(() => ask('commands.all')), update: both(o => o.shortcut === undefined ? undefined : ask('commands.set', o.name, o.shortcut)), reset: both(name => ask('commands.set', name, null)),
+      openShortcutSettings: both(() => ask('commands.open')), onCommand: event('command') };
 
     if (has('contextMenus', 'menus')) {
       const items = new Map(), clicked = event('menus.clicked');
@@ -306,9 +326,8 @@
       const tell = (names, t) => { if (t.url) for (const n of names) run('nav.' + n, [{ tabId: t.id, frameId: 0, parentFrameId: -1, url: t.url, timeStamp: Date.now(), transitionType: 'link', transitionQualifiers: [], frameType: 'outermost_frame', documentLifecycle: 'active' }]); };
       api.tabs.onUpdated.addListener((id, c, t) => { if (c.status) tell(c.status === 'loading' ? begun : ended, t); });
       event('nav.moved').addListener(t => tell(['onHistoryStateUpdated'], t));
-      const frame = async o => { const t = await ask('tabs.get', o.tabId); return { frameId: 0, parentFrameId: -1, errorOccurred: false, url: t.url || '' }; };
-      nav.getAllFrames = both(async o => [await frame(o)]);
-      nav.getFrame = both(o => o.frameId ? null : frame(o));
+      nav.getAllFrames = both(o => ask('nav.frames', o.tabId));
+      nav.getFrame = both(async o => (await ask('nav.frames', o.tabId)).find(f => f.frameId === (o.frameId || 0)) || null);
       api.webNavigation = nav;
     }
     if (has('notifications')) {
@@ -345,12 +364,26 @@
     };
     if (has('webRequest')) watch_requests(api);
 
+    if (may.has('history')) {
+      api.history = { addUrl: both(o => ask('history.add', o.url, o.title)), deleteUrl: both(o => ask('history.delete', o.url)), deleteAll: both(() => ask('history.clear')) };
+      for (const n of ['search', 'getVisits', 'deleteRange']) api.history[n] = refuses('history.' + n);
+      for (const n of ['onVisited', 'onVisitRemoved', 'onTitleChanged']) api.history[n] = never('history.' + n);
+    }
+    if (may.has('browsingData')) {
+      api.browsingData = { removeCache: both(() => ask('cache.clear')) };
+      for (const n of ['remove', 'settings', 'removeCookies', 'removeHistory', 'removeLocalStorage', 'removeDownloads', 'removeFormData', 'removePasswords']) api.browsingData[n] = refuses('browsingData.' + n);
+    }
+    if (may.has('identity')) api.identity = {
+      getRedirectURL: (p = '') => { if (!info.redirect) throw new Error('It has no id to come back to'); return info.redirect + String(p).replace(/^\/+/, ''); },
+      launchWebAuthFlow: both(o => ask('identity.flow', o.url, !!o.interactive)), getAuthToken: refuses('identity.getAuthToken'), getProfileUserInfo: nothing({ email: '', id: '' }), onSignInChanged: listeners([]) };
+    if (may.has('idle')) api.idle = { queryState: both(() => ask('idle.state')), setDetectionInterval() {}, onStateChanged: event('idle'), IdleState: { ACTIVE: 'active', IDLE: 'idle', LOCKED: 'locked' } };
+
     // other names it asked for: there, so that the rest of the extension can go on, and refusing
     const others = {
       downloads: ['onCreated', 'onChanged', 'onErased', 'onDeterminingFilename', '-download', '-search', '-cancel', '-open', '-show', '-erase', '-removeFile', '-pause', '-resume'],
-      history: ['onVisited', 'onVisitRemoved', '-search', '-addUrl', '-deleteUrl', '-getVisits'], bookmarks: ['onCreated', 'onRemoved', 'onChanged', 'onMoved', '-search', '-getTree', '-getRecent', '-create', '-get'],
-      identity: ['onSignInChanged', '-launchWebAuthFlow', '-getAuthToken', '-getProfileUserInfo'], sessions: ['onChanged', '-getRecentlyClosed', '-restore', '-setTabValue', '-getTabValue', '-removeTabValue', '-setWindowValue', '-getWindowValue', '-removeWindowValue'],
-      contextualIdentities: ['onCreated', 'onRemoved', 'onUpdated', '-query', '-get', '-create', '-update', '-remove'], browsingData: ['-remove', '-settings', '-removeCache', '-removeCookies', '-removeHistory', '-removeLocalStorage'],
+      bookmarks: ['onCreated', 'onRemoved', 'onChanged', 'onMoved', '-search', '-getTree', '-getRecent', '-create', '-get'],
+      sessions: ['onChanged', '-getRecentlyClosed', '-restore', '-setTabValue', '-getTabValue', '-removeTabValue', '-setWindowValue', '-getWindowValue', '-removeWindowValue'],
+      contextualIdentities: ['onCreated', 'onRemoved', 'onUpdated', '-query', '-get', '-create', '-update', '-remove'],
       search: ['-query', '-search', '-get'], tabGroups: ['onUpdated', 'onCreated', 'onRemoved', 'onMoved', '-query', '-get', '-update', '-move'], sidePanel: ['-open', '-setOptions', '-setPanelBehavior', '-getOptions', '-getPanelBehavior'],
       theme: ['onUpdated', '-getCurrent', '-update', '-reset'], topSites: ['-get'], dns: ['-resolve'], tts: ['-speak', '-stop', '-getVoices'],
       management: ['onInstalled', 'onUninstalled', 'onEnabled', 'onDisabled', '-getAll', '-get', '-setEnabled', '-uninstallSelf'], pageCapture: ['-saveAsMHTML'], tabCapture: ['-capture', '-getMediaStreamId'],
@@ -361,8 +394,6 @@
     }
     api.management.getSelf = both(() => { const m = runtime.getManifest(); return { id: info.id, name: m.name, version: m.version, description: m.description || '', installType: 'development', enabled: true, type: 'extension', mayDisable: true, permissions: info.may, hostPermissions: [] }; });
     if (lacks.has('fontSettings')) api.fontSettings = { getFontList: nothing([]) };
-    if (lacks.has('idle')) api.idle = { queryState: nothing('active'), setDetectionInterval() {}, onStateChanged: never('idle'), IdleState: { ACTIVE: 'active', IDLE: 'idle', LOCKED: 'locked' } };
-    if (api.identity) api.identity.getRedirectURL = (p = '') => 'https://' + info.id + '.invalid/' + String(p).replace(/^\/+/, '');
     if (info.firefox) api.theme = { ...api.theme, getCurrent: nothing({}), onUpdated: never('theme.onUpdated') };
     if (api.tabGroups) api.tabGroups.query = nothing([]);
     if (api.search) api.search.get = nothing([]);
@@ -478,6 +509,118 @@
     });
   }
 
+  // ── a script in a frame: the browser can't call into one, so ours there keeps asking for what's sent to it ──
+  async function wait_in_frame() {
+    const sheets = new Map(), all = globalThis.eval;
+    const act = async o => {
+      if (o.css) {
+        for (const text of o.parts) {
+          const had = sheets.get(text);
+          if (o.off && had) { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== had); sheets.delete(text); }
+          if (!o.off && !had) { const s = new CSSStyleSheet(); s.replaceSync(text); sheets.set(text, s); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; }
+        }
+        return null;
+      }
+      let got;
+      for (const text of o.parts) got = o.args ? await all('(' + text + ')')(...JSON.parse(o.args)) : await all(text);
+      return got === undefined ? null : got;
+    };
+    try {
+      while (true) {
+        const key = await ask('frame.open', location.href);
+        for (let got; (got = await ask('frame.next', key));) for (const o of got) {
+          if (o.what === 'message') { if (!hear(o.text, JSON.parse(o.from), o.token, key)) ask('answer', o.token, null, false, 'deaf', key).catch(() => {}); }
+          else if (o.what === 'tell') run(o.name, JSON.parse(o.args));
+          else if (o.what === 'knock') { if (!knock(o.line, o.end, o.name, o.from)) ask('port.close', o.line, o.end).catch(() => {}); }
+          else if (o.what === 'run') act(o).then(v => ask('answer', o.token, v, false, false, key), e => ask('answer', o.token, String(e && e.message || e), true, false, key)).catch(() => {});
+        }
+      }
+    } catch (e) { }             // it was taken off
+  }
+
+  // ── a <style> that the page's own rules turn away ──
+  // Other browsers don't hold what an extension's script adds to a page to that page's rules on styles
+  // (Content-Security-Policy). WebKit does, and leaves such an element without a sheet. A sheet made by script isn't held to
+  // them, so one stands in for it, with the same text and in the same order, for as long as the element is in the page.
+  function styles_through() {
+    const live = new Map(), fresh = new Set(), kinds = [HTMLStyleElement, SVGStyleElement];
+    const real = new Map(kinds.map(k => [k, Object.getOwnPropertyDescriptor(k.prototype, 'sheet').get]));
+    const real_of = el => real.get(el instanceof HTMLStyleElement ? HTMLStyleElement : SVGStyleElement).call(el);
+    const adopted = new Map([Document, ShadowRoot].map(k => [k, Object.getOwnPropertyDescriptor(k.prototype, 'adoptedStyleSheets')]));
+    const of_root = root => adopted.get(root instanceof ShadowRoot ? ShadowRoot : Document);
+    const there = root => [...of_root(root).get.call(root)], put = (root, list) => of_root(root).set.call(root, list);
+    const mine_in = root => [...live].filter(([, m]) => m.root === root).map(([, m]) => m.sheet);
+    let watch;
+    const lift = (el, m) => { live.delete(el); try { put(m.root, there(m.root).filter(s => s !== m.sheet)); } catch (e) { } };
+    const fit = el => {
+      let m = live.get(el);
+      const own = real_of(el), root = el.isConnected ? el.getRootNode() : null;
+      if (own || !root || el.type && el.type !== 'text/css') { if (m) lift(el, m); return own; }
+      if (m && m.root !== root) { lift(el, m); m = null; }
+      const text = el.textContent, media = el.media || '';
+      if (!m || m.media !== media) {
+        if (m) lift(el, m);
+        m = { root, media, sheet: new CSSStyleSheet({ media }), text: '' };
+        Object.defineProperty(m.sheet, 'ownerNode', { value: el, configurable: true });
+        live.set(el, m);
+        watch.observe(el, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['media', 'type'] });
+      }
+      if (m.text !== text) { m.text = text; try { m.sheet.replaceSync(text); } catch (e) { } }
+      if (!there(root).includes(m.sheet)) {
+        const mine = [...live].filter(([, o]) => o.root === root).sort(([a], [b]) => a.compareDocumentPosition(b) & 4 ? -1 : 1).map(([, o]) => o.sheet);
+        put(root, [...there(root).filter(s => !mine.includes(s)), ...mine]);
+      }
+      return m.sheet;
+    };
+    const look = () => {
+      for (const el of fresh) if (el.isConnected) { fresh.delete(el); fit(el); }
+      for (const el of [...live.keys()]) fit(el);
+    };
+    const born = el => {
+      if (!watch) { watch = new MutationObserver(look); watch.observe(document, { childList: true, subtree: true }); }
+      if (fresh.size > 1000) fresh.clear();              // made, and never put anywhere
+      fresh.add(el);
+    };
+    for (const name of ['createElement', 'createElementNS']) {
+      const make = Document.prototype[name];
+      Document.prototype[name] = function (...a) { const el = make.apply(this, a); if (kinds.some(k => el instanceof k)) born(el); return el; };
+    }
+    // an extension finds them where the element's own would be: among the page's sheets, and not with those made by script
+    for (const k of [Document, ShadowRoot]) {
+      const list = Object.getOwnPropertyDescriptor(k.prototype, 'styleSheets'), made = adopted.get(k);
+      if (list) Object.defineProperty(k.prototype, 'styleSheets', { ...list, get() {
+        const native = list.get.call(this), mine = mine_in(this);
+        return mine.length ? Object.assign([...native, ...mine], { item(i) { return this[i] || null; } }) : native;
+      } });
+      Object.defineProperty(k.prototype, 'adoptedStyleSheets', { ...made,
+        get() { const mine = mine_in(this); return mine.length ? there(this).filter(s => !mine.includes(s)) : made.get.call(this); },
+        set(v) { const mine = mine_in(this); made.set.call(this, mine.length ? [...v, ...mine] : v); } });
+    }
+    for (const k of kinds) {
+      Object.defineProperty(k.prototype, 'sheet', { configurable: true, enumerable: true, get() { return fresh.has(this) || live.has(this) ? fit(this) : real_of(this); } });
+      const off = Object.getOwnPropertyDescriptor(k.prototype, 'disabled');
+      if (off) Object.defineProperty(k.prototype, 'disabled', { ...off, get() { const m = live.get(this); return m ? m.sheet.disabled : off.get.call(this); }, set(v) { if (fresh.has(this)) fit(this); const m = live.get(this); if (m) m.sheet.disabled = !!v; else off.set.call(this, v); } });
+    }
+  }
+
+  // ── import() of its own files, on a page whose rules keep scripts out ──
+  // Those rules aren't for an extension's scripts either, and WebKit holds import() to them. The browser puts this in its place
+  // (Runner.with_imports). It's the text of the extension's own file that runs, in the extension's own world.
+  const imports = /(?<![.\w$@'"`])import\(/g;
+  const load = async url => {
+    try { return await import(url); }
+    catch (e) {
+      const at = new URL(url, location.href).href;
+      if (!(e instanceof TypeError) || !at.startsWith(info.base)) throw e;
+      const text = await (await fetch(at)).text();
+      if (/^\s*(import|export)\b/m.test(text)) throw e;           // only a module can run it
+      (0, eval)("'use strict';" + text.replace(imports, '__crimson_import('));
+      return {};
+    }
+  };
+  if (content && !framed) Object.defineProperty(globalThis, '__crimson_import', { value: load });
+
+  if (info.kind === 'content') { styles_through(); if (globalThis !== top) wait_in_frame(); }
   if (info.kind === 'background' && !info.two) as_worker(api);
   if (!globalThis.requestIdleCallback) {
     globalThis.requestIdleCallback = f => setTimeout(() => { const from = performance.now(); f({ didTimeout: false, timeRemaining: () => Math.max(0, 40 - (performance.now() - from)) }); }, 1);
