@@ -28,6 +28,8 @@ study circles joins the catalogue.
   credit. Seven of them follow your accent.
 - **Desktop icons.** Select by dragging a box, move files by drag and drop, see pictures as thumbnails, and keep the Trash and
   your home folder on the desktop.
+- **Opening and saving.** Programs that open, save or upload files through the desktop now get our own chooser. It has your
+  pinned folders and drives, a view of pictures, search, and remembers each program's last folder.
 - **Start.** Tiles have live previews and groups that fold, and search finds single settings. Education and Economics are
   new categories.
 - **Tablet mode, pens and touch.** Folding the keyboard back makes controls larger and windows fill the screen, and swipes

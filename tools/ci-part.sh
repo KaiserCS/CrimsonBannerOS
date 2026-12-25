@@ -141,6 +141,12 @@ utilities)
   # Files: its views, the Trash, a search, renaming many, connecting, narrow, and light
   for s in list grid columns split trash search rename connect narrow ask preview; do draw files-$s $U/crimson-files --sample $s; done
   draw files-light $U/crimson-files --sample list --light
+  # The file chooser every program gets: opening, pictures, saving and folders, and light; then asked over D-Bus, as
+  # the desktop portal asks it
+  for s in open pictures save folder; do draw chooser-$s $U/crimson-file-chooser --sample $s; done
+  draw chooser-light $U/crimson-file-chooser --sample save --light
+  crimson-gtk/test/in-compositor.sh env -u NO_AT_BRIDGE GTK_A11Y=atspi GSETTINGS_BACKEND=memory \
+    dbus-run-session -- python utilities/test/file-chooser.py $U/crimson-file-chooser
   ;;
 
 shell)

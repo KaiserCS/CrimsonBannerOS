@@ -35,13 +35,24 @@ Pass pill labels in sentence case. The helper preserves their spelling.
 
 ## File pickers
 
-For uploads, Open and Save, the session selects `xdg-desktop-portal-gtk` through
-`org.freedesktop.impl.portal.FileChooser=gtk`. This opens a GTK 3 window in a separate process, so the
-requesting app's Libadwaita styles stay in that app. The desktop portal still handles access to selected files.
-`data/filechooser.css` covers this window and local GTK 3 and GTK 4 pickers that load the Crimson Banner theme.
+Open, Save and uploads have a chooser of our own, `crimson-file-chooser` (`utilities/src/filechooser.vala`). It is a
+backend of the desktop portal, so every program that asks the portal gets it: our apps, whose `Gtk.FileDialog` goes
+there by itself, other GTK 4 programs, browsers set to use the portal, and Flatpaks. D-Bus starts it when it's asked for.
+It runs in a process of its own, so the requesting app's styles stay in that app, and the desktop portal still handles
+access to the selected files. It keeps each program's last folder in `~/.config/redstaros/file-chooser.ini`.
+
+The session selects it through `org.freedesktop.impl.portal.FileChooser=crimson;gtk`. The GTK portal's GTK 3 window is
+used only where ours isn't installed, or where the portal doesn't look (some versions read only
+`/usr/share/xdg-desktop-portal/portals`, not `/usr/local`). `xdg-desktop-portal-gtk` stays for the portal's other parts,
+such as settings and choosing an app.
+
+The portal waits for its backends as it starts. The chooser must never ask the portal for anything while it starts, or
+both wait. That's why it is a `GLib.Application`, with GTK's own use of portals off.
+
+`data/filechooser.css` covers GTK's window and local GTK 3 and GTK 4 pickers that load the Crimson Banner theme.
 An app that draws a private picker controls its own appearance.
 
 The shell writes the RedStar and RedStarOS preferences under `$XDG_CONFIG_HOME/xdg-desktop-portal/` before
-GTK opens the display. It upgrades only unchanged generated files. To check a session, open a browser upload
-field with several files allowed, select two files, then try again and cancel. Check the filter, keyboard
-focus and the chosen accent in both light and dark modes.
+GTK opens the display. It upgrades only unchanged generated files. `utilities/test/file-chooser.py` asks the chooser
+as the portal does. To check a session, open a browser upload field with several files allowed, select two files, then
+try again and cancel. Check the filter, keyboard focus and the chosen accent in both light and dark modes.
