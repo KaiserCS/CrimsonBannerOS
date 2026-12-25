@@ -181,6 +181,11 @@ private class Args : Object {
         return Manifest.texts (o, "it");
     }
     public string json (uint i) { var n = node (i); return n != null ? Json.to_string (n, false) : "null"; }
+    public string whole () {
+        var n = new Json.Node (Json.NodeType.ARRAY);
+        n.set_array (a);
+        return Json.to_string (n, false);
+    }
 }
 
 /// What a message is answered with, once.
@@ -1158,7 +1163,7 @@ public class Runner : Object {
 
     /// What scripts in pages may ask for. The rest is for the extension's own pages.
     private const string[] FROM_PAGES = { "answer", "frame.open", "frame.next", "runtime.send", "runtime.options", "port.open", "port.post", "port.next", "port.close",
-        "storage.get", "storage.set", "storage.remove", "storage.clear" };
+        "storage.get", "storage.set", "storage.remove", "storage.clear", "page.script" };
 
     private async string? perform (Door door, string name, Args a) throws Error {
         var x = door.ext;
@@ -1190,6 +1195,7 @@ public class Runner : Object {
             var file = Program.find (Program.places (), a.text (0) ?? "", x.manifest.gecko_id, out path);
             return ports.open_program (x, door.where, new Program (file, path, x.manifest.gecko_id));
         }
+        if (name.has_prefix ("alarms.")) return yield alarms (x, door, name.substring (7), a);
         if (Extras.has (name)) return yield extras.act (x, name, a);
         if (name.has_prefix ("port.")) return yield ports.act (x, door.where, name, a.text (0), a.text (1), a.json (2));
         switch (name) {
@@ -1342,8 +1348,14 @@ public class Runner : Object {
             return null;
         case "permissions.ask":
             return (yield give_more (x, a.object (0))) ? "true" : "false";
+        case "permissions.drop":
+            return drop (x, a.object (0)) ? "true" : "false";
+        case "page.script":
+            yield run_open (door, a.text (0) ?? "");
+            return null;
         case "permissions.contains": {
             var o = a.object (0);
+            foreach (var kind in Manifest.texts (o, "data_collection")) if (!x.manifest.sends_now (kind)) return "false";
             foreach (var p in Manifest.texts (o, "permissions")) if (!x.manifest.has (p)) return "false";
             foreach (var t in Manifest.texts (o, "origins")) {
                 var p = Pattern.read (t);
@@ -1359,6 +1371,10 @@ public class Runner : Object {
             var places = new Json.Array ();
             foreach (var s in x.choice.narrowed (x.manifest.sites ())) places.add_string_element (s);
             o.set_array_member ("origins", places);
+            var data = new Json.Array ();
+            foreach (var kind in x.manifest.sends) data.add_string_element (kind);
+            for (int i = 0; i < x.manifest.sending.length; i++) data.add_string_element (x.manifest.sending[i]);
+            o.set_array_member ("data_collection", data);
             return object_text (o);
         }
         case "action.badge":
@@ -1408,7 +1424,7 @@ public class Runner : Object {
 
     /// The extension asks for more of what its manifest lists as optional. The person decides.
     private async bool give_more (Extension x, Json.Object o) throws Error {
-        string[] more = {}, names = {}, places = {};
+        string[] more = {}, names = {}, places = {}, can = {};
         foreach (unowned string kind in new string[] { "permissions", "origins" })
             foreach (var p in Manifest.texts (o, kind)) {
                 var place = Pattern.read (p);
@@ -1422,11 +1438,17 @@ public class Runner : Object {
                 else names += p;
                 more += p;
             }
+        foreach (var kind in Manifest.texts (o, "data_collection")) {
+            if (x.manifest.sends_now (kind)) continue;
+            if (!(kind in x.manifest.may_send)) throw new IOError.PERMISSION_DENIED ("Its manifest doesn't list %s", kind);
+            more += Manifest.SEND + kind;
+            can += Manifest.send_words (kind);
+        }
         if (more.length == 0) return true;
         if (x.told_no) return false;
         x.told_no = true;                       // one question at a time
         var words = new Manifest (x.root);
-        string[] before = x.manifest.in_words (), can = {};
+        string[] before = x.manifest.in_words ();
         string[] given = x.choice.granted;
         foreach (var m in more) given += m;
         words.also (given);
@@ -1452,6 +1474,67 @@ public class Runner : Object {
         tell (x, "permissions.added", "[" + object_text (o) + "]");
         return true;
     }
+
+    /// The extension gives back what the person let it send. The rest it was given it keeps.
+    private bool drop (Extension x, Json.Object o) throws Error {
+        bool all = true;
+        foreach (unowned string kind in new string[] { "permissions", "origins" }) if (Manifest.texts (o, kind).length > 0) all = false;
+        foreach (var kind in Manifest.texts (o, "data_collection")) if (kind in x.manifest.sends) all = false; else let_send (x, kind, false);
+        return all;
+    }
+
+    /// What the person lets it send out, of what it may ask to.
+    public void let_send (Extension x, string kind, bool on) throws Error {
+        if (!(kind in x.manifest.may_send) || x.manifest.sends_now (kind) == on) return;
+        string[] left = {}, before = x.choice.granted;
+        foreach (var g in before) if (g != Manifest.SEND + kind) left += g;
+        if (on) left += Manifest.SEND + kind;
+        x.choice.granted = left;
+        try { choices.save (); } catch (Error e) { x.choice.granted = before; throw e; }
+        if (on) x.manifest.sending.add (kind); else x.manifest.sending.remove (find_in (x.manifest.sending, kind));
+        var list = new Json.Array ();
+        list.add_string_element (kind);
+        var o = new Json.Object ();
+        o.set_array_member ("data_collection", list);
+        tell (x, on ? "permissions.added" : "permissions.removed", "[" + object_text (o) + "]");
+        changed ();
+    }
+
+    /// From one of its other pages, for its background, which keeps them.
+    private async string? alarms (Extension x, Door door, string name, Args a) throws Error {
+        if (!x.manifest.has ("alarms")) throw new IOError.PERMISSION_DENIED ("Its manifest doesn't ask for alarms");
+        if (name == "rang") {
+            if (door.view != x.background) throw new IOError.PERMISSION_DENIED ("The background says so");
+            for (int i = 0; i < x.pages.length; i++) if (x.pages[i] != x.background) say.begin (x.pages[i], null, "alarm", "[" + a.json (0) + "]");
+            return null;
+        }
+        if (!(name in new string[] { "create", "clear", "clearAll", "get", "getAll" })) throw new IOError.NOT_SUPPORTED ("Crimson Online doesn't offer alarms.%s", name);
+        if (x.background == null) throw new IOError.NOT_FOUND ("It has no background to keep them");
+        var v = new VariantDict ();
+        v.insert ("name", "s", name);
+        v.insert ("args", "s", a.whole ());
+        var got = yield x.background.call_async_javascript_function ("return __crimson.alarms(name, args)", -1, v.end (), null, null);
+        return got.is_string () ? got.to_string () : null;
+    }
+
+    /// A script of its own that the page's rules turned away, run among the page's own if its manifest opens it to that page.
+    private async void run_open (Door door, string path) throws Error {
+        var x = door.ext;
+        var t = door.tab;
+        if (t == null || door.framed || !may_see (x, t)) throw new IOError.PERMISSION_DENIED ("It isn't allowed on this site");
+        var name = Uri.unescape_string (path) ?? "";
+        bool open = false;
+        for (int i = 0; i < x.manifest.open_files.length; i++) if (x.manifest.open_files[i].gives (name, t.shown_uri)) open = true;
+        var file = open ? file_in (x.root, path) : null;
+        if (file == null || type_of (file) != "text/javascript") throw new FileError.NOENT ("Not found");
+        string text;
+        FileUtils.get_contents (file, out text);
+        try { yield t.view.evaluate_javascript (only_on (t) + text, -1, null, x.base_uri + path.substring (1)); }
+        catch (WebKit.JavascriptError.INVALID_RESULT e) { }         // it ran, and came to something that can't be sent
+    }
+
+    /// The page may have changed under a script meanwhile, or be about to: so it checks where it is as it starts.
+    private static string only_on (Tab t) { return "if (location.hostname !== '" + Choice.site_of (t.shown_uri) + "') throw new Error('The page changed');\n"; }
 
     private static string shorten (string s, int max) { return s.char_count () > max ? s.substring (0, s.index_of_nth_char (max)) : s; }
     private static bool web (string url) { return url.has_prefix ("https://") || url.has_prefix ("http://"); }
@@ -1677,9 +1760,8 @@ public class Runner : Object {
         if (known.to_string () != "object") yield view.evaluate_javascript (shim_for (x, "content"), -1, x.world, null);
         string result = "null";
         foreach (var part in parts) {
-            // the page may have changed under it meanwhile, or be about to: so the script checks where it is as it starts
             if (t.gone || !may_see (x, t)) throw new IOError.PERMISSION_DENIED ("It isn't allowed on this site");
-            var guard = "if (location.hostname !== '" + Choice.site_of (t.shown_uri) + "') throw new Error('The page changed');\n";
+            var guard = only_on (t);
             var v = new VariantDict ();
             JSC.Value got;
             if (css) {

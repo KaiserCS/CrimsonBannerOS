@@ -53,7 +53,8 @@ and the calls are there but fail, saying so. One that can't do its job without t
 | `nativeMessaging` | `connectNative` and `sendNativeMessage`, to [programs on the computer](#programs-on-the-computer) |
 | `idle` | whether the screen is locked. It never says a person is away from the keyboard |
 | `webNavigation`, `notifications`, `offscreen` | the page itself, not its frames. Notifications can't be clicked |
-| `alarms`, `i18n`, `permissions` | the usual calls. `permissions.request` asks the person, once |
+| `alarms`, `i18n`, `permissions` | the usual calls. The background keeps the alarms, whichever page sets them. `permissions.request` asks the person, once |
+| `data_collection_permissions` | what it says it [sends out](#what-it-sends-out), asked about and taken back by Firefox's names |
 | `declarativeNetRequest` | rules that block or allow, from the package or added later. Others are left out, and counted in the log |
 | `cookies` | those of the sites it's allowed on, and never a private window's or a [room](ROOMS.md)'s. No `onChanged` |
 | `webRequest` | stop a request, send it elsewhere or change the headers sent. What comes back can be looked at, not changed |
@@ -81,6 +82,15 @@ extensions that may start it by their names at Mozilla. Ones made for Chrome hav
 For Bitwarden's fingerprint unlock, turn on browser integration in its desktop app. The app writes its file only where there's a
 `~/.mozilla` folder, so without Firefox make that folder first.
 
+## What it sends out
+
+Extensions made for Firefox say in their manifest what they send to their maker or to others: which pages are opened, what's
+typed into a search, and so on. What one always sends is in the consent before it's added. What it may ask to send later is
+asked about then, and is listed under it in the Extensions window, where each can be allowed or taken back at any time.
+
+This is the extension's own word. The browser tells it what the person chose, and honest ones keep to it, but it can't see what's in
+a request. Older extensions and those made for Chrome say nothing about it.
+
 ## How they are kept apart
 
 - Page scripts run in a WebKit script world of their own. The page and other extensions can't see them.
@@ -96,6 +106,9 @@ For Bitwarden's fingerprint unlock, turn on browser integration in its desktop a
 - A site's strict rules (its Content-Security-Policy) stop styles and `import()` that an extension puts in the page. For those the
   runner adds the same style or the extension's own file another way, for the extension's script only. The page's rules stay as
   they were for everything else, and an extension's frame or picture there is still stopped.
+- Those rules may also turn away a script file that an extension adds among the page's own, as YouTube's do. Other browsers let it by.
+  The runner then runs that file there itself, only if the manifest opens it to that page (`web_accessible_resources`). Modules, and
+  scripts added this way in a frame, stay turned away.
 - A script can be run in a frame only at a site the person allowed. The page can't see that it was asked for.
 - A sign-in window tells the extension one thing: the address the service sent the person back to, and only if it's the extension's
   own. That address is made from its name at Mozilla, and is never fetched.
@@ -158,8 +171,7 @@ of its own. It doesn't mean that every part works or that it's safe.
 
 The same day the owner asked for more in developer mode. While that's on, the store also lists 10 that have known faults or limits
 but were seen at their main job: Absolute Enable Right Click & Copy, Adblock Plus, Bitwarden, Dark Background and Light Text,
-Dark Reader, JSON Lite, Link Gopher, Stylebot, Stylus and Web Developer. Bitwarden is the exception: nobody has tried it with an
-account.
+Dark Reader, JSON Lite, Link Gopher, Stylebot, Stylus and Web Developer.
 
 On 25 December 2026 the owner asked what each needs to work fully. Most of it was the runner's to add:
 
@@ -167,15 +179,15 @@ On 25 December 2026 the owner asked what each needs to work fully. Most of it wa
 |---|---|---|
 | Absolute Enable Right Click & Copy | nothing: both its modes work, in frames too | |
 | Adblock Plus | its settings in a tab | blocking by what a server answers, which WebKit doesn't offer |
-| Bitwarden | filling in frames, keys, `idle`, its desktop app | an account and a fingerprint reader to try it with. Its suggestions inside boxes are a frame, which strict sites stop |
+| Bitwarden | filling in frames, keys, `idle`, its desktop app, `Symbol.dispose` (without it, signing in stopped after the two-step code), alarms set from its popup | a fingerprint reader to try it with. Signing in was tried with an authenticator app, on a server of our own. Its suggestions inside boxes are a frame, which strict sites stop |
 | Dark Background and Light Text | keys, strict sites | |
 | Dark Reader | keys, strict sites, frames | the browser's own colours, left to the desktop. It's off by default there |
 | JSON Lite | nothing: a file of 30,000 rows opens | |
 | Link Gopher | its list in a tab | |
-| Return YouTube Dislike | the sign-in window | somebody to try it on YouTube |
+| Return YouTube Dislike | the sign-in window, its scripts among YouTube's own, asking to send data | signing in to it wasn't tried. It shows no counts until it's let send out which videos are opened |
 | Stylebot | keys, strict sites, `import()`, its command-line tool (not tried) | its code editor on strict sites, a frame. Syncing needs an account |
 | Stylus | its manager and editor in tabs, keys, strict sites | |
-| Unhook | nothing found | somebody to try it on YouTube |
+| Unhook | nothing: it hides the videos at the side | its other choices weren't tried |
 | Web Developer | clearing the history and the cache, its lists in a tab | most of its many tools weren't tried |
 
 They stay experimental until the owner says otherwise.
@@ -187,8 +199,8 @@ They stay experimental until the owner says otherwise.
 - Tried and left out, as their main job wasn't seen to work: AdGuard, AdBlocker Ultimate, DuckDuckGo, Ghostery, CanvasBlocker, ColorZilla,
   DeepL, JSONView, LeechBlock, Read Aloud, Redirector, RSSPreview, Skip Redirect, User-Agent Switcher, Vimium, Web Archives and
   screenshot tools. That was before keys, frames and `tabs.captureVisibleTab` were here, so some may do better now.
-- Return YouTube Dislike and Unhook are listed too, at the owner's request. They load and their settings open, but nobody has seen
-  them work on YouTube, which turned the test computer away. Their faults say so.
+- Return YouTube Dislike and Unhook are listed too, at the owner's request. Both were seen at their main job on YouTube on
+  25 December 2026.
 
 One moves to the list for everyone when its `fault` is taken out, once it runs without any.
 

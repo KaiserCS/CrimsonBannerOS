@@ -202,6 +202,11 @@ public class Manifest : Object {
     public GenericArray<string> lacks = new GenericArray<string> ();
     /// What it may ask for later: names, and sites.
     public string[] optional { get; private set; }
+    /// What it says it sends to its maker or to others, by Firefox's names: always, what it may ask to, and what of that
+    /// the person has let it. It's the extension's word: the browser can't see what's in what it sends.
+    public string[] sends { get; private set; }
+    public string[] may_send { get; private set; }
+    public GenericArray<string> sending = new GenericArray<string> ();
     /// Its files that web pages may use.
     public GenericArray<OpenFiles> open_files = new GenericArray<OpenFiles> ();
     /// Every set of rules in the package, by the name it gives them, on or off to begin with.
@@ -214,6 +219,30 @@ public class Manifest : Object {
     public const string[] KNOWN = { "storage", "unlimitedStorage", "tabs", "activeTab", "scripting", "alarms", "declarativeNetRequest",
         "declarativeNetRequestWithHostAccess", "contextMenus", "menus", "webNavigation", "notifications", "offscreen", "clipboardWrite",
         "cookies", "webRequest", "webRequestBlocking", "userScripts", "identity", "history", "browsingData", "clipboardRead", "idle", "nativeMessaging" };
+
+    /// What sets those names apart among what the person has let it do.
+    public const string SEND = "send:";
+    private const string[,] SENDS = {
+        { "authenticationInfo", "what you sign in with" }, { "bookmarksInfo", "your bookmarks" }, { "browsingActivity", "which pages you open" },
+        { "financialAndPaymentInfo", "payment details" }, { "healthInfo", "details of your health" }, { "locationInfo", "where you are" },
+        { "personalCommunications", "your messages" }, { "personallyIdentifyingInfo", "who you are, such as your name and email address" },
+        { "searchTerms", "what you search for" }, { "technicalAndInteraction", "how you use it, and what it runs on" },
+        { "websiteActivity", "what you do on pages" }, { "websiteContent", "what's on the pages you open" },
+    };
+
+    /// An extension's name for something it sends, in plain words; null for one that isn't known.
+    public static string? send_words (string kind) {
+        for (int i = 0; i < SENDS.length[0]; i++) if (SENDS[i, 0] == kind) return "Send out " + SENDS[i, 1];
+        return null;
+    }
+
+    private static string[] read_sends (Json.Object? o, string name) {
+        string[] list = {};
+        if (o != null) foreach (var kind in texts (o, name)) if (send_words (kind) != null && !(kind in list)) list += kind;
+        return list;
+    }
+
+    public bool sends_now (string kind) { return kind in sends || sending.find_with_equal_func (kind, str_equal); }
 
     /// What an extension is for when it asks for these, so without them there's no use in it.
     private const string[,] NEEDED = {
@@ -273,6 +302,9 @@ public class Manifest : Object {
         for (int i = 0; i < commands.length; i++) commands[i].description = local (commands[i].description);
         var gecko = other != null ? member_object (other, "gecko") : null;
         if (gecko != null) gecko_id = member_text (gecko, "id") ?? "";
+        var data = gecko != null ? member_object (gecko, "data_collection_permissions") : null;
+        sends = read_sends (data, "required");
+        may_send = read_sends (data, "optional");
         var icons = member_object (o, "icons");
         int best = 0;
         if (icons != null)
@@ -306,6 +338,11 @@ public class Manifest : Object {
     /// What it was given after it was added, out of what it may ask for.
     public void also (string[] given) {
         foreach (var g in given) {
+            if (g.has_prefix (SEND)) {
+                var kind = g.substring (SEND.length);
+                if (kind in may_send && !sends_now (kind)) sending.add (kind);
+                continue;
+            }
             if (!may_ask (g)) continue;
             var p = Pattern.read (g);
             if (p != null) hosts.add (p); else if (!has (g)) permissions.add (g);
@@ -383,6 +420,7 @@ public class Manifest : Object {
     public string[] asks () {
         var list = new GenericArray<string> ();
         for (int i = 0; i < permissions.length; i++) list.add (permissions[i]);
+        foreach (var kind in sends) list.add (SEND + kind);
         var places = sites ();
         for (int i = 0; i < places.length; i++) list.add (places[i].to_text ());
         list.sort (strcmp);
@@ -423,6 +461,7 @@ public class Manifest : Object {
         if (has ("idle")) list += "See when the screen is locked";
         if (has ("notifications")) list += "Show notifications";
         if (has ("storage") || has ("unlimitedStorage")) list += "Keep its own settings and data on this computer";
+        foreach (var kind in sends) list += send_words (kind);
         if (list.length == 0) list += "Nothing on your pages";
         return list;
     }

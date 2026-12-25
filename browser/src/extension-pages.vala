@@ -577,6 +577,14 @@ public class Manager : Gtk.Window {
                 }
             }
         }
+        if (x.manifest.may_send.length > 0) {
+            p.append (Crimson.kicker ("What you let it send to its maker or others"));
+            foreach (var kind in x.manifest.may_send) {
+                if (kind in x.manifest.sends) continue;
+                var what = kind;
+                p.append (tick (Manifest.send_words (kind), x.manifest.sends_now (kind), (on) => runner.let_send (x, what, on)));
+            }
+        }
         if (x.manifest.commands.length > 0) {
             p.append (Crimson.kicker ("Keys"));
             for (int i = 0; i < x.manifest.commands.length; i++) p.append (key_row (x, x.manifest.commands[i]));
