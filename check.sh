@@ -70,7 +70,7 @@ section browser     "unit desktop"            "Crimson Online (browser/)"       
 section gtk         "unit ui screenshot"      "GTK theme and login screen (crimson-gtk/, greeter/)" "$GTK_SHARED|^greeter/"
 section installer   "unit ui screenshot"      "Installer (installer/)"                         "$GTK_SHARED|^installer/(src/|data/|meson\.build$|build\.sh$|test/(ui-flow\.sh|unit\.vala)$)"
 section installer-disk "disk"                 "Installer's disk work (crimson-install-system)" '^installer/(crimson-install-system|test/backend\.sh)$'
-section utilities   "unit screenshot"         "Utilities (utilities/)"                         "$GTK_SHARED|^(utilities|apps/models/client)/|^shell/test/(office-accessibility\.py|keys\.c)$"
+section utilities   "unit screenshot"         "Utilities (utilities/)"                         "$GTK_SHARED|^(utilities|apps/models/client)/|^shell/test/(office-accessibility\.py|music-pages\.py|keys\.c)$"
 section shell       "unit desktop"            "Desktop (shell/)"                               "$GTK_SHARED|^(shell/|utilities/|apps/weather/src/(forecast|alerts|skyart)\.vala$|apps/models/(client/helper|src/(assistant|desktop|system|speech|microphone))\.vala$)"
 section council     "unit screenshot"         "Council (apps/council)"                         "$GTK_SHARED|^apps/(council|exchange|models/client)/"
 section resources   "unit screenshot"         "Resources (apps/resources)"                     "$GTK_SHARED|^apps/(resources|exchange)/"

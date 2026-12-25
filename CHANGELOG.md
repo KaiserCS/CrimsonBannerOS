@@ -93,6 +93,7 @@ These come from Software and update separately from the system.
 - The close button on a taskbar preview opened the window instead of closing it.
 - Long notifications lost their last lines and buttons.
 - Clear data in Settings now clears the browser's cookies and cache.
+- In Music, **← Your music** and Esc did nothing in the full player, so there was no way back to your albums.
 - Writer and Mahjongg could crash as they started.
 - Writer draws centred and right-aligned text where it belongs, on the page and in print.
 - With Orca, pages with a password box no longer crash.

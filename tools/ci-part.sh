@@ -117,6 +117,8 @@ utilities)
   key_presser
   crimson-gtk/test/in-compositor.sh env -u NO_AT_BRIDGE GTK_A11Y=atspi GSETTINGS_BACKEND=memory \
     dbus-run-session -- python shell/test/office-accessibility.py utilities/build
+  crimson-gtk/test/in-compositor.sh env -u NO_AT_BRIDGE GTK_A11Y=atspi GSETTINGS_BACKEND=memory \
+    dbus-run-session -- python shell/test/music-pages.py utilities/build
   # Writer: the minutes on real pages (a word spelt wrong), a letter all selected, the start page, find in a table, Save as; and light
   for s in doc letter start find save; do draw writer-$s $U/crimson-writer --sample $s; done
   draw writer-light $U/crimson-writer --sample doc --light
