@@ -12,3 +12,8 @@ GBytes *online_soft_key_public(GBytes *key);
 gboolean online_soft_key_verify(GBytes *pub, const guint8 *data, gsize len, const guint8 *sig, gsize sig_len);
 /* The signature of `data`, as the web has it (DER). NULL when `key` isn't one. */
 GBytes *online_soft_key_sign(GBytes *key, const guint8 *data, gsize len);
+
+/* A member's key from Messenger (Ed25519, 32 bytes): its public half, a signature by it (64 bytes), and whether one is right. */
+GBytes *online_member_key_public(const guint8 *secret, gsize len);
+GBytes *online_member_key_sign(const guint8 *secret, gsize secret_len, const guint8 *data, gsize len);
+gboolean online_member_key_verify(const guint8 *pub, gsize pub_len, const guint8 *data, gsize len, const guint8 *sig, gsize sig_len);

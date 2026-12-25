@@ -922,6 +922,7 @@ private class SelfTest : Object {
         yield library (w, here);
         // (without a way to play sound, WebKit's own process crashes on a page with a video)
         if (Gst.ElementFactory.find ("autoaudiosink") != null) yield films (w, here); else print ("SKIP a page's videos: they need gst-plugins-good\n");
+        yield sites (w, here);
         yield shelves (w, here);
         yield rooms (w, here, there);
         yield from_the_store (w, runner, here);
@@ -993,6 +994,103 @@ private class SelfTest : Object {
         check (!FileUtils.test (its, FileTest.EXISTS) && FileUtils.test (other, FileTest.EXISTS) && later.list.gone.length == 0, "which it does at the next start, and no other");
         seen = yield ask (w.current, WHO);
         check ("who=me" in seen && seen.has_suffix ("|me"), "and nobody else is signed out");
+    }
+
+    /// Signed sites: made, shown shut in, given and taken in.
+    private async void sites (BrowserWindow w, string here) throws Error {
+        w.activate_action ("new-site", null);
+        yield pause (300);
+        check (app.sites.maker == null, "without a Messenger key no site is made");
+        foreach (var t in Gtk.Window.list_toplevels ()) if (t is Gtk.Window && t != w && ((Gtk.Window) t).modal) ((Gtk.Window) t).close ();
+        var messenger = Path.build_filename (Environment.get_user_data_dir (), "redstaros", "messenger");
+        DirUtils.create_with_parents (messenger, 0700);
+        var identity = Path.build_filename (messenger, "identity.json");
+        FileUtils.set_contents (identity, "{\"v\":1,\"name\":\"Ana\",\"sign_secret\":\"%s\"}".printf (Base64.encode (string.nfill (32, 'a').data)));
+
+        // who calls, even without asking for anything
+        int calls = 0;
+        var door = new SocketService ();
+        var port = door.add_any_inet_port (null);
+        door.incoming.connect ((c) => { calls++; return false; });
+        door.start ();
+        var web = "http://127.0.0.1:%u".printf (port);
+
+        var folder = Path.build_filename (dir, "bulletin");
+        DirUtils.create_with_parents (Path.build_filename (folder, "more"), 0700);
+        FileUtils.set_contents (Path.build_filename (folder, "index.html"), "<!doctype html><title>Bulletin</title><link rel=stylesheet href=look.css><link rel=preconnect href='" + web + "'><link rel=dns-prefetch href='" + web + "'><link rel=prefetch href='" + web + "/a'>"
+            + "<link rel=preload as=image href='" + web + "/b'><style>@import url(" + web + "/c); @font-face { font-family: x; src: url(" + web + "/d) } p { font-family: x }</style>"
+            + "<p id=words>One</p><img id=own src=dot.svg><img src='" + web + "/e'><iframe src='" + web + "/f'></iframe><iframe src='more/'></iframe><video src='" + web + "/g'></video><object data='" + web + "/h'></object>"
+            + "<script>document.title = 'ran'</script><img src=x onerror=\"document.title='ran'\"><form action='" + web + "/i'><button id=send>Send</button></form><a id=more href=more/>More</a> <a id=out href='" + here + "/page'>Out</a> <a id=away ping='" + web + "/j' href='#x'>Ping</a> <a id=file href=minutes.odt>Minutes</a>");
+        FileUtils.set_contents (Path.build_filename (folder, "look.css"), "#words { color: rgb(1, 2, 3) }");
+        FileUtils.set_contents (Path.build_filename (folder, "dot.svg"), "<svg xmlns='http://www.w3.org/2000/svg' width='7' height='7'><rect width='7' height='7'/></svg>");
+        FileUtils.set_contents (Path.build_filename (folder, "minutes.odt"), "minutes");
+        FileUtils.set_contents (Path.build_filename (folder, "more", "index.html"), "<!doctype html><title>More</title><meta http-equiv=refresh content='0;url=" + web + "/k'><p>More");
+        FileUtils.set_contents (Path.build_filename (folder, "run.js"), "1");
+
+        yield go (w.current, uri ("a.html"));
+        w.activate_action ("new-site", null);
+        yield pause (100);
+        var m = app.sites.maker;
+        check (m != null, "Make a Site opens its window");
+        m.look_in (folder);
+        check ("5 files" in m.says && "Left out: 1" in m.says, "it says what's in the folder, and that scripts are left out (%s)".printf (m.says));
+        m.write ("Bulletin", "News");
+        expect ("loaded");
+        m.keep ();
+        yield arrived ();
+        yield pause (700);
+        var t = w.current;
+        var s = t.site;
+        check (s != null && t.view.title == "Bulletin" && t.noticed.contains ("Signed by you"), "signed, it opens, and says whose it is (%s)".printf (t.noticed));
+        if (s == null) return;
+        const string LOOKS = "getComputedStyle(document.getElementById('words')).color + '|' + document.getElementById('own').naturalWidth + '|' + location.protocol";
+        var seen = yield ask (t, LOOKS);
+        check (seen == "rgb(1, 2, 3)|7|crimson-site:", "with its own styles and pictures (%s)".printf (seen));
+        yield ask (t, "document.getElementById('send').click(); document.getElementById('away').click(); 1");
+        yield pause (500);
+        check (calls == 0 && t.view.title == "Bulletin" && t.site == s, "nothing in it runs or tells the web it's being read (%d)".printf (calls));
+        yield go (t, s.uri + "more/");
+        yield pause (700);
+        check (calls == 0 && t.view.title == "More" && t.shown_uri == s.uri + "more/", "nor does a page that would go on by itself (%d, %s)".printf (calls, t.shown_uri));
+        yield go (t, s.uri + "nothing.html");
+        check ("no such page" in (yield ask (t, "document.body.textContent")), "a page that isn't there says so");
+        check (app.sites.to_save (s.uri + "minutes.odt") && !app.sites.to_save (s.uri + "more/"), "a file that isn't a page is one to save");
+        yield go (t, s.uri);
+        expect ("loaded");
+        yield ask (t, "document.getElementById('out').click(); 1");
+        yield arrived ();
+        check (t.site == null && t.noticed == "" && t.shown_uri == here + "/page" && t.view.get_settings () == app.web_settings, "a link to the web is followed when it's pressed, and the web is as it was (%s)".printf (t.shown_uri));
+        yield ask (t, "window.got = ''; const i = new Image(); i.onload = () => got += 'seen'; i.onerror = () => got += 'no'; i.src = '" + s.uri + "dot.svg'; fetch('" + s.uri + "').then(() => got += 'read', () => got += 'no'); const f = document.createElement('iframe'); f.src = '" + s.uri + "'; document.body.append(f); 1");
+        yield pause (500);
+        seen = yield ask (t, "got + frames.length");
+        check (!("seen" in seen) && !("read" in seen), "and no page of the web can tell what sites are here (%s)".printf (seen));
+
+        // given to somebody, whose directory doesn't have her
+        var file = File.new_for_path (Path.build_filename (dir, "bulletin.crimsonsite"));
+        File.new_for_path (app.sites.stand.file_of (s)).copy (file, FileCopyFlags.OVERWRITE);
+        app.sites.stand.remove (s);
+        FileUtils.set_contents (identity, "{\"v\":1,\"name\":\"Ben\",\"sign_secret\":\"%s\"}".printf (Base64.encode (string.nfill (32, 'b').data)));
+        expect ("loaded");
+        var got = yield app.sites.receive (w, file);
+        yield arrived ();
+        check (got != null && "goes by “Ana”, who isn't in the members' directory" in w.current.noticed, "a site that's given opens in a tab, and says nobody vouches for the name (%s)".printf (w.current.noticed));
+        var card = Base64.encode ("{\"name\":\"Ana Ruiz\",\"sign\":\"%s\"}".printf (got.key).data).replace ("+", "-").replace ("/", "_").replace ("=", "");
+        FileUtils.set_contents (Path.build_filename (messenger, "directory.json"), "{\"kind\":\"crimson-directory\",\"issued\":1,\"members\":[{\"code\":\"CB1:%s\"}]}".printf (card));
+        check (app.sites.hand (got) == "Signed by Ana Ruiz, who is in the members' directory.", "with the directory, it's the name from there");
+        uint8[] bytes;
+        FileUtils.get_data (file.get_path (), out bytes);
+        bytes[bytes.length / 2] ^= 1;
+        FileUtils.set_data (file.get_path (), bytes);
+        check ((yield app.sites.receive (w, file)) == null && app.sites.stand.all ().length == 1, "one that was changed on the way isn't taken");
+        expect ("loaded");
+        yield app.sites.drop (w, got);
+        yield arrived ();
+        check (w.current.shown_uri == START_URL && app.sites.stand.all ().length == 0, "removed, it's gone, and its tab goes home");
+        yield go (w.current, got.uri);
+        check ("isn't on this computer" in (yield ask (w.current, "document.body.textContent")), "and its address says so");
+        door.stop ();
+        w.close_tab (w.current);
+        Ext.delete_folder (messenger);
     }
 
     private async void shelves (BrowserWindow w, string here) throws Error {

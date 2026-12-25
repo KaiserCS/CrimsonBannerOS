@@ -377,10 +377,14 @@ is in the archive.
 - [ ] Prepare a user guide, contributor guide and issue templates. Prepare interfaces
   for translation now and start translating after beta. Update public branding as code
   changes while preserving installed IDs, session names and configuration paths.
-- [ ] *Proposed by the owner on 23 Dec 2026, for later, and not adopted:* a kind of intranet, where Crimson Online opens resources shared
-  among our computers. Two ways are open: one host, run by the head of the Digital Infrastructure Committee, or computer to computer without
-  a centre, as Yggdrasil works. Messenger's network ([Principles](PRINCIPLES.md)) and signed [shelves](browser/SHELVES.md) are there to build on. To settle first:
-  which of the two, who may publish and take down, how a reader knows whose a page is, and what a computer that's off means for its pages.
+- [ ] **An intranet of signed sites**, adopted on 25 Dec 2026 ([decision](PRINCIPLES.md#decision-record), [how it works](browser/SITES.md)).
+  Members' computers copy sites and pass them on, with no server that all of them need. It's for material that can be public:
+  sites for members only aren't planned now. Each step is of use without the next.
+  - [ ] A signed site as a file that Crimson Online makes, opens and gives. *Built. It waits for the 27.1.0 release, as every new feature does.*
+  - [ ] Fetching sites from one computer to another over the Crimson Banner network. Off until a person turns it on, answering only on the
+    network's address, and with no record of who read what. It opens a new listening service, so it needs an outside security review first.
+  - [ ] A front page that lists sites, signed by the committee and spread as the members' directory is.
+  - [ ] An always-on computer that keeps a copy of every site listed. The head of the committee runs it.
 - [ ] Revisit the libre and Intel Mac ISO recipes when hardware and testing capacity permit.
 
 ## How we review changes

@@ -43,6 +43,8 @@ public class Tab : Gtk.Box {
     public Gtk.Window window { get { return win; } }
     /// The page kept in the Library that's shown here, when it is one.
     public Kept? copy { get; private set; }
+    /// The signed site this page is in, when it's in one.
+    public SignedSite? site { get; private set; }
     /// A copy is being made of the page.
     public bool keeping;
     /// The page names a feed (offers.vala).
@@ -81,6 +83,7 @@ public class Tab : Gtk.Box {
     private Gtk.Label link = new Gtk.Label (null);
     private bool recorded;              // this load's visit is in the history
     private bool entering_reader;
+    private bool leaving;               // for an address the person or the browser chose, not the page
     private string? trouble;            // the address that couldn't be opened, or that the site says is gone
     private string? asked;              // the address this load began with
     private HashTable<string, WebKit.WebResource> parts = new HashTable<string, WebKit.WebResource> (str_hash, str_equal);
@@ -131,7 +134,10 @@ public class Tab : Gtk.Box {
         notice_words.hexpand = true;
         notice_words.wrap = true;
         notice_key.valign = Gtk.Align.CENTER;
-        notice_key.clicked.connect (() => { load (notice_to); view.grab_focus (); });
+        notice_key.clicked.connect (() => {
+            if (site != null) app.sites.about.begin (win, site);
+            else { load (notice_to); view.grab_focus (); }
+        });
         notice.append (new Gtk.Image.from_icon_name ("folder-documents-symbolic"));
         notice.append (notice_words);
         notice.append (notice_key);
@@ -285,6 +291,7 @@ public class Tab : Gtk.Box {
             return;
         }
         recorded = false;
+        leaving = true;
         view.load_uri (address);
     }
 
@@ -341,8 +348,12 @@ public class Tab : Gtk.Box {
     private void show_notice () {
         copy = app.library.shelf.opened (view.uri);
         var kept = copy == null && trouble != null && trouble == view.uri ? app.library.shelf.of (trouble) ?? app.library.shelf.of (asked) : null;
-        notice.visible = copy != null || kept != null;
-        if (copy != null) {
+        site = app.sites.of (view.uri);
+        notice.visible = copy != null || kept != null || site != null;
+        if (site != null) {
+            notice_words.label = "“%s”, edition of %s. %s".printf (site.name, site.day, app.sites.hand (site));
+            notice_key.label = "About This Site…";
+        } else if (copy != null) {
             notice_words.label = "Your copy, kept on %s. Its scripts are off.".printf (copy.day);
             notice_key.label = "Open the Live Page";
             notice_to = copy.url;
@@ -357,6 +368,7 @@ public class Tab : Gtk.Box {
     public void press_notice () { notice_key.clicked (); }
 
     public void show_error (string? at, string heading, string detail) {
+        leaving = true;
         view.load_alternate_html (Pages.error (at, heading, detail), at ?? "about:blank", null);
     }
 
@@ -399,6 +411,7 @@ public class Tab : Gtk.Box {
         }
         if (ev == WebKit.LoadEvent.COMMITTED) {
             arrived = true;
+            leaving = false;
             shown_uri = view.uri ?? "";
             show_notice ();
             app.extensions.went (this);
@@ -425,6 +438,7 @@ public class Tab : Gtk.Box {
     }
 
     private bool load_failed (WebKit.LoadEvent ev, string failing, Error err) {
+        leaving = false;
         if (err.matches (WebKit.NetworkError.quark (), WebKit.NetworkError.CANCELLED)
             || err.matches (WebKit.PolicyError.quark (), WebKit.PolicyError.FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE)
             || err.matches (WebKit.MediaError.quark (), MEDIA_ERROR_WILL_HANDLE_LOAD)) return false;     // stopped, or a download now
@@ -444,6 +458,17 @@ public class Tab : Gtk.Box {
                 if (own_page (shown_uri) && (a.is_user_gesture () || app.self_test || to.has_prefix ("redstar:find?"))) app.own_page_asks (win, to);
                 return true;
             }
+            // a signed site can't send anyone anywhere by itself, nor tell the web it's being read
+            if (site != null && !leaving && !a.is_user_gesture () && !a.is_redirect () && a.get_navigation_type () == WebKit.NavigationType.OTHER && !to.has_prefix (site.uri)) {
+                d.ignore ();
+                return true;
+            }
+            if (Sites.is_site (to) && app.sites.to_save (to)) {
+                d.ignore ();
+                if (a.is_user_gesture ()) app.sites.save_part.begin (win, to);
+                return true;
+            }
+            if (Sites.is_site (to) || site != null) app.sites.prepare (view, to);
             if (site_blocked (app.store.settings ().blocked_sites, to)) {
                 d.ignore ();
                 show_error (to, "This site is blocked", "It's on the list of blocked sites in Crimson Online's settings.");

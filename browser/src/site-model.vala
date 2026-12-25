@@ -1,0 +1,401 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Signed sites: a folder of web pages as one file that says whose it is, to be given to others and passed on by them. It's the first
+// step of the intranet (SITES.md). No window and no WebKit here (sites.vala has those).
+//
+// The file is a zip, so it can be opened without this browser: site.json, then the pages under pages/. site.json is
+// {"Format": 1, "Site": "{…}", "Key": …, "Signature": …}. Site is text inside it, so that what's signed is exactly what's there, and has
+// the size and SHA-256 of every page. The key is the one its publisher has in Messenger (Ed25519), which the members' directory
+// puts a name to.
+namespace Online {
+
+public const string SITE_SCHEME = "crimson-site";
+
+public errordomain SiteTrouble { UNREADABLE, FORGED, TOO_BIG, OLDER, NO_KEY, NO_PAGES }
+
+public class SitePart : Object {
+    public string path;
+    public int64 size;
+    public string sum;
+    public SitePart (string path, int64 size, string sum) { this.path = path; this.size = size; this.sum = sum; }
+}
+
+/// Who somebody is in Messenger: this person with their key, and the names in the committee's directory. Messenger checked the
+/// directory's signature when it took it in. Only read here, never written.
+public class Members : Object {
+    public string name { get; private set; default = ""; }
+    /// This person's public key; "" without one.
+    public string key { get; private set; default = ""; }
+    private uint8[] secret = {};
+    private HashTable<string, string> names = new HashTable<string, string> (str_hash, str_equal);
+
+    public Members (string dir) {
+        var me = read (Path.build_filename (dir, "identity.json"));
+        if (me != null) {
+            var s = Base64.decode (SignedSite.text (me, "sign_secret", 100));
+            var open = Keys.Member.public_half (s);
+            if (open != null) {
+                secret = s;
+                key = Base64.encode (open.get_data ());
+                name = SignedSite.text (me, "name", 80);
+            }
+        }
+        var list = read (Path.build_filename (dir, "directory.json"));
+        var all = list != null && SignedSite.text (list, "kind", 40) == "crimson-directory" ? list.get_member ("members") : null;
+        if (all != null && all.get_node_type () == Json.NodeType.ARRAY) foreach (var n in all.get_array ().get_elements ()) {
+            if (n.get_node_type () != Json.NodeType.OBJECT) continue;
+            // a member's invite code: CB1: and their card, in base64 as addresses have it
+            var code = SignedSite.text (n.get_object (), "code", 8000);
+            if (!code.has_prefix ("CB1:")) continue;
+            var packed = code.substring (4).replace ("-", "+").replace ("_", "/");
+            while (packed.length % 4 != 0) packed += "=";
+            var bytes = Base64.decode (packed);
+            bytes += 0;
+            var card = SignedSite.object (((string) bytes).make_valid ());
+            if (card != null && SignedSite.text (card, "sign", 100) != "") names[SignedSite.text (card, "sign", 100)] = SignedSite.text (card, "name", 80);
+        }
+    }
+
+    private static Json.Object? read (string path) {
+        string words;
+        try { FileUtils.get_contents (path, out words); } catch (Error e) { return null; }
+        return SignedSite.object (words);
+    }
+
+    /// Their name in the directory; null when they aren't in it.
+    public string? known (string key) { return names[key]; }
+    /// Somebody else in the directory goes by this name.
+    public bool taken (string name, string key) {
+        var low = name.casefold ();
+        foreach (var k in names.get_keys ()) if (k != key && names[k].casefold () == low) return true;
+        return false;
+    }
+    public Bytes? sign (string words) { return secret.length > 0 ? Keys.Member.sign (secret, words.data) : null; }
+}
+
+public class SignedSite : Object {
+    public const int64 MOST_BYTES = 100 << 20;
+    public const int MOST_FILES = 2000;
+    private const string SEAL = "Crimson Banner site 1\n";
+
+    public string id = Uuid.string_random ().replace ("-", "");
+    public string name = "";
+    public string about = "";
+    /// The name its publisher gives themselves. Only the directory's can be relied on.
+    public string by = "";
+    /// When this edition was made, in seconds. A later one takes its place.
+    public int64 made;
+    public GenericArray<SitePart> parts = new GenericArray<SitePart> ();
+    public string key = "";
+    private Ext.ZipRead? zip;
+
+    /// What it's called by: made of its publisher's key and its own number, so nobody else can have it.
+    public string address { owned get { return Checksum.compute_for_string (ChecksumType.SHA256, SEAL + id + "\n" + key).substring (0, 40); } }
+    public string uri { owned get { return SITE_SCHEME + "://" + address + "/"; } }
+    public string day { owned get { return new DateTime.from_unix_local (made).format ("%e %B %Y").strip (); } }
+    /// Its publisher took it down: an edition with nothing in it.
+    public bool withdrawn { get { return parts.length == 0; } }
+    public int64 size { get { int64 n = 0; foreach (var p in parts) n += p.size; return n; } }
+    /// The key in short, to compare with its owner. The same words as Messenger shows for it.
+    public string words { owned get { return words_of (key); } }
+    public static string words_of (string key) {
+        var h = Checksum.compute_for_data (ChecksumType.SHA256, Base64.decode (key)).up ();
+        return "%s %s %s %s".printf (h.substring (0, 4), h.substring (4, 4), h.substring (8, 4), h.substring (12, 4));
+    }
+
+    // ── reading ──
+
+    internal static Json.Object? object (string words) {
+        try {
+            var p = new Json.Parser ();
+            p.load_from_data (words);
+            return p.get_root () != null && p.get_root ().get_node_type () == Json.NodeType.OBJECT ? p.get_root ().get_object () : null;
+        } catch (Error e) { return null; }
+    }
+    internal static string text (Json.Object o, string name, int most) {
+        var n = o.get_member (name);
+        if (n == null || n.get_value_type () != typeof (string)) return "";
+        var t = n.get_string ().make_valid ().strip ();
+        return t.char_count () > most ? t.substring (0, t.index_of_nth_char (most)) : t;
+    }
+    private static int64 number (Json.Object o, string name) {
+        var n = o.get_member (name);
+        return n != null && n.get_value_type () == typeof (int64) ? n.get_int () : -1;
+    }
+    private static bool hex (string s, int length) {
+        if (s.length != length) return false;
+        for (int i = 0; i < length; i++) if (!(s[i].isdigit () || s[i] >= 'a' && s[i] <= 'f')) return false;
+        return true;
+    }
+
+    /// Opens one, whose signature must be right. Its pages are checked as they're read, or all at once by `check`.
+    public static SignedSite open (string path) throws Error {
+        Ext.ZipRead zip;
+        Json.Object? o = null;
+        try {
+            zip = new Ext.ZipRead (path, MOST_BYTES + (4 << 20));
+            var bytes = zip.read ("site.json");
+            bytes += 0;
+            o = object (((string) bytes).make_valid ());
+        }
+        catch (Ext.PackageError.TOO_BIG e) { throw new SiteTrouble.TOO_BIG ("It's too big to be a site."); }
+        catch (Ext.PackageError e) { throw new SiteTrouble.UNREADABLE ("It isn't a site, or it's damaged."); }
+        if (o == null || number (o, "Format") < 1) throw new SiteTrouble.UNREADABLE ("It isn't a site.");
+        if (number (o, "Format") != 1) throw new SiteTrouble.UNREADABLE ("It was made by a later version of Crimson Online.");
+        var node = o.get_member ("Site");
+        var inside = node != null && node.get_value_type () == typeof (string) ? node.get_string () : "";
+        var s = new SignedSite ();
+        s.key = text (o, "Key", 100);
+        var open = Base64.decode (s.key);
+        // (one way only to write a key: its address is made of it)
+        if (Base64.encode (open) != s.key || !Keys.Member.verify (open, (SEAL + inside).data, Base64.decode (text (o, "Signature", 200))))
+            throw new SiteTrouble.FORGED ("It isn't signed, or it was changed after it was signed.");
+        var q = object (inside);
+        if (q == null) throw new SiteTrouble.UNREADABLE ("It isn't a site.");
+        s.id = text (q, "Id", 64);
+        s.name = text (q, "Name", 200);
+        s.about = text (q, "About", 2000);
+        s.by = text (q, "By", 80);
+        s.made = number (q, "Made");
+        if (!hex (s.id, 32) || s.name == "" || s.made < 0 || s.made > 253402300799) throw new SiteTrouble.UNREADABLE ("It isn't a site.");
+        var list = q.get_member ("Files");
+        if (list == null || list.get_node_type () != Json.NodeType.ARRAY) throw new SiteTrouble.UNREADABLE ("It isn't a site.");
+        if (list.get_array ().get_length () > MOST_FILES) throw new SiteTrouble.TOO_BIG ("There are too many files in it.");
+        int64 all = 0;
+        foreach (var n in list.get_array ().get_elements ()) {
+            if (n.get_node_type () != Json.NodeType.OBJECT) throw new SiteTrouble.UNREADABLE ("It isn't a site.");
+            var f = n.get_object ();
+            var p = new SitePart (text (f, "Path", 1000), number (f, "Size"), text (f, "Sha256", 64));
+            if (!Ext.ZipRead.safe (p.path, p.path.length) || p.size < 0 || p.size > MOST_BYTES || !hex (p.sum, 64) || s.part (p.path) != null)
+                throw new SiteTrouble.UNREADABLE ("It has a file that isn't allowed.");
+            all += p.size;
+            s.parts.add (p);
+        }
+        if (all > MOST_BYTES) throw new SiteTrouble.TOO_BIG ("There's too much in it.");
+        if (!s.withdrawn && s.front () == null) throw new SiteTrouble.NO_PAGES ("It has no front page.");
+        // nothing goes along that its publisher didn't sign
+        if (zip.count != s.parts.length + 1) throw new SiteTrouble.FORGED ("Something was added to it after it was signed.");
+        s.zip = zip;
+        return s;
+    }
+
+    private SitePart? part (string path) {
+        foreach (var p in parts) if (p.path == path) return p;
+        return null;
+    }
+    private SitePart? front () { return part ("index.html") ?? part ("index.htm"); }
+
+    /// The part an address in it asks for (its path, as addresses have it); null when there's none.
+    public SitePart? at (string path) {
+        var name = Uri.unescape_string (path);
+        if (name == null) return null;
+        while (name.has_prefix ("/")) name = name.substring (1);
+        if (name == "") return front ();
+        if (name.has_suffix ("/")) return part (name + "index.html") ?? part (name + "index.htm");
+        return part (name);
+    }
+
+    public uint8[] read (SitePart p) throws Error {
+        uint8[] got;
+        try { got = zip.read ("pages/" + p.path); }
+        catch (Ext.PackageError e) { throw new SiteTrouble.UNREADABLE ("It's damaged."); }
+        if (got.length != p.size || Checksum.compute_for_data (ChecksumType.SHA256, got) != p.sum) throw new SiteTrouble.FORGED ("It was changed after it was signed.");
+        return got;
+    }
+    public void check () throws Error { foreach (var p in parts) read (p); }
+
+    // ── making ──
+
+    /// What a folder has for a site, without what's hidden, links to elsewhere, and scripts, which don't run in one.
+    public static GenericArray<string> gather (string folder, out int left_out, out int64 size) throws Error {
+        var found = new GenericArray<string> ();
+        left_out = 0;
+        size = 0;
+        walk (folder, "", found, ref left_out, ref size);
+        found.sort (strcmp);
+        if (!found.find_with_equal_func ("index.html", str_equal) && !found.find_with_equal_func ("index.htm", str_equal))
+            throw new SiteTrouble.NO_PAGES ("There's no index.html in that folder. It's the page a site opens on.");
+        return found;
+    }
+    private static void walk (string folder, string under, GenericArray<string> found, ref int left_out, ref int64 size) throws Error {
+        var d = Dir.open (Path.build_filename (folder, under));
+        unowned string? n;
+        while ((n = d.read_name ()) != null) {
+            var path = under + n;
+            var full = Path.build_filename (folder, path);
+            var low = n.down ();
+            Posix.Stat st;
+            if (Posix.lstat (full, out st) != 0) continue;
+            if (n.has_prefix (".") || Posix.S_ISLNK (st.st_mode) || low.has_suffix (".js") || low.has_suffix (".mjs") || low.has_suffix (".wasm") || path != path.strip () || !Ext.ZipRead.safe (path, path.length)) { left_out++; continue; }
+            if (Posix.S_ISDIR (st.st_mode)) { walk (folder, path + "/", found, ref left_out, ref size); continue; }
+            if (!Posix.S_ISREG (st.st_mode)) { left_out++; continue; }
+            size += st.st_size;
+            found.add (path);
+            if (found.length > MOST_FILES) throw new SiteTrouble.TOO_BIG ("There are more than %d files in that folder.".printf (MOST_FILES));
+            if (size > MOST_BYTES) throw new SiteTrouble.TOO_BIG ("There's more than %d MB in that folder.".printf ((int) (MOST_BYTES >> 20)));
+        }
+    }
+
+    /// The site as a file, signed. `folder` null: an edition with nothing in it, which takes the site down.
+    public Bytes pack (string? folder, Members me) throws Error {
+        key = me.key;
+        by = me.name;
+        parts = new GenericArray<SitePart> ();
+        var pages = new ZipStore ();
+        var list = new Json.Array ();
+        var data = new GenericArray<Bytes> ();
+        if (folder != null) {
+            int left_out;
+            int64 size, all = 0;
+            foreach (var path in gather (folder, out left_out, out size)) {
+                uint8[] bytes;
+                FileUtils.get_data (Path.build_filename (folder, path), out bytes);
+                all += bytes.length;
+                if (all > MOST_BYTES) throw new SiteTrouble.TOO_BIG ("There's too much in that folder.");
+                var p = new SitePart (path, bytes.length, Checksum.compute_for_data (ChecksumType.SHA256, bytes));
+                parts.add (p);
+                data.add (new Bytes.take ((owned) bytes));
+                var f = new Json.Object ();
+                f.set_string_member ("Path", p.path);
+                f.set_int_member ("Size", p.size);
+                f.set_string_member ("Sha256", p.sum);
+                list.add_object_element (f);
+            }
+        }
+        var s = new Json.Object ();
+        s.set_string_member ("Id", id);
+        s.set_string_member ("Name", name);
+        s.set_string_member ("About", about);
+        s.set_string_member ("By", by);
+        s.set_int_member ("Made", made);
+        s.set_array_member ("Files", list);
+        var inside = written (s);
+        var signature = me.sign (SEAL + inside);
+        if (signature == null) throw new SiteTrouble.NO_KEY ("There's no key to sign with.");
+        var o = new Json.Object ();
+        o.set_int_member ("Format", 1);
+        o.set_string_member ("Site", inside);
+        o.set_string_member ("Key", key);
+        o.set_string_member ("Signature", Base64.encode (signature.get_data ()));
+        pages.add ("site.json", written (o).data);
+        for (int i = 0; i < data.length; i++) pages.add ("pages/" + parts[i].path, data[i].get_data ());
+        return pages.finish ();
+    }
+    private static string written (Json.Object o) {
+        var n = new Json.Node (Json.NodeType.OBJECT);
+        n.set_object (o);
+        return Json.to_string (n, true);
+    }
+}
+
+/// The sites on this computer, each as the file it came in, so that it can be passed on. The person's own have the folder they're made
+/// from in mine.json.
+public class SiteStand : Object {
+    public string dir { get; construct; }
+    private GenericArray<SignedSite>? known;
+    private HashTable<string, string> folders = new HashTable<string, string> (str_hash, str_equal);
+    public SiteStand (string dir) { Object (dir: dir); }
+
+    public GenericArray<SignedSite> all () {
+        if (known != null) return known;
+        known = new GenericArray<SignedSite> ();
+        try {
+            var d = Dir.open (dir);
+            unowned string? n;
+            while ((n = d.read_name ()) != null) {
+                if (n.has_prefix (".") || !n.has_suffix (".crimsonsite")) continue;
+                try {
+                    var s = SignedSite.open (Path.build_filename (dir, n));
+                    if (n == s.address + ".crimsonsite") known.add (s);
+                } catch (Error e) { printerr ("online: the site %s: %s\n", n, e.message); }
+            }
+        } catch (Error e) { }           // none yet
+        string words;
+        try {
+            FileUtils.get_contents (mine_file (), out words);
+            var o = SignedSite.object (words);
+            if (o != null) foreach (unowned string a in o.get_members ()) folders[a] = SignedSite.text (o, a, 4096);
+        } catch (Error e) { }
+        sort ();
+        return known;
+    }
+    private void sort () { known.sort ((a, b) => a.name.collate (b.name) != 0 ? a.name.collate (b.name) : strcmp (a.address, b.address)); }
+    private string mine_file () { return Path.build_filename (dir, "mine.json"); }
+
+    public SignedSite? find (string address) {
+        foreach (var s in all ()) if (s.address == address) return s;
+        return null;
+    }
+    public string file_of (SignedSite s) { return Path.build_filename (dir, s.address + ".crimsonsite"); }
+    /// The folder it's made from; null when it isn't the person's own.
+    public string? folder_of (SignedSite s) { all (); return folders[s.address]; }
+
+    /// One somebody gave. All of it is checked, on a copy of ours that can't change meanwhile. An older edition than the one here is refused.
+    public SignedSite take (string path) throws Error {
+        make_room ();
+        var temp = Path.build_filename (dir, ".coming-" + Uuid.string_random ());
+        try {
+            var from = File.new_for_path (path).read ();
+            if (from.query_info (FileAttribute.STANDARD_SIZE).get_size () > SignedSite.MOST_BYTES + (4 << 20)) throw new SiteTrouble.TOO_BIG ("It's too big to be a site.");
+            var to = File.new_for_path (temp).create (FileCreateFlags.PRIVATE);
+            to.splice (from, OutputStreamSpliceFlags.CLOSE_SOURCE | OutputStreamSpliceFlags.CLOSE_TARGET);
+            return settle (temp);
+        } catch (Error e) {
+            FileUtils.unlink (temp);
+            throw e;
+        }
+    }
+
+    /// The person's own, new or changed, from `folder`.
+    public SignedSite publish (SignedSite s, string folder, Members me) throws Error {
+        var before = find (s.address);
+        s.made = int64.max (get_real_time () / 1000000, before != null ? before.made + 1 : 0);      // (whatever the clock says, it's a later one)
+        var bytes = s.pack (folder, me);
+        make_room ();
+        var temp = Path.build_filename (dir, ".coming-" + Uuid.string_random ());
+        try {
+            FileUtils.set_contents_full (temp, "", 0, FileSetContentsFlags.NONE, 0600);
+            FileUtils.set_data (temp, bytes.get_data ());
+            FileUtils.chmod (temp, 0600);
+            var done = settle (temp);
+            folders[done.address] = folder;
+            save_folders ();
+            return done;
+        } catch (Error e) {
+            FileUtils.unlink (temp);
+            throw e;
+        }
+    }
+
+    private void make_room () throws Error {
+        all ();
+        if (DirUtils.create_with_parents (dir, 0700) != 0) throw new FileError.FAILED ("%s", strerror (errno));
+    }
+
+    private SignedSite settle (string temp) throws Error {
+        var s = SignedSite.open (temp);
+        s.check ();
+        var before = find (s.address);
+        if (before != null && before.made > s.made) throw new SiteTrouble.OLDER ("You have a newer edition of “%s”, of %s.".printf (before.name, before.day));
+        if (FileUtils.rename (temp, file_of (s)) != 0) throw new FileError.FAILED ("%s", strerror (errno));
+        if (before != null) known.remove (before);
+        known.add (s);
+        sort ();
+        return s;
+    }
+
+    private void save_folders () throws Error {
+        var o = new Json.Object ();
+        foreach (var a in folders.get_keys ()) o.set_string_member (a, folders[a]);
+        var n = new Json.Node (Json.NodeType.OBJECT);
+        n.set_object (o);
+        FileUtils.set_contents_full (mine_file (), Json.to_string (n, true), -1, FileSetContentsFlags.CONSISTENT, 0600);
+    }
+
+    public void remove (SignedSite s) throws Error {
+        FileUtils.unlink (file_of (s));
+        all ().remove (s);
+        if (folders.remove (s.address)) save_folders ();
+    }
+}
+
+}

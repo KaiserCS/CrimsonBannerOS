@@ -71,3 +71,37 @@ gboolean online_soft_key_verify(GBytes *pub, const guint8 *data, gsize len, cons
 	EVP_PKEY_free(k);
 	return ok;
 }
+
+/* ── Ed25519, which members' Messenger keys are ── */
+
+GBytes *online_member_key_public(const guint8 *secret, gsize len)
+{
+	EVP_PKEY *k = len == 32 ? EVP_PKEY_new_raw_private_key(EVP_PKEY_ED25519, NULL, secret, len) : NULL;
+	unsigned char pub[32];
+	size_t n = sizeof pub;
+	gboolean ok = k && EVP_PKEY_get_raw_public_key(k, pub, &n) == 1 && n == sizeof pub;
+	EVP_PKEY_free(k);
+	return ok ? g_bytes_new(pub, n) : NULL;
+}
+
+GBytes *online_member_key_sign(const guint8 *secret, gsize secret_len, const guint8 *data, gsize len)
+{
+	EVP_PKEY *k = secret_len == 32 ? EVP_PKEY_new_raw_private_key(EVP_PKEY_ED25519, NULL, secret, secret_len) : NULL;
+	EVP_MD_CTX *c = k ? EVP_MD_CTX_new() : NULL;
+	unsigned char sig[64];
+	size_t n = sizeof sig;
+	gboolean ok = c && EVP_DigestSignInit(c, NULL, NULL, NULL, k) == 1 && EVP_DigestSign(c, sig, &n, data, len) == 1;
+	EVP_MD_CTX_free(c);
+	EVP_PKEY_free(k);
+	return ok ? g_bytes_new(sig, n) : NULL;
+}
+
+gboolean online_member_key_verify(const guint8 *pub, gsize pub_len, const guint8 *data, gsize len, const guint8 *sig, gsize sig_len)
+{
+	EVP_PKEY *k = pub_len == 32 && sig_len == 64 ? EVP_PKEY_new_raw_public_key(EVP_PKEY_ED25519, NULL, pub, pub_len) : NULL;
+	EVP_MD_CTX *c = k ? EVP_MD_CTX_new() : NULL;
+	gboolean ok = c && EVP_DigestVerifyInit(c, NULL, NULL, NULL, k) == 1 && EVP_DigestVerify(c, sig, sig_len, data, len) == 1;
+	EVP_MD_CTX_free(c);
+	EVP_PKEY_free(k);
+	return ok;
+}
