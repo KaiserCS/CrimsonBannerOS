@@ -126,6 +126,8 @@ These come from Software and update separately from the system.
 - Writer and Mahjongg could crash as they started.
 - Writer draws centred and right-aligned text where it belongs, on the page and in print.
 - With Orca, pages with a password box no longer crash.
+- Messenger gave the members' directory to any computer on the network that asked. It now gives it only to the members listed.
+- An address on the Crimson Banner network typed in Crimson Online opens, instead of being sent to the search engine.
 - Updates run on any x86-64 processor again. The published 26.12.7 packages, and some optional apps, needed one with AVX2,
   which many Pentium and Celeron computers don't have.
 

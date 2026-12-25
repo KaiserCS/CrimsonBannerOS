@@ -151,6 +151,16 @@ static void test_address_bar(void)
 		{ "c# & .net", "https://duckduckgo.com/?q=c%23%20%26%20.net" },
 		{ "readme.md2", "https://duckduckgo.com/?q=readme.md2" },     /* a digit in the "TLD": a search */
 		{ "1.5", "https://duckduckgo.com/?q=1.5" },
+		{ "[200:61c7:3e5::a]", "http://[200:61c7:3e5::a]" },          /* the Crimson Banner network's: never searched for */
+		{ "[200:61c7:3e5::a]:8080/x?q=1", "http://[200:61c7:3e5::a]:8080/x?q=1" },
+		{ "200:61c7:3e5::a", "http://[200:61c7:3e5::a]" },
+		{ "301:1::5/notes", "http://[301:1::5]/notes" },
+		{ "[::1]:3000", "http://[::1]:3000" },
+		{ "[2001:db8::1]", "https://[2001:db8::1]" },
+		{ "a::b", "https://duckduckgo.com/?q=a%3A%3Ab" },
+		{ "[200:61c7::a", "https://duckduckgo.com/?q=%5B200%3A61c7%3A%3Aa" },
+		{ "[200:61c7::a]:x", "https://duckduckgo.com/?q=%5B200%3A61c7%3A%3Aa%5D%3Ax" },
+		{ "[draft] minutes", "https://duckduckgo.com/?q=%5Bdraft%5D%20minutes" },
 	};
 	for (size_t i = 0; i < G_N_ELEMENTS(cases); i++) {
 		char *u = online_url_from_input(cases[i].in, ddg);
