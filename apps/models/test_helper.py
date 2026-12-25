@@ -146,6 +146,18 @@ FACTS = {"gross_output": 120, "capacity": 100, "proposed": 90, "last_enacted": N
          "at_own_capacity": False, "plan_short_of_labour": True}
 
 
+def running(path):
+    """The processes with path in their command line. Read from /proc: a clean build root has no pgrep."""
+    found = []
+    for cmdline in glob.glob("/proc/[0-9]*/cmdline"):
+        try:
+            if os.fsencode(path) in Path(cmdline).read_bytes():
+                found.append(int(cmdline.split("/")[2]))
+        except OSError:
+            pass     # it ended meanwhile
+    return found
+
+
 class Helper(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -165,8 +177,7 @@ class Helper(unittest.TestCase):
 
     def tearDown(self):
         self.assertEqual(set(glob.glob("/tmp/models-*")), self.before, "a socket folder was left behind")
-        left = subprocess.run(["pgrep", "-f", str(self.bin)], capture_output=True, text=True).stdout
-        self.assertEqual(left, "", "a llama-server was left running")
+        self.assertEqual(running(self.bin), [], "a llama-server was left running")
 
     def start(self, request, mode="reply"):
         env = dict(self.env, FAKE_LLAMA=mode)
