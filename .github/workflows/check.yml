@@ -149,8 +149,8 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: archlinux:latest
-      # the keyring keeps passwords out of swap, and as root it won't start where that isn't allowed
-      options: --cap-add=IPC_LOCK
+      # WebKit's sandbox makes namespaces of its own, and the keyring keeps passwords out of swap: a plain container allows neither
+      options: --privileged
     timeout-minutes: 30
     steps:
       - name: WebKitGTK, GTK 4 and build tools (and wlroots for the compositor it runs in)

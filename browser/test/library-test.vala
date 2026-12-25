@@ -47,8 +47,8 @@ int main () {
         s.film (v, 1, made, "webm");
         string html;
         FileUtils.get_contents (v.path, out html);
-        var film = v.stem + " 2.webm";
-        check (FileUtils.test (film, FileTest.EXISTS) && !FileUtils.test (made, FileTest.EXISTS) && html.contains ("src=\"" + Uri.escape_string (Path.get_basename (film)) + "\"") && html.contains ("data-kept-film=\"0\"") && html.contains ("data-kept-over"), "a video goes beside its page, which plays it");
+        var name = Path.get_basename (v.stem), film = Path.build_filename (dir, "videos", name + " 2.webm");
+        check (FileUtils.test (film, FileTest.EXISTS) && !FileUtils.test (made, FileTest.EXISTS) && html.contains ("src=\"" + "videos/" + Uri.escape_string (name + " 2.webm") + "\"") && html.contains ("data-kept-film=\"0\"") && html.contains ("data-kept-over"), "a video goes in the folder beside its page, which plays it");
         FileUtils.set_contents (made, "moving");
         s.film (v, 0, made, "mp4");
         FileUtils.get_contents (v.path, out html);
@@ -57,7 +57,7 @@ int main () {
         try { s.film (v, 5, made, "mp4"); check (false, "a video with no place on the page is refused"); } catch (IOError e) { check (true, "a video with no place on the page is refused"); }
         var later = new LibraryShelf (dir);
         later.remove (later.find (v.id));
-        check (!FileUtils.test (film, FileTest.EXISTS) && !FileUtils.test (v.stem + ".mp4", FileTest.EXISTS), "they're deleted with it");
+        check (!FileUtils.test (film, FileTest.EXISTS) && !FileUtils.test (Path.build_filename (dir, "videos", name + ".mp4"), FileTest.EXISTS), "they're deleted with it");
         try { s.film (v, 0, made, "mp4"); check (false, "and don't come back after it's gone"); } catch (IOError e) { check (true, "and don't come back after it's gone"); }
         check (LibraryShelf.file_name ("..") == "Page" && LibraryShelf.file_name ("../../x\n\0y") == "x" && LibraryShelf.file_name (string.nfill (300, 'x').replace ("x", "é")).length < 110, "no title leads out of the folder or is too long for it");
     } catch (Error e) { check (false, e.message); }
