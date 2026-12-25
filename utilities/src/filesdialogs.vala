@@ -405,7 +405,8 @@ private const string FILES_SHORTCUTS =
     "F5 / F6  Copy / move to the other side\n\n" +
     "Enter  Open                Ctrl+Enter  Open in a new tab\n" +
     "F2  Rename (several: rename them all at once)\n" +
-    "Ctrl+C / X / V  Copy, cut, paste      Ctrl+Z  Undo\n" +
+    "Ctrl+C / X / V  Copy, cut, paste      Ctrl+Z / Ctrl+Shift+Z  Undo, redo\n" +
+    "Space  A large preview     Type a name  Go to it\n" +
     "Ctrl+D  Put on the Shelf   Ctrl+S  Star\n" +
     "Delete  Move to the Trash  Shift+Delete  Delete for good\n" +
     "Ctrl+Shift+N  New folder   Ctrl+Shift+C  Copy the path\n" +

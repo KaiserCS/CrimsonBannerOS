@@ -64,6 +64,8 @@ study circles joins the catalogue.
 
 ### Apps
 
+- **Files** has a large preview on Space, Redo, new Writer, Sheets and Slides files, and pictures for videos. Type a name to go
+  to it, narrow a search by date and size, and select several files in Columns. Each folder keeps the view you choose there.
 - **Video** plays DVDs with their menus, chapters and subtitles, including copy-protected ones.
 - **Task Manager** has a Specifications page, and shows graphics memory where the driver reports it.
 - **Games.** Chess, Minefield and Brick Breaker are new. Chess lists the moves and taken pieces beside the

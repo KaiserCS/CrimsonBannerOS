@@ -134,7 +134,7 @@ utilities)
   # Welcome: each of its pages
   for s in hello look comfort browser shortcuts; do draw welcome-$s $U/crimson-welcome --sample $s; done
   # Files: its views, the Trash, a search, renaming many, connecting, narrow, and light
-  for s in list grid columns split trash search rename connect narrow ask; do draw files-$s $U/crimson-files --sample $s; done
+  for s in list grid columns split trash search rename connect narrow ask preview; do draw files-$s $U/crimson-files --sample $s; done
   draw files-light $U/crimson-files --sample list --light
   ;;
 

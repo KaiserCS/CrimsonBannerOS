@@ -3,7 +3,7 @@
 // kinds to narrow the files to, the views, the Shelf (files gathered from anywhere, to move or copy together), the
 // status strip (copies under way, in the display's red digits) and the details on the right (a preview, facts, tags
 // and earlier versions).
-//   crimson-files [--sample [list|grid|columns|split|trash|search|rename|connect|narrow|ask]] [--screenshot FILE] [--light] [FOLDER|FILE…]
+//   crimson-files [--sample [list|grid|columns|split|trash|search|rename|connect|narrow|ask|preview]] [--screenshot FILE] [--light] [FOLDER|FILE…]
 using Utility;
 
 namespace Utility {
@@ -610,7 +610,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         } else {
             var first = t.panes[0];
             t.widget.remove (first.widget);
-            var second = new Pane (this, first.folder ?? hub.home, ViewMode.LIST);
+            var second = new Pane (this, first.folder ?? hub.home, ViewMode.LIST, true);
             hook (t, second);
             t.panes = { first, second };
             t.paned.start_child = first.widget;
@@ -692,6 +692,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         details_soon ();
         var u = lookup_action ("undo") as SimpleAction;
         if (u != null) u.set_enabled (hub.history.next_label != null);
+        var r = lookup_action ("redo") as SimpleAction;
+        if (r != null) r.set_enabled (hub.history.redo_label != null);
     }
 
     private void refresh_crumbs (Pane p) {
@@ -777,7 +779,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         var c = chips.get_first_child ();
         while (c != null) { var n = c.get_next_sibling (); chips.remove (c); c = n; }
         var counts = p.counts ();
-        chips.visible = counts[KindGroup.ALL] > 0 || p.group != KindGroup.ALL;
+        chips.visible = counts[KindGroup.ALL] > 0 || p.group != KindGroup.ALL || p.location == SEARCH;
         for (int g = 0; g < KIND_GROUPS; g++) {
             if (g != KindGroup.ALL && counts[g] == 0 && p.group != (KindGroup) g) continue;
             var kg = (KindGroup) g;
@@ -787,6 +789,24 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             b.clicked.connect (() => active.set_group (active.group == kg ? KindGroup.ALL : kg));
             chips.append (b);
         }
+        if (p.location != SEARCH) return;
+        chips.append (limit_chip ({ "Any date", "Today", "Past week", "Past month", "Past year" }, "win.search-age", p.limits.age, "When it was changed"));
+        chips.append (limit_chip ({ "Any size", "Under 1 MB", "1 to 100 MB", "Over 100 MB" }, "win.search-size", p.limits.size, "How big it is"));
+    }
+
+    /// A chip that narrows a search, with its choices in a menu.
+    private Gtk.Widget limit_chip (string[] choices, string action, int now, string what) {
+        var m = new GLib.Menu ();
+        for (int i = 0; i < choices.length; i++) m.append (choices[i], "%s(%d)".printf (action, i));
+        var b = new Gtk.MenuButton ();
+        b.label = choices[now];
+        b.menu_model = m;
+        b.tooltip_text = what;
+        b.add_css_class ("limit");
+        var key = b.get_first_child ();          // (the button inside: a chip like the others)
+        key.add_css_class ("kchip");
+        if (now != 0) key.add_css_class ("on");
+        return b;
     }
 
     private void note (string? text, uint seconds = 6) {
@@ -1645,7 +1665,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         var m = new GLib.Menu ();
         var a = new GLib.Menu ();
         a.append ("New folder", "win.new-folder");
-        a.append ("New document", "win.new-document");
+        a.append_submenu ("New document", new_menu ());
         a.append ("New window", "win.new-window");
         a.append ("Connect to server…", "win.connect");
         m.append_section (null, a);
@@ -1655,10 +1675,20 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         v.append ("Show the Shelf", "win.shelf-shown");
         v.append ("Keep earlier versions of documents", "win.versions");
         v.append_submenu ("Sort by", sort_menu ());
+        v.append ("Use this view for every folder", "win.view-everywhere");
         m.append_section (null, v);
         var h = new GLib.Menu ();
         h.append ("Keyboard shortcuts", "win.shortcuts");
         m.append_section (null, h);
+        return m;
+    }
+
+    private GLib.Menu new_menu () {
+        var m = new GLib.Menu ();
+        m.append ("Writer document", "win.new-document::writer");
+        m.append ("Spreadsheet", "win.new-document::sheet");
+        m.append ("Presentation", "win.new-document::slides");
+        m.append ("Plain text", "win.new-document::text");
         return m;
     }
 
@@ -1720,6 +1750,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             open.append ("Open Terminal here", "win.terminal-at");
         }
         if (p.location == SEARCH || p.location == RECENT || p.location == STARRED || p.location.has_prefix (TAG)) open.append ("Show where it is", "win.show-folder");
+        open.append ("Preview", "win.preview");
         m.append_section (null, open);
         var clip = new GLib.Menu ();
         clip.append ("Cut", "win.cut");
@@ -1764,13 +1795,14 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         if (p.folder != null) {
             var n = new GLib.Menu ();
             n.append ("New folder", "win.new-folder");
-            n.append ("New document", "win.new-document");
+            n.append_submenu ("New document", new_menu ());
             n.append ("Paste", "win.paste");
             m.append_section (null, n);
         }
         var s = new GLib.Menu ();
         s.append ("Select all", "win.select-all");
         if (hub.history.next_label != null) s.append ("Undo " + hub.history.next_label.down (), "win.undo");
+        if (hub.history.redo_label != null) s.append ("Redo " + hub.history.redo_label.down (), "win.redo");
         if (p.folder != null) s.append ("Open Terminal here", "win.terminal");
         m.append_section (null, s);
         var v = new GLib.Menu ();
@@ -1866,11 +1898,13 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             try { Gtk.RecentManager.get_default ().purge_items (); } catch (Error e) { }
             active.reload_soon ();
         });
-        act ("new-folder", () => make_new.begin (true));
-        act ("new-document", () => make_new.begin (false));
-        act ("select-all", () => { if (active.mode != ViewMode.COLUMNS) active.selection.select_all (); });
-        act ("unselect", () => active.selection.unselect_all ());
-        act ("undo", () => undo.begin ());
+        act ("new-folder", () => make_new.begin ("folder"));
+        act ("new-document", (p) => make_new.begin (p.get_string ()), "s");
+        act ("select-all", () => active.select_all ());
+        act ("unselect", () => active.unselect ());
+        act ("undo", () => undo.begin (false));
+        act ("redo", () => undo.begin (true));
+        act ("preview", () => preview (active));
         act ("back", () => active.go_back ());
         act ("forward", () => active.go_forward ());
         act ("up", () => active.go_up ());
@@ -1882,11 +1916,14 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         act ("next-tab", () => { int i = tab_index (); switch_to (tabs[(i + 1) % tabs.length]); });
         act ("prev-tab", () => { int i = tab_index (); switch_to (tabs[(i + tabs.length - 1) % tabs.length]); });
         act ("view", (p) => {
-            var m = view_from (p.get_string ());
-            active.set_mode (m);
-            hub.store.view = view_id (m);
-            hub.store.save ();
+            active.choose_view (view_from (p.get_string ()));
         }, "s");
+        act ("view-everywhere", () => {
+            hub.store.set_view_everywhere (view_id (active.mode));
+            note ("Every folder opens in this view until you choose another there");
+        });
+        act ("search-age", (p) => { active.limits.age = (SearchAge) p.get_int32 (); if (active.location == SEARCH) active.load.begin (null); }, "i");
+        act ("search-size", (p) => { active.limits.size = (SearchSize) p.get_int32 (); if (active.location == SEARCH) active.load.begin (null); }, "i");
         act ("split", () => toggle_split ());
         act ("copy-across", () => across (false));
         act ("move-across", () => across (true));
@@ -1925,7 +1962,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
     }
 
     /// Whether the keys are the files': not while something is being typed (the search, the path) or a menu is open.
-    private bool files_have_keys () {
+    public bool files_have_keys () {
         var f = get_focus ();
         return f == null || !(f is Gtk.Editable || f.get_ancestor (typeof (Gtk.Popover)) != null);
     }
@@ -1939,7 +1976,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         string[,] map = {
             { "Delete", "win.trash" }, { "KP_Delete", "win.trash" }, { "<Shift>Delete", "win.delete" }, { "F2", "win.rename" },
             { "<Control>c", "win.copy" }, { "<Control>x", "win.cut" }, { "<Control>v", "win.paste" }, { "<Control>a", "win.select-all" },
-            { "<Control>z", "win.undo" }, { "BackSpace", "win.up" }, { "<Control>d", "win.shelve" }, { "<Control><Shift>c", "win.copy-path" },
+            { "<Control>z", "win.undo" }, { "<Control><Shift>z", "win.redo" }, { "<Control>y", "win.redo" }, { "BackSpace", "win.up" }, { "<Control>d", "win.shelve" }, { "<Control><Shift>c", "win.copy-path" },
             { "<Control>Return", "win.open-tab" }, { "F5", "win.copy-across" }, { "F6", "win.move-across" }, { "Escape", "win.unselect" },
             { "<Alt>Return", "win.show-details" }, { "<Control>s", "win.star" }
         };
@@ -2195,12 +2232,26 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         return null;
     }
 
-    private async void make_new (bool folder) {
+    /// A large look at what's selected (Space).
+    public void preview (Pane p) {
+        if (p.selected ().length > 0) new PreviewWindow (this, p).present ();
+    }
+
+    private async void make_new (string what) {
+        bool folder = what == "folder";
         var p = active;
         var dir = p.folder;
         if (dir == null) return;
-        var start = free_name (dir, folder ? "New folder" : "New document.txt", false);
-        var name = yield ask_text (this, folder ? "New folder" : "New document", folder ? "Name of the new folder" : "Name of the new document", start, "Make it", !folder);
+        string called, first;
+        switch (what) {
+        case "folder": called = "folder"; first = "New folder"; break;
+        case "writer": called = "document"; first = "New document.cbdoc"; break;
+        case "sheet": called = "spreadsheet"; first = "New spreadsheet.xlsx"; break;
+        case "slides": called = "presentation"; first = "New presentation.rsslides"; break;
+        default: called = "document"; first = "New document.txt"; break;
+        }
+        var start = free_name (dir, first, false);
+        var name = yield ask_text (this, "New " + called, "Name of the new " + called, start, "Make it", !folder);
         if (name == null) return;
         var bad = name_problem (name);
         if (bad != null) { show_error ("“%s” can't be a name".printf (name), bad); return; }
@@ -2208,6 +2259,9 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         if (exists (path)) { show_error ("Something called “%s” is already here".printf (name), "Choose another name."); return; }
         try {
             if (folder) File.new_for_path (path).make_directory ();
+            else if (what == "writer") wdoc_save (WDoc.empty (), path);
+            else if (what == "sheet") SheetsXlsx.save (new SheetDocument (), path);
+            else if (what == "slides") new SlidesDocument ().save (path);
             else File.new_for_path (path).create (FileCreateFlags.NONE).close ();
         } catch (Error e) { show_error ("Couldn't make “%s”".printf (name), e.message); return; }
         var s = new Step (Did.MADE, "Making “%s”".printf (name));
@@ -2264,11 +2318,11 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         else hub.touched (dest);
     }
 
-    private async void undo () {
+    private async void undo (bool again) {
         try {
-            var label = yield hub.history.undo ();
-            if (label != null) note ("Undone: %s".printf (label.down ()));
-        } catch (Error e) { show_error ("Couldn't undo that", e.message); }
+            var label = again ? yield hub.history.redo () : yield hub.history.undo ();
+            if (label != null) note ((again ? "Done again: %s" : "Undone: %s").printf (label.down ()));
+        } catch (Error e) { show_error (again ? "Couldn't do that again" : "Couldn't undo that", e.message); }
         foreach (var t in tabs) foreach (var pn in t.panes) pn.reload_soon ();
         sidebar_soon ();
     }
@@ -2328,6 +2382,15 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             break;
         case "narrow":
             p.load.begin (budget);
+            break;
+        case "preview":
+            p.load.begin (Path.build_filename (committee, "Banner, final.png"));
+            Timeout.add (1200, () => {
+                var w = new PreviewWindow (this, p);
+                w.present ();
+                Timeout.add (1100, () => { Crimson.save_screenshot (w, sample_shot); return GLib.Source.REMOVE; });
+                return GLib.Source.REMOVE;
+            });
             break;
         case "ask":
             hub.running = null;
@@ -2521,7 +2584,7 @@ int main (string[] args) {
         w.present ();
         if (is_sample) {
             w.show_sample (sample);
-            if (shot != null && sample != "rename" && sample != "connect" && sample != "ask")
+            if (shot != null && sample != "rename" && sample != "connect" && sample != "ask" && sample != "preview")
                 Timeout.add (2500, () => { Crimson.save_screenshot (w, shot); app.quit (); return GLib.Source.REMOVE; });
             else if (shot != null) Timeout.add (2800, () => { app.quit (); return GLib.Source.REMOVE; });
         }
