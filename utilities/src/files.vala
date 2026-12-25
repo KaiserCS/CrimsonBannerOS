@@ -72,6 +72,9 @@ public void files_css () {
         .fm-pane columnview > listview > row:focus:focus-visible, .fm-pane gridview > child:focus:focus-visible,
         .fm-pane listview.miller > row:focus:focus-visible { outline-offset: -2px; }
         columnview > listview > row > cell { padding: 6px 10px; }
+        /* the name's own padding, so a file can be held anywhere in the row's height */
+        columnview > listview > row > cell:first-child { padding: 0; }
+        columnview > listview > row > cell:first-child > .name-cell { padding: 6px 10px; }
         columnview > listview > row:selected, columnview > listview > row.banded, gridview > child:selected, gridview > child.banded, listview.miller > row:selected, listview.miller > row.banded {
             background-color: @accent_soft; box-shadow: inset 0 0 0 1px alpha(@accent, 0.55); color: @fg; }
         columnview > listview > row:selected .muted { color: @fg; }
@@ -83,6 +86,9 @@ public void files_css () {
         .tile-pic picture { border-radius: 8px; }
         .figures { font-feature-settings: "tnum"; }
         .fm-pane *:drop(active) { outline: none; box-shadow: inset 0 0 0 1px alpha(@accent, 0.55); background-color: @accent_soft; border-radius: 6px; }
+        /* a whole folder is only outlined: filled, it would look like a selection box round every file */
+        .fm-pane stack:drop(active) { background-color: transparent; }
+        .fm-pane .no-drop:drop(active) { background-color: transparent; box-shadow: none; }
         .dim { opacity: 0.6; }
         .star { color: @fg; }
         .tagdot { font-size: 9px; }
@@ -495,6 +501,36 @@ private void show_band (Gtk.Widget view) {
     view.add_controller (moves);
 }
 
+/// A file's row or tile, and the part of it that drags the file at any time.
+private class FileHold : Object {
+    public unowned Gtk.Widget w;
+    public unowned Gtk.ListItem li;
+    public unowned Gtk.Widget handle;         // its picture, with its name beside or below; or all of it, in columns
+    public weak Miller? m;
+
+    /// Whether the point is on the picture or the written name.
+    public bool on_handle (double x, double y) {
+        Graphene.Rect r;
+        if (!handle.compute_bounds (w, out r)) return false;
+        var name = handle.get_next_sibling () as Gtk.Label;
+        Graphene.Point at = {};
+        if (handle != w && name != null) {
+            int tx, ty;
+            name.get_layout_offsets (out tx, out ty);
+            // a centred or wrapped name begins where its lines do
+            Pango.Rectangle ink, lines;
+            name.get_layout ().get_pixel_extents (out ink, out lines);
+            Graphene.Point from = { tx + lines.x, ty + lines.y };
+            if (name.compute_point (w, from, out at)) {
+                Graphene.Rect text = Graphene.Rect () { origin = at, size = { lines.width, lines.height } };
+                r = r.union (text);
+            }
+        }
+        r = r.inset_r (-8, -8);               // a little round them too, for short names
+        return r.contains_point ({ (float) x, (float) y });
+    }
+}
+
 /// One folder in the columns view.
 public class Miller : Object {
     public string dir;
@@ -704,6 +740,18 @@ public class Pane : Object {
         drop.motion.connect ((x, y) => preferred_action (drop, this.location));
         drop.drop.connect ((v, x, y) => dropped (drop, v, this.location));
         stack.add_controller (drop);
+        // A press that can drag a file never starts a selection box: GTK's own would begin with the drag, and stay
+        // on the screen while the file is moved.
+        var press = new Gtk.GestureClick ();
+        press.button = Gdk.BUTTON_PRIMARY;
+        press.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        press.pressed.connect ((n, x, y) => {
+            bool boxes = !drags_at (x, y, press.get_current_event_state ());
+            if (list.enable_rubberband != boxes) list.enable_rubberband = boxes;
+            if (grid.enable_rubberband != boxes) grid.enable_rubberband = boxes;
+            foreach (var m in millers) if (m.view.enable_rubberband != boxes) m.view.enable_rubberband = boxes;
+        });
+        stack.add_controller (press);
 
         hub.touched.connect ((dir) => { if (dir == this.location || (this.location == TRASH && dir == trash_home ())) reload_soon (); });
         hub.thumbs.ready.connect ((path, t) => {
@@ -1317,6 +1365,7 @@ public class Pane : Object {
         col_name = column ("Name", new Gtk.CustomSorter ((a, b) => compare_entries ((Entry) a, (Entry) b, SortBy.NAME)), false,
             () => {
                 var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+                row.add_css_class ("name-cell");
                 var img = new Gtk.Image ();
                 img.pixel_size = 18;
                 row.append (img);
@@ -1453,7 +1502,7 @@ public class Pane : Object {
             var tags = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
             tags.halign = Gtk.Align.CENTER;
             b.append (tags);
-            // The picture drags the file; the name and margins start a selection box until the file is selected.
+            // The picture and name drag the file; the margins start a selection box until the file is selected.
             wire (b, li, null, frame);
             li.child = b;
         });
@@ -1639,8 +1688,27 @@ public class Pane : Object {
         win.open_entries (all, this);
     }
 
-    /// The right button, dragging out and dropping in, on one file's row or tile. `drag_handle` drags the file at any
-    /// time; the rest of `w` does once it's selected, and starts a selection box until then.
+    /// Whether a drag from this point of the views takes files with it.
+    private bool drags_at (double x, double y, Gdk.ModifierType state) {
+        for (var w = stack.pick (x, y, Gtk.PickFlags.DEFAULT); w != null && w != stack; w = w.get_parent ()) {
+            var hold = w.get_data<FileHold> ("hold");
+            if (hold == null) continue;
+            Graphene.Point at;
+            return stack.compute_point (w, { (float) x, (float) y }, out at) && drags_from (hold, at.x, at.y, state);
+        }
+        return false;
+    }
+
+    private bool drags_from (FileHold hold, double x, double y, Gdk.ModifierType state) {
+        if (!(hold.li.item is Entry) || (state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)) != 0) return false;
+        if (hold.m != null) return true;
+        if (hold.li.position == Gtk.INVALID_LIST_POSITION || hold.li.position >= sorted.get_n_items ()) return false;
+        return selection.is_selected (hold.li.position) || hold.on_handle (x, y);
+    }
+
+    /// The right button, dragging out and dropping in, on one file's row or tile. `drag_handle`, its picture, and the
+    /// name after it drag the file at any time; the rest of `w` does once it's selected, and starts a selection box
+    /// until then.
     private void wire (Gtk.Widget w, Gtk.ListItem li, Miller? m = null, Gtk.Widget? drag_handle = null) {
         var click = new Gtk.GestureClick ();
         click.button = Gdk.BUTTON_SECONDARY;
@@ -1661,15 +1729,18 @@ public class Pane : Object {
         w.add_controller (click);
 
         if (drag_handle != null) {
-            // In the capture phase, to come before the view's own gesture for the selection box
+            var hold = new FileHold ();
+            hold.w = w;
+            hold.li = li;
+            hold.handle = drag_handle;
+            hold.m = m;
+            w.set_data<FileHold> ("hold", hold);
             var drag = new Gtk.DragSource ();
             drag.propagation_phase = Gtk.PropagationPhase.CAPTURE;
             drag.actions = Gdk.DragAction.COPY | Gdk.DragAction.MOVE;
             drag.prepare.connect ((x, y) => {
                 var e = li.item as Entry;
-                if (e == null) return null;
-                var state = drag.get_current_event_state ();
-                if ((state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)) != 0) return null;
+                if (e == null || !drags_from (hold, x, y, drag.get_current_event_state ())) return null;
                 string[] paths;
                 if (m != null) {
                     paths = {};
@@ -1677,12 +1748,7 @@ public class Pane : Object {
                     else paths += e.path;
                 }
                 else {
-                    if (li.position == Gtk.INVALID_LIST_POSITION || li.position >= sorted.get_n_items ()) return null;
-                    if (!selection.is_selected (li.position)) {
-                        Graphene.Rect handle;
-                        if (!drag_handle.compute_bounds (w, out handle) || !handle.contains_point ({ (float) x, (float) y })) return null;
-                        selection.select_item (li.position, true);
-                    }
+                    if (!selection.is_selected (li.position)) selection.select_item (li.position, true);
                     paths = selected_paths ();
                 }
                 return paths.length > 0 ? files_content (paths, false) : null;
@@ -1773,16 +1839,30 @@ public class Pane : Object {
         menu.popup ();
     }
 
-    /// Moving when it stays on the same drive, copying when it goes to another; Ctrl copies, Shift moves.
+    /// What a drop would do here. Nothing for files that are there already, and then nothing lights up.
     private Gdk.DragAction preferred_action (Gtk.DropTarget drop, string? dest) {
+        var action = action_for (drop, dest);
+        if (action == 0) drop.widget.add_css_class ("no-drop"); else drop.widget.remove_css_class ("no-drop");
+        return action;
+    }
+
+    /// Moving when it stays on the same drive, copying when it goes to another; Ctrl copies, Shift moves.
+    private Gdk.DragAction action_for (Gtk.DropTarget drop, string? dest) {
         if (dest == null || !is_folder_place (dest)) return (Gdk.DragAction) 0;
         var state = drop.get_current_event_state ();
         if ((state & Gdk.ModifierType.CONTROL_MASK) != 0) return Gdk.DragAction.COPY;
-        if ((state & Gdk.ModifierType.SHIFT_MASK) != 0) return Gdk.DragAction.MOVE;
+        bool move = (state & Gdk.ModifierType.SHIFT_MASK) != 0;
         var v = drop.get_value ();
         if (v == null) return Gdk.DragAction.MOVE;
         unowned Gdk.FileList? fl = (Gdk.FileList?) v.get_boxed ();
-        if (fl == null) return Gdk.DragAction.COPY;
+        if (fl == null) return move ? Gdk.DragAction.MOVE : Gdk.DragAction.COPY;
+        bool there = true;
+        foreach (var f in fl.get_files ()) {
+            var p = f.get_path ();
+            if (p == null || (p != dest && Path.get_dirname (p) != dest)) there = false;
+        }
+        if (there) return (Gdk.DragAction) 0;
+        if (move) return Gdk.DragAction.MOVE;
         foreach (var f in fl.get_files ()) {
             if (f.get_path () == null || !same_drive (f.get_path (), dest)) return Gdk.DragAction.COPY;
         }
