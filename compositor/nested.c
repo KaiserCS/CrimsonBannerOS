@@ -60,7 +60,7 @@ static bool commit_size(struct wlr_output *o, int w, int h)
 	if (!wlr_output_test_state(o, &st)) wlr_output_state_set_custom_mode(&st, w, h, 0);
 	bool ok = wlr_output_commit_state(o, &st);
 	wlr_output_state_finish(&st);
-	if (ok && o->refresh <= 0) o->refresh = 60000;
+	if (ok) never_zero_hz(o);
 	return ok;
 }
 
