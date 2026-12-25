@@ -104,6 +104,7 @@ These come from Software and update separately from the system.
   files and follows the order and kinds chosen, and the list stays put while its folder changes.
 - In Files, a selection box marks files as it passes over them, and files can be dragged by their names.
   Dragging a file no longer starts a box as well.
+- In Files, folders in the grid are the glass folders of the desktop, no longer one folder drawn on another.
 - On the desktop, the first selection box after moving an icon is drawn again.
 - The close button on a taskbar preview opened the window instead of closing it.
 - Long notifications lost their last lines and buttons.

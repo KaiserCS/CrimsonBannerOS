@@ -183,6 +183,19 @@ public string kind_icon (FileKind k) {
     }
 }
 
+/// The full picture of a folder shown large, as on the desktop, first choice first: the usual folders have their own
+/// mark. The line icon is for an icon theme that has no pictures.
+public string[] folder_pictures (string path, string home) {
+    if (path == home) return { "user-home", "folder", "folder-symbolic" };
+    UserDirectory[] dirs = { UserDirectory.DOCUMENTS, UserDirectory.DOWNLOAD, UserDirectory.PICTURES, UserDirectory.MUSIC, UserDirectory.VIDEOS };
+    string[] names = { "Documents", "Downloads", "Pictures", "Music", "Videos" };
+    string[] icons = { "folder-documents", "folder-download", "folder-pictures", "folder-music", "folder-videos" };
+    for (int i = 0; i < dirs.length; i++) {
+        if (path == Path.build_filename (home, names[i]) || path == Environment.get_user_special_dir (dirs[i])) return { icons[i], "folder", "folder-symbolic" };
+    }
+    return { "folder", "folder-symbolic" };
+}
+
 public string kind_class (FileKind k) {
     switch (k) {
     case FileKind.FOLDER: return "k-folder";

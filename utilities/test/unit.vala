@@ -991,6 +991,9 @@ int main (string[] args) {
         var r = crumbs ("/etc/pacman.d", "/home/ana");
         eq (r[0].label + "|" + r[1].path + "|" + r[2].path, "This computer|/etc|/etc/pacman.d", "outside home");
         eq (place_text ("/home/ana/Documents", "/home/ana"), "Home › Documents", "as a line");
+        eq (string.joinv (" ", folder_pictures ("/home/ana/Music", "/home/ana")), "folder-music folder folder-symbolic", "a usual folder's own mark");
+        eq (string.joinv (" ", folder_pictures ("/home/ana", "/home/ana")), "user-home folder folder-symbolic", "home's");
+        eq (string.joinv (" ", folder_pictures ("/home/ana/Documents/Music", "/home/ana")), "folder folder-symbolic", "only the usual ones, not others by the name");
         yes (name_matches ("Minutes 26 November.odt", search_words ("nov  minutes")), "every word, any order, any case");
         yes (!name_matches ("Minutes.odt", search_words ("minutes budget")), "all the words");
 

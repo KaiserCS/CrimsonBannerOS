@@ -189,20 +189,14 @@ public void files_css () {
         window.files-window columnview > listview > row:selected, window.files-window columnview > listview > row.banded, window.files-window listview.miller > row:selected, window.files-window listview.miller > row.banded {
             background-image: linear-gradient(to bottom, alpha(white, 0.10), alpha(white, 0.0) 55%, alpha(black, 0.08)); }
 
-        /* in the grid, folders and files are raised cards (a folder's with a tab), pictures are prints */
+        /* in the grid, files are raised cards, pictures are prints, and folders stand on their own */
         window.files-window .tile-pic { border-radius: 10px; margin: 2px 2px 6px 2px; background-color: mix(@backdrop_top, @fg, 0.04);
             background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
         window.files-window .tile-pic.photo { border-radius: 2px; background-image: none; background-color: #FFFFFF;
             box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 3px 6px rgba(0, 0, 0, 0.35); }
         window.files-window .tile-pic.photo picture { border-radius: 0; }
-        window.files-window .tile-pic.folder { border-radius: 2px 10px 10px 10px; background-color: transparent;
-            background-image: linear-gradient(to bottom, alpha(white, 0.14), alpha(white, 0.02) 55%, alpha(black, 0.08)),
-                linear-gradient(to bottom, mix(@backdrop_top, @fg, 0.10), mix(@backdrop_top, @fg, 0.10)),
-                linear-gradient(to bottom, mix(@backdrop_top, @fg, 0.16), mix(@backdrop_top, @fg, 0.12));
-            background-size: 100% 86%, 100% 86%, 44% 100%; background-position: 0 100%, 0 100%, 0 0; background-repeat: no-repeat;
-            box-shadow: none; }
-        window.files-window .tile-pic.folder image { margin-top: 10px; }
+        window.files-window .tile-pic.folder { background-color: transparent; background-image: none; box-shadow: none; }
         window.files-window gridview > child { border-radius: 12px; }
         window.files-window gridview > child:selected, window.files-window gridview > child.banded { background-color: alpha(@accent, 0.08); background-image: none;
             box-shadow: inset 0 0 0 2px alpha(@accent, 0.70); }
@@ -1468,6 +1462,12 @@ public class Pane : Object {
         img.set_data<string> ("kind", k);
     }
 
+    /// The same for a file shown large, where a folder has its full picture.
+    public static void picture_into (Gtk.Image img, Entry e, string home) {
+        icon_into (img, e);
+        if (e.kind == FileKind.FOLDER) img.gicon = new ThemedIcon.from_names (folder_pictures (e.path, home));
+    }
+
     // ── the grid ──
 
     private void build_grid () {
@@ -1537,10 +1537,11 @@ public class Pane : Object {
         var pic = (Gtk.Picture) img.get_next_sibling ();
         var l = (Gtk.Label) frame.get_next_sibling ();
         var tags = (Gtk.Box) l.get_next_sibling ();
-        icon_into (img, e);
+        picture_into (img, e, hub.home);
+        img.pixel_size = e.kind == FileKind.FOLDER ? 76 : 44;
         var t = e.thumb as Gdk.Texture;
         if (t == null) hub.thumbs.want (e);
-        // the tile's paper: a manila jacket for a folder, a print for a picture, a sheet for the rest
+        // the tile's paper: none for a folder, which is a picture of its own, a print for a picture, a sheet for the rest
         if (e.kind == FileKind.FOLDER) frame.add_css_class ("folder"); else frame.remove_css_class ("folder");
         if (t != null) frame.add_css_class ("photo"); else frame.remove_css_class ("photo");
         pic.paintable = t;
