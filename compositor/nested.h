@@ -15,4 +15,6 @@ void nested_initial_size(int *w, int *h);
 void nested_x11_output(struct wl_event_loop *loop, struct wlr_output *o, const char *host_display, bool fullscreen);
 /* A window on another desktop (Wayland or X11 host) rather than a real screen. */
 bool nested_output(struct wlr_output *o);
+/* in redstar-comp.c: programs are told 60 Hz where the backend has no rate */
+void never_zero_hz(struct wlr_output *o);
 #endif

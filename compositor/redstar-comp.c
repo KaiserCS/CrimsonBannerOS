@@ -55,6 +55,7 @@
 
 #include <cairo.h>
 #include <wayland-server-core.h>
+#include <wayland-server-protocol.h>
 #include <xkbcommon/xkbcommon.h>
 #include <xcb/xcb.h>
 #include <xcb/xcb_icccm.h>
@@ -416,7 +417,6 @@ static void fade_in(struct view *v);
 static bool roles_check(struct view *v);
 static void dock_place(struct view *v);
 static void set_custom_mode(struct wlr_output *wo, struct wlr_output_state *st, int w, int h, int mhz);
-static void never_zero_hz(struct wlr_output *wo);
 static bool child_of_desktop(struct view *v);
 static void update_capabilities(struct server *s);
 struct ipc_client;
@@ -791,7 +791,7 @@ static void set_cursor(struct server *s, const char *name)
 /* Moves the frame and asks the client for its new size. */
 static void view_apply_geometry(struct view *v)
 {
-	if (!v->tree) return;
+	if (!v->tree || v->unmanaged) return;           /* an X11 menu places itself */
 	int side = deco_side(v), top = deco_top(v);
 	wlr_scene_node_set_position(&v->tree->node, v->x - side, v->y - top);
 	popups_follow(v);
@@ -801,7 +801,7 @@ static void view_apply_geometry(struct view *v)
 		x11_set_frame_extents(v);
 	} else if (v->xdg && v->xdg->base->initialized) {
 		/* a panel sizes itself to what it shows (0×0: the client chooses) */
-		wlr_xdg_toplevel_set_size(v->xdg, v->panel ? 0 : v->w, v->panel ? 0 : v->h);
+		wlr_xdg_toplevel_set_size(v->xdg, v->panel || v->w < 0 ? 0 : v->w, v->panel || v->h < 0 ? 0 : v->h);
 	}
 	view_update_decorations(v);
 }
@@ -964,11 +964,23 @@ static void update_constraint(struct server *s)
 	if (c) wlr_pointer_constraint_v1_send_activated(c);
 }
 
+static void input_grabs_end(struct server *s)
+{
+	if (wlr_seat_keyboard_has_grab(s->seat)) wlr_seat_keyboard_end_grab(s->seat);
+	if (wlr_seat_pointer_has_grab(s->seat)) wlr_seat_pointer_end_grab(s->seat);
+	if (wlr_seat_touch_has_grab(s->seat)) wlr_seat_touch_end_grab(s->seat);
+}
+
 static void keyboard_enter(struct server *s, struct wlr_surface *surface)
 {
 	struct wlr_keyboard *kb = wlr_seat_get_keyboard(s->seat);
-	if (kb) wlr_seat_keyboard_notify_enter(s->seat, surface, kb->keycodes, kb->num_keycodes, &kb->modifiers);
-	else wlr_seat_keyboard_notify_enter(s->seat, surface, NULL, 0, NULL);
+	/* twice at most: a program behind the lock can open a menu that keeps the keyboard, and the lock screen needs it */
+	for (int i = 0; i < 2; i++) {
+		if (kb) wlr_seat_keyboard_notify_enter(s->seat, surface, kb->keycodes, kb->num_keycodes, &kb->modifiers);
+		else wlr_seat_keyboard_notify_enter(s->seat, surface, NULL, 0, NULL);
+		if (!s->locked || s->seat->keyboard_state.focused_surface == surface) break;
+		input_grabs_end(s);
+	}
 	update_constraint(s);
 }
 
@@ -1112,7 +1124,11 @@ static void view_set_fullscreen(struct view *v, bool on)
 	if (v->fullscreen == on || v->kind == K_DESKTOP) return;
 	if (on) {
 		if (!v->maximized && !v->snapped) v->saved = (struct wlr_box){ v->x, v->y, v->w, v->h };
-		struct wlr_box ob = output_box_for(v);
+		struct wlr_box ob = {0};
+		/* on the screen the program names (a slide show on the projector), else the one it's on */
+		if (!v->x11 && v->xdg && v->xdg->requested.fullscreen && v->xdg->requested.fullscreen_output)
+			wlr_output_layout_get_box(v->server->layout, v->xdg->requested.fullscreen_output, &ob);
+		if (wlr_box_empty(&ob)) ob = output_box_for(v);
 		v->fullscreen = true;
 		v->x = ob.x; v->y = ob.y; v->w = ob.width; v->h = ob.height;
 	} else {
@@ -1425,6 +1441,15 @@ static void view_unmap(struct view *v)
 	wl_list_init(&v->link);
 	bool was_focused = s->focused == v;
 	if (was_focused) s->focused = NULL;
+	struct wlr_surface *surface = view_surface(v);
+	bool had_keyboard = surface && s->seat->keyboard_state.focused_surface == surface;
+	/* shown again, it isn't minimised; and a Wayland window has none of its other states either (xdg_surface) */
+	v->minimized = false;
+	if (!v->x11) {
+		v->maximized = v->fullscreen = v->snapped = v->tablet_filled = false;
+		v->zone = ZONE_NONE;
+		v->saved = (struct wlr_box){0};
+	}
 	if (v->tree) wlr_scene_node_destroy(&v->tree->node);
 	v->tree = NULL; v->content = NULL; v->titlebar = NULL; v->shadow = NULL;
 	memset(v->border, 0, sizeof v->border);
@@ -1435,7 +1460,10 @@ static void view_unmap(struct view *v)
 	v->sides_w = -1;
 	if (v->strut[0] || v->strut[1] || v->strut[2] || v->strut[3]) update_workarea(s);
 	if (was_focused) focus_next(s, v);
-	else shell_stack(s);
+	else if (v->unmanaged && had_keyboard) {        /* an X11 menu took the keyboard: back to the window in use */
+		if (s->focused) focus_view(s->focused);
+		else focus_next(s, v);
+	} else shell_stack(s);
 }
 
 static void view_set_title(struct view *v, const char *t)
@@ -1922,6 +1950,7 @@ static void new_popup(struct wl_listener *l, void *data)
 {
 	struct server *s = wl_container_of(l, s, new_popup);
 	struct wlr_xdg_popup *xp = data;
+	if (!xp->parent) return;                         /* allowed: a layer surface's menu gets its parent later */
 	struct wlr_xdg_surface *parent = wlr_xdg_surface_try_from_wlr_surface(xp->parent);
 	if (!parent || !parent->data) return;            /* parent tree: a toplevel's content tree or a popup's tree */
 	struct wlr_scene_tree *parent_tree = parent->data;
@@ -2117,6 +2146,10 @@ static void x11_set_frame_extents(struct view *v)
 	xcb_flush(s->xcb);
 }
 
+/* How deep a taskbar can say it is. Any program can send a number, and one past INT_MAX came out negative. */
+#define MAX_STRUT 8192
+static uint32_t strut_depth(unsigned long n) { return n > MAX_STRUT ? MAX_STRUT : (uint32_t)n; }
+
 static void x11_read_strut(struct view *v)
 {
 	struct server *s = v->server;
@@ -2130,7 +2163,7 @@ static void x11_read_strut(struct view *v)
 		int n = xcb_get_property_value_length(r) / 4;
 		if (r->format == 32 && n >= 4) {
 			uint32_t *val = xcb_get_property_value(r);
-			for (int i = 0; i < 4; i++) v->strut[i] = val[i];
+			for (int i = 0; i < 4; i++) v->strut[i] = strut_depth(val[i]);
 			free(r);
 			return;
 		}
@@ -2194,6 +2227,7 @@ static void x_map(struct wl_listener *l, void *data)
 		view_map(v, xs->surface);
 		return;
 	}
+	if (xs->minimized) wlr_xwayland_surface_set_minimized(xs, false);      /* it was when it was last hidden */
 	x11_classify(v);
 	view_set_title(v, xs->title);
 	x11_read_strut(v);
@@ -2458,8 +2492,10 @@ static int xcb_readable(int fd, uint32_t mask, void *data)
 		s->xcm_owner = 0;
 		return 0;
 	}
+	/* no mask: the check after every turn of the loop, for events that came in with the reply to a question of ours
+	 * (x11_read_strut) and so left nothing to read on the connection */
 	xcb_generic_event_t *ev;
-	while ((ev = xcb_poll_for_event(s->xcb))) {
+	while ((ev = mask ? xcb_poll_for_event(s->xcb) : xcb_poll_for_queued_event(s->xcb))) {
 		uint8_t type = ev->response_type & 0x7f;
 		if (type == XCB_CLIENT_MESSAGE) {
 			xcb_client_message_event_t *cm = (xcb_client_message_event_t *)ev;
@@ -2543,6 +2579,7 @@ static void xwayland_ready(struct wl_listener *l, void *data)
 	xcb_change_property(s->xcb, XCB_PROP_MODE_REPLACE, s->xroot, atoms[A_NET_CURRENT_DESKTOP], XCB_ATOM_CARDINAL, 32, 1, &zero);
 	xcb_flush(s->xcb);
 	s->xcb_source = wl_event_loop_add_fd(s->loop, xcb_get_file_descriptor(s->xcb), WL_EVENT_READABLE, xcb_readable, s);
+	if (s->xcb_source) wl_event_source_check(s->xcb_source);
 	update_workarea(s);
 	wlr_log(WLR_INFO, "Xwayland ready on %s", s->xwayland->display_name);
 }
@@ -2657,7 +2694,9 @@ static void ipc_write(struct ipc_client *c, const char *line, size_t len)
 	/* the shell reads all the time; a client that stops reading (full buffer) is dropped rather than block us */
 	while (len > 0 && !c->dead) {
 		ssize_t n = send(c->fd, line, len, MSG_DONTWAIT | MSG_NOSIGNAL);
-		if (n <= 0) { if (n < 0 && errno == EINTR) continue; ipc_kill(c); return; }
+		if (n < 0 && errno == EINTR) continue;
+		if (n < 0 && (errno == EPIPE || errno == ECONNRESET)) return;     /* hung up: ipc_readable reads what it left */
+		if (n <= 0) { ipc_kill(c); return; }
 		line += n; len -= (size_t)n;
 	}
 }
@@ -2844,7 +2883,7 @@ static void shell_stack(struct server *s)
 	wl_list_for_each(v, &s->views, link) {
 		if (!stack_listed(v)) continue;
 		int n = snprintf(line + len, sizeof line - len, "\t%llu", (unsigned long long)view_shell_id(v));
-		if (n < 0 || len + (size_t)n >= sizeof line) break;
+		if (n < 0 || len + (size_t)n >= sizeof line) { line[len] = 0; break; }      /* no half of an id */
 		len += (size_t)n;
 	}
 	if (strcmp(line, s->last_stack) == 0) return;
@@ -3143,6 +3182,7 @@ static void ipc_command(struct ipc_client *c, char *line)
 	if (s->locked && !c->session_owner && strcmp(line, "outputs") != 0) return;
 	if (strcmp(line, "shortcuts") == 0) {
 		s->shell_shortcuts = arg && strcmp(arg, "on") == 0;
+		s->super_down = s->super_used = s->switching = false;      /* a shell that starts again saw nothing pressed */
 		wlr_log(WLR_INFO, "global shortcuts %s for the shell", s->shell_shortcuts ? "taken" : "released");
 		return;
 	}
@@ -3193,7 +3233,10 @@ static void ipc_command(struct ipc_client *c, char *line)
 		if (arg && sscanf(arg, "#%02x%02x%02x", &r, &g, &b) == 3) {
 			C_ACCENT[0] = r / 255.0; C_ACCENT[1] = g / 255.0; C_ACCENT[2] = b / 255.0;
 			struct view *v;
-			wl_list_for_each(v, &s->views, link) if (v->mapped) view_apply_geometry(v);   /* redraws the title bars */
+			wl_list_for_each(v, &s->views, link) if (v->mapped) {
+				v->title_w = -1;                     /* drawn again, in the new accent */
+				view_update_decorations(v);
+			}
 		}
 		return;
 	}
@@ -3286,11 +3329,11 @@ static int ipc_readable(int fd, uint32_t mask, void *data)
 {
 	struct ipc_client *c = data;
 	if (c->dead) return 0;
-	if (mask & WL_EVENT_ERROR) { ipc_kill(c); return 0; }
 	/* a client may write a line and hang up at once (crimson-panels saying where its panel goes): what it wrote
-	 * is read before the hang-up ends it */
+	 * is read before the hang-up ends it. Hanging up with something of ours unread is an error rather than an end,
+	 * and what it wrote is still there */
 	ssize_t n = read(fd, c->buf + c->len, sizeof c->buf - 1 - c->len);
-	if (n <= 0) { if (n < 0 && (errno == EAGAIN || errno == EINTR) && !(mask & WL_EVENT_HANGUP)) return 0; ipc_kill(c); return 0; }
+	if (n <= 0) { if (n < 0 && (errno == EAGAIN || errno == EINTR) && !(mask & (WL_EVENT_HANGUP | WL_EVENT_ERROR))) return 0; ipc_kill(c); return 0; }
 	c->len += (size_t)n;
 	c->buf[c->len] = 0;
 	char *start = c->buf, *nl;
@@ -3539,6 +3582,7 @@ static void role_command(struct server *s, char *arg, bool owner)
 	r->anchor = panel ? (int)r->strut[0] : 0;
 	r->centre = panel ? (int)r->strut[1] : 0;
 	if (panel) memset(r->strut, 0, sizeof r->strut);
+	for (int i = 0; i < 4; i++) r->strut[i] = strut_depth(r->strut[i]);
 	struct view *v;
 	wl_list_for_each(v, &s->views, link) if (v->mapped && !v->x11) roles_check(v);
 }
@@ -3673,8 +3717,11 @@ static void lock_set(struct server *s, bool on)
 		if (s->grab != G_NONE) { s->grab = G_NONE; s->grab_view = NULL; snap_preview_hide(s); }
 		s->press_surface = NULL;
 		s->switching = false;
-		if (wlr_seat_keyboard_has_grab(s->seat)) wlr_seat_keyboard_end_grab(s->seat);
-		if (wlr_seat_pointer_has_grab(s->seat)) wlr_seat_pointer_end_grab(s->seat);
+		/* Super's release goes to the lock (lock_shortcut): without this it was still held after unlocking, and the
+		 * next letter typed was a shortcut */
+		if (s->super_down) shell_key(s, "super-up");
+		s->super_down = s->super_used = false;
+		input_grabs_end(s);
 		wlr_seat_pointer_clear_focus(s->seat);
 		wlr_seat_keyboard_clear_focus(s->seat);
 		update_constraint(s);
@@ -4293,6 +4340,7 @@ static void new_switch(struct server *s, struct wlr_input_device *dev)
 
 static void update_capabilities(struct server *s)
 {
+	if (!s->pentouch) return;                    /* on the way out: the keyboards go after it */
 	uint32_t caps = WL_SEAT_CAPABILITY_POINTER;
 	if (!wl_list_empty(&s->keyboards)) caps |= WL_SEAT_CAPABILITY_KEYBOARD;
 	bool touch = pentouch_has_touch(s->pentouch), had = s->seat->capabilities & WL_SEAT_CAPABILITY_TOUCH;
@@ -4417,6 +4465,10 @@ static void process_motion(struct server *s, uint32_t time)
 	}
 	s->cursor_name = NULL;                   /* the client sets its own cursor */
 	wlr_seat_pointer_notify_enter(s->seat, surface, sx, sy);
+	if (s->locked && s->seat->pointer_state.focused_surface != surface) {      /* as in keyboard_enter */
+		input_grabs_end(s);
+		wlr_seat_pointer_notify_enter(s->seat, surface, sx, sy);
+	}
 	wlr_seat_pointer_notify_motion(s->seat, time, sx, sy);
 	trace_focus(s, before, v, part);
 	if (before != surface) update_constraint(s);
@@ -5490,6 +5542,7 @@ static void output_request_state(struct wl_listener *l, void *data)
 	struct output *o = wl_container_of(l, o, request_state);
 	struct wlr_output_event_request_state *e = data;
 	wlr_output_commit_state(o->wlr, e->state);         /* the nested window was resized */
+	never_zero_hz(o->wlr);
 }
 
 static void output_destroy(struct wl_listener *l, void *data)
@@ -5504,6 +5557,7 @@ static void output_destroy(struct wl_listener *l, void *data)
 	wl_list_remove(&o->link);
 	struct server *s = o->server;
 	bool nested = nested_output(o->wlr);
+	o->wlr->data = NULL;                               /* it's still in the layout, where the panels on it look it up */
 	free(o);
 	lock_ready(s);
 	output_manager_update(s);
@@ -5523,10 +5577,16 @@ static void set_custom_mode(struct wlr_output *wo, struct wlr_output_state *st, 
 
 /* What clients are told the refresh rate is. A window on another desktop has none (its backend refuses custom
  * rates, so wlroots says 0 Hz), and GTK 4 programs divide by it and crash: tell them 60 Hz. wl_output reads this
- * field when it sends the mode; nothing else in the nested backends uses it (they pace frames by the host). */
-static void never_zero_hz(struct wlr_output *wo)
+ * field when it sends the mode; nothing else in the nested backends uses it (they pace frames by the host).
+ * Programs already running were just told 0 with the new size: they hear the mode again before the "done" that
+ * makes it count, which wlroots sends when the loop is idle. */
+void never_zero_hz(struct wlr_output *wo)
 {
-	if (wo->enabled && wo->refresh <= 0) wo->refresh = 60000;
+	if (!wo->enabled || wo->refresh > 0) return;
+	wo->refresh = 60000;
+	struct wl_resource *r;
+	wl_resource_for_each(r, &wo->resources)
+		wl_output_send_mode(r, WL_OUTPUT_MODE_CURRENT, wo->width, wo->height, wo->refresh);
 }
 
 static void new_output(struct wl_listener *l, void *data)
@@ -6326,6 +6386,7 @@ int main(int argc, char **argv)
 	wl_list_remove(&s->new_kde_decoration.link);
 	wl_list_remove(&s->new_constraint.link);
 	pentouch_destroy(s->pentouch);
+	s->pentouch = NULL;
 	wl_list_remove(&s->cursor_motion.link);
 	wl_list_remove(&s->cursor_motion_abs.link);
 	wl_list_remove(&s->cursor_button.link);
@@ -6339,6 +6400,7 @@ int main(int argc, char **argv)
 	wl_list_remove(&s->set_selection.link);
 	clip_read_end(s);
 	free(s->clip_in);
+	free(s->kb_layout); free(s->kb_variant); free(s->kb_options);
 	wl_list_remove(&s->request_primary.link);
 	wl_list_remove(&s->request_drag.link);
 	wl_list_remove(&s->start_drag.link);

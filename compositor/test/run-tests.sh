@@ -6,6 +6,7 @@
 #   blurtest    the softened background behind glass (glassblur.c), in a scene of its own
 #   inputtest   a virtual keyboard and mouse: Alt+Tab and the other shortcuts, menus closing on outside clicks,
 #               title-bar double-click and buttons, menus that reach past their window
+#   edgetest    faults that ended the session or got in the way: menus, locking, X11 windows shown again, an unplugged screen
 #   pentouchtest  a simulated pen tablet and touchscreen: as themselves, as a mouse, and at the lock screen
 #   compositor/test/run-tests.sh [path/to/redstar-comp]
 set -e
@@ -40,11 +41,18 @@ lock="$WP/staging/ext-session-lock/ext-session-lock-v1.xml"
 wayland-scanner client-header "$lock" "$WORK/ext-session-lock-v1-client-protocol.h"
 wayland-scanner private-code "$lock" "$WORK/lock.c"
 gcc -O2 -Wall -Wextra -Werror -I"$WORK" -o "$WORK/locktest" "$HERE/locktest.c" "$WORK/lock.c" "$WORK"/ext-*.c -lX11 $(pkg-config --cflags --libs wayland-client)
+wayland-scanner client-header "$HERE/../protocols/wlr-layer-shell-unstable-v1.xml" "$WORK/wlr-layer-shell.h"
+wayland-scanner private-code "$HERE/../protocols/wlr-layer-shell-unstable-v1.xml" "$WORK/wlr-layer-shell.c"
+gcc -O2 -Wall -Wextra -Werror -I"$WORK" -o "$WORK/edgetest" "$HERE/edgetest.c" "$WORK/wlr-layer-shell.c" "$WORK"/xdg-*-protocol.c "$WORK"/ext-*.c \
+	-lX11 $(pkg-config --cflags --libs wayland-client xkbcommon)
 # a second redstar-comp as a window inside the first (like the AppImage on KDE), with the probe inside it
 cat > "$WORK/nested.sh" <<NESTED
 #!/bin/sh
-unset DISPLAY REDSTAR_COMP_SOCKET
-exec "$COMP" -- "$WORK/refreshprobe" 2>"$WORK/nested.log"
+host="\$REDSTAR_COMP_SOCKET"
+unset DISPLAY REDSTAR_COMP_SOCKET WLR_BACKENDS   # else it would be another headless one, not a window
+"$COMP" -- "$WORK/refreshprobe" 2>"$WORK/nested.log" || exit
+# …and as an ordinary window that's resized
+REDSTAR_TEST_HOST_SOCKET="\$host" exec "$COMP" -w -- "$WORK/refreshprobe" 2>>"$WORK/nested.log"
 NESTED
 chmod +x "$WORK/nested.sh"
 
@@ -64,6 +72,8 @@ gcc -std=c11 -D_POSIX_C_SOURCE=200809L -DWLR_USE_UNSTABLE -O2 -Wall -Wextra -Wer
 timeout 60 "$WORK/blurtest" || exit 1
 REDSTAR_TEST_CAPTURE="$WORK/locktest" WLR_HEADLESS_OUTPUTS=2 timeout 20 "$COMP" -- "$WORK/locktest" 2>"$WORK/lock.log" || { tail -40 "$WORK/lock.log"; exit 1; }
 timeout 60 "$COMP" -- "$WORK/pentouchtest" 2>"$WORK/pentouch.log" || { tail -40 "$WORK/pentouch.log"; exit 1; }
+echo "--- edges ---"
+REDSTAR_TRUSTED_INPUT="$WORK/edgetest" REDSTAR_TEST_CAPTURE="$WORK/edgetest" timeout 60 "$COMP" -- "$WORK/edgetest" 2>"$WORK/edge.log" || { tail -40 "$WORK/edge.log"; exit 1; }
 # exec keeps the session PID for the native client that tests shell-only thumbnails.
 REDSTAR_TRUSTED_INPUT="$WORK/inputtest" timeout 150 "$COMP" -- sh -c '"$1" && echo "--- keyboard and mouse ---" && "$3" && echo "--- nested (a window on another desktop) ---" && "$4" && echo "--- native Wayland window ---" && exec "$2"' \
 	sh "$WORK/comptest" "$WORK/nativetest" "$WORK/inputtest" "$WORK/nested.sh" \
