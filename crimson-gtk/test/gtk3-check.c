@@ -2,7 +2,9 @@
  * The theme folder's GTK 3 style sheets, read by GTK 3 itself as a GTK 3 program would: any line it can't read, or
  * GTK 3's own Adwaita not found to start from, fails. Needs a display (it skips without one, unless
  * CRIMSON_GTK_REQUIRE_DISPLAY is set: CI runs it inside redstar-comp).
- *   gtk3-check THEME-FOLDER */
+ * The on-screen keyboard's sheets, if given, are read the same way, over the theme they take their colours from; their
+ * imports from Squeekboard's resources are left out, as those are only in Squeekboard.
+ *   gtk3-check THEME-FOLDER [KEYBOARD.css...] */
 #include <gtk/gtk.h>
 #include <stdlib.h>
 
@@ -43,6 +45,56 @@ static void check_selected_place(GtkCssProvider *provider, const char *file) {
 	gtk_widget_path_unref(path);
 }
 
+/* A keyboard sheet over the theme: every line read, and a letter's key and Enter in their colours. */
+static void check_keyboard(const char *file, const char *theme) {
+	char *text = NULL;
+	GError *err = NULL;
+	if (!g_file_get_contents(file, &text, NULL, &err)) {
+		fprintf(stderr, "%s\n", err->message);
+		g_error_free(err);
+		problems++;
+		return;
+	}
+	for (char *import = text, *end; (import = strstr(import, "@import")) && (end = strchr(import, ';')); import = end)
+		memset(import, ' ', end - import + 1);
+	char *whole = g_strconcat("@define-color glass_pane rgba(16, 16, 20, 0.80);", text, NULL);
+	g_free(text);
+	text = whole;
+	GtkCssProvider *colours = gtk_css_provider_new(), *sheet = gtk_css_provider_new();
+	gtk_css_provider_load_from_path(colours, theme, NULL);
+	g_signal_connect(sheet, "parsing-error", G_CALLBACK(on_error), (gpointer)file);
+	gtk_css_provider_load_from_data(sheet, text, -1, NULL);
+	const char *names[] = { "a", "Return" };
+	for (guint i = 0; i < G_N_ELEMENTS(names); i++) {
+		GtkWidgetPath *path = gtk_widget_path_new();
+		gtk_widget_path_append_type(path, GTK_TYPE_WIDGET);
+		gtk_widget_path_iter_set_object_name(path, -1, "sq_view");
+		gtk_widget_path_append_type(path, GTK_TYPE_WIDGET);
+		gtk_widget_path_iter_set_object_name(path, -1, "sq_button");
+		gtk_widget_path_iter_set_name(path, -1, names[i]);
+		GtkStyleContext *key = gtk_style_context_new();
+		gtk_style_context_set_path(key, path);
+		gtk_style_context_add_provider(key, GTK_STYLE_PROVIDER(colours), GTK_STYLE_PROVIDER_PRIORITY_THEME);
+		gtk_style_context_add_provider(key, GTK_STYLE_PROVIDER(sheet), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+		gboolean own = strstr(file, "high-contrast") != NULL;
+		GdkRGBA want, *bg = NULL;
+		gdk_rgba_parse(&want, own ? "black" : "rgba(255, 255, 255, 0.07)");
+		gboolean known = own || i == 0 || gtk_style_context_lookup_color(key, "accent", &want);
+		gtk_style_context_get(key, GTK_STATE_FLAG_NORMAL, "background-color", &bg, NULL);
+		if (!known || !bg || !gdk_rgba_equal(bg, &want)) {
+			fprintf(stderr, "%s: the key %s isn't in its colour (%s)\n", file, names[i], theme);
+			problems++;
+		}
+		if (bg) gdk_rgba_free(bg);
+		g_object_unref(key);
+		gtk_widget_path_unref(path);
+	}
+	g_object_unref(colours);
+	g_object_unref(sheet);
+	g_free(text);
+	printf("read %s\n", file);
+}
+
 int main(int argc, char **argv) {
 	if (argc < 2) { fprintf(stderr, "usage: gtk3-check THEME-FOLDER\n"); return 2; }
 	if (!gtk_init_check(&argc, &argv)) {
@@ -63,6 +115,7 @@ int main(int argc, char **argv) {
 		g_clear_error(&err);
 		g_object_unref(p);
 		printf("read %s\n", path);
+		for (int k = 2; k < argc; k++) check_keyboard(argv[k], path);
 	}
 	printf("%d problems\n", problems);
 	return problems == 0 ? 0 : 1;

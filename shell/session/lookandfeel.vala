@@ -301,6 +301,38 @@ namespace Session.LookAndFeel {
         }
     }
 
+    /// The name of the small GTK theme the on-screen keyboard is started with, which only it has.
+    private const string KEYBOARD_THEME = "CrimsonKeyboard";
+
+    /// How the on-screen keyboard (Squeekboard) is started, in our look (crimson-gtk/data/squeekboard). It takes its style
+    /// sheet from its own resources, by the GTK theme's name, before any theme's or person's: GLib lays our folder over
+    /// those (G_RESOURCE_OVERLAYS). The theme is one of its own, in `theme_dir` (keyboard_theme's text, as gtk.css), laid
+    /// among GTK's built-in ones the same way. Another GTK theme, or other programs left as they are, keeps Squeekboard's
+    /// own look. High contrast has it black and white in any.
+    public string[] keyboard_command (Settings s, string theme_dir, string[]? dirs = null) {
+        if (s.high_contrast || (styles_other_programs (s) && gtk_theme (s) == OUR_THEME))
+            foreach (var d in dirs ?? system_data_dirs ()) {
+                var look = Path.build_filename (d, "crimson-banner", "squeekboard", s.high_contrast ? "high-contrast" : "glass");
+                if (!FileUtils.test (look, FileTest.IS_DIR)) continue;
+                return { "env", "GTK_THEME=" + KEYBOARD_THEME,
+                         "G_RESOURCE_OVERLAYS=/sm/puri/squeekboard=%s:/org/gtk/libgtk/theme/%s=%s".printf (look, KEYBOARD_THEME, theme_dir),
+                         "squeekboard" };
+            }
+        return { "squeekboard" };
+    }
+
+    /// The keyboard's GTK theme: ours where it's installed (for its menu of layouts), with the accent and the glass as
+    /// they are now, and no ground in the window under the keys, or the pane would be laid on something solid.
+    public string keyboard_theme (bool dark, string accent, string glass, string[]? dirs = null) {
+        var file = dark ? "gtk-dark.css" : "gtk.css";
+        var ours = system_gtk_theme_dir (OUR_THEME, dirs);
+        var sheet = ours != null ? Path.build_filename (ours, "gtk-3.0", file) : "";
+        var start = FileUtils.test (sheet, FileTest.EXISTS) ? File.new_for_path (sheet).get_uri ()
+                                                            : "resource:///org/gtk/libgtk/theme/Adwaita/" + file;
+        return "@import url(\"%s\");\n@define-color accent %s;\n@define-color glass_pane %s;\n".printf (start, accent, glass)
+             + "window, window.background { background-color: transparent; background-image: none; }\n";
+    }
+
     /// What everything the shell starts from now on inherits: the pointer, the keyboard, Qt's look.
     public void apply_environment (Settings s) {
         var env = SessionEnv.build (s);

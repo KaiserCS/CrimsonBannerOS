@@ -5671,6 +5671,7 @@ struct layer_surf {
 	struct wlr_scene_layer_surface_v1 *scene;
 	struct wl_listener map, unmap, commit, destroy, output_destroy;
 	int layer;
+	struct glass_pane *glass;           /* what's behind the on-screen keyboard, softened (layer_glass) */
 };
 
 /* Fit one screen's layer surfaces: those keeping room first (in the area the taskbar leaves), from the top layer
@@ -5715,11 +5716,23 @@ static void layer_changed(struct server *s, struct wlr_output *wo)
 	update_workarea(s);
 }
 
+/* The on-screen keyboard is a pane of our glass (crimson-gtk/data/squeekboard), square and as large as its surface. In a
+ * look of its own it's solid, and the pane under it isn't drawn. Other layer surfaces can be any shape. */
+static void layer_glass(struct layer_surf *ls)
+{
+	struct wlr_surface *surface = ls->ls->surface;
+	if (!surface->mapped || strcmp(ls->ls->namespace, "osk") != 0) { glass_pane_hide(ls->glass); return; }
+	if (!ls->glass) glass_pane_create(ls->server->blur, ls->scene->tree, &ls->glass);
+	struct wlr_box box = { 0, 0, surface->current.width, surface->current.height };
+	glass_pane_place(ls->glass, &box, 0, 0);
+}
+
 static void layer_map(struct wl_listener *l, void *data)
 {
 	(void)data;
 	struct layer_surf *ls = wl_container_of(l, ls, map);
 	struct server *s = ls->server;
+	layer_glass(ls);
 	layer_changed(s, ls->ls->output);
 	/* a surface that asks for the keyboard outright (a launcher, a lock of its own) gets it, unless locked */
 	if (ls->ls->current.keyboard_interactive == ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE &&
@@ -5732,6 +5745,7 @@ static void layer_unmap(struct wl_listener *l, void *data)
 	(void)data;
 	struct layer_surf *ls = wl_container_of(l, ls, unmap);
 	struct server *s = ls->server;
+	glass_pane_hide(ls->glass);
 	if (s->seat->keyboard_state.focused_surface == ls->ls->surface) {
 		if (s->focused) { struct view *v = s->focused; s->focused = NULL; focus_view(v); }
 		else wlr_seat_keyboard_notify_clear_focus(s->seat);
@@ -5750,6 +5764,7 @@ static void layer_commit(struct wl_listener *l, void *data)
 		ls->layer = w->current.layer;
 		wlr_scene_node_reparent(&ls->scene->tree->node, s->l_ls[ls->layer]);
 	}
+	layer_glass(ls);
 	/* configured again only when it asked for something new: each configure brings another commit */
 	if (w->initial_commit || w->current.committed) layer_changed(s, w->output);
 }

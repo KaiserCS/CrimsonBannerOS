@@ -649,10 +649,11 @@ static void impossible_taskbar(void)
 	close_window(&w);
 }
 
+/* named as the on-screen keyboard is, so it has a pane of glass under it that must go with it */
 static void unplugged_under_panel(void)
 {
 	struct wl_surface *s = wl_compositor_create_surface(compositor);
-	struct zwlr_layer_surface_v1 *l = zwlr_layer_shell_v1_get_layer_surface(layers, s, output, ZWLR_LAYER_SHELL_V1_LAYER_TOP, "edgetest");
+	struct zwlr_layer_surface_v1 *l = zwlr_layer_shell_v1_get_layer_surface(layers, s, output, ZWLR_LAYER_SHELL_V1_LAYER_TOP, "osk");
 	bool configured = false;
 	zwlr_layer_surface_v1_add_listener(l, &layer_listener, &configured);
 	zwlr_layer_surface_v1_set_size(l, 0, 100);

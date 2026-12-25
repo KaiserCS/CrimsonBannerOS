@@ -222,7 +222,7 @@ Glass is the system's own material: the desktop's surfaces and the frame of ever
 
 From the back to the front:
 
-1. **What's behind it, softened**: redstar-comp puts a blurred picture of the screen under each pane, so words and edges behind it don't run into the words on it. The tint lies over it, so a more solid pane shows less of it. The compositor adds it to app windows, glass frames, the taskbar, Start, window previews, our programs' menus, the sidebar and notifications by itself, and a view does nothing for it. A pane an app lays over a picture of its own (Weather's, Atlas's) has none, and other compositors draw none, so a pane has to read without it.
+1. **What's behind it, softened**: redstar-comp puts a blurred picture of the screen under each pane, so words and edges behind it don't run into the words on it. The tint lies over it, so a more solid pane shows less of it. The compositor adds it to app windows, glass frames, the taskbar, Start, window previews, our programs' menus, the sidebar, notifications and the on-screen keyboard by itself, and a view does nothing for it. A pane an app lays over a picture of its own (Weather's, Atlas's) has none, and other compositors draw none, so a pane has to read without it.
 2. **The tint** at the pane's opacity: `Crimson.Theme.taskbar_tint ()` gives the colour, and `Crimson.Theme.glass_from_settings ()` the colour and opacity together.
 3. **A frost**: a white wash of 5–6%, so it reads as a pane and not a hole. Start has a faint graphite gradient instead.
 4. **The light from above**: a white sheen that is strongest at the top edge and gone by about the middle.
@@ -246,7 +246,7 @@ The person sets one glass for the whole desktop in Settings → Appearance → G
 | Frames of the other windows | three quarters of that, at least 20% | 23% | 45% |
 | Start, the sidebar, the clipboard history, Ctrl+Alt+Delete's menu, notifications, window previews, Voice Assistant's pop-up | halfway from that to solid (`Panels.glass_alpha ()`) | 65% | 80% |
 | Weather's panes and the coming hours on its large tile | as set, at least 50%; with a coloured tint, a deeper shade of it and at least 76% (`glass_colour ()`) | 50% or 76% | 60% or 76% |
-| An app's window, and every menu, drop-down and flyout | as Start, at least 76%; with a coloured tint, a deeper shade of it and at least 88% (`window_glass_colour ()`) | 76% or 88% | 80% or 88% |
+| An app's window, every menu, drop-down and flyout, and the on-screen keyboard | as Start, at least 76%; with a coloured tint, a deeper shade of it and at least 88% (`window_glass_colour ()`) | 76% or 88% | 80% or 88% |
 | Theater Mode's panes over its lit wall, `.pane` | as Weather's | 50% or 76% | 60% or 76% |
 | Theater Mode's lists, keyboard, film controls and signs, `.pane.solid` | as an app's window | 76% or 88% | 80% or 88% |
 | Atlas's panes over its map | as Start, at least 90%, since the map under them has words of its own | 90% | 90% |
@@ -364,6 +364,7 @@ All in `shell/src/look.vala` unless named.
 The same desktop with room for fingers, when a computer's keyboard is folded back or taken off, or when the person turns it on (Settings → Tablet mode, or the sidebar's key). Nothing gets a second look: colours, materials and places stay, only sizes and what fills the screen change.
 
 - **Sizes** (`crimson-gtk/data/touch.css`): what can be pressed in an app is 44 pt high, or the row it sits in is. The sheet holds sizes only, never a colour, and comes before an app's own, so a piano's keys and a board's squares stay as drawn. The taskbar is 64 px deep instead of 48 (`Taskbar.TABLET_HEIGHT`) with buttons of 54, and title bars are a quarter larger.
+- **The on-screen keyboard** (Squeekboard, `crimson-gtk/data/squeekboard/`): a pane of the person's [glass](#glass) along the foot of the screen, with what's behind it softened. Letters are raised glass keys, Shift, 123 and Backspace a shade darker, and Enter the one glossy accent key. A key under a finger presses in and lights in the accent, and Shift keeps the accent's edge while it's on. The letters keep 4.5:1 over a white wallpaper.
 - **Filling the screen**: ordinary windows open maximised and Start covers the work area. Dialogs keep their size. Windows that tablet mode filled go back to their size and place when it ends.
 - **Swipes**: a finger that starts within 14 px of an edge and travels 48 px inwards opens Task View (left), Quick Settings (right), Start (bottom) or the desktop (top). A finger that rests there or moves along the edge is an ordinary touch, passed to the window under it. Each edge can open something else or nothing, and everything a swipe opens has a key or a button too.
 - **Holding a finger** on something opens the menu a right click does.

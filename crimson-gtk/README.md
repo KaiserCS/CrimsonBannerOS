@@ -22,6 +22,11 @@ apps all use it.
 - `data/glass-menus.css`: menus, drop-downs and flyouts in the same glass (DESIGN.md, "Menus"). It covers every popover but
   one marked `.own-glass`. `data/popovers.css` is for other programs' menus, which stay solid.
 
+- `data/squeekboard/`: the on-screen keyboard's look, `glass.css` and `high-contrast.css`. Squeekboard reads its style
+  sheet from its own resources, before any theme's, so the desktop lays our folder over those as it starts the keyboard
+  (`Session.LookAndFeel.keyboard_command`). It also gives it a small GTK theme with the accent and the glass as they are
+  now, in `$XDG_RUNTIME_DIR/crimson-keyboard`. To see a change to a sheet, install it and restart the keyboard.
+
 - `themepack.vala`: theme packs, the accent, the glass and the title bars in one file people can share
   ([THEME-PACKS.md](THEME-PACKS.md)). `crimson-theme` (`theme-tool.vala`) lists, checks, installs, applies and
   exports them, and draws the icon theme in a person's accent. The packs we ship are in `data/themes/`.

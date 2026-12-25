@@ -105,7 +105,7 @@ public class Background : Object {
         try {
             var bus = yield Bus.get (BusType.SESSION);
             if (yield has_owner (bus)) return bus;
-            desk.start_program ({ "squeekboard" });
+            keyboard_start ();
             // it takes its name once it's connected to the screen: a few seconds at most
             for (int i = 0; i < 50; i++) {
                 var wait = new TimeoutSource (100);
@@ -119,6 +119,82 @@ public class Background : Object {
         return null;
     }
 
+    private string? keyboard_look = null;        // the look it was started in; null: we haven't started it
+    private uint keyboard_later = 0;
+    private bool keyboard_restarting = false;
+
+    private string keyboard_theme_dir () { return Path.build_filename (Environment.get_user_runtime_dir (), "crimson-keyboard"); }
+
+    /// Its GTK theme now: light or dark, the accent, and a pane of the person's glass as solid as an app's window (DESIGN.md).
+    private string keyboard_theme () {
+        Crimson.Mode mode;
+        string accent;
+        int r, g, b, opacity;
+        Crimson.Theme.from_settings (out mode, out accent);
+        Crimson.Theme.glass_from_settings (out r, out g, out b, out opacity);
+        return Session.LookAndFeel.keyboard_theme (mode == Crimson.Mode.DARK || desk.settings.high_contrast, accent,
+                                                   Crimson.window_glass_colour (r, g, b, opacity));
+    }
+
+    private string keyboard_look_now () {
+        var command = Session.LookAndFeel.keyboard_command (desk.settings, keyboard_theme_dir ());
+        return string.joinv (" ", command) + (command.length > 1 ? "\n" + keyboard_theme () : "");
+    }
+
+    private void keyboard_start () {
+        keyboard_look = keyboard_look_now ();
+        var command = Session.LookAndFeel.keyboard_command (desk.settings, keyboard_theme_dir ());
+        if (command.length > 1) try {
+            DirUtils.create_with_parents (keyboard_theme_dir (), 0700);
+            FileUtils.set_contents (Path.build_filename (keyboard_theme_dir (), "gtk.css"), keyboard_theme ());
+        } catch (Error e) {
+            message ("on-screen keyboard: %s", e.message);
+            command = { "squeekboard" };                    // in its own look
+        }
+        desk.start_program (command);
+    }
+
+    /// Light or dark, the accent, the glass or high contrast may have changed. Squeekboard reads its look only as it
+    /// starts, so it's started again once the settings have been still for a moment: a slider sends many.
+    public void keyboard_restyle () {
+        if (keyboard_look == null || keyboard_restarting) return;       // (keyboard_restart looks again at its end)
+        if (keyboard_later != 0) Source.remove (keyboard_later);
+        keyboard_later = 0;
+        if (keyboard_look_now () == keyboard_look) return;
+        keyboard_later = Timeout.add (700, () => { keyboard_later = 0; keyboard_restart.begin (); return Source.REMOVE; });
+    }
+
+    private async void keyboard_restart () {
+        keyboard_restarting = true;
+        try {
+            var bus = yield Bus.get (BusType.SESSION);
+            if (yield has_owner (bus)) {
+                bool visible = yield keyboard_visible (bus);
+                var r = yield bus.call ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID",
+                                        new Variant ("(s)", OSK), new VariantType ("(u)"), DBusCallFlags.NONE, 1000, null);
+                Posix.kill ((Posix.pid_t) r.get_child_value (0).get_uint32 (), Posix.Signal.TERM);
+                for (int i = 0; i < 20 && (yield has_owner (bus)); i++) {
+                    Timeout.add (100, keyboard_restart.callback);
+                    yield;
+                }
+                bus = yield keyboard_bus ();
+                if (bus != null && visible) yield show_keyboard (bus, true);
+            } else keyboard_look = null;                    // it isn't running: the next start has the new look
+        } catch (Error e) { message ("on-screen keyboard: %s", e.message); }
+        keyboard_restarting = false;
+        keyboard_restyle ();
+    }
+
+    private async bool keyboard_visible (DBusConnection bus) throws Error {
+        var r = yield bus.call (OSK, "/sm/puri/OSK0", "org.freedesktop.DBus.Properties", "Get",
+                                new Variant ("(ss)", OSK, "Visible"), new VariantType ("(v)"), DBusCallFlags.NONE, 1000, null);
+        return r.get_child_value (0).get_variant ().get_boolean ();
+    }
+
+    private async void show_keyboard (DBusConnection bus, bool show) throws Error {
+        yield bus.call (OSK, "/sm/puri/OSK0", OSK, "SetVisible", new Variant ("(b)", show), null, DBusCallFlags.NONE, 1000, null);
+    }
+
     private async bool has_owner (DBusConnection bus) throws Error {
         var r = yield bus.call ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
                                 new Variant ("(s)", OSK), new VariantType ("(b)"), DBusCallFlags.NONE, 1000, null);
@@ -130,11 +206,7 @@ public class Background : Object {
         var bus = yield keyboard_bus ();
         if (bus == null) return;
         try {
-            var r = yield bus.call (OSK, "/sm/puri/OSK0", "org.freedesktop.DBus.Properties", "Get",
-                                    new Variant ("(ss)", OSK, "Visible"), new VariantType ("(v)"), DBusCallFlags.NONE, 1000, null);
-            bool visible = r.get_child_value (0).get_variant ().get_boolean ();
-            yield bus.call (OSK, "/sm/puri/OSK0", OSK, "SetVisible", new Variant ("(b)", !visible), null,
-                            DBusCallFlags.NONE, 1000, null);
+            yield show_keyboard (bus, !(yield keyboard_visible (bus)));
         } catch (Error e) { message ("on-screen keyboard: %s", e.message); }
     }
 
