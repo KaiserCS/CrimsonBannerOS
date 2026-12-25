@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Print
+Comment=The print prompt for every program (started by the desktop portal)
+Exec=crimson-print
+Icon=printer
+Terminal=false
+NoDisplay=true
+StartupWMClass=crimson-print

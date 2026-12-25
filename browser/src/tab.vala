@@ -224,6 +224,12 @@ public class Tab : Gtk.Box {
             if (!win.private_window && parts.size () < 4000 && resource.uri.has_prefix ("http")) parts[resource.uri.split ("#")[0]] = resource;
         });
         view.close.connect (shut);
+        view.print.connect ((op) => {
+            // Not until the page has its answer: WebKit's own process crashes when it's asked for the pages while it's still
+            // in window.print (). One behind another tab isn't printed: the prompt would be over the wrong page.
+            Idle.add (() => { if (!gone && in_front) print_page.begin (); return Source.REMOVE; });
+            return true;
+        });
         key = new RackKey (this);
         view.get_find_controller ().counted_matches.connect ((n) => win.find_counted (this, n));
         if (guest != null) return;          // where it may go and what it may do is settled in open_page
@@ -548,13 +554,20 @@ public class Tab : Gtk.Box {
 
     public void save_pdf (string path) {
         var op = new WebKit.PrintOperation (view);
-        var to = new Gtk.PrintSettings ();
-        to.set_printer ("Print to File");
-        try { to.set (Gtk.PRINT_SETTINGS_OUTPUT_URI, Filename.to_uri (path)); }
+        try { op.set_print_settings (WebPages.to_file (path)); }
         catch (Error e) { printerr ("online: %s\n", e.message); return; }
-        to.set (Gtk.PRINT_SETTINGS_OUTPUT_FILE_FORMAT, "pdf");
-        op.set_print_settings (to);
         app.print_to_file (op, path);
+    }
+
+    private bool printing;
+
+    /// The print prompt for this page. One at a time: a page can ask for it as often as it likes.
+    public async void print_page () {
+        if (printing || gone) return;
+        printing = true;
+        try { yield Crimson.print_pages (win, new WebPages (view, shown_title)); }
+        catch (Error e) { printerr ("online: %s\n", e.message); }
+        printing = false;
     }
 }
 

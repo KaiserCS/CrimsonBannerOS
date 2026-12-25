@@ -10,6 +10,7 @@ arch=(x86_64 aarch64)
 url='https://github.com/KaiserCS/CrimsonBannerOS'
 license=(GPL-3.0-or-later)
 depends=(gtk4 json-glib glib2 cairo pango)
+optdepends=('cups: printing')
 makedepends=(vala meson ninja)
 
 prepare() {

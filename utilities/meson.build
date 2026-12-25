@@ -80,6 +80,9 @@ if get_option('app')
   # Crimson Banner's GTK theme, compiled in (copied into the build: Meson's Vala won't compile a source from outside
   # the project's folder)
   theme = configure_file(input: '../crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
+  # the print prompt, for the programs that print
+  print_prompt = [configure_file(input: '../crimson-gtk/print.vala', output: 'crimson-print.vala', copy: true),
+    configure_file(input: '../crimson-gtk/printmodel.vala', output: 'crimson-printmodel.vala', copy: true)]
   # theme packs (Settings → Appearance), GLib only
   themepack = configure_file(input: '../crimson-gtk/themepack.vala', output: 'themepack.vala', copy: true)
   # Settings' pages and settings, which its search and Start's share, GLib only
@@ -152,6 +155,14 @@ if get_option('app')
   configure_file(input: 'data/portal/org.freedesktop.impl.portal.desktop.crimson.service.in',
     output: 'org.freedesktop.impl.portal.desktop.crimson.service', configuration: {'bindir': get_option('prefix') / get_option('bindir')},
     install_dir: get_option('datadir') / 'dbus-1' / 'services')
+  # The print prompt for every program that asks the portal, the same way
+  executable('crimson-print', common, print_prompt, 'src/print.vala', 'src/printterms.vala',
+    link_with: shared, dependencies: base + [gtk, dependency('gtk4-wayland'), dependency('gio-unix-2.0'), posix] + pixbuf, install: true)
+  install_data('crimson-print.desktop', install_dir: get_option('datadir') / 'applications')
+  install_data('data/portal/crimson-print.portal', install_dir: get_option('datadir') / 'xdg-desktop-portal' / 'portals')
+  configure_file(input: 'data/portal/org.freedesktop.impl.portal.desktop.crimson_print.service.in',
+    output: 'org.freedesktop.impl.portal.desktop.crimson_print.service', configuration: {'bindir': get_option('prefix') / get_option('bindir')},
+    install_dir: get_option('datadir') / 'dbus-1' / 'services')
   # The shell's panels: Quick Settings, notifications, the clock's calendar, the clipboard history and
   # Ctrl+Alt+Delete's menu (the shell starts them; redstar-comp and redstar-wm put them above the taskbar)
   executable('crimson-panels', common, 'src/panels.vala', link_with: shared, dependencies: base + [gtk, dependency('gio-unix-2.0'), posix] + pixbuf,
@@ -195,7 +206,7 @@ if get_option('app')
   foreach f : ['helper', 'answer', 'picker']
     models_client += configure_file(input: '../apps/models/client' / f + '.vala', output: 'models-' + f + '.vala', copy: true)
   endforeach
-  executable('crimson-writer', common, models_client, 'src/revisemodel.vala', 'src/writerview.vala', 'src/writerrevise.vala', 'src/writer.vala',
+  executable('crimson-writer', common, print_prompt, models_client, 'src/revisemodel.vala', 'src/writerview.vala', 'src/writerrevise.vala', 'src/writer.vala',
     link_with: shared, dependencies: base + [gtk, dependency('libspelling-1')] + pixbuf,
     install: true)
   install_data('crimson-writer.desktop', install_dir: get_option('datadir') / 'applications')

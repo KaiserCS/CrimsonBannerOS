@@ -1110,21 +1110,9 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
     }
 
     private void do_print () {
-        var op = new Gtk.PrintOperation ();
-        op.n_pages = view.pages;
-        op.unit = Gtk.Unit.POINTS;
-        op.job_name = doc_name.label;
-        var setup = new Gtk.PageSetup ();
-        setup.set_paper_size (new Gtk.PaperSize (view.doc.letter ? Gtk.PAPER_NAME_LETTER : Gtk.PAPER_NAME_A4));
-        setup.set_top_margin (0, Gtk.Unit.POINTS);
-        setup.set_bottom_margin (0, Gtk.Unit.POINTS);
-        setup.set_left_margin (0, Gtk.Unit.POINTS);
-        setup.set_right_margin (0, Gtk.Unit.POINTS);
-        op.default_page_setup = setup;
-        op.use_full_page = true;
-        op.draw_page.connect ((ctx, n) => view.print_page (ctx, n));
-        try { op.run (Gtk.PrintOperationAction.PRINT_DIALOG, this); }
-        catch (Error e) { Crimson.tell.begin (this, "It couldn't be printed", e.message); }
+        var source = new Crimson.PrintDrawing (doc_name.label, () => view.pages, (cr, n, w, h) => view.print_page (cr, n, w));
+        source.keep_size (Crimson.Paper.named (view.doc.letter ? "na_letter" : "iso_a4"));
+        Crimson.print_pages.begin (this, source);
     }
 
     // ── inserting ──

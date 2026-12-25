@@ -38,6 +38,31 @@ own sources (see `greeter/meson.build`). `crimson-gtk-gallery` shows every part 
 Use `--as-other-program` to check the installed theme without the app-specific deck styles.
 Pass pill labels in sentence case. The helper preserves their spelling.
 
+## Printing
+
+The print prompt is ours: `print.vala` (the window, and what's printed) and `printmodel.vala` (paper, pages, what CUPS's
+tools say and are told; no GTK, tested by `test/print.vala`). A program that prints compiles both beside `theme.vala` and calls
+
+```vala
+Crimson.print_pages.begin (this, new Crimson.PrintDrawing (title, (context, w, h) => lay_out (context, w, h), (cr, page, w, h) => draw (cr, page)));
+```
+
+The first function lays the pages out for a sheet `w` by `h` points and says how many there are; the second draws one. The same
+drawing is the preview, the PDF and the print. `keep_size (paper)` is for pages that are already laid out (Writer): on other
+paper they're scaled to fit. Writer, Whiteboard, Lessons, Quizzes and Crimson Online (`browser/src/print-pages.vala`) use it.
+
+- What's printed is a PDF given to `lp`. Printers come from `lpstat`, and what each can do from `lpoptions -l`. Without CUPS
+  there is still "Save as PDF".
+- It remembers the last printer, and each one's paper, sides and colour, in `~/.config/redstaros/print.ini`. Never what was printed.
+- A finished PDF (`PrintFile`: web pages, other programs) is shown with Poppler's `pdfinfo` and `pdftoppm`, inside bubblewrap
+  with no network and none of the person's files. Without either tool it prints without a preview.
+
+Other programs get the same prompt from `crimson-print` (`utilities/src/print.vala`), the desktop portal's Print backend, chosen
+by `org.freedesktop.impl.portal.Print=crimson-print;gtk`. It starts as the file chooser does and must not ask the portal for
+anything as it starts, either. A program asks it how to print, makes its pages, and hands them over with a token, good once and for
+ten minutes. Copies, pages per side and order aren't in the answer: GTK and WebKit would do them, and then the printer again.
+`utilities/test/print.py` asks it as the portal does. Programs that open GTK's own print window without the portal still do.
+
 ## File pickers
 
 Open, Save and uploads have a chooser of our own, `crimson-file-chooser` (`utilities/src/filechooser.vala`). It is a

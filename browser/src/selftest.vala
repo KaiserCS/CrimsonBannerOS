@@ -323,6 +323,29 @@ private class SelfTest : Object {
         uint8[] head;
         FileUtils.get_data (pdf, out head);
         check (head.length > 100 && head[0] == '%' && head[1] == 'P' && head[2] == 'D' && head[3] == 'F', "Save as PDF writes a PDF");
+
+        // the print prompt, asked for by the page itself
+        yield ask (w.current, "window.print(); window.print()");
+        Crimson.PrintWindow? prompt = null;
+        for (int i = 0; i < 100 && (prompt == null || prompt.total < 1); i++) { yield pause (100); prompt = Crimson.last_ask as Crimson.PrintWindow; }
+        check (prompt != null && prompt.transient_for == w, "a page that prints opens the print prompt");
+        check ((yield ask (w.current, "'still here'")) == "still here", "and the page goes on");
+        // (many containers don't let bubblewrap make its walls)
+        int walls = 1;
+        try { Process.spawn_command_line_sync ("bwrap --unshare-all --ro-bind /usr /usr --ro-bind-try /lib /lib --ro-bind-try /lib64 /lib64 --proc /proc --dev /dev /usr/bin/pdfinfo -v", null, null, out walls); }
+        catch (SpawnError e) { }
+        if (walls == 0)
+            check (prompt != null && prompt.total >= 1, "the print prompt counts the page's pages");
+        else print ("SKIP the print prompt's preview: it needs poppler and bubblewrap\n");
+        if (prompt != null) prompt.finish (null);
+        yield pause (100);
+        var paper = Path.build_filename (dir, "paper.pdf");
+        try {
+            var source = new WebPages (w.current.view, "Page");
+            yield source.write (paper, { 0 }, 842, 595);
+            FileUtils.get_data (paper, out head);
+            check (head.length > 100 && head[0] == '%', "a page is laid out for the paper chosen");
+        } catch (Error e) { check (false, "a page is laid out for the paper chosen: " + e.message); }
     }
 
     /// Pins on the home page, and the store: their keys are heard there and nowhere else.
