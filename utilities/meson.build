@@ -42,6 +42,10 @@ unpack_model = files('src/unpackmodel.vala')
 unpack_unit = executable('unpack-unit', unpack_model, 'test/unpack-unit.vala', link_with: model_lib, dependencies: base)
 test('Unpack archives', unpack_unit)
 
+chooser_unit = executable('file-chooser-unit', 'src/filechoosermodel.vala', 'test/file-chooser-unit.vala', link_with: model_lib,
+  dependencies: base)
+test('The file chooser: what programs ask for, names to save, what goes back', chooser_unit)
+
 slides_unit = executable('slides-unit', 'src/slidesmodel.vala', 'src/slidesodp.vala', 'test/slides-unit.vala', link_with: model_lib,
   dependencies: base)
 test('native Slides document round trips', slides_unit)
@@ -134,12 +138,20 @@ if get_option('app')
   # Files, on GIO (GLib's files, drives and network folders)
   # the view switcher's icons, drawn on the line-icon grid (DESIGN.md, "Line icons"): no theme has a columns view
   files_icons = gnome.compile_resources('files-icons', 'data/files.gresource.xml', source_dir: 'data', c_name: 'files_icons')
-  executable('crimson-files', common, 'src/files.vala', 'src/fileswindow.vala', 'src/filesdialogs.vala', 'src/filespreview.vala',
+  executable('crimson-files', common, 'src/files.vala', 'src/fileswindow.vala', 'src/filesdialogs.vala', 'src/filespreview.vala', 'src/filesthumbs.vala',
     sheets_model, 'src/slidesmodel.vala', files_icons,   # (for a new spreadsheet or presentation)
     link_with: shared, dependencies: base + [gtk, posix] + pixbuf, install: true)
   install_data('crimson-files.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../assets/apps/files.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-files.png')
+  # The file chooser: Open, Save and uploads for every program, as the desktop portal's own backend (D-Bus starts it)
+  executable('crimson-file-chooser', common, 'src/filechooser.vala', 'src/filechooserwindow.vala', 'src/filechoosermodel.vala', 'src/filesthumbs.vala',
+    link_with: shared, dependencies: base + [gtk, dependency('gtk4-wayland'), posix] + pixbuf, install: true)
+  install_data('crimson-file-chooser.desktop', install_dir: get_option('datadir') / 'applications')
+  install_data('data/portal/crimson.portal', install_dir: get_option('datadir') / 'xdg-desktop-portal' / 'portals')
+  configure_file(input: 'data/portal/org.freedesktop.impl.portal.desktop.crimson.service.in',
+    output: 'org.freedesktop.impl.portal.desktop.crimson.service', configuration: {'bindir': get_option('prefix') / get_option('bindir')},
+    install_dir: get_option('datadir') / 'dbus-1' / 'services')
   # The shell's panels: Quick Settings, notifications, the clock's calendar, the clipboard history and
   # Ctrl+Alt+Delete's menu (the shell starts them; redstar-comp and redstar-wm put them above the taskbar)
   executable('crimson-panels', common, 'src/panels.vala', link_with: shared, dependencies: base + [gtk, dependency('gio-unix-2.0'), posix] + pixbuf,

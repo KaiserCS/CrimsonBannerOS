@@ -19,12 +19,16 @@
 #include <wayland-client.h>
 #include "xdg-shell-client-protocol.h"
 #include "xdg-decoration-unstable-v1-client-protocol.h"
+#include "xdg-foreign-unstable-v2-client-protocol.h"
 
 static struct wl_display *dpy;
 static struct wl_compositor *compositor;
 static struct wl_shm *shm;
 static struct xdg_wm_base *wm;
 static struct zxdg_decoration_manager_v1 *deco_mgr;
+static struct zxdg_exporter_v2 *exporter;
+static struct zxdg_importer_v2 *importer;
+static char exported[128];               /* the name another program knows our window by */
 static bool configured, closed, maximized_state, server_side;
 static int conf_w, conf_h;
 static int ipc = -1, passed, failed;
@@ -38,6 +42,11 @@ static void check(bool ok, const char *what)
 	if (ok) passed++; else failed++;
 	fflush(stdout);
 }
+
+static void export_handle(void *d, struct zxdg_exported_v2 *e, const char *handle) { (void)d; (void)e; snprintf(exported, sizeof exported, "%s", handle); }
+static const struct zxdg_exported_v2_listener export_listener = { .handle = export_handle };
+static void import_gone(void *d, struct zxdg_imported_v2 *i) { (void)i; *(bool *)d = true; }
+static const struct zxdg_imported_v2_listener import_listener = { .destroyed = import_gone };
 
 static void ping(void *d, struct xdg_wm_base *b, uint32_t serial) { (void)d; xdg_wm_base_pong(b, serial); }
 static const struct xdg_wm_base_listener wm_listener = { .ping = ping };
@@ -113,6 +122,8 @@ static void global(void *d, struct wl_registry *r, uint32_t name, const char *if
 		xdg_wm_base_add_listener(wm, &wm_listener, NULL);
 	} else if (!strcmp(iface, zxdg_decoration_manager_v1_interface.name))
 		deco_mgr = wl_registry_bind(r, name, &zxdg_decoration_manager_v1_interface, 1);
+	else if (!strcmp(iface, zxdg_exporter_v2_interface.name)) exporter = wl_registry_bind(r, name, &zxdg_exporter_v2_interface, 1);
+	else if (!strcmp(iface, zxdg_importer_v2_interface.name)) importer = wl_registry_bind(r, name, &zxdg_importer_v2_interface, 1);
 	else if (!strcmp(iface, wl_output_interface.name) && output_refresh < 0) {
 		struct wl_output *o = wl_registry_bind(r, name, &wl_output_interface, 2);
 		wl_output_add_listener(o, &out_listener, NULL);
@@ -293,6 +304,71 @@ int main(void)
 		check(!wait_for(&maximized_state, true, 800), "a popup that asks to be maximised isn't");
 		xdg_toplevel_destroy(td); xdg_surface_destroy(xd); wl_surface_destroy(sd); wl_buffer_destroy(bd);
 		wl_display_roundtrip(dpy);
+	}
+
+	/* another program's window that belongs to this one (the file chooser, over the app that asked for it): a dialog
+	 * of it, as its own would be. The other program is a second connection. */
+	check(exporter && importer, "programs can say that a window belongs to another program's");
+	if (exporter && importer) {
+		struct zxdg_exported_v2 *ex = zxdg_exporter_v2_export_toplevel(exporter, surf);
+		zxdg_exported_v2_add_listener(ex, &export_listener, NULL);
+		for (int i = 0; i < 20 && !exported[0]; i++) wl_display_roundtrip(dpy);
+		check(exported[0] != 0, "a window gets a name to give to another program");
+
+		struct wl_display *own_dpy = dpy;
+		struct wl_compositor *own_compositor = compositor;
+		struct wl_shm *own_shm = shm;
+		struct xdg_wm_base *own_wm = wm;
+		struct zxdg_decoration_manager_v1 *own_deco = deco_mgr;
+		size_t own_globals = strlen(globals);
+		dpy = wl_display_connect(NULL);
+		if (!dpy) return 1;
+		struct wl_registry *reg2 = wl_display_get_registry(dpy);
+		wl_registry_add_listener(reg2, &reg_listener, NULL);
+		wl_display_roundtrip(dpy);
+		for (int with = 0; with < 2; with++) {
+			struct wl_surface *sd = wl_compositor_create_surface(compositor);
+			struct xdg_surface *xd = xdg_wm_base_get_xdg_surface(wm, sd);
+			configured = false;
+			xdg_surface_add_listener(xd, &surf_listener, NULL);
+			struct xdg_toplevel *td = xdg_surface_get_toplevel(xd);
+			xdg_toplevel_add_listener(td, &top_listener, NULL);
+			xdg_toplevel_set_title(td, with ? "Chooser over it" : "Chooser alone");
+			struct zxdg_imported_v2 *im = NULL;
+			bool gone = false;
+			if (with) {
+				im = zxdg_importer_v2_import_toplevel(importer, exported);
+				zxdg_imported_v2_add_listener(im, &import_listener, &gone);
+				zxdg_imported_v2_set_parent_of(im, sd);
+			}
+			wl_surface_commit(sd);
+			for (int i = 0; i < 20 && !configured; i++) wl_display_roundtrip(dpy);
+			struct wl_buffer *bd = make_buffer(200, 120);
+			wl_surface_attach(sd, bd, 0, 0);
+			wl_surface_commit(sd);
+			bool alone = wait_line(with ? "\tChooser over it" : "\tChooser alone", NULL, 0, with ? 500 : 2000);
+			if (!with) check(alone, "another program's window is one of its own on the taskbar");
+			else {
+				check(!alone && !gone, "one that belongs to this window isn't: it's a dialog of it");
+				maximized_state = false;
+				xdg_toplevel_set_maximized(td);
+				wl_surface_commit(sd);
+				check(!wait_for(&maximized_state, true, 500), "and stays the size of one");
+				/* the app goes first: the chooser is told, and is still there to be closed */
+				zxdg_exported_v2_destroy(ex);
+				wl_display_flush(own_dpy);
+				check(wait_for(&gone, true, 2000), "it hears when the other window has gone");
+			}
+			if (im) zxdg_imported_v2_destroy(im);
+			xdg_toplevel_destroy(td); xdg_surface_destroy(xd); wl_surface_destroy(sd); wl_buffer_destroy(bd);
+			wl_display_roundtrip(dpy);
+		}
+		check(wl_display_get_error(dpy) == 0, "the other program's connection is still good");
+		wl_display_disconnect(dpy);
+		dpy = own_dpy; compositor = own_compositor; shm = own_shm; wm = own_wm; deco_mgr = own_deco;
+		globals[own_globals] = 0;
+		wl_display_roundtrip(dpy);
+		wait_line("\x01never", NULL, 0, 200);
 	}
 
 	/* virtual desktops */

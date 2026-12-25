@@ -1632,16 +1632,20 @@ void drives_and_background_tests () {
         FileUtils.get_contents (current, out got);
         var preferred = new KeyFile ();
         preferred.load_from_file (current, KeyFileFlags.NONE);
-        yes (preferred.get_string ("preferred", "org.freedesktop.impl.portal.FileChooser") == "gtk" &&
+        yes (preferred.get_string ("preferred", "org.freedesktop.impl.portal.FileChooser") == "crimson;gtk" &&
              preferred.get_string ("preferred", "org.freedesktop.impl.portal.Screenshot") == "wlr" &&
              preferred.get_string ("preferred", "org.freedesktop.impl.portal.ScreenCast") == "wlr",
-             "GTK handles file pickers and wlr still handles screen capture");
+             "our own chooser handles files and wlr still handles screen capture");
         FileUtils.set_contents (current, Session.Portal.OLD_CONFIG);
         FileUtils.set_contents (alias, Session.Portal.OLD_CONFIG + "# personal settings\n");
         yes (Session.Portal.write_configs (dir) == 1, "only update the unmodified desktop preferences");
         string updated;
         FileUtils.get_contents (current, out updated);
         yes (updated == got, "existing sessions get the same file picker as new ones");
+        FileUtils.set_contents (current, Session.Portal.GTK_CONFIG);
+        yes (Session.Portal.write_configs (dir) == 1, "leave GTK's file picker behind");
+        FileUtils.get_contents (current, out updated);
+        yes (updated == got, "and take up our own");
         FileUtils.get_contents (alias, out updated);
         yes (updated == Session.Portal.OLD_CONFIG + "# personal settings\n", "keep the person's portal settings");
         FileUtils.unlink (alias);

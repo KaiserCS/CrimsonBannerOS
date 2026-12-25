@@ -80,8 +80,10 @@ namespace Portal {
         "default=gtk\n" +
         "org.freedesktop.impl.portal.Screenshot=wlr\n" +
         "org.freedesktop.impl.portal.ScreenCast=wlr\n";
-    // Keep uploads, Open and Save on the separate GTK 3 picker even if the default backend changes.
-    public const string CONFIG = OLD_CONFIG + "org.freedesktop.impl.portal.FileChooser=gtk\n";
+    // Until 27.1 uploads, Open and Save were the GTK portal's own picker.
+    public const string GTK_CONFIG = OLD_CONFIG + "org.freedesktop.impl.portal.FileChooser=gtk\n";
+    // Our own file chooser (utilities/src/filechooser.vala); GTK's only where ours isn't installed.
+    public const string CONFIG = OLD_CONFIG + "org.freedesktop.impl.portal.FileChooser=crimson;gtk\n";
     // Match the exact previous generated file when upgrading. Leave personal configs alone.
     public const string OLD_WLR_CONFIG = "# written by Crimson Banner OS: share the screen without a picker (slurp/wofi need layer-shell, which redstar-comp lacks)\n" +
         "[screencast]\nchooser_type=none\nmax_fps=60\n";
@@ -124,7 +126,7 @@ namespace Portal {
         DirUtils.create_with_parents (dir, 0755);
         DirUtils.create_with_parents (wlr, 0755);
         foreach (var name in new string[] { "redstar-portals.conf", "redstaros-portals.conf" })
-            wrote += write_config (Path.build_filename (dir, name), CONFIG, { OLD_CONFIG });
+            wrote += write_config (Path.build_filename (dir, name), CONFIG, { OLD_CONFIG, GTK_CONFIG });
         string[] old = { OLD_WLR_CONFIG, MONITOR_CONFIG };
         wrote += write_config (Path.build_filename (wlr, "RedStar"), WLR_CONFIG, old);
         wrote += write_config (Path.build_filename (wlr, "config"), WLR_CONFIG, old, false);

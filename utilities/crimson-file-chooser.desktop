@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Choose files
+Comment=Open and Save for every program (started by the desktop portal)
+Exec=crimson-file-chooser
+Icon=crimson-files
+Terminal=false
+NoDisplay=true
+StartupWMClass=crimson-file-chooser
