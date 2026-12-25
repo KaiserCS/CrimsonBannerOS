@@ -97,6 +97,57 @@ async void files_on_disk (string tmp) throws Error {
     eq (undone, "Moving 1 item", "undone");
     yes (exists (Path.build_filename (a, "Budget 2027 (copy).ods")), "back where it was");
     yes (history.next_label == null, "nothing more to undo");
+    eq (history.redo_label, "Moving 1 item", "what Redo would do again");
+    yield history.redo ();
+    yes (exists (Path.build_filename (a, "Drafts", "Budget 2027 (copy).ods")) && history.redo_label == null, "moved again");
+    eq (history.next_label, "Moving 1 item", "and can be undone again");
+    yield history.undo ();
+    yes (exists (Path.build_filename (a, "Budget 2027 (copy).ods")), "back once more");
+
+    // what's kept by path follows an undo
+    string followed = "";
+    history.moved_back.connect ((from, to) => followed = "%s>%s".printf (Path.get_basename (from[0]), Path.get_basename (to[0])));
+    var renamed = new Step (Did.RENAMED, "Renaming");
+    FileUtils.set_contents (Path.build_filename (a, "after.txt"), "x");
+    renamed.from = { Path.build_filename (a, "before.txt") };
+    renamed.to = { Path.build_filename (a, "after.txt") };
+    history.record (renamed);
+    yield history.undo ();
+    eq (followed, "after.txt>before.txt", "undoing a rename says where the file went back to");
+    FileUtils.remove (Path.build_filename (a, "before.txt"));
+
+    // a USB stick keeps its own Trash, with places written from the top of the stick
+    var stick = Path.build_filename (tmp, "stick");
+    var its = Path.build_filename (stick, ".Trash-1000");
+    foreach (var dir in new string[] { "files", "info" }) DirUtils.create_with_parents (Path.build_filename (its, dir), 0700);
+    trash_override = Path.build_filename (tmp, "trash");
+    trash_drives_override = { its };
+    FileUtils.set_contents (Path.build_filename (its, "files", "minutes.2.txt"), "minutes");
+    FileUtils.set_contents (Path.build_filename (its, "info", "minutes.2.txt.trashinfo"), "[Trash Info]\nPath=June%202026/minutes.txt\nDeletionDate=2026-12-03T10:41:00\n");
+    FileUtils.set_contents (Path.build_filename (its, "files", "sly"), "sly");
+    FileUtils.set_contents (Path.build_filename (its, "info", "sly.trashinfo"), "[Trash Info]\nPath=../../sly\nDeletionDate=2026-12-03T10:41:00\n");
+    eq (trash_count ().to_string (), "2", "a drive's Trash counted with the home folder's");
+    var origin = Path.build_filename (stick, "June 2026", "minutes.txt");
+    bool there = false;
+    foreach (var e in yield list_trash ()) {
+        if (e.name == "minutes.txt" && e.place == Path.get_dirname (origin)) there = true;
+        if (e.trash_name.has_suffix ("sly")) yes (e.place == null, "a place outside the drive isn't believed");
+    }
+    yes (there, "listed by the name and place it had");
+    var binned = new Step (Did.TRASHED, "Moving to the Trash");
+    binned.from = { origin };
+    history.record (binned);
+    yield history.undo ();
+    yes (exists (origin) && !exists (Path.build_filename (its, "info", "minutes.2.txt.trashinfo")), "undone on the stick itself");
+    history.record (binned);
+    try {
+        yield history.undo ();
+        error ("said it undid what isn't in the Trash");
+    } catch (IOError.NOT_FOUND e) { }
+    int stuck = yield empty_trash ();
+    yes (stuck == 0 && trash_count () == 0, "and emptied with the rest");
+    trash_override = null;
+    trash_drives_override = null;
 
     var incoming = a + "/incoming";
     var landing = b + "/incoming";
@@ -153,6 +204,20 @@ async void files_on_disk (string tmp) throws Error {
     FileUtils.get_contents (Path.build_filename (b, "x.txt"), out text);
     eq (text, "y", "names swapped in two steps");
     eq (to.length.to_string (), "2", "both recorded");
+    var swaps = new History ();
+    var swapped = new Step (Did.RENAMED, "Renaming");
+    swapped.from = from.data;
+    swapped.to = to.data;
+    swaps.record (swapped);
+    yield swaps.undo ();
+    FileUtils.get_contents (Path.build_filename (b, "x.txt"), out text);
+    eq (text, "x", "swapped names swapped back by Undo");
+    yield swaps.redo ();
+    FileUtils.get_contents (Path.build_filename (b, "x.txt"), out text);
+    eq (text, "y", "and again by Redo");
+    yield swaps.undo ();
+    swaps.record (new Step (Did.MADE, "Making"));
+    yes (swaps.redo_label == null, "something new leaves nothing to redo");
 
     // earlier versions
     var doc = Path.build_filename (a, "Drafts", "speech.odt");
@@ -928,6 +993,39 @@ int main (string[] args) {
         eq (place_text ("/home/ana/Documents", "/home/ana"), "Home › Documents", "as a line");
         yes (name_matches ("Minutes 26 November.odt", search_words ("nov  minutes")), "every word, any order, any case");
         yes (!name_matches ("Minutes.odt", search_words ("minutes budget")), "all the words");
+
+        // what a search is narrowed to
+        var noon = new DateTime.local (2027, 3, 10, 15, 0, 0);
+        var small = new Entry ("/t/small.txt", "small.txt", false);
+        small.size = 10;
+        small.modified = new DateTime.local (2027, 3, 10, 1, 0, 0).to_unix ();
+        var limits = new SearchLimits ();
+        yes (limits.allow (small, noon), "no limits, anything");
+        limits.age = SearchAge.TODAY;
+        yes (limits.allow (small, noon), "changed today");
+        small.modified = new DateTime.local (2027, 3, 9, 23, 0, 0).to_unix ();
+        yes (!limits.allow (small, noon), "changed yesterday, not today");
+        limits.age = SearchAge.WEEK;
+        limits.size = SearchSize.SMALL;
+        yes (limits.allow (small, noon), "this week and small");
+        limits.size = SearchSize.LARGE;
+        yes (!limits.allow (small, noon), "not large");
+        limits.size = SearchSize.SMALL;
+        small.is_dir = true;
+        yes (!limits.allow (small, noon), "a folder has no size");
+
+        // typing a name
+        var typed = new GLib.ListStore (typeof (Entry));
+        foreach (var n in new string[] { "Archive", "Budget", "budget 2", "Élan", "bylaws" }) {
+            typed.append (new Entry ("/t/" + n, n, false));
+        }
+        eq (jump_to (typed, "b", 0).to_string (), "1", "the first that begins with it");
+        eq (jump_to (typed, "bb", 1).to_string (), "2", "the letter again: the next one");
+        eq (jump_to (typed, "bb", 4).to_string (), "1", "and round to the start");
+        eq (jump_to (typed, "by", 1).to_string (), "4", "two letters");
+        eq (jump_to (typed, "é", 0).to_string (), "3", "any case, accents too");
+        yes (jump_to (typed, "x", 0) == uint.MAX, "none");
+        yes (kind_of ("Report.cbdoc", false) == FileKind.DOCUMENT && kind_of ("Talk.rsslides", false) == FileKind.PRESENTATION, "Writer's and Slides' own files");
         string? origin;
         int64 when;
         yes (parse_trashinfo ("[Trash Info]\nPath=/home/ana/My%20Notes.txt\nDeletionDate=2026-12-03T10:41:00\n", out origin, out when), "a .trashinfo");
@@ -959,6 +1057,22 @@ int main (string[] args) {
         yes (versionable (doc), "documents do");
         eq (moved_path ("/h/a/b/c.txt", "/h/a", "/h/z"), "/h/z/b/c.txt", "inside what moved");
         eq (moved_path ("/h/ab", "/h/a", "/h/z"), "/h/ab", "not a folder of a similar name");
+        eq (string.joinv ("|", drive_mounts ("/dev/sda2 / ext4 rw 0 0\nproc /proc proc rw 0 0\n/dev/sdb1 /run/media/ana/MY\\040STICK vfat rw 0 0\nserver:/x /mnt/x nfs rw 0 0\n")),
+            "/run/media/ana/MY STICK", "only the drives, spaces and all");
+        // a folder read again: only what's different changes
+        foreach (var in_order in new bool[] { true, false }) {
+            var shown = new GLib.ListStore (typeof (Entry));
+            var first = new GenericArray<Entry> ();
+            foreach (var n in new string[] { "a", "b", "c", "d" }) { var e = new Entry ("/f/" + n, n, false); e.size = 1; first.add (e); }
+            update_entries (shown, first, in_order);
+            var again = new GenericArray<Entry> ();
+            foreach (var n in new string[] { "a", "b", "c2", "d" }) { var e = new Entry ("/f/" + n, n, false); e.size = n == "b" ? 2 : 1; again.add (e); }
+            update_entries (shown, again, in_order);
+            string names = "";
+            for (uint i = 0; i < shown.get_n_items (); i++) names += ((Entry) shown.get_item (i)).name + " ";
+            eq (names, in_order ? "a b c2 d " : "a d b c2 ", "the folder as it is now");
+            yes (shown.get_item (0) == first[0] && shown.get_item (in_order ? 3 : 1) == first[3], "what didn't change is left alone");
+        }
         var bm = Bookmarks.parse ("file:///home/ana/Banner%20artwork\nsftp://server/x Server\nfile:///home/ana/Committee Committee work\n");
         var pins = bm.pins ();
         eq (pins.length.to_string (), "2", "only local folders are pins");
@@ -979,7 +1093,17 @@ int main (string[] args) {
         store.view = "columns";
         store.name_width = 300;
         store.save ();
+        store.set_view ("/home/a/Pictures", "grid");
+        store.set_view ("/home/a/Same", store.view);
+        store.save ();
         var back = FilesStore.load (store.file);
+        eq (back.view_of ("/home/a/Pictures"), "grid", "a folder's own view kept");
+        yes (back.view_of ("/home/a/Same") == null, "the usual view isn't kept for each folder");
+        back.moved ("/home/a/Pictures", "/home/a/Photos");
+        eq (back.view_of ("/home/a/Photos"), "grid", "its view follows a renamed folder");
+        back.set_view_everywhere ("columns");
+        yes (back.view_of ("/home/a/Photos") == null && back.view == "columns", "one view everywhere");
+        back = FilesStore.load (store.file);
         yes (back.is_starred ("/home/ana/Committee/Budget 2027.ods") && back.view == "columns" && back.name_width == 300, "kept and read back");
         eq (string.joinv (",", back.tags_of ("/home/ana/Committee/Budget 2027.ods")), "Committee", "tags");
         yes (back.tag_colour ("Due Friday") == 1, "each tag its colour, in turn");

@@ -68,12 +68,15 @@ public void files_css () {
                                                 background: none; border: none; box-shadow: none; border-radius: 0; }
         .fm-pane columnview > header > button:hover { color: @fg; }
         columnview > listview > row { border-radius: 6px; }
+        /* the focus ring inside the row: outside it, the list's edge would cut it off */
+        .fm-pane columnview > listview > row:focus:focus-visible, .fm-pane gridview > child:focus:focus-visible,
+        .fm-pane listview.miller > row:focus:focus-visible { outline-offset: -2px; }
         columnview > listview > row > cell { padding: 6px 10px; }
-        columnview > listview > row:selected, gridview > child:selected, listview.miller > row:selected {
+        columnview > listview > row:selected, columnview > listview > row.banded, gridview > child:selected, gridview > child.banded, listview.miller > row:selected, listview.miller > row.banded {
             background-color: @accent_soft; box-shadow: inset 0 0 0 1px alpha(@accent, 0.55); color: @fg; }
         columnview > listview > row:selected .muted { color: @fg; }
         gridview > child { border-radius: 12px; padding: 10px 6px; }
-        gridview > child:hover, listview.miller > row:hover { background-color: @hover; }
+        gridview > child:hover:not(:selected):not(.banded), listview.miller > row:hover:not(:selected):not(.banded) { background-color: @hover; }
         listview.miller > row { border-radius: 6px; padding: 5px 8px; }
         .miller-col { border-right: 1px solid @rule; }
         .tile-pic { border-radius: 12px; background-color: @field; }
@@ -110,6 +113,7 @@ public void files_css () {
         .dot { font-size: 10px; }
         .dot.ready { color: alpha(@lcd_text, 0.35); } .dot.busy { color: @warning; } .dot.problem { color: @danger; }
         .fm-details { border-left: 1px solid @rule; }
+        .preview:focus { outline: none; }
         .preview { border-radius: 12px; background-color: @field; border: 1px solid @panel_border; }
         .preview-text { font-family: monospace; font-size: 10.5px; color: alpha(@fg, 0.8); }
         .fm-panel-title { font-size: 18px; font-weight: bold; }
@@ -176,7 +180,7 @@ public void files_css () {
             box-shadow: inset 1px 0 alpha(white, 0.24), inset -1px 0 alpha(black, 0.26); }
         window.files-window:not(.high-contrast) .fm-side progressbar.fill.full > trough > progress {
             background-color: mix(@warning, white, 0.24); }
-        window.files-window columnview > listview > row:selected, window.files-window listview.miller > row:selected {
+        window.files-window columnview > listview > row:selected, window.files-window columnview > listview > row.banded, window.files-window listview.miller > row:selected, window.files-window listview.miller > row.banded {
             background-image: linear-gradient(to bottom, alpha(white, 0.10), alpha(white, 0.0) 55%, alpha(black, 0.08)); }
 
         /* in the grid, folders and files are raised cards (a folder's with a tab), pictures are prints */
@@ -194,7 +198,7 @@ public void files_css () {
             box-shadow: none; }
         window.files-window .tile-pic.folder image { margin-top: 10px; }
         window.files-window gridview > child { border-radius: 12px; }
-        window.files-window gridview > child:selected { background-color: alpha(@accent, 0.08); background-image: none;
+        window.files-window gridview > child:selected, window.files-window gridview > child.banded { background-color: alpha(@accent, 0.08); background-image: none;
             box-shadow: inset 0 0 0 2px alpha(@accent, 0.70); }
 
         /* the Shelf is a shelf: a recessed back wall in the theme's colours, and a ledge along its foot that the
@@ -247,6 +251,8 @@ public class Thumbs : Object {
     private GenericSet<string> asked = new GenericSet<string> (str_hash, str_equal);
     private AsyncQueue<string> queue = new AsyncQueue<string> ();
     private bool started;
+    private Queue<string> videos = new Queue<string> ();
+    private bool making;
     public signal void ready (string path, Gdk.Texture texture);
 
     private static string key (string path, int64 modified) { return path + ":" + modified.to_string (); }
@@ -259,7 +265,7 @@ public class Thumbs : Object {
         if (asked.contains (k)) return;
         asked.add (k);
         if (!started) { started = true; new Thread<void*> ("thumbnails", work); }
-        queue.push ("%s\n%s\n%s\n%s".printf (e.path, e.modified.to_string (), e.kind == FileKind.PICTURE ? "p" : "o", e.size.to_string ()));
+        queue.push ("%s\n%s\n%s\n%s".printf (e.path, e.modified.to_string (), e.kind == FileKind.PICTURE ? "p" : (e.kind == FileKind.VIDEO ? "v" : "o"), e.size.to_string ()));
     }
 
     private void* work () {
@@ -273,7 +279,11 @@ public class Thumbs : Object {
                 var md5 = Checksum.compute_for_string (ChecksumType.MD5, Filename.to_uri (path));
                 foreach (var size in new string[] { "x-large", "large", "normal" }) {
                     var f = Path.build_filename (Environment.get_user_cache_dir (), "thumbnails", size, md5 + ".png");
-                    if (FileUtils.test (f, FileTest.EXISTS)) { pb = new Gdk.Pixbuf.from_file (f); break; }
+                    if (!FileUtils.test (f, FileTest.EXISTS)) continue;
+                    var kept = new Gdk.Pixbuf.from_file (f);
+                    // one made before the file last changed shows what it was
+                    var when = kept.get_option ("tEXt::Thumb::MTime");
+                    if (when == null || when == parts[1]) { pb = kept; break; }
                 }
             } catch (Error e) { pb = null; }
             if (pb == null && parts[2] == "p" && int64.parse (parts[3]) < 80 * 1024 * 1024) {
@@ -282,6 +292,10 @@ public class Thumbs : Object {
                     var turned = pb.apply_embedded_orientation ();
                     if (turned != null) pb = turned;
                 } catch (Error e) { pb = null; }
+            }
+            if (pb == null && parts[2] == "v") {
+                // once only: the job goes back in as "o" when its picture is made
+                Idle.add (() => { videos.push_tail (job); if (!making) make_videos.begin (); return GLib.Source.REMOVE; });
             }
             if (pb == null) continue;
             var k = key (path, int64.parse (parts[1]));
@@ -293,6 +307,19 @@ public class Thumbs : Object {
                 return GLib.Source.REMOVE;
             });
         }
+    }
+
+    /// Pictures of videos, made one at a time by Video's own program, which keeps them where every program looks.
+    private async void make_videos () {
+        making = true;
+        var exe = which ("crimson-video");
+        while (exe != null && !videos.is_empty ()) {
+            var job = videos.pop_head ();
+            var parts = job.split ("\n");
+            string said;
+            if ((yield run_to_end ({ exe, "--thumbnail", parts[0] }, 20, out said)) == 0) queue.push ("%s\n%s\no\n%s".printf (parts[0], parts[1], parts[3]));
+        }
+        making = false;
     }
 }
 
@@ -320,7 +347,8 @@ public class Hub : Object {
         store = FilesStore.load (store_file);
         string text = "";
         if (!sample) { try { FileUtils.get_contents (bookmarks_file (), out text); } catch (Error e) { } }
-        pins = Bookmarks.parse (text);
+        pins = Bookmarks.parse (text ?? "");      // there's no file until something is pinned: reading it leaves null
+        history.moved_back.connect ((from, to) => follow (from, to));
         if (first && !sample) {
             store.import_shell (Path.build_filename (Environment.get_user_config_dir (), "redstaros", "settings.json"), pins);
             store.save ();
@@ -336,6 +364,16 @@ public class Hub : Object {
             } catch (Error e) { warning ("%s", e.message); }
         }
         pins_changed ();
+    }
+
+    /// What's kept by path (stars, tags, the Shelf, pins, earlier versions) goes with files that moved.
+    public void follow (string[] from, string[] to) {
+        for (int i = 0; i < from.length; i++) {
+            store.moved (from[i], to[i]);
+            pins.moved (from[i], to[i]);
+            versions_moved (from[i], to[i]);
+        }
+        save_pins ();
     }
 
     public void toggle_pin (string path) {
@@ -373,14 +411,14 @@ public class Hub : Object {
             s.from = t.made_from.data;
             s.to = t.made_to.data;
             history.record (s);
-            if (t.move) {
-                for (int i = 0; i < t.made_from.length; i++) {
-                    store.moved (t.made_from[i], t.made_to[i]);
-                    pins.moved (t.made_from[i], t.made_to[i]);
-                    versions_moved (t.made_from[i], t.made_to[i]);
-                }
-                save_pins ();
-            }
+            if (t.move) follow (t.made_from.data, t.made_to.data);
+        }
+        if (t.from_shelf) {
+            // what didn't go (skipped, stopped or failed) goes back on the Shelf
+            string[] left = {};
+            foreach (var s in t.sources)
+                if (!t.made_from.find_with_equal_func (s, str_equal) && Path.get_dirname (s) != t.dest && exists (s)) left += s;
+            if (left.length > 0) store.shelve (left);
         }
         if (t.cancel.is_cancelled ()) note = "Stopped: " + t.label.down ();
         else if (t.errors.length == 0) note = t.label.replace ("Copying", "Copied").replace ("Moving", "Moved");
@@ -391,9 +429,11 @@ public class Hub : Object {
         foreach (var s in t.replaced) touched (Path.get_dirname (s));
     }
 
-    /// Copies or moves things into a folder, after asking what to do about any already there.
-    public async void send (Gtk.Window parent, string[] paths, string dest, bool move) {
-        if (paths.length == 0) return;
+    /// Copies or moves things into a folder, after asking what to do about any already there. False when the person
+    /// cancelled, so nothing was started. `from_shelf`: they leave the Shelf as they go. (`paths` is owned: the caller's
+    /// own array is gone by the time a question has been answered.)
+    public async bool send (Gtk.Window parent, owned string[] paths, string dest, bool move, bool from_shelf = false) {
+        if (paths.length == 0) return false;
         var c = clashes (paths, dest);
         var t = new Transfer (paths, dest, move);
         t.remember_conflicts (c);
@@ -404,12 +444,15 @@ public class Hub : Object {
                                             "Replacing puts what's there now in the Trash" + (store.versions ? ", and documents are kept as earlier versions." : "."),
                                             { "Cancel", "Skip", "Replace", "Keep both" }, 0, 3);
             if (answer == 2) answer = 3; else if (answer == 3) answer = 2;   // the buttons' order: the safe choice last
-            if (answer == 0) return;
+            if (answer == 0) return false;
             clash = answer == 1 ? Clash.SKIP : (answer == 2 ? Clash.KEEP_BOTH : Clash.REPLACE);
         }
         t.clash = clash;
         t.label = "%s %s to %s".printf (move ? "Moving" : "Copying", paths.length == 1 ? "“%s”".printf (Path.get_basename (paths[0])) : items_text (paths.length), Path.get_basename (dest));
+        t.from_shelf = from_shelf;
+        if (from_shelf) foreach (var p in paths) store.unshelve (p);
         start (t);
+        return true;
     }
 
     /// What the status strip says about the copy under way.
@@ -423,30 +466,78 @@ public class Hub : Object {
 
 // ── the views ──
 
+/// Marks the files a selection box is over while it's being drawn, as GTK selects them only when it's let go.
+/// `view` is the list or grid that holds the rows.
+private void show_band (Gtk.Widget view) {
+    uint ticking = 0;
+    var moves = new Gtk.EventControllerMotion ();
+    moves.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+    moves.motion.connect ((x, y) => {
+        if (ticking != 0 || (moves.get_current_event_state () & Gdk.ModifierType.BUTTON1_MASK) == 0) return;
+        int without = 0;
+        // every frame, as the box also grows while the view scrolls under a still pointer
+        ticking = view.add_tick_callback (() => {
+            Gtk.Widget? band = null;
+            for (var c = view.get_first_child (); c != null; c = c.get_next_sibling ()) if (c.get_type ().name () == "GtkGizmo") band = c;   // (GTK gives the box no name here)
+            Graphene.Rect box = {}, at = {};
+            bool drawn = band != null && band.compute_bounds (view, out box);
+            for (var c = view.get_first_child (); c != null; c = c.get_next_sibling ()) {
+                if (c == band) continue;
+                if (drawn && c.get_mapped () && c.compute_bounds (view, out at) && at.intersection (box, null)) c.add_css_class ("banded");
+                else c.remove_css_class ("banded");
+            }
+            without = band != null ? 0 : without + 1;
+            if (without < 3) return GLib.Source.CONTINUE;   // (the box comes a little after the first move)
+            ticking = 0;
+            return GLib.Source.REMOVE;
+        });
+    });
+    view.add_controller (moves);
+}
+
 /// One folder in the columns view.
 public class Miller : Object {
     public string dir;
     public GLib.ListStore store = new GLib.ListStore (typeof (Entry));
-    public Gtk.SingleSelection sel;
+    public Gtk.MultiSelection sel;
     public Gtk.ListView view;
     public Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
+    public int filling;                       // the latest reading of the folder: an older one that ends later is dropped
     public bool quiet;                        // selection set by Files, not the person
 
     public Miller (string dir) {
         this.dir = dir;
-        sel = new Gtk.SingleSelection (store);
-        sel.autoselect = false;
-        sel.can_unselect = true;
-        sel.selected = Gtk.INVALID_LIST_POSITION;
+        sel = new Gtk.MultiSelection (store);
     }
 
-    public void select_named (string? path) {
+    /// The folder's files as they are now; what hasn't changed stays where it is.
+    public void fill (GenericArray<Entry> now) {
         quiet = true;
-        sel.selected = Gtk.INVALID_LIST_POSITION;
-        if (path != null) {
-            for (uint i = 0; i < store.get_n_items (); i++) {
-                if (((Entry) store.get_item (i)).path == path) { sel.selected = i; view.scroll_to (i, Gtk.ListScrollFlags.NONE, null); break; }
-            }
+        update_entries (store, now, true);
+        quiet = false;
+    }
+
+    public GenericArray<Entry> chosen () {
+        var l = new GenericArray<Entry> ();
+        for (uint i = 0; i < store.get_n_items (); i++) if (sel.is_selected (i)) l.add ((Entry) store.get_item (i));
+        return l;
+    }
+
+    /// Chooses these and nothing else, as Files does it itself.
+    public void select_named (string[] paths) {
+        var want = new GenericSet<string> (str_hash, str_equal);
+        foreach (var p in paths) want.add (p);
+        bool same = true;
+        for (uint i = 0; i < store.get_n_items (); i++) if (sel.is_selected (i) != want.contains (((Entry) store.get_item (i)).path)) same = false;
+        if (same) return;
+        quiet = true;
+        sel.unselect_all ();
+        bool seen = false;
+        for (uint i = 0; i < store.get_n_items (); i++) {
+            if (!want.contains (((Entry) store.get_item (i)).path)) continue;
+            sel.select_item (i, false);
+            if (!seen) view.scroll_to (i, Gtk.ListScrollFlags.NONE, null);
+            seen = true;
         }
         quiet = false;
     }
@@ -483,7 +574,12 @@ public class Pane : Object {
     private Gtk.Box millers_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
     private Gtk.ScrolledWindow millers_scroll = new Gtk.ScrolledWindow ();
     public GenericArray<Miller> millers = new GenericArray<Miller> ();
-    public Entry? picked;                    // the columns view's choice
+    public GenericArray<Entry> picks = new GenericArray<Entry> ();   // the columns view's choice
+    public bool own_view;                    // the second of two side by side: the folders' views don't change it
+    private bool through_columns;            // going where a column was clicked: the view stays
+    public SearchLimits limits = new SearchLimits ();
+    private string typed = "";               // the start of a name, typed to go to it
+    private uint typed_id;
     private Gtk.ColumnViewColumn col_name;
     private Gtk.ColumnViewColumn col_kind;
     private Gtk.ColumnViewColumn col_size;
@@ -493,7 +589,8 @@ public class Pane : Object {
     private Gtk.Label empty_title = new Gtk.Label ("");
     private Gtk.Label empty_body = new Gtk.Label ("");
     private Gtk.PopoverMenu menu;
-    private FileMonitor? monitor;
+    private GenericArray<FileMonitor> monitors = new GenericArray<FileMonitor> ();
+    private string shown = "";               // the place whose files are in the list now
     private uint reload_id;
     private Cancellable? loading;
     private HashTable<string, Entry> by_path = new HashTable<string, Entry> (str_hash, str_equal);
@@ -506,7 +603,8 @@ public class Pane : Object {
     public signal void selection_updated ();
     public signal void picked_here ();
 
-    public Pane (FilesWindow win, string start, ViewMode mode) {
+    public Pane (FilesWindow win, string start, ViewMode mode, bool own_view = false) {
+        this.own_view = own_view;
         this.win = win;
         hub = win.hub;
         this.mode = mode;
@@ -557,6 +655,7 @@ public class Pane : Object {
         millers_scroll.add_css_class ("miller-scroll");
 
         empty.add_css_class ("fm-empty");
+        empty.focusable = true;                  // so the keys (paste, undo) work in an empty folder too
         empty.halign = Gtk.Align.CENTER;
         empty.valign = Gtk.Align.CENTER;
         empty_icon.pixel_size = 40;
@@ -612,6 +711,7 @@ public class Pane : Object {
             if (e != null) { e.thumb = t; e.changed (); }
         });
         hub.store.changed.connect (() => { if (group == KindGroup.TAGGED || this.location.has_prefix (TAG) || this.location == STARRED) reload_soon (); });
+        typing ();
         go (start, false);
     }
 
@@ -662,6 +762,7 @@ public class Pane : Object {
         group = g;
         filter.changed (Gtk.FilterChange.DIFFERENT);
         show_view ();
+        if (mode == ViewMode.COLUMNS) rebuild_millers ();
         changed ();
     }
 
@@ -678,13 +779,14 @@ public class Pane : Object {
         var c = by == SortBy.KIND ? col_kind : (by == SortBy.SIZE ? col_size : (by == SortBy.MODIFIED ? col_mod : col_name));
         list.sort_by_column (c, hub.store.descending ? Gtk.SortType.DESCENDING : Gtk.SortType.ASCENDING);
         setting_sort = false;
+        if (loaded && mode == ViewMode.COLUMNS) rebuild_millers ();
     }
 
     /// What's chosen: the columns view's pick, else the selection.
     public GenericArray<Entry> selected () {
         var l = new GenericArray<Entry> ();
         if (mode == ViewMode.COLUMNS && is_folder_place (location)) {
-            if (picked != null) l.add (picked);
+            foreach (var e in picks) l.add (e);
             return l;
         }
         // Snapshot owned entries; a model change can leave a selected position without an item.
@@ -696,16 +798,127 @@ public class Pane : Object {
         return l;
     }
 
+    public void select_all () {
+        if (mode == ViewMode.COLUMNS && is_folder_place (location)) { if (millers.length > 0) millers[millers.length - 1].sel.select_all (); }
+        else selection.select_all ();
+    }
+
+    public void unselect () {
+        if (mode == ViewMode.COLUMNS && is_folder_place (location)) { if (millers.length > 0) millers[millers.length - 1].sel.unselect_all (); }
+        else selection.unselect_all ();
+    }
+
+    /// Chooses the file before or after the one that's chosen (`way` -1 or 1), for the preview: it, or null at the end.
+    public Entry? choose_beside (int way) {
+        ListModel files = sorted;
+        Miller? m = null;
+        if (mode == ViewMode.COLUMNS && is_folder_place (location)) {
+            // a folder that's open is chosen in the column before
+            if (picks.length == 0) return null;
+            var dir = Path.get_dirname (picks[0].path);
+            foreach (var each in millers) if (each.dir == dir) m = each;
+            if (m == null) return null;
+            files = m.store;
+        }
+        int now = -1;
+        for (uint i = 0; i < files.get_n_items () && now < 0; i++) if (m != null ? m.sel.is_selected (i) : selection.is_selected (i)) now = (int) i;
+        int to = now + way;
+        if (now < 0 || to < 0 || to >= files.get_n_items ()) return null;
+        var e = (Entry) files.get_item (to);
+        if (m == null) show_at (to);
+        else {
+            if (m.dir != location) { through_columns = true; go (m.dir); through_columns = false; }
+            picks = new GenericArray<Entry> ();
+            picks.add (e);
+            m.select_named ({ e.path });
+            changed ();
+        }
+        return e;
+    }
+
+    /// Selects the file at `pos` in the list or grid, scrolled to, with the keys.
+    private void show_at (uint pos) {
+        var how = Gtk.ListScrollFlags.FOCUS | Gtk.ListScrollFlags.SELECT;
+        if (mode == ViewMode.GRID) grid.scroll_to (pos, how, null);
+        else list.scroll_to (pos, null, how, null);
+    }
+
+    /// Typing goes to the file whose name begins with it; Space looks at what's selected.
+    private void typing () {
+        var keys = new Gtk.EventControllerKey ();
+        // before the views, which select with Space
+        keys.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        keys.key_pressed.connect ((key, code, state) => {
+            if ((state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK | Gdk.ModifierType.SUPER_MASK)) != 0) return false;
+            unichar c = Gdk.keyval_to_unicode (key);
+            if (c == 0 || !c.isprint () || !win.files_have_keys ()) return false;
+            for (var w = win.get_focus (); w != null && w != stack; w = w.get_parent ()) if (w.get_css_name () == "header") return false;
+            // a space is part of a name only where one goes on that way
+            if (c == ' ' && (typed == "" || !type_ahead (typed + " "))) { typed = ""; win.preview (this); return true; }
+            typed += c.to_string ();
+            if (typed_id != 0) GLib.Source.remove (typed_id);
+            typed_id = Timeout.add (1000, () => { typed_id = 0; typed = ""; return GLib.Source.REMOVE; });
+            if (c != ' ') type_ahead (typed);
+            return true;
+        });
+        stack.add_controller (keys);
+    }
+
+    /// Goes to the next file whose name begins with `text`; false when there's none.
+    private bool type_ahead (string text) {
+        ListModel files = sorted;
+        Gtk.SelectionModel sel = selection;
+        Miller? m = null;
+        if (mode == ViewMode.COLUMNS && is_folder_place (location)) {
+            var has = win.get_focus ();
+            foreach (var each in millers) { m = each; if (has != null && has.is_ancestor (each.view)) break; }
+            if (m == null) return false;
+            files = m.store;
+            sel = m.sel;
+        }
+        uint from = 0;
+        for (uint i = 0; i < files.get_n_items (); i++) if (sel.is_selected (i)) { from = text.char_count () == 1 ? i + 1 : i; break; }
+        uint pos = jump_to (files, text, from);
+        if (pos == uint.MAX) return false;
+        if (m != null) m.view.scroll_to (pos, Gtk.ListScrollFlags.FOCUS | Gtk.ListScrollFlags.SELECT, null);
+        else show_at (pos);
+        return true;
+    }
+
     public string[] selected_paths () {
         string[] p = {};
         foreach (var e in selected ()) p += e.path;
         return p;
     }
 
+    /// The columns view's choice, when it's in this folder.
+    private string[] picks_in (string dir) {
+        string[] p = {};
+        foreach (var e in picks) if (Path.get_dirname (e.path) == dir) p += e.path;
+        return p;
+    }
+
+    /// The list's selection, put back after the files were read again, without moving the view.
+    private void reselect (string[] paths) {
+        var now = selected_paths ();
+        var want = new GenericSet<string> (str_hash, str_equal);
+        foreach (var p in paths) if (by_path.contains (p)) want.add (p);
+        bool same = now.length == want.length;
+        foreach (var p in now) if (!want.contains (p)) same = false;
+        if (same) return;
+        selection.unselect_all ();
+        for (uint i = 0; i < sorted.get_n_items (); i++)
+            if (want.contains (((Entry) sorted.get_item (i)).path)) selection.select_item (i, false);
+    }
+
     public void select_paths (string[] paths) {
         if (mode == ViewMode.COLUMNS && is_folder_place (location) && paths.length > 0) {
-            var e = by_path.lookup (paths[0]);
-            if (e != null) { picked = e; if (millers.length > 0) millers[millers.length - 1].select_named (e.path); changed (); }
+            var found = new GenericArray<Entry> ();
+            foreach (var p in paths) { var e = by_path.lookup (p); if (e != null) found.add (e); }
+            if (found.length == 0) return;
+            picks = found;
+            if (millers.length > 0) millers[millers.length - 1].select_named (picks_in (location));
+            changed ();
             return;
         }
         var want = new GenericSet<string> (str_hash, str_equal);
@@ -735,7 +948,8 @@ public class Pane : Object {
         location = loc;
         if (loc != was) {
             group = KindGroup.ALL;
-            if (!(mode == ViewMode.COLUMNS && picked != null && picked.path == loc)) picked = null;
+            if (loc != SEARCH) { limits = new SearchLimits (); if (!own_view) mode = view_for (loc, was); }
+            if (!(mode == ViewMode.COLUMNS && picks.length == 1 && picks[0].path == loc)) picks = new GenericArray<Entry> ();
             setting_sort = true;
             if (loc == TRASH || loc == RECENT) list.sort_by_column (col_mod, Gtk.SortType.DESCENDING);
             else if (!is_folder_place (was) && was != "") apply_sort ();
@@ -745,6 +959,23 @@ public class Pane : Object {
             else { col_kind.title = "Kind"; col_mod.title = "Modified"; }
         }
         load.begin (select);
+    }
+
+    /// The view a place opens in: its own, if one was chosen there, else the usual one. In columns the folders above
+    /// and below stay in columns.
+    private ViewMode view_for (string loc, string was) {
+        if (through_columns) return mode;
+        var own = hub.store.view_of (loc);
+        if (own != null) return view_from (own);
+        if (mode == ViewMode.COLUMNS && is_folder_place (loc) && is_folder_place (was) &&
+            (loc.has_prefix (was == "/" ? was : was + "/") || was.has_prefix (loc == "/" ? loc : loc + "/"))) return mode;
+        return view_from (hub.store.view);
+    }
+
+    /// The view the person chose, kept for this place.
+    public void choose_view (ViewMode m) {
+        set_mode (m);
+        if (!own_view && location != SEARCH) hub.store.set_view (location, view_id (m));
     }
 
     public void go_back () {
@@ -804,7 +1035,7 @@ public class Pane : Object {
         else if (location == STARRED) got = paths_entries (hub.store.starred.data);
         else if (location.has_prefix (TAG)) got = tagged_entries (location.substring (TAG.length));
         else if (location == SEARCH) {
-            try { got = yield search_below (search_root, search_query, hub.store.show_hidden, 500, c); }
+            try { got = yield search_below (search_root, search_query, hub.store.show_hidden, 2000, c, limits); }
             catch (Error e) { if (e is IOError.CANCELLED) return; trouble = e.message; }
         } else {
             try { got = yield list_folder (location, c); }
@@ -812,22 +1043,43 @@ public class Pane : Object {
         }
         if (c.is_cancelled ()) return;
         problem = trouble;
-        by_path.remove_all ();
-        var objs = new Object[got.length];
-        for (int i = 0; i < got.length; i++) {
-            var e = got[i];
+        foreach (var e in got) {
             var t = hub.thumbs.lookup (e);
             if (t != null) e.thumb = t;
-            by_path.insert (e.path, e);
-            objs[i] = e;
         }
-        store.splice (0, store.get_n_items (), objs);
+        // the same place read again changes only what's different, so the view stays where it was scrolled to
+        var place = location == SEARCH ? "%s%s\n%s\n%d %d".printf (SEARCH, search_root, search_query, limits.age, limits.size) : location;
+        bool again = loaded && place == shown;
+        shown = place;
+        // the files have the keys: they keep them in the new place, rather than some button beside them
+        var has = win.get_focus ();
+        bool mine = !again && (has == null || has.is_ancestor (stack) || (!loaded && win.active == this && !(has is Gtk.Editable)));
+        if (again) update_entries (store, got, false);
+        else store.splice (0, store.get_n_items (), got.data);
+        by_path.remove_all ();
+        for (uint i = 0; i < store.get_n_items (); i++) {
+            var e = (Entry) store.get_item (i);
+            by_path.insert (e.path, e);
+        }
+        var still = new GenericArray<Entry> ();
+        foreach (var e in picks) {
+            var now = Path.get_dirname (e.path) == location ? by_path.lookup (e.path) : e;
+            if (now != null) still.add (now);
+        }
+        picks = still;
         loaded = true;
         watch ();
         update_bar ();
         show_view ();
         if (mode == ViewMode.COLUMNS) rebuild_millers ();
-        select_paths (keep_selected);
+        if (select == null && again) reselect (keep_selected);
+        else select_paths (keep_selected);
+        // once the new rows are laid out, as there's nothing to give the keys to before
+        if (mine) Idle.add (() => {
+            var now = win.get_focus ();
+            if (now == null || !(now is Gtk.Editable || now.is_ancestor (stack))) take_keys ();
+            return GLib.Source.REMOVE;
+        }, Priority.LOW);
         if (location == hub.home + "/Downloads" || location == Environment.get_user_special_dir (UserDirectory.DOWNLOAD)) {
             hub.store.downloads_seen = new DateTime.now_utc ().to_unix ();
             hub.store.save ();
@@ -872,13 +1124,16 @@ public class Pane : Object {
     }
 
     private void watch () {
-        if (monitor != null) { monitor.cancel (); monitor = null; }
-        string? dir = null;
-        if (is_folder_place (location)) dir = location;
-        else if (location == TRASH) dir = Path.build_filename (trash_home (), "files");
-        if (dir == null || hub.sample) return;
+        foreach (var m in monitors) m.cancel ();
+        monitors.remove_range (0, monitors.length);
+        if (hub.sample) return;
+        if (is_folder_place (location)) watch_folder (location);
+        else if (location == TRASH) foreach (var t in trash_dirs ()) watch_folder (Path.build_filename (t, "files"));
+    }
+
+    private void watch_folder (string dir) {
         try {
-            monitor = File.new_for_path (dir).monitor_directory (FileMonitorFlags.WATCH_MOVES, null);
+            var monitor = File.new_for_path (dir).monitor_directory (FileMonitorFlags.WATCH_MOVES, null);
             monitor.changed.connect ((f, other, ev) => {
                 if (ev == FileMonitorEvent.CHANGES_DONE_HINT && hub.store.versions && f.get_path () != null) {
                     var e = Entry.for_path (f.get_path ());
@@ -886,6 +1141,7 @@ public class Pane : Object {
                 }
                 reload_soon ();
             });
+            monitors.add (monitor);
         } catch (Error e) { }
     }
 
@@ -907,6 +1163,15 @@ public class Pane : Object {
         else stack.visible_child_name = mode == ViewMode.GRID ? "grid" : "list";
     }
 
+    private void take_keys () {
+        switch (stack.visible_child_name) {
+        case "empty": empty.grab_focus (); break;
+        case "grid": grid.grab_focus (); break;
+        case "columns": if (millers.length > 0) millers[millers.length - 1].view.grab_focus (); break;
+        default: list.grab_focus (); break;
+        }
+    }
+
     private void fill_empty () {
         string icon = "folder-symbolic";
         string t;
@@ -917,6 +1182,7 @@ public class Pane : Object {
         else if (location == RECENT) { icon = "document-open-recent-symbolic"; t = "Nothing opened lately"; b = "Files you open show here, newest first."; }
         else if (location == STARRED) { icon = "starred-symbolic"; t = "Nothing starred"; b = "Star a file or folder from its menu, and it's here wherever it lives."; }
         else if (location.has_prefix (TAG)) { icon = "tag-symbolic"; t = "Nothing tagged “%s”".printf (location.substring (TAG.length)); b = "Tag files from the panel on the right."; }
+        else if (location == SEARCH && !limits.any) { icon = "system-search-symbolic"; t = "Nothing like that"; b = "Choose another date or size above to see more."; }
         else if (location == SEARCH) { icon = "system-search-symbolic"; t = "Nothing called “%s”".printf (search_query); b = "Searched %s and every folder in it.".printf (Path.get_basename (search_root)); }
         else { t = "This folder is empty"; b = "Drop files here, or make a folder with Ctrl+Shift+N."; }
         empty_icon.icon_name = icon;
@@ -1108,6 +1374,7 @@ public class Pane : Object {
         list.append_column (col_size);
         list.append_column (col_mod);
         list.activate.connect ((pos) => open_at (pos));
+        show_band (list.get_last_child ());
     }
 
     /// A quiet cell; figures (sizes, times) in tabular digits, so a column of them lines up.
@@ -1186,7 +1453,7 @@ public class Pane : Object {
             var tags = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
             tags.halign = Gtk.Align.CENTER;
             b.append (tags);
-            // The picture is a drag handle; the label and tile margins remain selection surfaces.
+            // The picture drags the file; the name and margins start a selection box until the file is selected.
             wire (b, li, null, frame);
             li.child = b;
         });
@@ -1212,6 +1479,7 @@ public class Pane : Object {
         grid.min_columns = 2;
         grid.enable_rubberband = true;
         grid.activate.connect ((pos) => open_at (pos));
+        show_band (grid);
     }
 
     private void tile (Gtk.Box b, Entry e) {
@@ -1262,17 +1530,14 @@ public class Pane : Object {
             millers.remove_index (millers.length - 1);
         }
         for (int i = 0; i < chain.length; i++) {
-            string? next = i + 1 < chain.length ? chain[i + 1] : (picked != null && Path.get_dirname (picked.path) == chain[i] ? picked.path : null);
-            if (i < keep) {
-                if (i + 1 < chain.length || next != null) millers[i].select_named (next);
-                continue;
-            }
+            string? next = i + 1 < chain.length ? chain[i + 1] : null;
+            if (i < keep) { fill_miller.begin (millers[i], next); continue; }
             var m = new_miller (chain[i]);
             millers.add (m);
             millers_box.append (m.scroll);
             fill_miller.begin (m, next);
         }
-        Idle.add (() => {
+        if (keep < chain.length) Idle.add (() => {
             var adj = millers_scroll.hadjustment;
             adj.value = adj.upper - adj.page_size;
             return GLib.Source.REMOVE;
@@ -1321,13 +1586,21 @@ public class Pane : Object {
         background_menu (m.scroll);
         m.sel.selection_changed.connect (() => {
             if (m.quiet) return;
-            var e = m.sel.selected_item as Entry;
-            if (e == null) return;
-            picked = e;
-            if (e.is_dir) go (e.path, true);
-            else if (m.dir != location) go (m.dir, true, e.path);
-            else changed ();
+            var chosen = m.chosen ();
+            // several are shown together; a folder on its own opens in the next column
+            through_columns = true;
+            if (chosen.length == 1 && chosen[0].is_dir) {
+                picks = chosen;
+                go (chosen[0].path);
+            } else {
+                if (m.dir != location) go (m.dir);
+                picks = chosen;
+                changed ();
+            }
+            through_columns = false;
         });
+        m.view.enable_rubberband = true;
+        show_band (m.view);
         m.view.activate.connect ((pos) => {
             var e = (Entry) m.store.get_item (pos);
             win.open_entries ({ e }, this);
@@ -1337,16 +1610,19 @@ public class Pane : Object {
 
     private async void fill_miller (Miller m, string? select) {
         GenericArray<Entry> got;
+        int turn = ++m.filling;
         try { got = yield list_folder (m.dir, null); } catch (Error e) { got = new GenericArray<Entry> (); }
-        var shown = new GenericArray<Entry> ();
-        foreach (var e in got) if (!e.hidden || hub.store.show_hidden) shown.add (e);
-        shown.sort_with_data ((a, b) => { int r = folders_first (a, b); return r != 0 ? r : compare_entries (a, b, SortBy.NAME); });
-        var objs = new Object[shown.length];
-        for (int i = 0; i < shown.length; i++) objs[i] = shown[i];
-        m.quiet = true;
-        m.store.splice (0, m.store.get_n_items (), objs);
-        m.quiet = false;
-        m.select_named (select);
+        if (turn != m.filling) return;
+        // the kinds chosen above narrow the folder they count, the last column; the ones before it are the way there
+        var listed = new GenericArray<Entry> ();
+        foreach (var e in got) if (m.dir == location ? keep (e) : (!e.hidden || hub.store.show_hidden)) listed.add (e);
+        var by = sort_from_id (hub.store.sort);
+        int way = hub.store.descending ? -1 : 1;
+        listed.sort_with_data ((a, b) => { int r = folders_first (a, b); return r != 0 ? r : way * compare_entries (a, b, by); });
+        m.fill (listed);
+        // the last column's file may have been chosen since the folder was asked for
+        if (m.dir == location) m.select_named (picks_in (m.dir));
+        else m.select_named (select != null ? new string[] { select } : new string[0]);
     }
 
     // ── opening, menus, dragging and dropping ──
@@ -1363,7 +1639,8 @@ public class Pane : Object {
         win.open_entries (all, this);
     }
 
-    /// The right button, dragging out and dropping in, on one file's row or tile.
+    /// The right button, dragging out and dropping in, on one file's row or tile. `drag_handle` drags the file at any
+    /// time; the rest of `w` does once it's selected, and starts a selection box until then.
     private void wire (Gtk.Widget w, Gtk.ListItem li, Miller? m = null, Gtk.Widget? drag_handle = null) {
         var click = new Gtk.GestureClick ();
         click.button = Gdk.BUTTON_SECONDARY;
@@ -1372,8 +1649,8 @@ public class Pane : Object {
             if (m != null) {
                 var e = li.item as Entry;
                 if (e == null) return;
-                if (m.sel.selected != li.position) { m.quiet = true; m.sel.selected = li.position; m.quiet = false; }
-                picked = e;
+                if (!m.sel.is_selected (li.position)) m.select_named ({ e.path });
+                picks = m.chosen ();
                 changed ();
             } else {
                 if (li.item == null || li.position == Gtk.INVALID_LIST_POSITION || li.position >= sorted.get_n_items ()) return;
@@ -1384,8 +1661,7 @@ public class Pane : Object {
         w.add_controller (click);
 
         if (drag_handle != null) {
-            // Separate the file drag from GTK's rubber-band gesture spatially.
-            // Capture on the handle only; the rest of the row stays with the native view.
+            // In the capture phase, to come before the view's own gesture for the selection box
             var drag = new Gtk.DragSource ();
             drag.propagation_phase = Gtk.PropagationPhase.CAPTURE;
             drag.actions = Gdk.DragAction.COPY | Gdk.DragAction.MOVE;
@@ -1395,10 +1671,18 @@ public class Pane : Object {
                 var state = drag.get_current_event_state ();
                 if ((state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)) != 0) return null;
                 string[] paths;
-                if (m != null) paths = { e.path };
+                if (m != null) {
+                    paths = {};
+                    if (m.sel.is_selected (li.position)) foreach (var each in m.chosen ()) paths += each.path;
+                    else paths += e.path;
+                }
                 else {
                     if (li.position == Gtk.INVALID_LIST_POSITION || li.position >= sorted.get_n_items ()) return null;
-                    if (!selection.is_selected (li.position)) selection.select_item (li.position, true);
+                    if (!selection.is_selected (li.position)) {
+                        Graphene.Rect handle;
+                        if (!drag_handle.compute_bounds (w, out handle) || !handle.contains_point ({ (float) x, (float) y })) return null;
+                        selection.select_item (li.position, true);
+                    }
                     paths = selected_paths ();
                 }
                 return paths.length > 0 ? files_content (paths, false) : null;
@@ -1407,7 +1691,7 @@ public class Pane : Object {
                 var e = li.item as Entry;
                 if (e != null) drag.set_icon (Gtk.IconTheme.get_for_display (w.get_display ()).lookup_icon (kind_icon (e.kind), null, 32, 1, Gtk.TextDirection.NONE, (Gtk.IconLookupFlags) 0), 0, 0);
             });
-            drag_handle.add_controller (drag);
+            w.add_controller (drag);
         }
 
         var drop = new Gtk.DropTarget (typeof (Gdk.FileList), Gdk.DragAction.COPY | Gdk.DragAction.MOVE);
@@ -1426,7 +1710,7 @@ public class Pane : Object {
         var click = new Gtk.GestureClick ();
         click.button = Gdk.BUTTON_SECONDARY;
         click.pressed.connect ((n, x, y) => {
-            if (mode != ViewMode.COLUMNS) selection.unselect_all ();
+            unselect ();
             popup (w, x, y, true);
         });
         w.add_controller (click);
@@ -1460,7 +1744,7 @@ public class Pane : Object {
                     var hit = w.pick (local.x, local.y, Gtk.PickFlags.DEFAULT);
                     // GTK's list/grid background is the view itself (ColumnView also
                     // has an internal listview). Rows, tiles and scrollbars are children.
-                    blank = hit == grid || hit == list || hit == empty ||
+                    blank = hit == grid || hit == list || hit == empty || (hit != null && hit.has_css_class ("miller")) ||
                         (hit != null && hit.get_css_name () == "listview" && hit.get_ancestor (typeof (Gtk.ColumnView)) == list);
                 }
             }
@@ -1471,7 +1755,7 @@ public class Pane : Object {
                 bool clear = background_pressed && plain && blank &&
                     Math.fabs (sx - start_x) <= 4 && Math.fabs (sy - start_y) <= 4;
                 background_pressed = false;
-                if (clear && mode != ViewMode.COLUMNS) selection.unselect_all ();
+                if (clear) unselect ();
             }
             return false;
         });

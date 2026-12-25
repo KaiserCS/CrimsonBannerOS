@@ -16,6 +16,31 @@ public const int KIND_GROUPS = 9;
 private const string[] MULTI_EXT = { ".tar.gz", ".tar.xz", ".tar.bz2", ".tar.zst", ".tar.lz", ".tar.lzma" };
 private const string[] ARCHIVE_EXT = { ".zip", ".tar", ".tgz", ".txz", ".tbz2", ".tbz", ".tzst", ".7z", ".rar", ".jar", ".cbz", ".cbr" };
 
+/// The file that typing `typed` jumps to: the first whose name begins with it, from `at` on and round to the start.
+/// The same letter again and again goes through the names that begin with it.
+public uint jump_to (ListModel files, string typed, uint at) {
+    uint n = files.get_n_items ();
+    if (n == 0 || typed == "") return uint.MAX;
+    var want = typed.casefold ();
+    unichar first = want.get_char (0);
+    bool same = true;
+    int i = 0;
+    unichar c;
+    while (want.get_next_char (ref i, out c)) if (c != first) same = false;
+    if (at >= n) at = 0;
+    for (uint k = 0; k < n; k++) {
+        uint p = (at + k) % n;
+        if (((Entry) files.get_item (p)).name.casefold ().has_prefix (want)) return p;
+    }
+    if (!same || want.char_count () == 1) return uint.MAX;
+    var letter = first.to_string ();
+    for (uint k = 1; k <= n; k++) {
+        uint p = (at + k) % n;
+        if (((Entry) files.get_item (p)).name.casefold ().has_prefix (letter)) return p;
+    }
+    return uint.MAX;
+}
+
 /// Something at the path, a broken link included.
 public bool exists (string path) {
     return FileUtils.test (path, FileTest.EXISTS | FileTest.IS_SYMLINK);
@@ -59,11 +84,11 @@ public FileKind kind_of (string name, bool is_dir, string? content_type = null) 
     int dot = name.last_index_of_char ('.');
     var x = dot > 0 ? name.substring (dot + 1).down () : "";
     switch (x) {
-    case "odt": case "doc": case "docx": case "rtf": case "fodt": case "epub": case "pages": case "abw":
+    case "odt": case "doc": case "docx": case "rtf": case "fodt": case "epub": case "pages": case "abw": case "cbdoc":
         return FileKind.DOCUMENT;
     case "ods": case "xls": case "xlsx": case "csv": case "tsv": case "fods":
         return FileKind.SPREADSHEET;
-    case "odp": case "ppt": case "pptx": case "fodp": case "key":
+    case "odp": case "ppt": case "pptx": case "fodp": case "key": case "rsslides":
         return FileKind.PRESENTATION;
     case "pdf":
         return FileKind.PDF;
@@ -230,7 +255,7 @@ public class Entry : Object {
     public string sort_key = "";
     public bool writable = true;
     public string? place;                  // the Trash's: where it was; a search's: the folder it's in
-    public string? trash_name;             // its name in the Trash's folder
+    public string? trash_name;             // the Trash's: the file itself, in the Trash of the drive it was on
     public Object? thumb;                  // its picture, once one is made (a Gdk.Texture)
     public signal void changed ();
 
@@ -283,6 +308,47 @@ public async GenericArray<Entry> list_folder (string dir, Cancellable? cancel = 
         foreach (var info in batch) all.add (entry_from_info (dir, info));
     }
     return all;
+}
+
+/// Whether two readings of the same file show the same.
+public bool same_entry (Entry a, Entry b) {
+    return a.path == b.path && a.name == b.name && a.is_dir == b.is_dir && a.is_link == b.is_link && a.hidden == b.hidden &&
+        a.size == b.size && a.modified == b.modified && a.writable == b.writable && a.content_type == b.content_type && a.place == b.place;
+}
+
+/// Brings a list of entries up to date by changing only what's different, so the view on it keeps its place. In the
+/// order of `now` when `in_order`; otherwise what's new goes last (for a list that's sorted on top).
+public void update_entries (GLib.ListStore list, GenericArray<Entry> now, bool in_order) {
+    if (in_order) {
+        int had = (int) list.get_n_items (), start = 0, end = 0;
+        while (start < had && start < now.length && same_entry ((Entry) list.get_item (start), now[start])) start++;
+        while (end < had - start && end < now.length - start && same_entry ((Entry) list.get_item (had - 1 - end), now[now.length - 1 - end])) end++;
+        var middle = new Object[now.length - start - end];
+        for (int i = 0; i < middle.length; i++) middle[i] = now[start + i];
+        if (middle.length > 0 || had - start - end > 0) list.splice (start, had - start - end, middle);
+        return;
+    }
+    var by_path = new HashTable<string, Entry> (str_hash, str_equal);
+    foreach (var e in now) by_path.insert (e.path, e);
+    var kept = new GenericSet<string> (str_hash, str_equal);
+    for (int i = (int) list.get_n_items () - 1; i >= 0; i--) {
+        var old = (Entry) list.get_item (i);
+        var e = by_path.lookup (old.path);
+        if (e != null && same_entry (old, e)) { kept.add (old.path); continue; }
+        // gone or changed, with any beside it
+        int first = i;
+        while (first > 0) {
+            var before = (Entry) list.get_item (first - 1);
+            var b = by_path.lookup (before.path);
+            if (b != null && same_entry (before, b)) break;
+            first--;
+        }
+        list.splice (first, i - first + 1, new Object[0]);
+        i = first;
+    }
+    Object[] added = {};
+    foreach (var e in now) if (!kept.contains (e.path)) added += e;
+    if (added.length > 0) list.splice (list.get_n_items (), 0, added);
 }
 
 /// How many things a folder holds (hidden ones not counted unless asked).
@@ -438,8 +504,43 @@ public string[] search_words (string query) {
     return words;
 }
 
+public enum SearchAge { ANY, TODAY, WEEK, MONTH, YEAR }
+public enum SearchSize { ANY, SMALL, MEDIUM, LARGE }
+
+/// When files found by a search were changed, and how big they are. Folders have no size, so asking for one leaves
+/// them out.
+public class SearchLimits {
+    public SearchAge age = SearchAge.ANY;
+    public SearchSize size = SearchSize.ANY;
+
+    public bool any { get { return age == SearchAge.ANY && size == SearchSize.ANY; } }
+
+    /// The time files must have been changed since; 0 for any.
+    public int64 since (DateTime now) {
+        var today = new DateTime.local (now.get_year (), now.get_month (), now.get_day_of_month (), 0, 0, 0);
+        switch (age) {
+        case SearchAge.TODAY: return today.to_unix ();
+        case SearchAge.WEEK: return today.add_days (-7).to_unix ();
+        case SearchAge.MONTH: return today.add_months (-1).to_unix ();
+        case SearchAge.YEAR: return today.add_years (-1).to_unix ();
+        default: return 0;
+        }
+    }
+
+    public bool allow (Entry e, DateTime? now = null) {
+        if (age != SearchAge.ANY && e.modified < since (now ?? new DateTime.now_local ())) return false;
+        const int64 MB = 1000 * 1000;
+        switch (size) {
+        case SearchSize.SMALL: return !e.is_dir && e.size < MB;
+        case SearchSize.MEDIUM: return !e.is_dir && e.size >= MB && e.size <= 100 * MB;
+        case SearchSize.LARGE: return !e.is_dir && e.size > 100 * MB;
+        default: return true;
+        }
+    }
+}
+
 /// What's called `query` below `root`, nearest first (its own files before its folders' files), at most `max`.
-public async GenericArray<Entry> search_below (string root, string query, bool hidden, int max, Cancellable? cancel) throws Error {
+public async GenericArray<Entry> search_below (string root, string query, bool hidden, int max, Cancellable? cancel, SearchLimits? limits = null) throws Error {
     var words = search_words (query);
     var found = new GenericArray<Entry> ();
     var queue = new Queue<string> ();
@@ -455,7 +556,7 @@ public async GenericArray<Entry> search_below (string root, string query, bool h
         list.sort_with_data ((a, b) => compare_entries (a, b, SortBy.NAME));
         foreach (var e in list) {
             if (e.hidden && !hidden) continue;
-            if (name_matches (e.name, words)) { e.place = dir; found.add (e); if (found.length >= max) break; }
+            if (name_matches (e.name, words) && (limits == null || limits.allow (e))) { e.place = dir; found.add (e); if (found.length >= max) break; }
             if (e.is_dir && !e.is_link) queue.push_tail (e.path);
         }
     }
@@ -611,8 +712,67 @@ public string? trash_override = null;
 
 public string trash_home () { return trash_override ?? Path.build_filename (Environment.get_user_data_dir (), "Trash"); }
 
+/// The drives' own Trash folders, for the tests.
+public string[]? trash_drives_override = null;
+
+/// Where drives are open, from the kernel's list of mounts. Only what's on a drive: asking a server that has gone
+/// away would hold everything up, and GLib puts nothing in a Trash on the system's own (proc, tmpfs).
+public string[] drive_mounts (string mounts) {
+    string[] tops = {};
+    foreach (var l in mounts.split ("\n")) {
+        var f = l.split (" ");
+        if (f.length < 3 || f[1] == "/" || !(f[0].has_prefix ("/dev/") || f[2] == "zfs")) continue;
+        var top = f[1].compress ();             // a space is written \040
+        if (!(top in tops)) tops += top;
+    }
+    return tops;
+}
+
+private bool real_folder (string path) {
+    return FileUtils.test (path, FileTest.IS_DIR) && !FileUtils.test (path, FileTest.IS_SYMLINK);
+}
+
+/// Every Trash there is now: the home folder's, then each open drive's own (.Trash-1000, or .Trash/1000 where the
+/// drive has a shared one). What's deleted on a USB stick waits on the stick.
+public string[] trash_dirs () {
+    string[] dirs = { trash_home () };
+    if (trash_drives_override != null) { foreach (var d in trash_drives_override) dirs += d; return dirs; }
+    if (trash_override != null) return dirs;
+    string text;
+    try { FileUtils.get_contents ("/proc/self/mounts", out text); } catch (Error e) { return dirs; }
+    var uid = ((uint) Posix.getuid ()).to_string ();
+    foreach (var top in drive_mounts (text)) {
+        var shared = Path.build_filename (top, ".Trash");
+        var mine = Path.build_filename (shared, uid);
+        if (real_folder (shared) && real_folder (mine)) dirs += mine;
+        mine = Path.build_filename (top, ".Trash-" + uid);
+        if (real_folder (mine)) dirs += mine;
+    }
+    return dirs;
+}
+
+/// The Trash folder something in it is in: /media/stick/.Trash-1000/files/a.txt → /media/stick/.Trash-1000.
+private string trash_of (string stored) { return Path.get_dirname (Path.get_dirname (stored)); }
+
 private string trash_info_path (string stored) {
-    return Path.build_filename (trash_home (), "info", stored + ".trashinfo");
+    return Path.build_filename (trash_of (stored), "info", Path.get_basename (stored) + ".trashinfo");
+}
+
+/// Where something in the Trash came from, and when it was deleted. A drive's own Trash writes the place from the
+/// top of the drive; one that points outside the drive isn't believed.
+public bool read_trashinfo (string stored, out string? origin, out int64 deleted) {
+    origin = null;
+    deleted = 0;
+    string text;
+    try { FileUtils.get_contents (trash_info_path (stored), out text); } catch (Error e) { return false; }
+    if (!parse_trashinfo (text, out origin, out deleted)) return false;
+    if (Path.is_absolute (origin)) return true;
+    var trash = trash_of (stored);
+    if (trash == trash_home () || ".." in origin.split ("/")) { origin = null; return false; }
+    var top = Path.get_dirname (trash);
+    if (Path.get_basename (top) == ".Trash") top = Path.get_dirname (top);
+    origin = Path.build_filename (top, origin);
+    return true;
 }
 
 /// A .trashinfo file: where it came from, and when it was deleted.
@@ -633,19 +793,21 @@ public bool parse_trashinfo (string text, out string? origin, out int64 deleted)
     return origin != null;
 }
 
-/// The Trash's files, each with where it came from (`place`) and when it was deleted (`modified`).
+/// The Trash's files, the drives' too, each with where it came from (`place`) and when it was deleted (`modified`).
 public async GenericArray<Entry> list_trash () {
     var all = new GenericArray<Entry> ();
-    var files = Path.build_filename (trash_home (), "files");
+    foreach (var trash in trash_dirs ()) yield list_one_trash (trash, all);
+    return all;
+}
+
+private async void list_one_trash (string trash, GenericArray<Entry> all) {
     GenericArray<Entry> list;
-    try { list = yield list_folder (files); } catch (Error e) { return all; }
+    try { list = yield list_folder (Path.build_filename (trash, "files")); } catch (Error e) { return; }
     foreach (var e in list) {
-        string text;
-        string? origin = null;
-        int64 when = 0;
-        try { FileUtils.get_contents (trash_info_path (Path.get_basename (e.path)), out text); parse_trashinfo (text, out origin, out when); }
-        catch (Error err) { }
-        e.trash_name = Path.get_basename (e.path);
+        string? origin;
+        int64 when;
+        read_trashinfo (e.path, out origin, out when);
+        e.trash_name = e.path;
         if (origin != null) {
             e.name = Path.get_basename (origin);
             e.place = Path.get_dirname (origin);
@@ -656,28 +818,27 @@ public async GenericArray<Entry> list_trash () {
         if (when > 0) e.modified = when;
         all.add (e);
     }
-    return all;
 }
 
 public int trash_count () {
     int n = 0;
-    try {
-        var d = Dir.open (Path.build_filename (trash_home (), "files"));
-        while (d.read_name () != null) n++;
-    } catch (Error e) { }
+    foreach (var trash in trash_dirs ()) {
+        try {
+            var d = Dir.open (Path.build_filename (trash, "files"));
+            while (d.read_name () != null) n++;
+        } catch (Error e) { }
+    }
     return n;
 }
 
 /// Puts something back where it was (beside what's there now, when that place is taken); where it went.
 public async string restore_from_trash (string stored) throws Error {
-    string text;
-    FileUtils.get_contents (trash_info_path (stored), out text);
     string? origin;
     int64 when;
-    if (!parse_trashinfo (text, out origin, out when)) throw new IOError.FAILED ("Where it came from isn't recorded.");
+    if (!read_trashinfo (stored, out origin, out when)) throw new IOError.FAILED ("Where it came from isn't recorded.");
     var dir = Path.get_dirname (origin);
     DirUtils.create_with_parents (dir, 0755);
-    var t = new Transfer ({ Path.build_filename (trash_home (), "files", stored) }, dir, true);
+    var t = new Transfer ({ stored }, dir, true);
     t.rename_to = Path.get_basename (origin);
     yield t.run ();
     if (t.errors.length > 0) throw new IOError.FAILED (t.errors[0]);
@@ -685,38 +846,45 @@ public async string restore_from_trash (string stored) throws Error {
     return t.made_to.length > 0 ? t.made_to[0] : origin;
 }
 
-/// The most recently trashed thing that came from `origin`, by its name in the Trash.
+/// The most recently trashed thing that came from `origin`, in whichever Trash it went to.
 public string? find_trashed (string origin) {
     string? best = null;
     int64 newest = -1;
-    try {
-        var d = Dir.open (Path.build_filename (trash_home (), "info"));
-        string? n;
-        while ((n = d.read_name ()) != null) {
-            if (!n.has_suffix (".trashinfo")) continue;
-            string text;
-            string? o;
-            int64 when;
-            try { FileUtils.get_contents (Path.build_filename (trash_home (), "info", n), out text); } catch (Error e) { continue; }
-            if (parse_trashinfo (text, out o, out when) && o == origin && when >= newest) {
-                newest = when;
-                best = n.substring (0, n.length - 10);
+    // a drive's Trash writes real places, so a folder reached through a link is looked for by both
+    var real = Posix.realpath (Path.get_dirname (origin));
+    var other = real != null ? Path.build_filename (real, Path.get_basename (origin)) : origin;
+    foreach (var trash in trash_dirs ()) {
+        try {
+            var d = Dir.open (Path.build_filename (trash, "info"));
+            string? n;
+            while ((n = d.read_name ()) != null) {
+                if (!n.has_suffix (".trashinfo")) continue;
+                var stored = Path.build_filename (trash, "files", n.substring (0, n.length - 10));
+                string? o;
+                int64 when;
+                if (read_trashinfo (stored, out o, out when) && (o == origin || o == other) && when >= newest && exists (stored)) {
+                    newest = when;
+                    best = stored;
+                }
             }
-        }
-    } catch (Error e) { }
+        } catch (Error e) { }
+    }
     return best;
 }
 
 public async void delete_from_trash (string stored) throws Error {
-    yield delete_tree (File.new_for_path (Path.build_filename (trash_home (), "files", stored)), null);
+    yield delete_tree (File.new_for_path (stored), null);
     FileUtils.remove (trash_info_path (stored));
 }
 
-public async void empty_trash () {
+/// How many couldn't be deleted (on a drive that can't be written to, say).
+public async int empty_trash () {
     var all = yield list_trash ();
+    int left = 0;
     foreach (var e in all) {
-        try { yield delete_from_trash (e.trash_name); } catch (Error err) { }
+        try { yield delete_from_trash (e.trash_name); } catch (Error err) { left++; }
     }
+    return left;
 }
 
 /// Deletes for good: a folder with everything in it.
@@ -758,6 +926,7 @@ public class Transfer : Object {
     public Clash clash = Clash.KEEP_BOTH;
     public bool keep_versions;
     public string? rename_to;             // one source, given a name of its own
+    public bool from_shelf;               // gathered on the Shelf: what doesn't go is put back there
     public string label = "";            // what it's doing, in words ("Copying 3 items to Committee")
     public int64 total_bytes;
     public int64 done_bytes;
@@ -990,48 +1159,128 @@ public class Step : Object {
     public Step (Did did, string label) { this.did = did; this.label = label; }
 }
 
-/// What can be undone, newest last (thirty at most).
+/// What can be undone, newest last (thirty at most), and what was undone and can be done again.
 public class History : Object {
     private GenericArray<Step> steps = new GenericArray<Step> ();
+    private GenericArray<Step> undone = new GenericArray<Step> ();
     public signal void changed ();
+    /// Undoing or redoing put these somewhere else: what's kept by path (stars, tags, pins, versions) follows.
+    public signal void moved_back (string[] from, string[] to);
 
     public void record (Step s) {
-        steps.add (s);
-        if (steps.length > 30) steps.remove_index (0);
+        undone.remove_range (0, undone.length);
+        add (steps, s);
+    }
+
+    private void add (GenericArray<Step> list, Step s) {
+        list.add (s);
+        if (list.length > 30) list.remove_index (0);
         changed ();
     }
 
+    private Step? take (GenericArray<Step> list) {
+        if (list.length == 0) return null;
+        var s = list[list.length - 1];
+        list.remove_index (list.length - 1);
+        changed ();
+        return s;
+    }
+
     public string? next_label { get { return steps.length > 0 ? steps[steps.length - 1].label : null; } }
+    public string? redo_label { get { return undone.length > 0 ? undone[undone.length - 1].label : null; } }
 
     /// Undoes the latest step; its label, or null when there was none.
     public async string? undo () throws Error {
-        if (steps.length == 0) return null;
-        var s = steps[steps.length - 1];
-        steps.remove_index (steps.length - 1);
-        changed ();
+        var s = take (steps);
+        if (s == null) return null;
+        var again = new Step (s.did, s.label);
         switch (s.did) {
         case Did.MOVED:
-        case Did.RENAMED:
-            for (int i = s.to.length - 1; i >= 0; i--) {
-                if (!exists (s.to[i])) continue;
-                var t = new Transfer ({ s.to[i] }, Path.get_dirname (s.from[i]), true);
-                t.rename_to = Path.get_basename (s.from[i]);
-                yield t.run ();
-                if (t.errors.length > 0) throw new IOError.FAILED (t.errors[0]);
-            }
-            break;
+        case Did.RENAMED: yield put (s, s.to, s.from, again, undone); break;
         case Did.COPIED:
-        case Did.MADE:
-            foreach (var p in s.to) if (exists (p)) yield File.new_for_path (p).trash_async (Priority.DEFAULT, null);
-            break;
-        case Did.TRASHED:
-            foreach (var p in s.from) {
-                var stored = find_trashed (p);
-                if (stored != null) yield restore_from_trash (stored);
-            }
-            break;
+        case Did.MADE: yield bin (s.to, again, undone); break;
+        case Did.TRASHED: yield restore (s.from, again, undone); break;
         }
         return s.label;
+    }
+
+    /// Does again what was undone last; its label, or null when there was nothing.
+    public async string? redo () throws Error {
+        var s = take (undone);
+        if (s == null) return null;
+        var again = new Step (s.did, s.label);
+        switch (s.did) {
+        case Did.MOVED:
+        case Did.RENAMED: yield put (s, s.from, s.to, again, steps); break;
+        case Did.COPIED:
+        case Did.MADE: yield restore (s.to, again, steps); break;       // undoing it put it in the Trash
+        case Did.TRASHED: yield bin (s.from, again, steps); break;
+        }
+        return s.label;
+    }
+
+    /// Moves `at` to `want`; what went is kept in `list` as `again`, even when some of it couldn't.
+    private async void put (Step s, string[] at, string[] want, Step again, GenericArray<Step> list) throws Error {
+        var was = new GenericArray<string> ();
+        var now = new GenericArray<string> ();
+        var trouble = new GenericArray<string> ();
+        if (s.did == Did.RENAMED) {
+            // all at once, so names that were swapped can be swapped back
+            var names = new GenericArray<Renamed> ();
+            for (int i = 0; i < at.length; i++) if (exists (at[i])) names.add (new Renamed (at[i], Path.get_basename (want[i]), null));
+            rename_apply (names, was, now, trouble);
+        } else {
+            for (int i = at.length - 1; i >= 0 && trouble.length == 0; i--) {
+                if (!exists (at[i])) continue;
+                var t = new Transfer ({ at[i] }, Path.get_dirname (want[i]), true);
+                t.rename_to = Path.get_basename (want[i]);
+                yield t.run ();
+                if (t.errors.length > 0) trouble.add (t.errors[0]);
+                else if (t.made_to.length > 0) { was.insert (0, at[i]); now.insert (0, t.made_to[0]); }
+            }
+        }
+        if (now.length > 0) {
+            bool back = list == undone;
+            again.from = back ? now.data : was.data;
+            again.to = back ? was.data : now.data;
+            add (list, again);
+            // the step's own arrays: a signal copies one up to its closing null, which a GenericArray's data hasn't got
+            if (back) moved_back (again.to, again.from); else moved_back (again.from, again.to);
+        }
+        if (trouble.length > 0) throw new IOError.FAILED (trouble[0]);
+    }
+
+    private async void bin (string[] paths, Step again, GenericArray<Step> list) throws Error {
+        string[] gone = {};
+        Error? trouble = null;
+        foreach (var p in paths) {
+            if (!exists (p)) continue;
+            try { yield File.new_for_path (p).trash_async (Priority.DEFAULT, null); gone += p; }
+            catch (Error e) { trouble = e; }
+        }
+        if (gone.length > 0) {
+            if (again.did == Did.TRASHED) again.from = gone; else again.to = gone;
+            add (list, again);
+        }
+        if (trouble != null) throw trouble;
+    }
+
+    private async void restore (string[] paths, Step again, GenericArray<Step> list) throws Error {
+        string[] lost = {}, back = {};
+        Error? trouble = null;
+        foreach (var p in paths) {
+            var stored = find_trashed (p);
+            if (stored == null) { lost += Path.get_basename (p); continue; }
+            try { back += yield restore_from_trash (stored); }
+            catch (Error e) { trouble = e; }
+        }
+        if (back.length > 0) {
+            if (again.did == Did.TRASHED) again.from = back; else again.to = back;
+            add (list, again);
+        }
+        if (trouble != null) throw trouble;
+        if (lost.length > 0)
+            throw new IOError.NOT_FOUND ("%s isn't in the Trash any more. If it was on a drive that's been taken out, put the drive back in and look in the Trash.".printf (string.joinv (", ", lost)));
     }
 }
 
@@ -1381,7 +1630,8 @@ public class FilesStore : Object {
     public GenericArray<string> tag_names = new GenericArray<string> ();
     public HashTable<string, GenericArray<string>> tags = new HashTable<string, GenericArray<string>> (str_hash, str_equal);
     public GenericArray<string> servers = new GenericArray<string> ();
-    public string view = "list";
+    public string view = "list";          // folders with none of their own
+    public HashTable<string, string> views = new HashTable<string, string> (str_hash, str_equal);
     public string sort = "name";
     public bool descending;
     public bool show_hidden;
@@ -1414,6 +1664,11 @@ public class FilesStore : Object {
             });
         }
         s.view = text_member (o, "View", s.view);
+        if (o.has_member ("FolderViews") && o.get_member ("FolderViews").get_node_type () == Json.NodeType.OBJECT) {
+            o.get_object_member ("FolderViews").foreach_member ((obj, path, node) => {
+                if (node.get_value_type () == typeof (string)) s.views.insert (path, node.get_string ());
+            });
+        }
         s.sort = text_member (o, "SortBy", s.sort);
         s.descending = bool_member (o, "SortDescending", false);
         s.show_hidden = bool_member (o, "ShowHidden", false);
@@ -1452,6 +1707,12 @@ public class FilesStore : Object {
         b.end_object ();
         write_list (b, "Servers", servers);
         b.set_member_name ("View"); b.add_string_value (view);
+        b.set_member_name ("FolderViews");
+        b.begin_object ();
+        var folders = views.get_keys ();
+        folders.sort (strcmp);
+        foreach (var k in folders) { b.set_member_name (k); b.add_string_value (views[k]); }
+        b.end_object ();
         b.set_member_name ("SortBy"); b.add_string_value (sort);
         b.set_member_name ("SortDescending"); b.add_boolean_value (descending);
         b.set_member_name ("ShowHidden"); b.add_boolean_value (show_hidden);
@@ -1538,6 +1799,21 @@ public class FilesStore : Object {
         save ();
     }
 
+    /// The view chosen for a folder, or null when it has none of its own.
+    public string? view_of (string folder) { return views.lookup (folder); }
+
+    public void set_view (string folder, string id) {
+        if (id == view) views.remove (folder); else views.insert (folder, id);
+        save ();
+    }
+
+    /// One view for every folder, those with one of their own too.
+    public void set_view_everywhere (string id) {
+        view = id;
+        views.remove_all ();
+        save ();
+    }
+
     /// Which of the colours a tag is drawn in.
     public int tag_colour (string name) {
         int i = index_in (tag_names, name);
@@ -1566,6 +1842,12 @@ public class FilesStore : Object {
             tags.insert (np, t);
             tags.remove (k);
         }
+        foreach (var k in views.get_keys ()) {
+            var np = moved_path (k, from, to);
+            if (np == k) continue;
+            views.insert (np, views[k]);
+            views.remove (k);
+        }
         save ();
     }
 
@@ -1574,6 +1856,7 @@ public class FilesStore : Object {
         for (int i = starred.length - 1; i >= 0; i--) if (moved_path (starred[i], path, "") != starred[i]) starred.remove_index (i);
         for (int i = shelf.length - 1; i >= 0; i--) if (moved_path (shelf[i], path, "") != shelf[i]) shelf.remove_index (i);
         foreach (var k in tags.get_keys ()) if (moved_path (k, path, "") != k) tags.remove (k);
+        foreach (var k in views.get_keys ()) if (moved_path (k, path, "") != k) views.remove (k);
         save ();
     }
 

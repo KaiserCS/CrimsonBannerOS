@@ -244,7 +244,11 @@ public class BatchRenameWindow : Gtk.Window {
         var to = new GenericArray<string> ();
         var errors = new GenericArray<string> ();
         rename_apply (planned, from, to, errors);
-        if (from.length > 0) renamed (from.data, to.data);
+        if (from.length > 0) {
+            // copies, which end in a null as a signal's arrays must; a GenericArray's data doesn't
+            string[] was = from.data, now = to.data;
+            renamed (was, now);
+        }
         if (errors.length > 0) {
             Crimson.tell.begin (transient_for, "Some couldn't be renamed", string.joinv ("\n", errors.data));
         }
@@ -405,7 +409,8 @@ private const string FILES_SHORTCUTS =
     "F5 / F6  Copy / move to the other side\n\n" +
     "Enter  Open                Ctrl+Enter  Open in a new tab\n" +
     "F2  Rename (several: rename them all at once)\n" +
-    "Ctrl+C / X / V  Copy, cut, paste      Ctrl+Z  Undo\n" +
+    "Ctrl+C / X / V  Copy, cut, paste      Ctrl+Z / Ctrl+Shift+Z  Undo, redo\n" +
+    "Space  A large preview     Type a name  Go to it\n" +
     "Ctrl+D  Put on the Shelf   Ctrl+S  Star\n" +
     "Delete  Move to the Trash  Shift+Delete  Delete for good\n" +
     "Ctrl+Shift+N  New folder   Ctrl+Shift+C  Copy the path\n" +
