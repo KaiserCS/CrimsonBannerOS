@@ -118,6 +118,7 @@
 #include <wlr/types/wlr_pointer_constraints_v1.h>
 #include <wlr/util/region.h>
 
+#include "glassblur.h"
 #include "nested.h"
 #include "pentouch.h"
 #include "simulated-input.h"
@@ -150,6 +151,8 @@ struct view {
 	int sides_w, sides_h, sides_active; /* what they were last drawn for (-1: draw again) */
 	struct wlr_scene_tree *shadow;
 	struct wlr_scene_buffer *shadow_part[8];
+	struct wlr_buffer *kept[4];         /* the title bar's and glass sides' pictures (buffer_keep) */
+	struct glass_pane *glass;           /* what's behind it, softened, where it's see-through (view_glass) */
 
 	int x, y, w, h;                     /* the client area, layout coordinates */
 	struct wlr_box saved;               /* before maximise / full screen / snap */
@@ -191,6 +194,7 @@ struct popup {
 	struct wlr_xdg_popup *popup;
 	struct wlr_scene_tree *wrapper;     /* the desktop's menus: drawn above every window (see new_popup) */
 	struct view *root;
+	struct glass_pane *glass;           /* the taskbar's: Start and the window previews are glass (popup_glass) */
 	struct wl_list link;                /* server->popups */
 	struct wl_listener commit, destroy, reposition;
 };
@@ -243,6 +247,7 @@ struct server {
 	struct wlr_allocator *allocator;
 	struct wlr_compositor *compositor;
 	struct wlr_scene *scene;
+	struct glass_blur *blur;                /* what shows through glass (glassblur.c) */
 	struct wlr_scene_output_layout *scene_layout;
 	struct wlr_output_layout *layout;
 	struct wl_list outputs, views, keyboards, popups;
@@ -476,6 +481,15 @@ static struct cairo_buffer *cbuf_create(int w, int h)
 	return cb;
 }
 
+/* Holds a picture of ours while it's on the screen. The scene lets go of one once it's a texture, but what's behind
+ * a pane of glass is drawn from the pictures (glassblur.c), so they have to stay. b NULL: lets go. */
+static void buffer_keep(struct wlr_buffer **slot, struct wlr_buffer *b)
+{
+	if (b) wlr_buffer_lock(b);
+	if (*slot) wlr_buffer_unlock(*slot);
+	*slot = b;
+}
+
 /* One shadow picture, sliced into 8 parts (corners + stretched edges) for every framed window. */
 static struct cairo_buffer *shadow_image;
 static int SH_TILE;                     /* the shadow image is SH_TILE × SH_TILE: 2 × SHADOW + 2 */
@@ -495,6 +509,7 @@ static void make_shadow_image(void)
 	}
 	cairo_destroy(cr);
 	cairo_surface_flush(shadow_image->surface);
+	wlr_buffer_lock(&shadow_image->base);        /* for good: see buffer_keep */
 }
 
 static bool no_input(struct wlr_scene_buffer *b, double *sx, double *sy)
@@ -580,6 +595,7 @@ static void draw_glass_sides(struct view *v, int fw, int fh, int top, int side)
 		titlebar_glass_side(cr, &l, fh, part[i].x, part[i].y);
 		cairo_destroy(cr);
 		cairo_surface_flush(cb->surface);
+		buffer_keep(&v->kept[1 + i], &cb->base);
 		if (v->glass_side[i]) wlr_scene_buffer_set_buffer(v->glass_side[i], &cb->base);
 		else v->glass_side[i] = wlr_scene_buffer_create(v->tree, &cb->base);
 		wlr_buffer_drop(&cb->base);
@@ -607,6 +623,7 @@ static void draw_titlebar(struct view *v)
 	titlebar_paint(cr, &l);
 	cairo_destroy(cr);
 	cairo_surface_flush(cb->surface);
+	buffer_keep(&v->kept[0], &cb->base);
 
 	if (v->titlebar) {
 		wlr_scene_buffer_set_buffer(v->titlebar, &cb->base);
@@ -783,6 +800,33 @@ static void view_apply_geometry(struct view *v)
 	view_update_decorations(v);
 }
 
+/* The pane of softened background under a window that can be see-through: a framed one's (all of it on glass chrome,
+ * else inside its frame), the taskbar, the shell's panels and its notifications. The shell's other frameless windows
+ * and programs that draw their own frame are left alone: they can be any shape. One that turns out to be solid costs
+ * nothing, as the pane under it isn't drawn. */
+static void view_glass(struct view *v)
+{
+	bool sign = v->panel && v->kind == K_NOTIFY;                /* smoked glass of its own, nearly solid */
+	bool framed = v->decorated && (v->kind == K_NORMAL || v->kind == K_DIALOG);
+	bool shells = !v->x11 && !sign && (v->panel || v->kind == K_DOCK || v->kind == K_NOTIFY);
+	if (!v->content || (!framed && !shells)) { glass_pane_hide(v->glass); return; }
+	if (!v->glass) glass_pane_create(v->server->blur, v->tree, &v->glass);
+	if (!v->glass) return;
+	int side = deco_side(v), top = deco_top(v);
+	struct wlr_box box = { side, top, v->w, v->h };
+	int round_top = 0, round_foot = 0;
+	if (framed && frame_glass) {
+		box = (struct wlr_box){ 0, 0, v->w + 2 * side, v->h + top + side };
+		round_top = side > 0 ? (int)(8 * title_scale + 0.5) : 0;            /* titlebar.c's corners */
+	} else if (v->kind == K_DOCK) {
+		box.y += v->dock_overhang;                      /* Start's banner stands on the bar; round it is nothing */
+		box.height -= v->dock_overhang;
+	} else if (shells) round_top = round_foot = S(v->panel ? 14 : 12);      /* .crimson-panel's and .toast's corners */
+	glass_pane_place(v->glass, &box, round_top, round_foot);
+	/* over the window's shadow, under the rest of it */
+	if (v->shadow) wlr_scene_node_place_above(glass_pane_node(v->glass), &v->shadow->node);
+}
+
 static void view_update_decorations(struct view *v)
 {
 	if (!v->tree) return;
@@ -862,6 +906,7 @@ static void view_update_decorations(struct view *v)
 			}
 		}
 	}
+	view_glass(v);
 }
 
 static struct view *view_parent(struct view *v);
@@ -1379,6 +1424,7 @@ static void view_unmap(struct view *v)
 	memset(v->border, 0, sizeof v->border);
 	memset(v->glass_side, 0, sizeof v->glass_side);
 	memset(v->shadow_part, 0, sizeof v->shadow_part);
+	for (int i = 0; i < 4; i++) buffer_keep(&v->kept[i], NULL);
 	v->title_w = -1;
 	v->sides_w = -1;
 	if (v->strut[0] || v->strut[1] || v->strut[2] || v->strut[3]) update_workarea(s);
@@ -1812,12 +1858,23 @@ static void popups_follow(struct view *v)
 		if (p->root == v) popup_place_wrapper(p);
 }
 
+/* Start and the window previews open from the taskbar in its glass. Their corners are 14 and 10; the larger does for
+ * both, as the blur must not show outside a corner. */
+static void popup_glass(struct popup *p)
+{
+	if (!p->wrapper || !p->root || p->root->kind != K_DOCK) return;
+	if (!p->popup->base->surface->mapped) { glass_pane_hide(p->glass); return; }
+	if (!p->glass) glass_pane_create(p->root->server->blur, p->wrapper, &p->glass);
+	glass_pane_place(p->glass, &p->popup->current.geometry, S(14), S(14));
+}
+
 static void popup_commit(struct wl_listener *l, void *data)
 {
 	(void)data;
 	struct popup *p = wl_container_of(l, p, commit);
 	if (p->popup->base->initial_commit) popup_unconstrain(p->popup);
 	popup_place_wrapper(p);
+	popup_glass(p);
 }
 
 static void popup_reposition(struct wl_listener *l, void *data)
@@ -5388,6 +5445,7 @@ static void output_frame(struct wl_listener *l, void *data)
 		o->lock_seq = o->wlr->commit_seq + 1;
 		o->lock_submitted = true;
 	}
+	glass_blur_update(o->server->blur);
 	if (!wlr_scene_output_commit(o->scene_output, NULL) && o->server->lock_pending) {
 		o->lock_submitted = false;
 		wlr_output_schedule_frame(o->wlr);
@@ -6072,6 +6130,7 @@ int main(int argc, char **argv)
 
 	s->scene = wlr_scene_create();
 	s->scene_layout = wlr_scene_attach_output_layout(s->scene, s->layout);
+	s->blur = glass_blur_create(s->scene, s->layout, s->renderer, s->allocator);
 	/* Hide the whole desktop during a lock, including newly mapped layers,
 	 * drag icons and outputs outside the original layout. */
 	s->desktop_scene = wlr_scene_tree_create(&s->scene->tree);
@@ -6267,6 +6326,7 @@ int main(int argc, char **argv)
 	if (s->xcb_source) wl_event_source_remove(s->xcb_source);
 	if (s->xcb) xcb_disconnect(s->xcb);
 	if (s->xwayland) wlr_xwayland_destroy(s->xwayland);
+	glass_blur_destroy(s->blur);
 	wlr_scene_node_destroy(&s->scene->tree.node);
 	wlr_xcursor_manager_destroy(s->xcursor);
 	wlr_cursor_destroy(s->cursor);
@@ -6274,7 +6334,7 @@ int main(int argc, char **argv)
 	wlr_renderer_destroy(s->renderer);
 	wlr_backend_destroy(s->backend);
 	wl_display_destroy(s->display);
-	if (shadow_image) wlr_buffer_drop(&shadow_image->base);
+	if (shadow_image) { wlr_buffer_unlock(&shadow_image->base); wlr_buffer_drop(&shadow_image->base); }
 	free(host_display);
 	return s->exit_code;
 }
