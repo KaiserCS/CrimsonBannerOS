@@ -1244,7 +1244,8 @@ public class History : Object {
             again.from = back ? now.data : was.data;
             again.to = back ? was.data : now.data;
             add (list, again);
-            moved_back (was.data, now.data);
+            // the step's own arrays: a signal copies one up to its closing null, which a GenericArray's data hasn't got
+            if (back) moved_back (again.to, again.from); else moved_back (again.from, again.to);
         }
         if (trouble.length > 0) throw new IOError.FAILED (trouble[0]);
     }

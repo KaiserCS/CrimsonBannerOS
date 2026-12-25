@@ -244,7 +244,11 @@ public class BatchRenameWindow : Gtk.Window {
         var to = new GenericArray<string> ();
         var errors = new GenericArray<string> ();
         rename_apply (planned, from, to, errors);
-        if (from.length > 0) renamed (from.data, to.data);
+        if (from.length > 0) {
+            // copies, which end in a null as a signal's arrays must; a GenericArray's data doesn't
+            string[] was = from.data, now = to.data;
+            renamed (was, now);
+        }
         if (errors.length > 0) {
             Crimson.tell.begin (transient_for, "Some couldn't be renamed", string.joinv ("\n", errors.data));
         }
