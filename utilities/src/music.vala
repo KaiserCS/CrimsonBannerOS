@@ -49,7 +49,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
     private bool muted;
     private string last_album = "";
     private string? status_text;
-    private string back_to = "shelf";
+    private string back_to = "shelf";       // where the deck goes back to: the albums or the podcasts
 
     private Gtk.Stack pages = new Gtk.Stack ();
     private Gtk.Box faceplate;
@@ -770,8 +770,9 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         if (a == null) return;
         var left = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
         left.width_request = 380;
-        var back = new Gtk.Button.with_label ("← Albums");
-        back.add_css_class ("flat");
+        var back = Crimson.pill ("← Albums");
+        back.tooltip_text = "Back to all your albums (Esc)";
+        back.margin_bottom = 8;
         back.halign = Gtk.Align.START;
         back.clicked.connect (() => show_page ("shelf"));
         left.append (back);
@@ -990,7 +991,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         name.hexpand = true;
         head.append (name);
         var back = Crimson.pill ("← Your music");
-        back.tooltip_text = "Back to the shelf (Esc)";
+        back.tooltip_text = "Back to your albums and podcasts (Esc)";
         back.clicked.connect (() => show_page (back_to));
         head.append (back);
         var m = Crimson.pill ("Mini deck");
@@ -2217,8 +2218,9 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
 
     // ── showing it ──
 
-    private void show_page (string name) {
-        if (name != "deck") back_to = name;
+    // `name` is owned: the deck's way back passes back_to itself, which is written here before the name is used
+    private void show_page (owned string name) {
+        if (name == "shelf" || name == "podcasts") back_to = name;
         pages.visible_child_name = name;
         faceplate.visible = name != "deck";
         foreach (var b in tab_albums) { if (name == "shelf" || name == "album") b.add_css_class ("on"); else b.remove_css_class ("on"); }
