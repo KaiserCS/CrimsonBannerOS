@@ -39,6 +39,7 @@ public const string[] SETTINGS = {
     "Appearance\tDesktop theme\tdark light mode night",
     "Appearance\tAccent colour\tcolor highlight",
     "Appearance\tGlass opacity\ttransparency transparent taskbar",
+    "Appearance\tGlass blur\tblurry frosted soft transparency transparent",
     "Appearance\tGlass tint\tcolour color taskbar",
     "Appearance\tWindow title bars\tchrome frame metal glass",
     "Appearance\tInterface font\ttypeface",

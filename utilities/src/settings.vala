@@ -179,6 +179,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 values.insert ("VoiceWakeWord", "false");
                 values.insert ("TaskbarPosition", "bottom");
                 values.insert ("TaskbarOpacity", "60");
+                values.insert ("GlassBlur", "50");
                 values.insert ("TaskbarTint", "");
                 values.insert ("WindowChrome", "metal");
                 values.insert ("AltTabStyle", "standard");
@@ -458,6 +459,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             if (values.contains ("TaskbarOpacity") || values.contains ("TaskbarTint") || values.contains ("WindowChrome")) {
                 section ("Glass");
                 if (values.contains ("TaskbarOpacity")) taskbar_opacity ();
+                if (values.contains ("GlassBlur")) glass_blur ();
                 if (values.contains ("TaskbarTint")) taskbar_tint ();
                 if (values.contains ("WindowChrome")) window_chrome ();
             }
@@ -786,47 +788,60 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         }
     }
 
-    /// How solid the taskbar's smoked glass is, from 30% (the faintest that keeps its labels readable) to 100%. Saved a
-    /// moment after the slider stops, so dragging doesn't send every step; the taskbar follows as it's saved.
-    private uint opacity_later = 0;
+    /// A slider for the glass, in percent. Saved a moment after it stops, so dragging doesn't send every step; the desktop
+    /// follows as it's saved.
+    private delegate void LevelFunc (int percent);
 
-    private void taskbar_opacity () {
+    private void glass_level (string key, string label, int least, int normal, owned LevelFunc? moved = null) {
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
-        // with glass title bars there, they share it (window_chrome)
-        bool shared = values.contains ("WindowChrome");
-        var text = new Gtk.Label (shared ? "Glass opacity" : "Taskbar opacity");
+        var text = new Gtk.Label (label);
         text.xalign = 0;
         row.append (text);
-        var level = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 30, 100, 5);
+        var level = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, least, 100, 5);
         level.hexpand = true;
         level.draw_value = false;
-        level.update_property (Gtk.AccessibleProperty.LABEL, text.label, -1);
-        int now = int.parse (values.lookup ("TaskbarOpacity") ?? "60");
-        level.set_value (now.clamp (30, 100));
-        glass_percent = now.clamp (30, 100);
+        level.update_property (Gtk.AccessibleProperty.LABEL, label, -1);
+        level.set_value (int.parse (values.lookup (key) ?? normal.to_string ()).clamp (least, 100));
         row.append (level);
         var percent = new Gtk.Label ("%d%%".printf ((int) level.get_value ()));
         percent.width_chars = 5;
         percent.xalign = 1;
         row.append (percent);
+        uint later = 0;
         level.value_changed.connect (() => {
             int v = ((int) Math.round (level.get_value () / 5.0)) * 5;
             percent.label = "%d%%".printf (v);
-            // the glass title bars' preview follows the slider as it moves
-            glass_percent = v;
-            foreach (var screen in chrome_screens) screen.queue_draw ();
-            if (opacity_later != 0) Source.remove (opacity_later);
-            opacity_later = Timeout.add (350, () => {
-                opacity_later = 0;
-                if (values.lookup ("TaskbarOpacity") != v.to_string ()) change.begin ("TaskbarOpacity", v.to_string ());
+            if (moved != null) moved (v);
+            if (later != 0) Source.remove (later);
+            later = Timeout.add (350, () => {
+                later = 0;
+                if (values.lookup (key) != v.to_string ()) change.begin (key, v.to_string ());
                 return Source.REMOVE;
             });
         });
-        level.destroy.connect (() => { if (opacity_later != 0) { Source.remove (opacity_later); opacity_later = 0; } });
+        level.destroy.connect (() => { if (later != 0) { Source.remove (later); later = 0; } });
         group.append (row);
+    }
+
+    /// How solid the taskbar's smoked glass is, from 30% (the faintest that keeps its labels readable) to 100%.
+    private void taskbar_opacity () {
+        // with glass title bars there, they share it (window_chrome)
+        bool shared = values.contains ("WindowChrome");
+        glass_percent = int.parse (values.lookup ("TaskbarOpacity") ?? "60").clamp (30, 100);
+        glass_level ("TaskbarOpacity", shared ? "Glass opacity" : "Taskbar opacity", 30, 60, (v) => {
+            // the glass title bars' preview follows the slider as it moves
+            glass_percent = v;
+            foreach (var screen in chrome_screens) screen.queue_draw ();
+        });
         group.append (Crimson.muted (shared
             ? "For the taskbar and glass title bars. Lower lets more of the windows and wallpaper show through; windows you aren’t using are a little clearer, and high contrast always keeps them solid."
             : "The taskbar is smoked glass. Lower lets more of the windows and wallpaper show through; high contrast always keeps it solid."));
+    }
+
+    /// How soft what's behind the glass is, from 0% (clear) to 100%.
+    private void glass_blur () {
+        glass_level ("GlassBlur", "Glass blur", 0, 50);
+        group.append (Crimson.muted ("Softens what shows through windows, the taskbar, Start and the sidebar. At 0% the glass is clear."));
     }
 
     /// The taskbar's tints: its own smoked glass, the accent, a few deep colours, and any colour at all (the last swatch,

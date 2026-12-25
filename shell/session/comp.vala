@@ -307,6 +307,8 @@ public class Comp : Object {
     public void chrome (bool glass, string tint, int percent) {
         send ("chrome\t" + (glass ? "glass\t%s\t%d".printf (tint, percent) : "metal"));
     }
+    /// How soft what's behind glass is, 0 (clear) to 100 (Settings' Glass blur).
+    public void blur (int percent) { send ("blur\t%d".printf (percent)); }
     /// The title bars follow the theme: dark or light.
     public void theme (bool dark) { send ("theme\t" + (dark ? "dark" : "light")); }
     /// Every window nearly see-through (Show desktop's peek).

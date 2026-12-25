@@ -44,6 +44,7 @@ public class ShellSettings : Object {
         { "TaskbarAllScreens", Kind.BOOL, "false", "" },
         { "TaskbarPosition", Kind.TEXT, "bottom", "bottom|top|left|right" },
         { "TaskbarOpacity", Kind.INT, "60", "" },
+        { "GlassBlur", Kind.INT, "50", "" },
         { "TaskbarTint", Kind.OPTIONAL, "", "" },
         { "WindowChrome", Kind.TEXT, "metal", "metal|glass" },
         { "AltTabAllDesktops", Kind.BOOL, "false", "" },
@@ -372,6 +373,10 @@ public class ShellSettings : Object {
             case "TaskbarOpacity":
                 int64 percent;
                 ok = int64.try_parse (value, out percent) && percent >= TASKBAR_OPACITY_MIN && percent <= 100;
+                break;
+            case "GlassBlur":
+                int64 blur;
+                ok = int64.try_parse (value, out blur) && blur >= 0 && blur <= 100;
                 break;
             case "TaskbarTint": ok = is_taskbar_tint (value); break;
             case "SlideshowMinutes":

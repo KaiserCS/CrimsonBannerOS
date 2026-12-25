@@ -515,6 +515,9 @@ void shell_settings_tests () {
     yes (all.lookup ("TaskbarOpacity") == "60" && shared.check ("TaskbarOpacity", "30") == null && shared.check ("TaskbarOpacity", "100") == null
          && shared.check ("TaskbarOpacity", "29") != null && shared.check ("TaskbarOpacity", "101") != null
          && shared.check ("TaskbarOpacity", "half") != null, "the taskbar's opacity: 60% at first, 30 to 100 only");
+    yes (all.lookup ("GlassBlur") == "50" && shared.check ("GlassBlur", "0") == null && shared.check ("GlassBlur", "100") == null
+         && shared.check ("GlassBlur", "-5") != null && shared.check ("GlassBlur", "101") != null
+         && shared.check ("GlassBlur", "soft") != null, "the glass's blur: 50% at first, 0 to 100 only");
     yes (all.lookup ("TaskbarTint") == "" && shared.check ("TaskbarTint", "") == null && shared.check ("TaskbarTint", "accent") == null
          && shared.check ("TaskbarTint", "#1a2b3c") == null && shared.check ("TaskbarTint", "#ABCDEF") == null
          && shared.check ("TaskbarTint", "#ABC") != null && shared.check ("TaskbarTint", "#ABCDEG") != null

@@ -2564,6 +2564,7 @@ static void xwayland_ready(struct wl_listener *l, void *data)
  *     accent #RRGGBB                                 the shell's accent: snap previews and the active title bar
  *     chrome metal|glass [#RRGGBB [percent]]         the title bars' material: brushed metal, or glass in the tint
  *                                                    and as opaque as the taskbar (30–100)
+ *     blur <percent>                                 how soft what's behind glass is: 0 clear, 50 at first, to 100
  *     tablet on|off [1|0 [<edges>]]                  tablet mode: title bars a quarter larger; with 1, main windows
  *                                                    fill the screen as they open (those open now do too, and go
  *                                                    back when it's off); a finger swept in from one of the edges
@@ -3180,6 +3181,7 @@ static void ipc_command(struct ipc_client *c, char *line)
 		}
 		return;
 	}
+	if (strcmp(line, "blur") == 0) { if (arg) glass_blur_set_strength(s->blur, atoi(arg)); return; }
 	if (strcmp(line, "chrome") == 0) {               /* "chrome\tmetal" or "chrome\tglass\t#RRGGBB\t<percent>" */
 		char *kind = arg ? arg : (char *)"metal", *tint = strchr(kind, '\t'), *percent = NULL;
 		if (tint) *tint++ = 0;
