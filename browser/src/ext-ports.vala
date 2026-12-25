@@ -8,6 +8,7 @@ private class End : Object {
     public unowned WebKit.WebView view;
     public bool first;                              // the one that opened it
     public bool shut;
+    public FrameEnd? frame;                         // it's in this frame of the page there
     public Queue<string> waiting = new Queue<string> ();
     public SourceFunc? resume;
     public End (WebKit.WebView view, bool first) { this.view = view; this.first = first; }
@@ -19,9 +20,10 @@ private class Line : Object {
     public Extension ext;
     public string id = Uuid.string_random ();
     public GenericArray<End> ends = new GenericArray<End> ();
-    /// What was said before anyone was found to hear it.
+    /// It's still being held out to them, and what was said meanwhile, for those who come to it later.
+    public bool offered = true;
     public GenericArray<string> early = new GenericArray<string> ();
-    public bool answered;
+    public bool heard { get { for (int i = 0; i < ends.length; i++) if (!ends[i].first) return true; return false; } }
     public End? find (string? id) {
         for (int i = 0; i < ends.length; i++) if (ends[i].id == id) return ends[i];
         return null;
@@ -33,20 +35,36 @@ private class Ports : Object {
     private HashTable<string, Line> lines = new HashTable<string, Line> (str_hash, str_equal);
 
     /// A line from `here` to whoever in `to` listens. Gives [line, end] for the one who opened it.
-    public string open (Extension x, WebKit.WebView here, GenericArray<WebKit.WebView> to, string? world, string name, string from) {
+    public string open (Extension x, WebKit.WebView here, GenericArray<WebKit.WebView> to, GenericArray<FrameEnd> inside, Frames frames, string? world, string name, string from) {
         var line = new Line ();
         line.ext = x;
         var mine = new End (here, true);
         line.ends.add (mine);
         lines[line.id] = line;
-        offer.begin (line, to, world, name, from);
+        offer.begin (line, to, inside, frames, world, name, from);
         return "[\"%s\",\"%s\"]".printf (line.id, mine.id);
     }
 
-    private async void offer (Line line, GenericArray<WebKit.WebView> to, string? world, string name, string from) {
+    private async void offer (Line line, GenericArray<WebKit.WebView> to, GenericArray<FrameEnd> inside, Frames frames, string? world, string name, string from) {
+        // a frame that doesn't listen closes its end
+        for (int i = 0; i < inside.length; i++) {
+            if (inside[i].gone) continue;
+            var end = new End (inside[i].view, false);
+            end.frame = inside[i];
+            for (int k = 0; k < line.early.length; k++) end.waiting.push_tail (line.early[k]);
+            line.ends.add (end);
+            var o = new Json.Object ();
+            o.set_string_member ("what", "knock");
+            o.set_string_member ("line", line.id);
+            o.set_string_member ("end", end.id);
+            o.set_string_member ("name", name);
+            o.set_string_member ("from", from);
+            frames.send (inside[i], o);
+        }
         for (int i = 0; i < to.length; i++) {
             var view = to[i];
             if (world == null && view.is_loading) yield loaded (view);
+            if (!lines.contains (line.id)) return;             // it was closed meanwhile
             var end = new End (view, false);
             for (int k = 0; k < line.early.length; k++) end.waiting.push_tail (line.early[k]);
             line.ends.add (end);
@@ -59,10 +77,11 @@ private class Ports : Object {
             try {
                 heard = (yield view.call_async_javascript_function ("return typeof __crimson === 'object' ? __crimson.knock(line, end, name, from) : 0", -1, v.end (), world, null)).to_int32 ();
             } catch (Error e) { }
-            if (heard > 0) line.answered = true; else line.ends.remove (end);
+            if (heard == 0) line.ends.remove (end);
         }
+        line.offered = false;
         line.early.length = 0;
-        if (!line.answered) drop (line);
+        if (!line.heard) drop (line);
     }
 
     /// Once `view` has its page, or after a while in any case.
@@ -85,7 +104,7 @@ private class Ports : Object {
         if (name == "port.close") { shut (line, me); return null; }
         if (name == "port.post") {
             if (me.shut) return null;
-            if (me.first && !line.answered && line.early.length < MOST_WAITING) line.early.add (message);
+            if (me.first && line.offered && line.early.length < MOST_WAITING) line.early.add (message);
             for (int i = 0; i < line.ends.length; i++) {
                 var to = line.ends[i];
                 if (to.first == me.first || to.shut) continue;
@@ -110,9 +129,7 @@ private class Ports : Object {
     private void shut (Line line, End me) {
         me.close ();
         line.ends.remove (me);
-        bool others = false;
-        for (int i = 0; i < line.ends.length; i++) if (!line.ends[i].first) others = true;
-        if (me.first || !others) drop (line);
+        if (me.first || !line.heard && !line.offered) drop (line);
     }
 
     private void drop (Line line) {
@@ -121,10 +138,10 @@ private class Ports : Object {
         line.ends.length = 0;
     }
 
-    /// `view` is closed, or at another page.
-    public void forget (WebKit.WebView view) {
+    /// `view` is closed, or at another page; or only `frame` in it.
+    public void forget (WebKit.WebView view, FrameEnd? frame = null) {
         foreach (var line in lines.get_values ())
-            for (int i = line.ends.length - 1; i >= 0; i--) if (i < line.ends.length && line.ends[i].view == view) shut (line, line.ends[i]);
+            for (int i = line.ends.length - 1; i >= 0; i--) if (i < line.ends.length && line.ends[i].view == view && (frame == null || line.ends[i].frame == frame)) shut (line, line.ends[i]);
     }
 }
 

@@ -63,6 +63,8 @@ GPtrArray *online_store_history(OnlineStore *s, guint max);
 void online_store_record_visit(OnlineStore *s, const char *url, const char *title, gboolean any_scheme);
 /* The page's title arrived after its visit was recorded (only touches visits not yet written). */
 void online_store_update_title(OnlineStore *s, const char *url, const char *title);
+/* Takes one address out of the history. */
+void online_store_forget_visit(OnlineStore *s, const char *url);
 void online_store_clear_history(OnlineStore *s);
 /* Writes pending visits now. */
 void online_store_flush(OnlineStore *s);

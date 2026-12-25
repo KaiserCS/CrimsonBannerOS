@@ -130,6 +130,16 @@ public class Tray : Gtk.Box {
         rise (i, false);
     }
 
+    /// Opens it as its icon does, whether that's shown or not: by its key, or because it asked.
+    public void bring_up (Extension x) {
+        var t = win.current;
+        if (t == null) return;
+        for (int i = 0; i < shown.length; i++) if (shown[i].ext == x) { press (shown[i]); return; }
+        if (x.popup == null && x.id != BLOCKER) { win.app.extensions.opened_on (x, t); return; }
+        if (!pop.visible) button.popup ();
+        show_popup (x);
+    }
+
     private void rise (Icon i, bool about) {
         if (pop.visible) pop.popdown ();
         shut ();
@@ -305,8 +315,9 @@ public class Tray : Gtk.Box {
 
 /// An extension's settings, or another page of its own.
 public class PageWindow : Gtk.Window {
-    public PageWindow (App app, Extension x, string path) {
-        Object (application: app, title: x.name, default_width: 640, default_height: 560);
+    /// As big as it asks, within reason.
+    public PageWindow (App app, Extension x, string path, int width = 0, int height = 0) {
+        Object (application: app, title: x.name, default_width: width > 0 ? width.clamp (300, 1200) : 640, default_height: height > 0 ? height.clamp (200, 900) : 560);
         var page = app.extensions.open_page (x, path, "page", true);
         page.update_property (Gtk.AccessibleProperty.LABEL, x.name, -1);
         Crimson.glass_window (this);
@@ -316,6 +327,81 @@ public class PageWindow : Gtk.Window {
         // closed with the extension, when it's taken off
         ulong h = runner.changed.connect (() => { if (!x.running) Idle.add (() => { close (); return Source.REMOVE; }); });
         close_request.connect (() => { runner.disconnect (h); runner.close_page (x, page); return false; });
+    }
+}
+
+/// The key for something an extension does. Pressed, it waits for another.
+private class KeyButton : Gtk.Button {
+    public signal void wrong (Error e);
+    private unowned Runner runner;
+    private Extension ext;
+    private Command command;
+    private string does;
+    private bool waits;
+
+    public KeyButton (Runner runner, Extension x, Command c, string does) {
+        this.runner = runner;
+        ext = x;
+        command = c;
+        this.does = does;
+        valign = Gtk.Align.CENTER;
+        add_css_class ("small-key");
+        tooltip_text = "Press to choose another key";
+        show_key ();
+        clicked.connect (() => {
+            waits = true;
+            say ("Press the keys…", "Press the keys for “%s”. Escape leaves it as it was, Backspace takes the key away.".printf (does));
+        });
+        var keys = new Gtk.EventControllerKey ();
+        keys.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        keys.key_pressed.connect (pressed);
+        add_controller (keys);
+        var focus = new Gtk.EventControllerFocus ();
+        focus.leave.connect (() => { if (waits) show_key (); });
+        add_controller (focus);
+    }
+
+    private void show_key () {
+        waits = false;
+        var key = runner.key_for (ext, command);
+        say (key != "" ? key : "No Key", "%s: %s".printf (does, key != "" ? key : "no key"));
+    }
+
+    private void say (string words, string aloud) {
+        label = words;
+        update_property (Gtk.AccessibleProperty.LABEL, aloud, -1);
+        if (waits) announce (aloud, Gtk.AccessibleAnnouncementPriority.MEDIUM);
+    }
+
+    private bool pressed (uint key, uint code, Gdk.ModifierType mods) {
+        if (!waits) return false;
+        bool ctrl = (mods & Gdk.ModifierType.CONTROL_MASK) != 0, alt = (mods & Gdk.ModifierType.ALT_MASK) != 0, shift = (mods & Gdk.ModifierType.SHIFT_MASK) != 0;
+        if (key == Gdk.Key.Tab || key == Gdk.Key.ISO_Left_Tab) return false;            // the keyboard can always leave
+        if (key == Gdk.Key.Escape) { show_key (); return true; }
+        if (key == Gdk.Key.BackSpace && !ctrl && !alt) { choose (""); return true; }
+        // the key itself, not what Shift makes of it
+        uint plain = key;
+        uint[] vals;
+        Gdk.KeymapKey[] at;
+        if (get_display ().map_keycode (code, out at, out vals)) for (int i = 0; i < at.length; i++) if (at[i].level == 0 && at[i].group == 0) { plain = vals[i]; break; }
+        unowned string? name = Gdk.keyval_name (plain);
+        if (name == null || name.has_prefix ("Control") || name.has_prefix ("Shift") || name.has_prefix ("Alt") || name.has_prefix ("Meta") || name.has_prefix ("Super") || name.has_prefix ("ISO_")) return true;
+        var said = Shortcuts.pressed (name, ctrl, alt, shift);
+        if (said == null) { say ("Use Ctrl or Alt…", "It needs Ctrl or Alt with it, and can't be a key for typing or copying."); return true; }
+        var other = runner.taken (said, ext, command, true);
+        if (other != null) { say (said + " is taken…", "%s has %s. Press another.".printf (other, said)); return true; }
+        choose (said);
+        return true;
+    }
+
+    private void choose (string key) {
+        waits = false;
+        // the list is made again: not from under the key that was pressed
+        Idle.add (() => {
+            try { ext.choose_key (command.name, key); } catch (Error e) { wrong (e); }
+            runner.look_again ();
+            return Source.REMOVE;
+        });
     }
 }
 
@@ -491,6 +577,10 @@ public class Manager : Gtk.Window {
                 }
             }
         }
+        if (x.manifest.commands.length > 0) {
+            p.append (Crimson.kicker ("Keys"));
+            for (int i = 0; i < x.manifest.commands.length; i++) p.append (key_row (x, x.manifest.commands[i]));
+        }
         p.append (tick ("In private windows too (what it saves there is kept)", x.choice.in_private, (on) => runner.allow_private (x, on)));
         if (x.manifest.options != null) {
             var b = Crimson.pill ("Settings");
@@ -500,6 +590,26 @@ public class Manager : Gtk.Window {
             p.append (b);
         }
         return p;
+    }
+
+    private Gtk.Widget key_row (Extension x, Command c) {
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+        var does = c.description != "" ? c.description : c.opens ? "Open it" : c.name;
+        var words = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        words.hexpand = true;
+        var name = new Gtk.Label (does);
+        name.xalign = 0;
+        name.wrap = true;
+        words.valign = Gtk.Align.CENTER;
+        words.append (name);
+        var wanted = x.wanted_key (c);
+        var other = wanted != "" ? app.extensions.taken (wanted, x, c) : null;
+        if (other != null) words.append (Crimson.muted ("It asks for %s, which %s has already.".printf (wanted, other)));
+        row.append (words);
+        var b = new KeyButton (app.extensions, x, c, does);
+        b.wrong.connect ((e) => said.begin (this, e));
+        row.append (b);
+        return row;
     }
 
     private delegate void Turn (bool on) throws Error;

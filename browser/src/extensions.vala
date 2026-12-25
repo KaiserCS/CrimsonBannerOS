@@ -95,12 +95,33 @@ public class Extension : Object {
         added.length = 0;
         foreach (unowned string kind in new string[] { "scripts", "user" }) {
             if (!manifest.has (kind == "user" ? "userScripts" : "scripting")) continue;
-            foreach (var c in kept (kind)) try { added.add (Injection.read (c)); } catch (Error e) { printerr ("online: extension %s: a script it added: %s\n", id, e.message); }
+            foreach (var c in kept (kind)) try { var one = Injection.read (c); one.from_person = kind == "user"; added.add (one); } catch (Error e) { printerr ("online: extension %s: a script it added: %s\n", id, e.message); }
         }
     }
 
     public GenericArray<Json.Object> kept (string kind) {
         try { return Manifest.objects (shelf ("kept").read ({ kind }), kind); } catch (Error e) { return new GenericArray<Json.Object> (); }
+    }
+
+    /// The key for one of its commands as the person chose it, or its maker did; "" for none. The browser's own come first
+    /// (Runner.key_for).
+    public string wanted_key (Command c) {
+        try {
+            var o = shelf ("kept").read ({ "keys" });
+            var chosen = o.has_member ("keys") ? Manifest.as_object (o.get_member ("keys")) : null;
+            if (chosen != null && chosen.has_member (c.name)) return Shortcuts.read (Manifest.member_text (chosen, c.name) ?? "") ?? "";
+        } catch (Error e) { }
+        return c.key;
+    }
+
+    /// Null: its maker's again.
+    public void choose_key (string command, string? key) throws Error {
+        var o = shelf ("kept").read ({ "keys" });
+        var chosen = (o.has_member ("keys") ? Manifest.as_object (o.get_member ("keys")) : null) ?? new Json.Object ();
+        if (key != null) chosen.set_string_member (command, key); else if (chosen.has_member (command)) chosen.remove_member (command);
+        var set = new Json.Object ();
+        set.set_object_member ("keys", chosen);
+        shelf ("kept").change (set, {}, false);
     }
 
     /// Which of the package's sets of rules are on.
@@ -174,7 +195,8 @@ private class Answer : Object {
 /// A message an extension sent, while the places it went to think about it.
 private class Question : Object {
     public Extension ext;
-    public GenericArray<unowned WebKit.WebView> asked = new GenericArray<unowned WebKit.WebView> ();
+    /// The places that haven't said yet: a page, or a frame's key.
+    public GenericArray<string> asked = new GenericArray<string> ();
     public bool heard;
     public string? value;
     public string? failed;
@@ -188,7 +210,14 @@ private class Question : Object {
     }
 
     /// One place has nothing to say, or isn't there any more.
-    public void without (WebKit.WebView view) { if (asked.remove (view) && asked.length == 0) settle (); }
+    public void without (string place) {
+        uint i;
+        if (!asked.find_with_equal_func (place, str_equal, out i)) return;
+        asked.remove_index (i);
+        if (asked.length == 0) settle ();
+    }
+    public bool asks (string place) { return asked.find_with_equal_func (place, str_equal); }
+    public static string page (WebKit.WebView view) { return "%p".printf (view); }
 }
 
 /// The one way from an extension's scripts to the browser: made for one extension in one tab, or in one page of its own.
@@ -202,6 +231,8 @@ private class Door : Object {
     public bool framed;
     /// That page has a window to itself, as it would have a tab in other browsers.
     public bool in_window;
+    /// That page is in this tab.
+    public weak Tab? host;
     private WebKit.UserContentManager ucm;
     public string name { owned get { return "crimson_" + ext.id; } }
     public string? world { owned get { return tab != null ? ext.world : null; } }
@@ -298,6 +329,8 @@ public class Runner : Object {
     private WebKit.UserContentFilterStore rule_store;
     private Ports ports = new Ports ();
     private Requests requests;
+    private Frames frames = new Frames ();
+    private Extras extras;
     private HashTable<string, Question> questions = new HashTable<string, Question> (str_hash, str_equal);
 
     public Runner (App app, string cache) {
@@ -317,6 +350,11 @@ public class Runner : Object {
         context.get_security_manager ().register_uri_scheme_as_cors_enabled (SCHEME);       // its own modules, and what it opens to pages; `serve` turns others away
         context.register_uri_scheme (SCHEME, serve);
         requests = new Requests (app, this);
+        extras = new Extras (app, this);
+        frames.left.connect ((end) => {
+            foreach (var q in questions.get_values ()) q.without (end.key);
+            ports.forget (end.view, end);
+        });
     }
 
     private static Bytes resources_lookup_data_or_die (string path) {
@@ -445,6 +483,14 @@ public class Runner : Object {
         settle_all ();
     }
 
+    /// It asked to be started afresh.
+    private void restart (Extension x) {
+        if (!x.running) return;
+        stop (x);
+        wake (x, null);
+        settle_all ();
+    }
+
     private static bool good_id (string s) {
         for (int i = 0; i < s.length; i++) if (!s[i].islower () && !s[i].isdigit () && s[i] != '-') return false;
         return s != "" && s.length <= 64;
@@ -561,6 +607,7 @@ public class Runner : Object {
             var d = seat.doors[i];
             if (all.find (d.ext) && shown_in (d.ext, private_window)) continue;
             d.shut ();
+            if (seat.tab != null && seat.tab.view != null) frames.forget (seat.tab.view, d.ext);
             seat.doors.remove_index (i);
         }
         for (int i = 0; i < seat.filters.length; i++) ucm.remove_filter (seat.filters[i]);
@@ -589,6 +636,8 @@ public class Runner : Object {
         for (int i = 0; i < x.added.length; i++) scripts.add (x.added[i]);
         string[] reach = {};
         for (int i = 0; i < scripts.length; i++) foreach (var s in x.choice.narrowed (scripts[i].matches)) if (!(s in reach)) reach += s;
+        // one that runs scripts later can only reach into frames where ours is there already
+        if (x.manifest.has ("scripting")) foreach (var s in x.choice.narrowed (x.manifest.hosts)) if (!(s in reach)) reach += s;
         if (reach.length == 0) return;          // (an empty list would mean every page to WebKit)
         ucm.add_script (new WebKit.UserScript.for_world (shim_for (x, "content"), WebKit.UserContentInjectedFrames.ALL_FRAMES,
             WebKit.UserScriptInjectionTime.START, x.world, reach, null));
@@ -607,14 +656,16 @@ public class Runner : Object {
                 if (text != null) ucm.add_style_sheet (new WebKit.UserStyleSheet.for_world (text, frames, WebKit.UserStyleLevel.AUTHOR, x.world, on, not));
                 else missing (x, one.css[k]);
             }
+            for (int k = 0; k < one.css_code.length; k++)
+                ucm.add_style_sheet (new WebKit.UserStyleSheet.for_world (homed (x, one.css_code[k]), frames, WebKit.UserStyleLevel.AUTHOR, x.world, on, not));
             // a person's own scripts run in a world apart from the extension's, with no door to the browser
             for (int k = 0; k < one.code.length; k++)
                 ucm.add_script (one.main_world ? new WebKit.UserScript (one.code[k], frames, when, on, not)
-                    : new WebKit.UserScript.for_world (one.code[k], frames, when, x.world + "-user", on, not));
+                    : new WebKit.UserScript.for_world (one.code[k], frames, when, one.from_person ? x.world + "-user" : x.world, on, not));
             for (int k = 0; k < one.js.length; k++) {
                 var text = x.read (one.js[k]);
                 if (text == null) missing (x, one.js[k]);
-                else ucm.add_script (one.main_world ? new WebKit.UserScript (text, frames, when, on, not) : new WebKit.UserScript.for_world (text, frames, when, x.world, on, not));
+                else ucm.add_script (one.main_world ? new WebKit.UserScript (text, frames, when, on, not) : new WebKit.UserScript.for_world (with_imports (text), frames, when, x.world, on, not));
             }
         }
     }
@@ -622,6 +673,12 @@ public class Runner : Object {
     /// A style sheet that names the extension's own files, as Chrome and Firefox have it, with where they are here.
     private static string? homed (Extension x, string? css) {
         return css == null ? null : css.replace ("chrome-extension://__MSG_@@extension_id__/", x.base_uri).replace ("moz-extension://__MSG_@@extension_id__/", x.base_uri);
+    }
+
+    /// A script of its for a page, where import() goes by ours (data/ext-shim.js): a page's rules for scripts would stop WebKit's.
+    private static string? with_imports (string? js) {
+        if (js == null || !("import(" in js)) return js;
+        try { return /(?<![.\w$@'"`])import\(/.replace (js, -1, 0, "__crimson_import("); } catch (RegexError e) { return js; }
     }
 
     private static void missing (Extension x, string file) { printerr ("online: extension %s: can't read %s\n", x.id, file); }
@@ -634,6 +691,7 @@ public class Runner : Object {
         info.set_string_member ("kind", kind);
         info.set_string_member ("language", language ());
         if (key != null) info.set_string_member ("key", key);
+        if (x.manifest.gecko_id != "") info.set_string_member ("redirect", SignIn.home (x));
         info.set_boolean_member ("two", x.manifest.version_two);
         info.set_boolean_member ("chrome", x.manifest.for_chrome);
         info.set_boolean_member ("firefox", x.manifest.for_firefox);
@@ -764,11 +822,21 @@ public class Runner : Object {
 
     /// A page of its own for the popup and the settings window. close_page () when it's done with.
     public WebKit.WebView open_page (Extension x, string path, string kind = "page", bool in_window = false) {
-        if (session == null) { session = new WebKit.NetworkSession.ephemeral (); session.set_itp_enabled (true); }
+        if (session == null) {
+            session = new WebKit.NetworkSession.ephemeral ();
+            session.set_itp_enabled (true);
+            app.downloads.follow (session);         // what it hands over to be saved
+        }
         var ucm = new WebKit.UserContentManager ();
         ucm.add_script (new WebKit.UserScript (shim_for (x, kind), WebKit.UserContentInjectedFrames.ALL_FRAMES, WebKit.UserScriptInjectionTime.START, null, null));
         var view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "network-session", session, "user-content-manager", ucm, "settings", settings_for (x));
         view.set_cors_allowlist (x.choice.narrowed (x.manifest.hosts));
+        // (it's asked for with the rest, before the extension is added)
+        view.permission_request.connect ((v, req) => {
+            var its = owner (v);
+            if (req is ClipboardPermissionRequest && its != null && its.manifest.has ("clipboardRead")) req.allow (); else req.deny ();
+            return true;
+        });
         var door = new Door (this, x, ucm, null, view);
         door.in_window = in_window;
         view.set_data<Door> ("door", door);
@@ -777,6 +845,9 @@ public class Runner : Object {
         view.load_uri (x.base_uri + path);
         return view;
     }
+
+    /// The page's door knows which tab it's in, so that it can be told.
+    public void put_in_tab (WebKit.WebView view, Tab t) { view.get_data<Door> ("door").host = t; }
 
     public void close_page (Extension x, WebKit.WebView view) {
         WebKit.WebView last = view;            // the list may hold the only other hold on it
@@ -792,20 +863,23 @@ public class Runner : Object {
         var a = ((WebKit.NavigationPolicyDecision) d).get_navigation_action ();
         var to = a.get_request ().uri;
         var x = owner (view);
-        if (x != null && type == WebKit.PolicyDecisionType.NAVIGATION_ACTION && (to.has_prefix (x.base_uri) || to == "about:blank" || to == "about:srcdoc")) return false;
+        // (blob: is what it made itself, to be saved)
+        if (x != null && type == WebKit.PolicyDecisionType.NAVIGATION_ACTION && (to.has_prefix (x.base_uri) || to.has_prefix ("blob:" + x.base_uri) || to == "about:blank" || to == "about:srcdoc")) return false;
         d.ignore ();
-        if (x != null && a.is_user_gesture () && (to.has_prefix ("https://") || to.has_prefix ("http://"))) app.ordinary_window ().add_tab (to, true);
+        if (x != null && to.has_prefix (x.base_uri)) app.show_extension_page (x, to.substring (x.base_uri.length));
+        else if (x != null && a.is_user_gesture () && (to.has_prefix ("https://") || to.has_prefix ("http://"))) app.ordinary_window ().add_tab (to, true);
         return true;
     }
 
     /// Many look which browser they're in, to choose how they work. One made for another is told it's in that one, in its own
     /// pages only: told of Safari, some wait for an Apple program.
     private WebKit.Settings settings_for (Extension x) {
-        if (!x.manifest.for_chrome && !x.manifest.for_firefox) return settings;
+        if (!x.manifest.for_chrome && !x.manifest.for_firefox && !x.manifest.has ("clipboardRead")) return settings;
         var s = new WebKit.Settings ();
         s.enable_developer_extras = true;
+        s.javascript_can_access_clipboard = x.manifest.has ("clipboardRead");
         s.enable_write_console_messages_to_stdout = settings.enable_write_console_messages_to_stdout;
-        s.user_agent = x.manifest.for_firefox ? "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+        if (x.manifest.for_chrome || x.manifest.for_firefox) s.user_agent = x.manifest.for_firefox ? "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
             : "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
         return s;
     }
@@ -949,6 +1023,7 @@ public class Runner : Object {
     /// Starts its background afresh, and tells it `first` once it's listening.
     private void wake (Extension x, string? first, string arg = "") {
         make_rules.begin (x);
+        if (x.manifest.has ("idle")) extras.watch.begin ();
         x.watches = false;
         if (x.hidden != null) { var old = x.hidden; x.hidden = null; close_page (x, old); }
         if (x.background != null) { var old = x.background; x.background = null; close_page (x, old); }
@@ -974,7 +1049,13 @@ public class Runner : Object {
 
     private void stop (Extension x) {
         // scripts it left in pages are cut off, even if it starts again
-        app.each_tab ((t) => { for (int i = t.seat.doors.length - 1; i >= 0; i--) if (t.seat.doors[i].ext == x) { t.seat.doors[i].shut (); t.seat.doors.remove_index (i); } });
+        var its = new GenericArray<Tab> ();
+        app.each_tab ((t) => {
+            for (int i = t.seat.doors.length - 1; i >= 0; i--) if (t.seat.doors[i].ext == x) { t.seat.doors[i].shut (); t.seat.doors.remove_index (i); }
+            frames.forget (t.view, x);
+            if (t.guest == x) its.add (t);
+        });
+        for (int i = 0; i < its.length; i++) its[i].leave ();
         x.background = null;
         while (x.pages.length > 0) close_page (x, x.pages[0]);
         x.rest ();
@@ -1040,6 +1121,19 @@ public class Runner : Object {
         for (int i = 0; i < x.pages.length; i++) say.begin (x.pages[i], null, name, args);
     }
 
+    /// Its scripts in a page and in the frames there.
+    private void tell_tab (Extension x, Tab t, string name, string args) {
+        say.begin (t.view, x.world, name, args);
+        var inside = frames.at (x, t.view);
+        for (int i = 0; i < inside.length; i++) {
+            var o = new Json.Object ();
+            o.set_string_member ("what", "tell");
+            o.set_string_member ("name", name);
+            o.set_string_member ("args", args);
+            frames.send (inside[i], o);
+        }
+    }
+
     private async void say (WebKit.WebView view, string? world, string name, string args) {
         var v = new VariantDict ();
         v.insert ("name", "s", name);
@@ -1063,7 +1157,7 @@ public class Runner : Object {
     }
 
     /// What scripts in pages may ask for. The rest is for the extension's own pages.
-    private const string[] FROM_PAGES = { "answer", "runtime.send", "runtime.options", "port.open", "port.post", "port.next", "port.close",
+    private const string[] FROM_PAGES = { "answer", "frame.open", "frame.next", "runtime.send", "runtime.options", "port.open", "port.post", "port.next", "port.close",
         "storage.get", "storage.set", "storage.remove", "storage.clear" };
 
     private async string? perform (Door door, string name, Args a) throws Error {
@@ -1075,10 +1169,22 @@ public class Runner : Object {
         if (name == "port.open") {
             var to = new GenericArray<WebKit.WebView> ();
             bool into = door.tab == null && a.node (1) != null;
-            if (into) to.add (tab_of (x, a.number (1)).view);
-            else for (int i = 0; i < x.pages.length; i++) if (x.pages[i] != door.view) to.add (x.pages[i]);
-            return ports.open (x, door.where, to, into ? x.world : null, a.text (0) ?? "", object_text (sender (door, a.object (2))));
+            Tab? t = into ? tab_of (x, a.number (1)) : null;
+            bool own = into && t.guest == x;
+            var inside = new GenericArray<FrameEnd> ();
+            if (into) {
+                if (a.number (3) <= 0) to.add (t.view);
+                if (a.number (3) != 0) inside = frames.at (x, t.view, a.number (3));
+            } else for (int i = 0; i < x.pages.length; i++) if (x.pages[i] != door.view) to.add (x.pages[i]);
+            return ports.open (x, door.where, to, inside, frames, into && !own ? x.world : null, a.text (0) ?? "", object_text (sender (door, a.object (2))));
         }
+        if (name.has_prefix ("frame.")) {
+            if (door.tab == null || door.framed) throw new IOError.PERMISSION_DENIED ("This is for scripts in a page's frames");
+            if (name == "frame.next") return yield frames.next (x, door.where, a.text (0));
+            var at = a.text (0) ?? "";
+            return quoted (frames.open (x, door.where, at, door.tab.seat.frame_number (at)).key);
+        }
+        if (Extras.has (name)) return yield extras.act (x, name, a);
         if (name.has_prefix ("port.")) return yield ports.act (x, door.where, name, a.text (0), a.text (1), a.json (2));
         switch (name) {
         case "answer":
@@ -1087,7 +1193,7 @@ public class Runner : Object {
         case "runtime.send": {
             var to = new GenericArray<WebKit.WebView> ();
             for (int i = 0; i < x.pages.length; i++) if (x.pages[i] != door.view) to.add (x.pages[i]);
-            return yield ask (x, to, null, a.json (0), sender (door, a.object (1)));
+            return yield ask (x, to, null, null, a.json (0), sender (door, a.object (1)));
         }
         case "runtime.options":
             if (x.manifest.options == null) throw new IOError.NOT_FOUND ("It has no settings page");
@@ -1100,16 +1206,21 @@ public class Runner : Object {
         case "tabs.create": {
             var o = a.object (0);
             var to = Manifest.member_text (o, "url");
-            if (to != null && to.has_prefix (x.base_uri)) { app.show_extension_page (x, to.substring (x.base_uri.length)); return null; }
-            if (to != null && !web (to)) throw new IOError.PERMISSION_DENIED ("Only web pages can be opened");
-            var t = app.ordinary_window ().add_tab (to ?? START_URL, o.get_boolean_member_with_default ("active", true));
+            bool own = to != null && to.has_prefix (x.base_uri), front = o.get_boolean_member_with_default ("active", true);
+            if (to != null && !own && !web (to)) throw new IOError.PERMISSION_DENIED ("Only web pages can be opened");
+            var t = own ? app.show_extension_page (x, to.substring (x.base_uri.length), front) : app.ordinary_window ().add_tab (to ?? START_URL, front);
+            if (o.has_member ("index")) t.move_to ((int) o.get_int_member_with_default ("index", 0));
             return object_text (tab_info (x, t));
         }
         case "tabs.update": {
             var t = tab_of (x, a.number (0));
             var o = a.object (1);
             var to = Manifest.member_text (o, "url");
-            if (to != null && !web (to)) throw new IOError.PERMISSION_DENIED ("Only web pages can be opened");
+            if (to != null && to.has_prefix (x.base_uri) && t.guest != x) {
+                app.show_extension_page (x, to.substring (x.base_uri.length));
+                to = null;
+            }
+            if (to != null && !web (to) && !to.has_prefix (x.base_uri)) throw new IOError.PERMISSION_DENIED ("Only web pages can be opened");
             if (to != null) t.load (to);
             if (o.get_boolean_member_with_default ("active", false)) t.come_forward ();
             return object_text (tab_info (x, t));
@@ -1126,9 +1237,61 @@ public class Runner : Object {
         case "tabs.send": {
             var t = tab_of (x, a.number (0));
             var to = new GenericArray<WebKit.WebView> ();
-            to.add (t.view);
-            return yield ask (x, to, x.world, a.json (1), sender (door, a.object (2)));
+            // to the page and every frame, unless it says which
+            if (a.number (3) <= 0) to.add (t.view);
+            return yield ask (x, to, a.number (3) != 0 ? frames.at (x, t.view, a.number (3)) : null, t.guest == x ? null : x.world, a.json (1), sender (door, a.object (2)));
         }
+        case "tabs.move": {
+            var t = tab_of (x, a.number (0));
+            t.move_to (a.number (1));
+            return object_text (tab_info (x, t));
+        }
+        case "tabs.highlight": {
+            Tab? found = null;
+            var front = app.browsers.data;
+            app.each_tab ((t) => { if (front != null && t.window_id == front.get_id () && t.place == a.number (0) && shown_in (x, t.in_private)) found = t; });
+            if (found == null) throw new IOError.NOT_FOUND ("No tab at %d", a.number (0));
+            found.come_forward ();
+            return null;
+        }
+        case "tabs.zoom": {
+            var b = new char[double.DTOSTR_BUF_SIZE];
+            return tab_of (x, a.number (0)).view.zoom_level.to_str (b);
+        }
+        case "tabs.capture": {
+            var t = tab_of (x, a.number (0));
+            if (!(t.guest == x || may_see (x, t))) throw new IOError.PERMISSION_DENIED ("It isn't allowed on this site");
+            return quoted (yield capture (t, a.object (1)));
+        }
+        case "nav.frames": {
+            var t = tab_of (x, a.number (0));
+            var list = new Json.Array ();
+            bool sees = may_see (x, t);
+            list.add_object_element (frame_info (0, sees || x.manifest.has ("tabs") ? t.shown_uri : ""));
+            var there = frames.at (x, t.view);
+            int[] told = {};
+            for (int i = 0; i < there.length; i++) {
+                if (there[i].number in told || !x.choice.may_see (x.manifest, there[i].url)) continue;
+                told += there[i].number;
+                list.add_object_element (frame_info (there[i].number, there[i].url));
+            }
+            var n = new Json.Node (Json.NodeType.ARRAY);
+            n.set_array (list);
+            return Json.to_string (n, false);
+        }
+        case "page.window": {
+            var w = new PageWindow (app, x, a.text (0) ?? "", a.number (1), a.number (2));
+            w.present ();
+            return null;
+        }
+        case "action.open":
+            var w = app.browsers.data;
+            if (w == null || !shown_in (x, w.private_window)) throw new IOError.NOT_FOUND ("No window to open it in");
+            w.extensions.bring_up (x);
+            return null;
+        case "runtime.restart":
+            Idle.add (() => { restart (x); return Source.REMOVE; });       // not from under the page that's asking
+            return null;
         case "scripting.run":
         case "scripting.css":
             return yield script (x, name == "scripting.css", a);
@@ -1138,7 +1301,7 @@ public class Runner : Object {
             requests.look ();
             return null;
         case "tabs.current":
-            return door.in_window ? object_text (window_info (door)) : null;
+            return door.host != null ? object_text (tab_info (x, door.host)) : door.in_window ? object_text (window_info (door)) : null;
         case "menus.set":
             if (!x.manifest.has ("contextMenus") && !x.manifest.has ("menus")) throw new IOError.PERMISSION_DENIED ("Its manifest doesn't ask for menus");
             x.menu = Manifest.objects (a.object (0), "all");
@@ -1315,8 +1478,8 @@ public class Runner : Object {
         if (area != "session" || x.session_open)
             app.each_tab ((t) => {
                 if (!shown_in (x, t.in_private)) return;
-                say.begin (t.view, x.world, "storage", "[" + text + ",\"" + area + "\"]");
-                say.begin (t.view, x.world, "storage." + area, "[" + text + "]");
+                tell_tab (x, t, "storage", "[" + text + ",\"" + area + "\"]");
+                tell_tab (x, t, "storage." + area, "[" + text + "]");
             });
         return null;
     }
@@ -1340,7 +1503,7 @@ public class Runner : Object {
         o.set_boolean_member ("incognito", t.in_private);
         o.set_string_member ("status", t.view.is_loading ? "loading" : "complete");
         // where it is only with leave
-        if (x.manifest.has ("tabs") || may_see (x, t)) {
+        if (t.guest == x || t.guest == null && (x.manifest.has ("tabs") || may_see (x, t))) {
             o.set_string_member ("url", t.shown_uri);
             o.set_string_member ("title", t.view.title ?? "");
         }
@@ -1360,7 +1523,7 @@ public class Runner : Object {
             var o = tab_info (x, t);
             if (want.length > 0) {
                 bool one = false;
-                foreach (var w in want) { var p = Pattern.read (w); if (p != null && o.has_member ("url") && p.matches (o.get_string_member ("url"))) one = true; }
+                foreach (var w in want) { var p = Pattern.read (w); if (o.has_member ("url") && (p != null ? p.matches (o.get_string_member ("url")) : t.guest == x && Pattern.glob (w, o.get_string_member ("url")))) one = true; }
                 if (!one) return;
             }
             list.add_object_element (o);
@@ -1402,7 +1565,8 @@ public class Runner : Object {
                 o.set_string_member ("origin", cut > 0 ? at.substring (0, cut) : at);
             }
         } else if (door.view != null && door.view.uri != null) o.set_string_member ("url", door.view.uri);
-        if (door.in_window) o.set_object_member ("tab", window_info (door));
+        if (door.host != null) o.set_object_member ("tab", tab_info (door.ext, door.host));
+        else if (door.in_window) o.set_object_member ("tab", window_info (door));
         if (door.tab == null) o.set_string_member ("origin", door.ext.base_uri.substring (0, door.ext.base_uri.length - 1));
         return o;
     }
@@ -1410,6 +1574,7 @@ public class Runner : Object {
     private async string? script (Extension x, bool css, Args a) throws Error {
         if (!x.manifest.has ("scripting")) throw new IOError.PERMISSION_DENIED ("Its manifest doesn't ask for scripting");
         var t = tab_of (x, a.number (0));
+        bool everywhere = a.text (6) == "all", person = css && a.yes (5);
         int frame = css && a.number (4) > 0 ? a.number (4) : 0;
         var at = frame > 0 ? t.seat.frame_address (frame) : t.shown_uri;
         if (at == null) throw new IOError.NOT_FOUND ("No frame with id %d", frame);
@@ -1419,12 +1584,86 @@ public class Runner : Object {
         else foreach (var f in a.texts (2) ?? new string[0]) {
             var text = x.read (f);
             if (text == null) throw new IOError.NOT_FOUND ("Can't read %s", f);
-            parts += text;
+            parts += css || a.yes (4) ? text : with_imports (text);
         }
-        if (css && (frame > 0 || a.yes (5))) {
-            foreach (var part in parts) coat (x, t.seat, homed (x, part), at, frame == 0, a.yes (3));
+        if (css) for (int i = 0; i < parts.length; i++) parts[i] = homed (x, parts[i]);
+        if (css && (frame > 0 || person)) {
+            foreach (var part in parts) coat (x, t.seat, part, at, frame == 0, a.yes (3));
+            if (everywhere) {
+                var there = frames.at (x, t.view);
+                for (int i = 0; i < there.length; i++) if (x.choice.may_see (x.manifest, there[i].url)) foreach (var part in parts) coat (x, t.seat, part, there[i].url, false, a.yes (3));
+            }
             return null;
         }
+        // which frames: the page itself, unless it says others
+        bool top = true;
+        var inside = new GenericArray<FrameEnd> ();
+        if (everywhere) inside = frames.at (x, t.view);
+        else if (a.node (6) != null && a.node (6).get_node_type () == Json.NodeType.ARRAY) {
+            var which = a.node (6).get_array ();
+            top = false;
+            for (uint i = 0; i < which.get_length (); i++) {
+                int n = new Args (which).number (i);
+                if (n == 0) { top = true; continue; }
+                var there = frames.at (x, t.view, n);
+                if (there.length == 0 || !x.choice.may_see (x.manifest, there[0].url)) throw new IOError.NOT_FOUND ("No frame with id %d", n);
+                for (int k = 0; k < there.length; k++) inside.add (there[k]);
+            }
+        }
+        if (!css && a.yes (4) && inside.length > 0) {
+            if (!everywhere) throw new IOError.NOT_SUPPORTED ("Among the page's own scripts, only in the page itself");
+            inside.length = 0;
+        }
+        var results = new GenericArray<string> ();
+        int waiting = 1;
+        for (int i = 0; i < inside.length; i++) {
+            if (!x.choice.may_see (x.manifest, inside[i].url)) continue;
+            waiting++;
+            var end = inside[i];
+            run_inside.begin (x, end, css, parts, a, (o, r) => {
+                try {
+                    var said = run_inside.end (r);
+                    results.add ("{\"frameId\":%d,\"result\":%s}".printf (end.number, said ?? "null"));
+                } catch (Error e) { }                // it's gone, or it isn't there for this
+                if (--waiting == 0) script.callback ();
+            });
+        }
+        Error? wrong = null;
+        if (top) try { results.insert (0, "{\"frameId\":0,\"result\":" + (yield run_top (x, t, css, parts, a)) + "}"); } catch (Error e) { wrong = e; }
+        if (--waiting > 0) yield;
+        if (wrong != null) throw wrong;
+        if (css) return null;
+        var list = new StringBuilder ("[");
+        for (int i = 0; i < results.length; i++) list.append (i > 0 ? "," : "").append (results[i]);
+        return list.append ("]").str;
+    }
+
+    /// In one frame: ours there does it (wait_in_frame, in data/ext-shim.js).
+    private async string? run_inside (Extension x, FrameEnd end, bool css, string[] parts, Args a) throws Error {
+        var o = new Json.Object ();
+        o.set_string_member ("what", "run");
+        o.set_boolean_member ("css", css);
+        o.set_boolean_member ("off", css && a.yes (3));
+        var list = new Json.Array ();
+        foreach (var p in parts) list.add_string_element (p);
+        o.set_array_member ("parts", list);
+        if (!css && a.text (1) != null && !a.yes (5)) o.set_string_member ("args", a.text (3) ?? "[]");
+        var q = new Question ();
+        q.ext = x;
+        var token = Uuid.string_random ();
+        questions[token] = q;
+        q.asked.add (end.key);
+        o.set_string_member ("token", token);
+        frames.send (end, o);
+        if (!q.settled) { q.resume = run_inside.callback; yield; }
+        questions.remove (token);
+        if (!q.heard) throw new IOError.NOT_FOUND ("The frame is gone");
+        if (q.failed != null) throw new IOError.FAILED ("%s", q.failed);
+        return q.value;
+    }
+
+    /// In the page itself. What it came to, as JSON.
+    private async string run_top (Extension x, Tab t, bool css, string[] parts, Args a) throws Error {
         var view = t.view;
         string? world = a.yes (4) ? null : x.world;             // among the page's own scripts, or in its own world
         var known = yield view.evaluate_javascript ("typeof __crimson", -1, x.world, null);
@@ -1437,7 +1676,7 @@ public class Runner : Object {
             var v = new VariantDict ();
             JSC.Value got;
             if (css) {
-                v.insert ("text", "s", homed (x, part));
+                v.insert ("text", "s", part);
                 v.insert ("off", "s", a.yes (3) ? "yes" : "");         // (it takes no booleans)
                 got = yield view.call_async_javascript_function (guard + "const put = globalThis.__crimsonSheets ||= new Map(), had = put.get(text); if (off || had) { if (off && had) { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== had); put.delete(text); } return; } const s = new CSSStyleSheet(); s.replaceSync(text); put.set(text, s); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s];", -1, v.end (), x.world, null);
             } else if (a.text (1) != null && !a.yes (5)) {
@@ -1450,8 +1689,85 @@ public class Runner : Object {
                 result = got.is_undefined () ? "null" : got.to_json (0) ?? "null";
             }
         }
-        return css ? null : "[{\"frameId\":0,\"result\":" + result + "}]";
+        return result;
     }
+
+    private static Json.Object frame_info (int number, string url) {
+        var o = new Json.Object ();
+        o.set_int_member ("frameId", number);
+        o.set_int_member ("parentFrameId", number == 0 ? -1 : 0);
+        o.set_boolean_member ("errorOccurred", false);
+        o.set_string_member ("url", url);
+        return o;
+    }
+
+    /// The part of the page that's in view, as a data: address.
+    private static async string capture (Tab t, Json.Object o) throws Error {
+        var picture = yield t.view.get_snapshot (WebKit.SnapshotRegion.VISIBLE, WebKit.SnapshotOptions.NONE, null);
+        var png = picture.save_to_png_bytes ();
+        if (Manifest.member_text (o, "format") != "jpeg") return "data:image/png;base64," + Base64.encode (png.get_data ());
+        uint8[] data;
+        var quality = o.get_int_member_with_default ("quality", 92).clamp (0, 100).to_string ();
+        new Gdk.Pixbuf.from_stream (new MemoryInputStream.from_bytes (png)).save_to_buffer (out data, "jpeg", "quality", quality);
+        return "data:image/jpeg;base64," + Base64.encode (data);
+    }
+
+    // ── keys ──
+
+    /// The key that works for a command now: none of the browser's own, nor one that an extension before it has. "" for none.
+    public string key_for (Extension x, Command c) {
+        var key = x.wanted_key (c);
+        return key == "" || taken (key, x, c) != null ? "" : key;
+    }
+
+    /// Whose the key is already, for the person; null when it's free. With no command, the whole list counts.
+    public string? taken (string key, Extension? x, Command? c, bool all_of_them = false) {
+        if (app.has_key (Shortcuts.accelerator (key))) return "Crimson Online";
+        for (int i = 0; i < all.length; i++) {
+            if (!all[i].running) continue;
+            for (int k = 0; k < all[i].manifest.commands.length; k++) {
+                var other = all[i].manifest.commands[k];
+                if (other == c && all[i] == x) { if (all_of_them) continue; return null; }
+                if (all[i].wanted_key (other) == key) return all[i].name;
+            }
+        }
+        return null;
+    }
+
+    /// A key was pressed in `w`. True when it was an extension's.
+    public bool pressed (BrowserWindow w, Gdk.Event event) {
+        for (int i = 0; i < all.length; i++) {
+            var x = all[i];
+            if (!shown_in (x, w.private_window)) continue;
+            for (int k = 0; k < x.manifest.commands.length; k++) {
+                var c = x.manifest.commands[k];
+                var wanted = x.wanted_key (c);
+                uint key = 0;
+                Gdk.ModifierType mods = 0;
+                if (wanted == "" || !Gtk.accelerator_parse (Shortcuts.accelerator (wanted), out key, out mods)) continue;
+                if (((Gdk.KeyEvent) event).matches (key, mods) != Gdk.KeyMatch.EXACT || taken (wanted, x, c) != null) continue;
+                does (w, x, c);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// What its key does.
+    public void does (BrowserWindow w, Extension x, Command c) {
+        var t = w.current;
+        if (t == null) return;
+        if (c.opens) { w.extensions.bring_up (x); return; }
+        lend (x, t);
+        tell (x, "command", "[" + quoted (c.name) + "," + object_text (tab_info (x, t)) + "]");
+    }
+
+    /// Something of the kind happened that every extension with leave to know is told.
+    internal void tell_those (string permission, string name, string args) {
+        for (int i = 0; i < all.length; i++) if (all[i].running && all[i].manifest.has (permission)) tell (all[i], name, args);
+    }
+
+    internal void look_again () { changed (); }
 
     /// Puts `text` over what's at `on` in the tab, or takes it off. As the person's own style it reaches into every part of
     /// the page, and the page can't undo it.
@@ -1482,14 +1798,24 @@ public class Runner : Object {
     // ── asking and answering ──
 
     /// Puts a message to `to` and waits for the first that has an answer.
-    private async string? ask (Extension x, GenericArray<WebKit.WebView> to, string? world, string message, Json.Object from) throws Error {
+    private async string? ask (Extension x, GenericArray<WebKit.WebView> to, GenericArray<FrameEnd>? inside, string? world, string message, Json.Object from) throws Error {
         var q = new Question ();
         q.ext = x;
         var token = Uuid.string_random ();          // not to be guessed
         questions[token] = q;
-        for (int i = 0; i < to.length; i++) q.asked.add (to[i]);
+        for (int i = 0; i < to.length; i++) q.asked.add (Question.page (to[i]));
+        for (int i = 0; inside != null && i < inside.length; i++) q.asked.add (inside[i].key);
+        bool any = q.asked.length > 0;
+        for (int i = 0; inside != null && i < inside.length; i++) {
+            var o = new Json.Object ();
+            o.set_string_member ("what", "message");
+            o.set_string_member ("text", message);
+            o.set_string_member ("from", object_text (from));
+            o.set_string_member ("token", token);
+            frames.send (inside[i], o);
+        }
         for (int i = 0; i < to.length; i++) put.begin (q, to[i], world, message, object_text (from), token);
-        if (to.length > 0 && !q.settled) { q.resume = ask.callback; yield; }
+        if (any && !q.settled) { q.resume = ask.callback; yield; }
         questions.remove (token);
         if (!q.heard) throw new IOError.NOT_FOUND ("Could not establish connection. Receiving end does not exist.");
         if (q.failed != null) throw new IOError.FAILED ("%s", q.failed);
@@ -1515,23 +1841,29 @@ public class Runner : Object {
             var got = yield view.call_async_javascript_function ("return typeof __crimson === 'object' ? __crimson.hear(message, from, token) : 0", -1, v.end (), world, null);
             heard = got.to_int32 ();
         } catch (Error e) { }
-        if (heard > 0) q.heard = true; else q.without (view);
+        if (heard > 0) q.heard = true; else q.without (Question.page (view));
     }
 
     private void answered (Door door, Args a) {
         var q = questions[a.text (0) ?? ""];
         if (q == null || q.ext != door.ext || q.settled) return;
-        var view = door.tab != null ? door.tab.view : door.view;
-        if (!q.asked.find (view)) return;
+        var place = Question.page (door.where);
+        if (a.text (4) != null) {
+            if (frames.find (door.ext, door.where, a.text (4)) == null) return;
+            place = a.text (4);
+        }
+        if (!q.asks (place)) return;
+        if (a.text (3) == "deaf") { q.without (place); return; }         // nobody listens in that frame
         q.heard = true;
-        if (a.yes (3)) { q.without (view); return; }
+        if (a.yes (3)) { q.without (place); return; }
         if (a.yes (2)) q.failed = a.text (1) ?? "It failed"; else q.value = a.json (1);
         q.settle ();
     }
 
     /// `view` won't answer any more: it's closed, or at another page.
     public void forget (WebKit.WebView view) {
-        foreach (var q in questions.get_values ()) q.without (view);
+        foreach (var q in questions.get_values ()) q.without (Question.page (view));
+        frames.forget (view);
         ports.forget (view);
     }
 }

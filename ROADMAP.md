@@ -304,6 +304,9 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   mode, so the review of the runner, and rules for who reviews what's listed, matter more now.*
   *23 Dec 2026: in developer mode the store lists 12 more, [experimental](browser/EXTENSIONS.md#experimental-ones), each with
   its known faults (the owner's request). They stop when developer mode is turned off.*
+  *25 Dec 2026: the runner gained [what those 12 lacked](browser/EXTENSIONS.md#experimental-ones): keys, frames, strict sites, tabs of
+  their own, sign-in windows, and clearing the history and the cache (the owner's request). The review has these to cover too.
+  Programs on the computer, which Bitwarden's fingerprint unlock needs, are still to be decided.*
   *23 Dec 2026: covers are made of what a page says of itself: its picture, icon, colour and description (the owner's
   request, `browser/src/covers.vala`). A picture is fetched only for a bookmarked or pinned page, without cookies, and
   drawn again in a process apart. **Pictures on Covers** in the menu's settings turns it off and deletes them.*

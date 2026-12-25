@@ -149,6 +149,18 @@ static void test_history(void)
 	g_assert_null(strstr(t, "old.test"));
 	g_free(t);
 
+	online_store_record_visit(s, "https://waiting.test/", "Not written yet", FALSE);
+	online_store_forget_visit(s, "https://waiting.test/");
+	online_store_forget_visit(s, "https://later.test/");
+	online_store_forget_visit(s, "https://never.test/");
+	online_store_forget_visit(s, NULL);
+	online_store_flush(s);
+	t = contents();
+	g_assert_null(strstr(t, "waiting.test"));
+	g_assert_null(strstr(t, "later.test"));
+	g_assert_nonnull(strstr(t, "\"FromShell\":1"));
+	g_free(t);
+
 	online_store_set_flag(s, "SaveHistory", FALSE);
 	online_store_record_visit(s, "https://private.test/", "x", FALSE);     /* history off */
 	online_store_flush(s);

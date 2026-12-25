@@ -66,6 +66,12 @@ int main () {
         b.refresh (100);
         check (b.moments.length == (bad.length > 60 ? 1 : 0), "a damaged file: " + (bad.length > 60 ? "what's right in it is kept" : bad));
     }
+    var some = new DialRecord (dir + "/some.json");
+    some.note (local (23, 9, 0), { "https://a.example/" }, { "A" });
+    some.note (local (23, 10, 0), { "https://a.example/", "https://b.example/" }, { "A", "B" });
+    some.forget ("https://a.example/");
+    check (some.moments.length == 1 && some.moments[0].pages.length == 1 && some.moments[0].pages[0].title == "B" && !read (dir + "/some.json").contains ("a.example"), "one page is forgotten, and the rest stays");
+    some.clear ();
     var many = new DialRecord (dir + "/many.json");
     for (int i = 0; i < 2100; i += 100) many.note (local (23, 1, 0) + i, { "https://a.example/%d".printf (i) }, { "" });
     check (many.moments.length == 21, "each change is a moment");

@@ -1,0 +1,16 @@
+{
+  "manifest_version": 2,
+  "name": "Traveller",
+  "version": "1.0",
+  "description": "Goes into frames, opens its own pages in tabs, and changes the browser's keys and history. For testing.",
+  "applications": { "gecko": { "id": "traveller@example.org" } },
+  "permissions": ["webNavigation", "history", "browsingData", "identity", "idle", "http://127.0.0.1/*"],
+  "background": { "scripts": ["background.js"] },
+  "content_scripts": [{ "matches": ["http://127.0.0.1/trip*", "http://127.0.0.1/inside*"], "js": ["content.js"], "all_frames": true }],
+  "browser_action": { "default_popup": "own.html" },
+  "commands": {
+    "wave": { "suggested_key": { "default": "Ctrl+Shift+U", "linux": "Alt+Shift+W" }, "description": "Wave" },
+    "tab": { "suggested_key": { "default": "Ctrl+T" }, "description": "Has the browser's own key" },
+    "_execute_browser_action": {}
+  }
+}

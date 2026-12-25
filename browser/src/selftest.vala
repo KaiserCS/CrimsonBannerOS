@@ -104,6 +104,7 @@ private class SelfTest : Object {
         app.act_quit ();
     }
 
+
     private async void steps () throws Error {
         expect ("filters");
         app.filters.use_only ("! self-test\n##.ad-box\n/adimg.png\n");
@@ -520,7 +521,7 @@ private class SelfTest : Object {
 
     /// Two sites on this computer: the same server by two names, so one can be allowed and the other not.
     private uint serve () throws Error {
-        server.add_handler (null, (srv, msg, path) => {
+        server.add_handler (null, (srv, msg, path, query) => {
             msg.set_status (200, null);
             var h = msg.get_response_headers ();
             h.append ("Access-Control-Allow-Origin", "*");          // it's the browser that has to say no, not the site
@@ -552,6 +553,13 @@ private class SelfTest : Object {
             else if (path == "/name") body = "<!doctype html><title>Name</title><form action=/login2><input name=login_id autocomplete=username></form>";
             else if (path == "/login2") body = "<!doctype html><title>Password</title><form action=/in><input type=password name=p></form>";
             else if (path == "/visit") body = VISIT_PAGE;
+            else if (path == "/trip" || path == "/inside") {
+                msg.get_response_headers ().append ("Content-Security-Policy", "style-src 'self'; script-src 'self'");
+                body = path == "/trip" ? "<!doctype html><title>Trip</title><h1>Trip</h1><p>words</p><iframe src=/inside></iframe>" : "<!doctype html><title>Inside</title><h1>Inside</h1>";
+            } else if (path == "/authorize") {
+                msg.set_redirect (302, query["redirect_uri"] + "#token=person");
+                return;
+            }
             else if (path == "/headers") { type = "text/plain"; body = msg.get_request_headers ().get_one ("X-Visitor") ?? "none"; }
             else if (path == "/script.js") { type = "text/javascript"; body = "window.told = 1"; }
             else if (path.has_suffix (".png") || path.has_suffix (".xpi")) {
@@ -907,6 +915,7 @@ private class SelfTest : Object {
         yield pause (300);
         check ((yield ask (w.current, "'' + document.documentElement.dataset.house")) == "undefined" && !w.extensions.visible, "and it's in no page");
         yield visitor (w, runner, here, there);
+        yield traveller (w, runner, here);
         yield blocker (w, runner, here);
         yield packed (w, runner, here);
         yield covers (w, here);
@@ -1093,6 +1102,61 @@ private class SelfTest : Object {
         runner.remove (x);
         yield go (w.current, here + "/visit");
         check ((yield asks (w.current, "tries()")).has_prefix ("/stopped"), "taken off, requests are left alone");
+    }
+
+    /// One that goes into frames, opens its own pages in tabs, has keys, signs in elsewhere and clears things up.
+    private async void traveller (BrowserWindow w, Ext.Runner runner, string here) throws Error {
+        var x = runner.find ("traveller");
+        check (x != null && x.problem == null && x.manifest.wont_work ().length == 0, "an extension that asks for frames, keys, history and sign-ins is found");
+        if (x == null) return;
+        runner.add (x);
+        runner.allow_site (x, "127.0.0.1", true);
+        yield pause (300);              // (its background registers scripts as it starts)
+        int tabs = w.tabs.get_n_pages ();
+        yield go (w.current, here + "/trip");
+        var style = yield left_on (w.current, "style");
+        if (style != "1|rgb(1, 2, 3)|true|0") printerr ("style: %s\n", style);
+        check (style == "1|rgb(1, 2, 3)|true|0", "its style works on a page whose rules turn styles away");
+        check ((yield left_on (w.current, "changed")) == "rgb(4, 5, 6)" && (yield left_on (w.current, "taken")) == "true", "and follows what it does with it");
+        check ((yield ask (w.current, "getComputedStyle(document.querySelector('p')).color")) == "rgb(9, 8, 7)" && (yield left_on (w.current, "registered")) == "object", "text it registers as a script or a style goes into pages, among its own");
+        string trip = "";
+        for (int i = 0; i < 4 && trip == ""; i++) trip = yield left_on (w.current, "trip");
+        var o = Json.from_string (trip + " ").get_object ();
+        string[,] wanted = {
+            { "frames", "/inside 0", "it's told of the frames in a page" },
+            { "to the page", "/trip", "a message goes to the page alone" }, { "to a frame", "/inside", "or to one frame" },
+            { "to nobody", "refused: Could not establish connection. Receiving end does not exist.", "and to a frame that isn't there it fails" },
+            { "everywhere", "/inside,/trip", "its scripts run in every frame" }, { "style", "3px,3px", "and its styles" },
+            { "line", "hello /inside", "a line can be held open to a frame" }, { "own page", "true,true,true", "its own page opens in a tab, knows which, and hears it" },
+            { "keys", "Alt+Shift+W||", "it has the key it asks for, and none of the browser's" }, { "another key", "Alt+Shift+Q|", "it can choose another, and go back" },
+            { "no key", "refused: Q can't be a shortcut", "but not one for typing" }, { "history", "ok", "it changes the history" },
+            { "reading history", "refused: Crimson Online doesn't offer history.search", "and can't read it" }, { "cache", "ok", "it clears the cache" }, { "idle", "active", "it's told whether the screen is locked" },
+            { "sign in", "back #token=person", "a sign-in window gives it the address it comes back to" }, { "sign in for another", "refused: redirect_uri isn't this extension's", "and only its own" } };
+        for (int i = 0; i < wanted.length[0]; i++) {
+            var got = o.get_string_member_with_default (wanted[i, 0], "");
+            if (got != wanted[i, 1]) printerr ("%s: %s\n", wanted[i, 0], got);
+            check (got == wanted[i, 1], wanted[i, 2]);
+        }
+        check (o.get_boolean_member_with_default ("picture", false), "it takes a picture of a page it may see");
+        check (w.tabs.get_n_pages () == tabs, "the tabs are as they were");
+        app.store.flush ();
+        bool added = false, gone = true;
+        foreach (unowned Link l in app.store.history (20)) { if (l.url == here + "/added") added = true; if (l.url == here + "/gone") gone = false; }
+        check (added && gone, "the history has what it added, and not what it took out");
+        foreach (var win in app.get_windows ()) if (win is Ext.SignIn) check (false, "the sign-in window closes");
+
+        runner.does (w, x, x.manifest.commands[0]);
+        yield pause (200);
+        check ((yield x.background.evaluate_javascript ("waved", -1, null, null)).to_int32 () == 1, "it's told when its key is pressed");
+        // a page of its own in a tab goes with it, and is in neither the history nor what's brought back
+        var t = app.show_extension_page (x, "own.html");
+        for (int i = 0; i < 50 && (t.view.title ?? "") == ""; i++) yield pause (100);
+        check (t.address () == "" && t.guest == x && t.shown_title == "Traveller's own page", "its page in a tab has no address to keep");
+        var web = new WeakRef (t);
+        t = null;
+        runner.remove (x);
+        yield pause (200);
+        check (w.tabs.get_n_pages () == tabs && (web.get () == null || ((Tab) web.get ()).gone), "taken off, its tabs close");
     }
 
     /// Cordon's place, taken by a small one with its id.

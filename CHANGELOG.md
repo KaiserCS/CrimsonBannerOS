@@ -58,7 +58,8 @@ study circles joins the catalogue.
 - **Shelves.** Collect pages with a note on each, and give them to others as a signed file.
 - **Turn back the dial.** Reopen the tabs you had earlier, for up to a week.
 - **Cordon.** A blocker made from uBlock Origin, off until you add it. Its panel names every site a page reaches.
-- **Extensions.** The store offers 43 made for Firefox that ran here without faults. Developer mode opens others.
+- **Extensions.** The store offers 43 made for Firefox that ran here without faults. Developer mode opens others. Extensions can have keyboard
+  shortcuts, which you can change in the Extensions window, and work in frames and on sites with strict rules.
 - **Pass a page on** to News, People's Archive or Theater Mode, or have a model on this computer explain or translate it.
 - **Downloads** can be paused, and go on after the network or the browser stops.
 

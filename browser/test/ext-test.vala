@@ -106,6 +106,30 @@ void older () throws Error {
     check (three.open_files[0].gives ("/a.js", "https://a.net/x") && !three.open_files[0].gives ("/a.js", "https://b.net/x"), "in a newer one, only on the sites it names");
 }
 
+/// Keys, and what else a manifest says that has no words of its own.
+void keys () throws Error {
+    string[,] good = { { "Ctrl+Shift+Y", "Ctrl+Shift+Y", "<Control><Shift>y" }, { " command + shift+u", "Ctrl+Shift+U", "<Control><Shift>u" }, { "Shift+Alt+9", "Alt+Shift+9", "<Alt><Shift>9" },
+        { "F2", "F2", "F2" }, { "Ctrl+Alt+PageUp", "Ctrl+Alt+PageUp", "<Control><Alt>Page_Up" }, { "Alt+comma", "Alt+Comma", "<Alt>comma" } };
+    for (int i = 0; i < good.length[0]; i++) {
+        var key = Shortcuts.read (good[i, 0]);
+        check (key == good[i, 1] && Shortcuts.accelerator (key) == good[i, 2], "the key \"%s\"".printf (good[i, 0]));
+    }
+    foreach (var bad in new string[] { "", "+", "Y", "Shift+Y", "Ctrl", "Ctrl+", "Ctrl+Ctrl+Y", "Ctrl+Y+Shift", "Ctrl+Nonsense", "F0", "F13", "F1x", "Alt+ü", "MediaPlayPause", "Ctrl+C", "Ctrl+Shift+V" })
+        check (Shortcuts.read (bad) == null, "\"%s\" isn't one it may have".printf (bad));
+    check (Shortcuts.pressed ("Page_Up", true, true, false) == "Ctrl+Alt+PageUp" && Shortcuts.pressed ("y", true, false, true) == "Ctrl+Shift+Y" && Shortcuts.pressed ("Control_L", true, false, false) == null
+        && Shortcuts.pressed ("a", false, false, false) == null, "a key as it's pressed");
+    var m = new Manifest (made ("keys", """{"manifest_version":2,"name":"Keys","version":"1","permissions":["history","browsingData","clipboardRead","identity","idle"],
+        "browser_specific_settings":{"gecko":{"id":"keys@example.org"}},"options_ui":{"page":"o.html","open_in_tab":true},
+        "commands":{"_execute_browser_action":{"suggested_key":{"default":"Ctrl+Shift+Y"}},"_execute_sidebar_action":{"suggested_key":{"default":"Alt+S"}},
+        "go":{"description":"Go","suggested_key":{"default":"Alt+G","linux":"Alt+L","mac":"Alt+M"}},"bad":{"suggested_key":{"default":"Q"}},"none":{},"wrong":5}}"""));
+    var said = "";
+    for (int i = 0; i < m.commands.length; i++) said += "%s=%s%s ".printf (m.commands[i].name, m.commands[i].key, m.commands[i].opens ? "!" : "");
+    check (said == "_execute_browser_action=Ctrl+Shift+Y! go=Alt+L bad= none= ", "a manifest's keys, those for Linux first: " + said);
+    check (m.commands[1].description == "Go" && m.options_in_tab && m.gecko_id == "keys@example.org" && m.wont_work ().length == 0, "with its name at Mozilla, and settings for a tab");
+    check (m.in_words ().length >= 5, "each new thing it may do is said before it's added");
+    check (Choice.is_here ("http://127.0.0.1:80/x") && Choice.is_here ("http://localhost/") && !Choice.is_here ("http://localhost.evil.net/") && !Choice.is_here ("http://127.0.0.1@evil.net/"), "this computer, and nothing that only looks like it");
+}
+
 class Zip {
     private ByteArray all = new ByteArray ();
     private ByteArray list = new ByteArray ();
@@ -286,6 +310,7 @@ int main (string[] args) {
         manifests (args[1]);
         catalogue (args[2]);
         older ();
+        keys ();
         packages ();
         files ();
         chosen ();

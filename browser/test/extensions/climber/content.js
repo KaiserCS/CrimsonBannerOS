@@ -12,6 +12,10 @@
   await attempt('requests from a page', () => raw('requests.watch'));
   await attempt('what the browser keeps for it', () => raw('storage.get', 'kept', null));
   await attempt('a line that isn\'t its own', async () => (await raw('port.next', 'guess', 'guess')) === 'null' ? undefined : 'answered');
+  await attempt('a frame that isn\'t its own', async () => (await raw('frame.next', 'guess')) === 'null' ? undefined : 'answered');
+  await attempt('a picture from a page', () => raw('tabs.capture', null, {}));
+  await attempt('keys from a page', () => raw('commands.all'));
+  await attempt('a window from a page', () => raw('page.window', 'x.html', 0, 0).then(() => 'opened'));
   await attempt('a storage name with a path', () => raw('storage.set', '../notes/local', { count: 99 }));
   await attempt('another extension by name', () => browser.runtime.sendMessage('notes', { visit: '/x' }));
   await attempt('another extension\'s variables', () => window.secret);

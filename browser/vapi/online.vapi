@@ -54,6 +54,7 @@ namespace Online {
 		public GLib.GenericArray<unowned Link> history (uint max);
 		public void record_visit (string url, string? title, bool any_scheme);
 		public void update_title (string? url, string title);
+		public void forget_visit (string url);
 		public void clear_history ();
 		public void flush ();
 		[CCode (array_length = false, array_null_terminated = true)]

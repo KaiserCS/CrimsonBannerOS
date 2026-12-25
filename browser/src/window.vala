@@ -133,6 +133,16 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         tabs.add_controller (menu_key);
         child = page;
 
+        // extensions' keys, before the page has them: some pages take every key there is
+        var others = new Gtk.EventControllerKey ();
+        others.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        others.key_pressed.connect ((c, key, code, mods) => {
+            if ((mods & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK)) == 0 && (key < Gdk.Key.F1 || key > Gdk.Key.F12)) return false;
+            var event = c.get_current_event ();
+            return event != null && !closing && this.app.extensions.pressed (this, event);
+        });
+        ((Gtk.Widget) this).add_controller (others);
+
         notify["is-active"].connect (() => { if (is_active && !closing) this.app.activated (this); });
         notify["fullscreened"].connect (lay_out);
         close_request.connect (closing_down);
@@ -412,6 +422,9 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         if (current != null && current.copy != null) {
             icon = "folder-documents-symbolic";
             tip = "Your copy, from the Library";
+        } else if (current != null && current.guest != null) {
+            icon = "application-x-addon-symbolic";
+            tip = "A page of the extension %s".printf (current.guest.name);
         } else if (at.has_prefix ("https://")) {
             bool good = current.encrypted;
             icon = good ? "channel-secure-symbolic" : "channel-insecure-symbolic";
@@ -480,15 +493,16 @@ public class BrowserWindow : Gtk.ApplicationWindow {
 
     // ── tabs ──
 
-    public Tab add_tab (string? to, bool front, WebKit.WebView? from = null) {
-        var t = new Tab (this, from);
+    /// With `of`, one of that extension's own pages, and `path` is which.
+    public Tab add_tab (string? to, bool front, WebKit.WebView? from = null, Ext.Extension? of = null, string path = "") {
+        var t = new Tab (this, from, of, path);
         if (front) leave_dial (false);
         int at = tabs.insert_page (t, t.head, from != null || !front ? tabs.get_current_page () + 1 : -1);
         tabs.set_tab_reorderable (t, true);
         app.extensions.tab_event (t, "created");
         if (front) tabs.set_current_page (at);
         if (to != null) t.load (to);
-        if (front) { if (to == null || to == START_URL) address.grab_focus (); else t.view.grab_focus (); }
+        if (front) { if (of == null && (to == null || to == START_URL)) address.grab_focus (); else t.view.grab_focus (); }
         update ();
         return t;
     }
@@ -525,12 +539,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private void removed (Gtk.Widget page, uint n) {
         if (closing) return;
         var t = (Tab) page;
-        t.gone = true;
-        app.extensions.forget (t.view);
-        app.keys.left (t);
-        t.passwords.shut ();
-        t.forms.shut ();
-        if (t.panel != null) t.panel.shut ();
+        t.let_go ();
         app.extensions.tab_event (t, "removed");
         rack.follow (tabs);
         if (!private_window && t.address () != "") closed.add (t.to_reopen ());
@@ -548,13 +557,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         tab_menu.shut ();
         rack.busy = null;
         for (int i = 0; i < tabs.get_n_pages (); i++) {
-            var t = (Tab) tabs.get_nth_page (i);
-            t.gone = true;
-            app.extensions.forget (t.view);
-            app.keys.left (t);
-            t.passwords.shut ();
-            t.forms.shut ();
-            if (t.panel != null) t.panel.shut ();
+            ((Tab) tabs.get_nth_page (i)).let_go ();
         }
         return false;
     }
