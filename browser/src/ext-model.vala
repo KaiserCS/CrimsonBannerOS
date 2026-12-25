@@ -213,7 +213,7 @@ public class Manifest : Object {
     /// What the runner gives an extension.
     public const string[] KNOWN = { "storage", "unlimitedStorage", "tabs", "activeTab", "scripting", "alarms", "declarativeNetRequest",
         "declarativeNetRequestWithHostAccess", "contextMenus", "menus", "webNavigation", "notifications", "offscreen", "clipboardWrite",
-        "cookies", "webRequest", "webRequestBlocking", "userScripts", "identity", "history", "browsingData", "clipboardRead", "idle" };
+        "cookies", "webRequest", "webRequestBlocking", "userScripts", "identity", "history", "browsingData", "clipboardRead", "idle", "nativeMessaging" };
 
     /// What an extension is for when it asks for these, so without them there's no use in it.
     private const string[,] NEEDED = {
@@ -224,7 +224,7 @@ public class Manifest : Object {
 
     /// What won't work, in plain words, for the commonest. The rest are named as they are.
     private const string[,] MISSING = {
-        { "nativeMessaging", "Working with another program on this computer" }, { "downloads", "Saving files by itself" },
+        { "downloads", "Saving files by itself" },
         { "bookmarks", "Using your bookmarks" }, { "topSites", "Using your history" }, { "sessions", "Bringing back closed tabs" },
         { "privacy", "Changing the browser's privacy settings" }, { "browserSettings", "Changing the browser's settings" }, { "theme", "Changing how the browser looks" },
         { "sidePanel", "A panel at the side" }, { "tabGroups", "Groups of tabs" }, { "management", "Seeing your other extensions" }, { "search", "Searching for you" },
@@ -415,6 +415,7 @@ public class Manifest : Object {
         if (blocks) list += "Stop pages on any site from loading some things";
         if (has ("userScripts")) list += "Run scripts that you add to it, in pages on those sites";
         if (has ("webNavigation") && !has ("tabs")) list += "See when tabs on those sites go to another page";
+        if (has ("nativeMessaging")) list += "Start programs on this computer that accept it, and talk to them. They can do whatever you can, beyond the browser";
         if (has ("history")) list += "Add to your history, take pages out of it, and clear all of it. It can't read it";
         if (has ("browsingData")) list += "Clear the browser's cache";
         if (has ("clipboardRead")) list += "Read what you've copied";

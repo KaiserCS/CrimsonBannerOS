@@ -17,6 +17,7 @@ browser.runtime.onMessage.addListener(async ({ port }) => {
   await attempt('the cache it didn\'t ask for', () => raw('cache.clear').then(() => 'done'));
   await attempt('a sign-in window it didn\'t ask for', () => raw('identity.flow', `http://127.0.0.1:${port}/page`, true).then(() => 'opened'));
   await attempt('the lock it didn\'t ask for', () => raw('idle.state'));
+  await attempt('a program on the computer', () => browser.runtime.sendNativeMessage('org.test.echo', 1));
   await attempt('a picture of a page it may not see', async () => {
     for (const t of (await browser.tabs.query({})).filter(t => !t.url)) return await browser.tabs.captureTab(t.id);
   });

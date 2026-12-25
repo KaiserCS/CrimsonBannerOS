@@ -1109,9 +1109,27 @@ private class SelfTest : Object {
         var x = runner.find ("traveller");
         check (x != null && x.problem == null && x.manifest.wont_work ().length == 0, "an extension that asks for frames, keys, history and sign-ins is found");
         if (x == null) return;
+        // two programs for it: one gives back what it's sent, the other says one thing and ends
+        var place = DirUtils.make_tmp ("online-programs-XXXXXX");
+        string[,] programs = { { "org.test.echo", "exec cat" }, { "org.test.ends", "printf '\\001\\000\\000\\0007'" } };
+        for (int i = 0; i < programs.length[0]; i++) {
+            var run = Path.build_filename (place, programs[i, 0]);
+            FileUtils.set_contents (run, "#!/bin/sh\n" + programs[i, 1] + "\n");
+            FileUtils.chmod (run, 0700);
+            FileUtils.set_contents (run + ".json", "{\"name\":\"%s\",\"type\":\"stdio\",\"path\":\"%s\",\"allowed_extensions\":[\"traveller@example.org\"]}".printf (programs[i, 0], run));
+        }
+        Ext.Program.only = { place };
         runner.add (x);
         runner.allow_site (x, "127.0.0.1", true);
         yield pause (300);              // (its background registers scripts as it starts)
+        // what it asks for later
+        yield x.background.evaluate_javascript ("browser.permissions.request({ permissions: ['nativeMessaging'] }).then(r => window.may = r), 0", -1, null, null);
+        for (int i = 0; i < 50 && Crimson.last_ask == null; i++) yield pause (50);
+        var question = Crimson.last_ask;
+        check (question != null && !x.manifest.has ("nativeMessaging"), "asked for later, a permission waits for the person");
+        if (question != null) question.focus_widget.activate ();
+        yield pause (300);
+        check ((yield x.background.evaluate_javascript ("window.may === true", -1, null, null)).to_boolean () && x.running && x.manifest.has ("nativeMessaging"), "agreed to, it has it and goes on running");
         int tabs = w.tabs.get_n_pages ();
         yield go (w.current, here + "/trip");
         var style = yield left_on (w.current, "style");
@@ -1131,12 +1149,16 @@ private class SelfTest : Object {
             { "keys", "Alt+Shift+W||", "it has the key it asks for, and none of the browser's" }, { "another key", "Alt+Shift+Q|", "it can choose another, and go back" },
             { "no key", "refused: Q can't be a shortcut", "but not one for typing" }, { "history", "ok", "it changes the history" },
             { "reading history", "refused: Crimson Online doesn't offer history.search", "and can't read it" }, { "cache", "ok", "it clears the cache" }, { "idle", "active", "it's told whether the screen is locked" },
+            { "program", "one,éorg.test.echo", "it can talk to a program that lets it" }, { "one message", "1,b", "or send it one message" },
+            { "no program", "refused: No such native application org.test.none", "one that isn't there is said not to be" }, { "its end", "7,true,", "it hears a program's last words, and that it ended" },
             { "sign in", "back #token=person", "a sign-in window gives it the address it comes back to" }, { "sign in for another", "refused: redirect_uri isn't this extension's", "and only its own" } };
         for (int i = 0; i < wanted.length[0]; i++) {
             var got = o.get_string_member_with_default (wanted[i, 0], "");
             if (got != wanted[i, 1]) printerr ("%s: %s\n", wanted[i, 0], got);
             check (got == wanted[i, 1], wanted[i, 2]);
         }
+        Ext.Program.only = null;
+        Ext.delete_folder (place);
         check (o.get_boolean_member_with_default ("picture", false), "it takes a picture of a page it may see");
         check (w.tabs.get_n_pages () == tabs, "the tabs are as they were");
         app.store.flush ();

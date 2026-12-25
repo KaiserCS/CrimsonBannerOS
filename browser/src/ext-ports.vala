@@ -23,6 +23,8 @@ private class Line : Object {
     /// It's still being held out to them, and what was said meanwhile, for those who come to it later.
     public bool offered = true;
     public GenericArray<string> early = new GenericArray<string> ();
+    /// It leads to a program, not to other scripts.
+    public Program? program;
     public bool heard { get { for (int i = 0; i < ends.length; i++) if (!ends[i].first) return true; return false; } }
     public End? find (string? id) {
         for (int i = 0; i < ends.length; i++) if (ends[i].id == id) return ends[i];
@@ -42,6 +44,26 @@ private class Ports : Object {
         line.ends.add (mine);
         lines[line.id] = line;
         offer.begin (line, to, inside, frames, world, name, from);
+        return "[\"%s\",\"%s\"]".printf (line.id, mine.id);
+    }
+
+    /// A line from `here` to a program. What it says is passed on as text.
+    public string open_program (Extension x, WebKit.WebView here, Program program) {
+        var line = new Line ();
+        line.ext = x;
+        line.program = program;
+        line.offered = false;
+        var mine = new End (here, true);
+        line.ends.add (mine);
+        lines[line.id] = line;
+        program.said.connect ((text) => {
+            if (mine.shut) return;
+            if (mine.waiting.length >= MOST_WAITING) { shut (line, mine); return; }
+            mine.waiting.push_tail (quoted (text));
+            mine.wake ();
+        });
+        // what it said last is still taken; then the line goes
+        program.ended.connect (() => mine.close ());
         return "[\"%s\",\"%s\"]".printf (line.id, mine.id);
     }
 
@@ -104,6 +126,7 @@ private class Ports : Object {
         if (name == "port.close") { shut (line, me); return null; }
         if (name == "port.post") {
             if (me.shut) return null;
+            if (line.program != null) { line.program.tell (message); return null; }
             if (me.first && line.offered && line.early.length < MOST_WAITING) line.early.add (message);
             for (int i = 0; i < line.ends.length; i++) {
                 var to = line.ends[i];
@@ -119,7 +142,10 @@ private class Ports : Object {
             me.resume = act.callback;
             yield;
         }
-        if (me.waiting.length == 0) return "null";
+        if (me.waiting.length == 0) {
+            if (line.program != null) drop (line);
+            return "null";
+        }
         var list = new StringBuilder ("[");
         while (me.waiting.length > 0) list.append (list.len > 1 ? "," : "").append (me.waiting.pop_head ());
         return list.append ("]").str;
@@ -134,6 +160,8 @@ private class Ports : Object {
 
     private void drop (Line line) {
         lines.remove (line.id);
+        if (line.program != null) line.program.stop ();
+        line.program = null;            // which knows the line too
         for (int i = 0; i < line.ends.length; i++) line.ends[i].close ();
         line.ends.length = 0;
     }

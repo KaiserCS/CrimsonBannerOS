@@ -41,6 +41,14 @@ async function trip(here, tab) {
   await attempt('reading history', () => browser.history.search({ text: '' }));
   await attempt('cache', async () => { await browser.browsingData.removeCache({}); return 'ok'; });
   await attempt('idle', () => browser.idle.queryState(60));
+  await attempt('program', () => new Promise(yes => {
+    const p = browser.runtime.connectNative('org.test.echo'), got = [];
+    p.onMessage.addListener(m => { got.push(m); if (got.length === 2) { p.disconnect(); yes(got.join() + p.name); } });
+    p.postMessage('one'); p.postMessage('é');
+  }));
+  await attempt('one message', async () => (await browser.runtime.sendNativeMessage('org.test.echo', { a: [1, 'b'] })).a.join());
+  await attempt('no program', () => browser.runtime.sendNativeMessage('org.test.none', 1));
+  await attempt('its end', () => new Promise(yes => { const p = browser.runtime.connectNative('org.test.ends'), got = []; p.onMessage.addListener(m => got.push(m)); p.onDisconnect.addListener(q => yes([got, q === p, q.error].join())); }));
   const back = browser.identity.getRedirectURL();
   await attempt('sign in', async () => (await browser.identity.launchWebAuthFlow({ url: here + '/authorize?redirect_uri=' + encodeURIComponent(back), interactive: true })).replace(back, 'back '));
   await attempt('sign in for another', () => browser.identity.launchWebAuthFlow({ url: here + '/authorize?redirect_uri=' + encodeURIComponent('https://example.org/'), interactive: true }));

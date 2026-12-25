@@ -14,6 +14,7 @@
   await attempt('a line that isn\'t its own', async () => (await raw('port.next', 'guess', 'guess')) === 'null' ? undefined : 'answered');
   await attempt('a frame that isn\'t its own', async () => (await raw('frame.next', 'guess')) === 'null' ? undefined : 'answered');
   await attempt('a picture from a page', () => raw('tabs.capture', null, {}));
+  await attempt('a program from a page', () => raw('program.open', 'org.test.echo'));
   await attempt('keys from a page', () => raw('commands.all'));
   await attempt('a window from a page', () => raw('page.window', 'x.html', 0, 0).then(() => 'opened'));
   await attempt('a storage name with a path', () => raw('storage.set', '../notes/local', { count: 99 }));

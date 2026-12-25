@@ -1184,6 +1184,12 @@ public class Runner : Object {
             var at = a.text (0) ?? "";
             return quoted (frames.open (x, door.where, at, door.tab.seat.frame_number (at)).key);
         }
+        if (name == "program.open") {
+            if (!x.manifest.has ("nativeMessaging")) throw new IOError.PERMISSION_DENIED ("Its manifest doesn't ask for nativeMessaging");
+            string path;
+            var file = Program.find (Program.places (), a.text (0) ?? "", x.manifest.gecko_id, out path);
+            return ports.open_program (x, door.where, new Program (file, path, x.manifest.gecko_id));
+        }
         if (Extras.has (name)) return yield extras.act (x, name, a);
         if (name.has_prefix ("port.")) return yield ports.act (x, door.where, name, a.text (0), a.text (1), a.json (2));
         switch (name) {
@@ -1435,6 +1441,7 @@ public class Runner : Object {
         if (!x.running) return false;
         x.choice.granted = given;
         x.manifest.also (given);
+        x.choice.agreed = x.manifest.asks ();           // else it asks for more than was agreed to, and stops
         foreach (var p in places) {
             var at = Pattern.read (p);
             if (at.site == "") x.choice.everywhere = true; else if (!x.choice.has_site (at.site)) x.choice.sites.add (at.site);

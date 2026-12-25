@@ -5,6 +5,7 @@
   "description": "Goes into frames, opens its own pages in tabs, and changes the browser's keys and history. For testing.",
   "applications": { "gecko": { "id": "traveller@example.org" } },
   "permissions": ["webNavigation", "history", "browsingData", "identity", "idle", "http://127.0.0.1/*"],
+  "optional_permissions": ["nativeMessaging"],
   "background": { "scripts": ["background.js"] },
   "content_scripts": [{ "matches": ["http://127.0.0.1/trip*", "http://127.0.0.1/inside*"], "js": ["content.js"], "all_frames": true }],
   "browser_action": { "default_popup": "own.html" },

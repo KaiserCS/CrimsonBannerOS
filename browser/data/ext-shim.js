@@ -45,7 +45,7 @@
   const nothing = v => both(() => v);
 
   // a line held open: this end's names for it, or a promise of them
-  const port = (names, name, sender) => {
+  const port = (names, name, sender, as_text) => {
     const heard = [], ended = [];
     let open = true, id, end;
     const over = () => { if (open) { open = false; call(ended, p); } };
@@ -59,7 +59,7 @@
     let last = Promise.resolve(names).then(got => { [id, end] = got; listen(); });
     last.catch(e => { lastError = p.error = { message: String(e && e.message || e) }; try { over(); } finally { lastError = undefined; } });
     const listen = async () => {
-      try { for (let got; open && (got = await ask('port.next', id, end));) for (const m of got) if (open) call(heard, m, p); } catch (e) { }
+      try { for (let got; open && (got = await ask('port.next', id, end));) for (const m of got) if (open) call(heard, as_text ? JSON.parse(m) : m, p); } catch (e) { }
       over();
     };
     return p;
@@ -171,7 +171,14 @@
       ContextType: { TAB: 'TAB', POPUP: 'POPUP', BACKGROUND: 'BACKGROUND', OFFSCREEN_DOCUMENT: 'OFFSCREEN_DOCUMENT', SIDE_PANEL: 'SIDE_PANEL' },
       setUninstallURL: nothing(), onUserScriptMessage: never('messages from user scripts'), onUserScriptConnect: never('messages from user scripts'), reload: () => { ask('runtime.restart').catch(() => {}); },
       getContexts: both(async f => (!f || !f.contextTypes || f.contextTypes.includes('OFFSCREEN_DOCUMENT')) && has('offscreen') && await ask('hidden.is') ? [{ contextType: 'OFFSCREEN_DOCUMENT', documentUrl: '' }] : []),
-      sendNativeMessage: refuses('other programs'), connectNative: () => { lacking('other programs'); return port(Promise.reject(new Error('Crimson Online doesn\'t offer other programs')), ''); },
+      connectNative: name => port(ask('program.open', name), name, undefined, true),
+      // a program of its own for each message, which ends when it has answered
+      sendNativeMessage: both((name, message) => new Promise((done, failed) => {
+        const p = runtime.connectNative(name);
+        p.onMessage.addListener(m => { done(m); p.disconnect(); });
+        p.onDisconnect.addListener(() => failed(new Error(p.error ? p.error.message : 'The program ended without an answer')));
+        p.postMessage(message);
+      })),
     });
     if (info.firefox) runtime.getBrowserInfo = nothing({ name: 'Firefox', vendor: 'Mozilla', version: '140.0', buildID: '20250101000000' });
     Object.assign(api.extension, { getViews: () => [globalThis], isAllowedIncognitoAccess: nothing(false), isAllowedFileSchemeAccess: nothing(false),
