@@ -116,6 +116,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
         string accent;
         Crimson.Theme.from_settings (out mode, out accent);
         Crimson.Theme.apply_mode (Crimson.Mode.DARK, accent);
+        if (!sample) Crimson.Theme.follow ();
         music_css ();
         if (!sample) { load_memory (); pods.load (); }
         episode_actions ();
@@ -237,7 +238,7 @@ class MusicWindow : Gtk.ApplicationWindow, ManyOpener, Deck {
             .music-lcd.small { padding: 2px 10px; }
             .music-lcd.small .lcd-digits { font-size: 15px; }
             .music-flag { font-size: 9px; font-weight: bold; letter-spacing: 0.6px; color: #3A2A2C; }
-            .music-flag.on { color: #F02028; }
+            .music-flag.on { color: @lcd_digit; }
             button.deck-key { min-width: 44px; min-height: 38px; padding: 0; border-radius: 10px; border: none;
                               background-image: linear-gradient(#3A3A40, #26262B 55%, #1C1C20); color: #DCDCE3;
                               box-shadow: inset 0 1px rgba(255, 255, 255, 0.16), 0 0 0 1px #000000, 0 2px #000000, 0 3px 7px rgba(0, 0, 0, 0.55); }

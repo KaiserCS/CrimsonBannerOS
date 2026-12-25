@@ -154,7 +154,7 @@ public class AtlasWindow : Gtk.ApplicationWindow {
         .atlas-lcd { border: none; border-radius: 7px; padding: 8px 14px;
             background-image: linear-gradient(170deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 42%);
             box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.95), inset 0 0 0 1px #000000, 0 1px rgba(255, 255, 255, 0.10); }
-        .atlas-lcd .lcd-digits { font-size: 21px; color: @lcd_digit; text-shadow: 0 0 8px rgba(196, 20, 28, 0.8); }
+        .atlas-lcd .lcd-digits { font-size: 21px; color: @lcd_digit; text-shadow: 0 0 8px alpha(@lcd_digit, 0.7); }
         .atlas-lcd .lcd-label { color: @lcd_label; }
         .atlas-lcd.small .lcd-digits { font-size: 14px; }
         .atlas-lcd.small .lcd-label { font-size: 9px; }

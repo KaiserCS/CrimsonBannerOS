@@ -19,7 +19,7 @@ public class Cassette : Gtk.DrawingArea {
     public double run { get; set; }
 
     private double angle;
-    private Gdk.RGBA accent;
+    private Gdk.RGBA accent { get { return Crimson.Theme.accent_rgba (); } }
     private uint tick;
     private int64 last_frame;
 
@@ -35,7 +35,6 @@ public class Cassette : Gtk.DrawingArea {
     public Cassette () {
         Object (accessible_role: Gtk.AccessibleRole.PRESENTATION);
         add_css_class ("cassette-well");
-        accent = accent_colour ();
         content_width = 216;
         content_height = 172;
         hexpand = true;
@@ -261,15 +260,5 @@ public class Cassette : Gtk.DrawingArea {
         rgb (cr, TAPE);
         cr.rectangle (fx + fw * 0.3, y + h - 5, fw * 0.4, 5);
         cr.fill ();
-    }
-
-    // the person's accent, as the theme takes it from their settings (the label's band and the side's letter)
-    private static Gdk.RGBA accent_colour () {
-        Crimson.Mode mode;
-        string accent;
-        Crimson.Theme.from_settings (out mode, out accent);
-        var c = Gdk.RGBA ();
-        if (!c.parse (accent)) c.parse (Crimson.Theme.DEFAULT_ACCENT);
-        return c;
     }
 }

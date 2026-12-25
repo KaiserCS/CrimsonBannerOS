@@ -13,7 +13,6 @@ public class Gauge : Gtk.DrawingArea {
     /// Where the scale turns to the warning colour, 0 to 1.
     public double warn_from { get; set; default = 0.85; }
 
-    private Gdk.RGBA accent;
 
     private const double SWEEP = 240.0 * Math.PI / 180.0;
     private const double START = (90.0 + 60.0) * Math.PI / 180.0;   // the scale starts at the lower left
@@ -23,10 +22,6 @@ public class Gauge : Gtk.DrawingArea {
         content_width = size;
         content_height = size;
         halign = Gtk.Align.CENTER;
-        Crimson.Mode mode;
-        string a;
-        Crimson.Theme.from_settings (out mode, out a);
-        if (!accent.parse (a)) accent.parse (Crimson.Theme.DEFAULT_ACCENT);
         set_draw_func (draw);
         notify["fraction"].connect (() => queue_draw ());
         notify["face-label"].connect (() => queue_draw ());
@@ -36,7 +31,7 @@ public class Gauge : Gtk.DrawingArea {
 
     private void draw (Gtk.DrawingArea area, Cairo.Context cr, int width, int height) {
         var root = get_root () as Gtk.Widget;
-        paint (cr, width, height, fraction, warn_from, face_label, accent,
+        paint (cr, width, height, fraction, warn_from, face_label, Crimson.Theme.accent_rgba (),
                root != null && root.has_css_class ("high-contrast"));
     }
 

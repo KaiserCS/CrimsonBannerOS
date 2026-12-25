@@ -24,7 +24,7 @@ Pick the material by what the thing does, not by how it would look.
 | **Deck**: solid graphite, raised keys, sunk trays ([Deck](#deck)) | the sheet an app's or a dialog's work is on, everything a person works in for a while | light and dark, and the accent |
 | **Desktop glass**: a tinted pane that shows what is behind it ([Glass](#glass)) | the desktop's own surfaces that lie over windows or the wallpaper, every menu, drop-down and flyout, every app's window round its work ([an app's window](#an-apps-window)), Weather's panes over its sky and Atlas's over its map | the person's glass tint and opacity; the same in light and dark |
 | **Fixed smoked glass**: dark, nearly solid, never tinted ([Glass](#glass)) | surfaces shown for a moment or before anyone has signed in: Alt+Tab, signs, tooltips, the lock and login screens | nothing; always dark |
-| **Display glass**: a solid dark face with a sheen | figures and pictures behind a cover: LCD readouts, dials, Terminal's and Video's screens | nothing; it keeps its colours |
+| **Display glass**: a solid dark face with a sheen | figures and pictures behind a cover: LCD readouts, dials, Terminal's and Video's screens | the accent, in its digits and needles; the glass keeps its colours |
 | **Paper, wood, metal and leather** | a few apps whose object is made of them: Notes, Calendar, Paint, Music | nothing; they keep their colours |
 
 What holds them together:
@@ -58,7 +58,7 @@ Use the tokens by name (`@accent`, `@fg` and the rest in GTK CSS), never a raw h
 | Glass tint | `#101014`, the smoked glass, unless the person picks the accent or any other colour; a pale one is deepened | the [desktop glass](#glass) |
 | Taskbar | the glass tint at 60% (the person's choice, 30–100%) | the taskbar and glass title bars |
 | Start, sidebar and notification pop-up | the glass tint halfway from the taskbar's opacity to solid (60% gives 80%) | glass that holds text: also the clipboard history, Ctrl+Alt+Delete's menu, window previews and Voice Assistant's pop-up |
-| LCD readout | `#F02028` digits on `#0C0C0E` glass (`lcd_glass`, `lcd_edge`, `lcd_label`, `lcd_digit`, `lcd_text`), the same in both themes | figures that matter (sizes, counts, totals) |
+| LCD readout | the accent lit up (`lcd_digit`, made by `Crimson.Theme.lit`: its hue at full brightness, paler where needed for 4.5:1; `#F02028` for crimson) on `#0C0C0E` glass (`lcd_glass`, `lcd_edge`, `lcd_label`, `lcd_text`), the same in both themes | figures that matter (sizes, counts, totals) |
 | Warning (`@warning`) | `#D99A1E` (`#A86A00` on light) | something to look at soon, never the accent: a drive nearly full, a copy under way |
 | Tag colours | rose `#D65DB1`, amber, green, blue, violet, orange, teal (`tag_rose` … `tag_teal`, darker on light) | the person's own tags in Files; none is the default accent, so a tag never reads as selected |
 
@@ -70,7 +70,7 @@ Rules:
 - Text on the accent is white. Text on graphite is the default foreground, or `@muted` when secondary. Text on desktop glass is white in both themes, or white at 72–74% when secondary (84% in an app's window, which holds more small words), with a short dark shadow; a glass title bar is the one exception, with dark letters on a white glow.
 - The accent on glass is an edge, a wash of about 30% with white text on it, or a lamp. Accent-coloured text (`@accent_text`) stays on the deck, because a tint can be any colour.
 - Errors use words and `@danger` for the destructive action, not the accent; with a crimson accent the two must not be confused.
-- The compositor receives the accent too (snap previews, active title bars): don't hard-code crimson in C either. One place keeps crimson on purpose: the installer, which runs before anyone has chosen an accent.
+- The compositor receives the accent too (snap previews, active title bars): don't hard-code crimson in C either. Open windows take a new accent as it's chosen (`Theme.follower`; draw with `Theme.accent_rgba ()`, never a copy kept from the start). A lamp that says recording stays red. One place keeps crimson on purpose: the installer, which runs before anyone has chosen an accent.
 
 ## Type
 
@@ -164,7 +164,7 @@ Reach for these before making anything new; they are classes in `crimson-gtk/dat
 | Quick tile | `button.tile` (`.on`) | accent fill when on | Quick Settings toggles |
 | Kicker | `.kicker`, `Crimson.kicker` | 11 bold capitals, spaced | a section's label above its content |
 | Badge | `.badge` (`.accent`) | round, 10 bold capitals | a state word: OPEN, EXAMPLE, ON THIS COMPUTER |
-| LCD readout | `.lcd`, `Crimson.lcd` | dark glass, red digits | figures that matter: counts, sizes, totals |
+| LCD readout | `.lcd`, `Crimson.lcd` | dark glass, digits in the accent lit up | figures that matter: counts, sizes, totals |
 | Menus and flyouts | GTK's popovers, restyled (`crimson-gtk/data/glass-menus.css`; `popovers.css` for other programs) | [glass](#menus) in our programs, graphite at 96% in others, radius 12, a 16 px line icon on each item | context menus, drop-downs, the shell's panels |
 | Toast | `.toast` | graphite card, app icon, title, one line | notifications |
 | Field | `entry.pill-field` and the default `entry` | sunk (`@field`), radius 8 | text input, search |
@@ -205,7 +205,7 @@ The deck is what the work in every program of ours is built from: a piece of equ
 | Raised panel | a panel or card lifted the same way as a key, without the press | `.deck-raised`, panels and cards in `.deck-look` |
 | Slider | a raised round knob in a sunk groove, the part up to it lit in the accent | `scale` in `.deck-look` |
 | Glossy dome | a round with a highlight across its top: avatars, counts, lamps | `.deck-dome` |
-| Display glass | red digits, a dial or a screen under a cover: an inner shadow and a sheen over a solid dark face | `.lcd-glass`, `Gauge`, `.term-glass` |
+| Display glass | lit digits, a dial or a screen under a cover: an inner shadow and a sheen over a solid dark face | `.lcd-glass`, `Gauge`, `.term-glass` |
 | Paper | cream paper that keeps its colours in both themes: Notes' notepad, the till roll, cassette labels, Calendar's pad | `RuledPage`, `list.till-roll`, `list.cassette-labels` |
 
 Shapes: a key with words is a pill; a key with only an icon is round, or a rounded square of 8 on a toolbar; trays round their keys' shape.
@@ -329,7 +329,7 @@ Every app is a pane of glass with its work on a sheet of deck ([an app's window]
 - **Terminal**: each pane a screen with rounded corners under curved glass, `.term-glass`, in a monitor's bezel made of the theme's own backdrop, the split between panes part of the bezel. After cool-retro-term but legible: a new profile starts on the Amber Phosphor scheme (Green Phosphor beside it), each ANSI colour drawn 45% of the way to the phosphor so the hues still tell apart, with faint scan lines and the phosphor's glow under the glass and no curvature, flicker, noise or burn-in; a saved profile keeps its scheme, and other schemes get the glass alone.
 - **Wallpapers**: each wallpaper a print in a wooden frame on a cream mat, its size on a brass plaque, the chosen one ringed in the accent, the preview framed the same way, the colour swatches glossy drops of paint. The nebulae, Folds, Ember, Threads and Porcelain are shown in the person's accent, here and on the desktop (`crimson-gtk/accentpicture.vala`); a plaque under each says so. Those with the emblem on them stay crimson.
 - **Paint** uses a walnut tool cabinet (`.paint-taboret-wood`) beside a canvas on dark felt (`.paint-desk`). The ivory keys in the recessed tray (`.paint-tray`) pair coloured illustrations with short labels. The three rows group painting tools, selections and sampling with text, then lines and shapes. The active key presses in and shows its settings below. High contrast uses symbolic icons and a gold outline. The magnifier sits on the top bar beside the file and history controls. The maple palette (`.paint-palette`) holds two colour wells with selectable hex codes, a swap key, eight presets, a colour wheel and a brightness slider. Click a well to open the chooser. On the wheel and canvas picker, left-click sets colour 1 and right-click sets colour 2. The wheel also supports the arrow keys and Enter. The cabinet scrolls in short windows.
-- **Files** (scoped to `window.files-window`): the tabs as raised pills, the open one pressed in with an accent edge; back, forward, the view keys, the menu and the kind filters as raised keys, the view keys in a sunk tray, the chosen ones and the place in use pressed in with an accent edge; in the grid files as raised cards, pictures as prints, and folders as the [glass folders](#icons) of the desktop, as in the details and the large preview; how full a drive is as a sunk groove filled with the glossy accent, amber past 85%; the Shelf an actual shelf, apart from the status: a recessed back wall and a ledge along its foot that its files, as raised cards, and its keys stand on, casting shadows, Move here the glossy accent key; the status under glass in a dark bezel, its digits the accent lit up (`lit_digits`) where other readouts are red; in the details the preview in a sunk well and the buttons as raised keys. Space opens the preview large, the same well filling a window of its own over the file's name, its facts and the keys to the files beside it; files under a selection box look selected while it's drawn.
+- **Files** (scoped to `window.files-window`): the tabs as raised pills, the open one pressed in with an accent edge; back, forward, the view keys, the menu and the kind filters as raised keys, the view keys in a sunk tray, the chosen ones and the place in use pressed in with an accent edge; in the grid files as raised cards, pictures as prints, and folders as the [glass folders](#icons) of the desktop, as in the details and the large preview; how full a drive is as a sunk groove filled with the glossy accent, amber past 85%; the Shelf an actual shelf, apart from the status: a recessed back wall and a ledge along its foot that its files, as raised cards, and its keys stand on, casting shadows, Move here the glossy accent key; the status under glass in a dark bezel; in the details the preview in a sunk well and the buttons as raised keys. Space opens the preview large, the same well filling a window of its own over the file's name, its facts and the keys to the files beside it; files under a selection box look selected while it's drawn.
 - **Messenger** (`.deck-look`): the pages as keys in a sunk tray, the people in a sunk well with the chosen one pressed in, the conversation on a raised panel with its messages as glossy raised bubbles, yours in the accent; avatars, the unread count and the network lamp as glossy domes; the box to write in sunk; each Network card a raised panel.
 - **Studio** (`.deck-look`): the three new-file cards as large raised keys that press in, the recent files in a sunk well, `.studio-well`.
 - **Writer, Sheets and Slides** (`.deck-look`, from `office.vala` and Writer's own sheet): the tools as small raised keys on a raised bar, a format that is on pressed in with an accent edge, separators cut into the bar, the contextual strip and the side list sunk with the chosen row pressed in, the title, the open documents' tabs and the status line on the glass.
@@ -423,7 +423,7 @@ The aim is WCAG 2.2 AA: 4.5:1 for text, 3:1 for large text, icons and edges. Mea
 | White text on the crimson accent | 5.88:1 | passes |
 | Muted text (`#969AA0`) on the backdrop | 6.01:1 | passes |
 | Muted text on a panel (`#28282B`) | 5.20:1 | passes (the token was lightened from `#8A8E94`, which gave 4.46:1) |
-| LCD digits (`#F02028`) on their glass | 4.6:1 | passes |
+| LCD digits (`#F02028`, or another accent lit up) on their glass | 4.5:1 or more | passes |
 | Crimson text (`#C8102E`) on the backdrop | 2.89:1 | fails for text: the accent itself is a fill, a ring or an icon; small text uses the accent-text token |
 | Accent text (`@accent_text`: crimson mixed 45% with white, `#E17C8C`) on a panel | 5.22:1 | passes; every accent choice comes out at 5.2:1 or better |
 

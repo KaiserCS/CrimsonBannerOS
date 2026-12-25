@@ -199,7 +199,7 @@ private void add_css () {
             background-image: linear-gradient(170deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.0) 42%),
                 linear-gradient(to bottom, #0A0A0C, #131317);
             box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.95), inset 0 0 0 1px #000000, 0 1px alpha(@fg, 0.10); }
-        .lcd-glass .lcd-digits { text-shadow: 0 0 10px rgba(240, 32, 40, 0.70), 0 0 2px rgba(240, 32, 40, 0.5); }
+        .lcd-glass .lcd-digits { text-shadow: 0 0 10px alpha(@lcd_digit, 0.70), 0 0 2px alpha(@lcd_digit, 0.5); }
         .lcd-glass .lcd-digits.huge { font-size: 54px; }
         .lit-pill { background-color: mix(@backdrop_top, @fg, 0.04); border-color: transparent;
             background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.08));

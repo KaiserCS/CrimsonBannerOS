@@ -101,7 +101,7 @@ button.tile.on, button.tile:checked { background-color: @accent; border-color: t
 /* the display: dark glass with red digits, in both themes */
 .lcd { background-color: @lcd_glass; border: 1px solid @lcd_edge; border-radius: 8px; padding: 10px 16px; }
 .lcd-label { color: @lcd_label; font-size: 10px; font-weight: bold; letter-spacing: 1px; }
-.lcd-digits { color: @lcd_digit; font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-size: 26px; font-weight: bold; text-shadow: 0 0 8px rgba(196, 20, 28, 0.8); }
+.lcd-digits { color: @lcd_digit; font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-size: 26px; font-weight: bold; text-shadow: 0 0 8px alpha(@lcd_digit, 0.7); }
 
 /* ── fields ── */
 entry, spinbutton {

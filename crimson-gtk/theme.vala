@@ -49,6 +49,7 @@ public class Theme : Object {
         sb.append (resource (mode == Mode.DARK ? "dark.css" : "light.css"));
         sb.append ("\n@define-color accent %s;\n".printf (a));
         sb.append ("@define-color accent_soft alpha(@accent, 0.23);\n");
+        sb.append ("@define-color lcd_digit %s;\n".printf (lit (a)));
         // small text in the accent: lightened on dark, where the accent itself is under 3:1 (DESIGN.md)
         sb.append (mode == Mode.DARK ? "@define-color accent_text mix(@accent, #FFFFFF, 0.45);\n" : "@define-color accent_text @accent;\n");
         sb.append ("@define-color brand %s;\n@define-color danger %s;\n".printf (BRAND, DANGER));
@@ -64,6 +65,20 @@ public class Theme : Object {
         return sb.str;
     }
 
+    /// An accent as lit digits on a display's black glass (@lcd_glass): its hue at full brightness, then paler until it
+    /// reads at 4.5:1. Our crimson is the LCD's own red.
+    public static string lit (string accent) {
+        const string RED = "#F02028";
+        var c = Gdk.RGBA ();
+        if (!is_colour (accent) || accent.up () == DEFAULT_ACCENT || !c.parse (accent)) return RED;
+        double[] v = { c.red, c.green, c.blue };
+        double most = double.max (v[0], double.max (v[1], v[2]));
+        for (int i = 0; i < 3; i++) v[i] = most > 0 ? v[i] / most * 0.94 : 0.94;
+        const double GLASS = 0.0537;        // the glass's own luminance and WCAG's 0.05 (luminance () is rough this near black)
+        while ((luminance (v[0], v[1], v[2]) + 0.05) / GLASS < 4.6) for (int i = 0; i < 3; i++) v[i] += (1 - v[i]) * 0.05;
+        return "#%02X%02X%02X".printf ((int) (v[0] * 255 + 0.5), (int) (v[1] * 255 + 0.5), (int) (v[2] * 255 + 0.5));
+    }
+
     /// The same for GTK 3 programs: the tokens, the accent, and the GTK 3 components (no CSS variables there).
     public static string css_for_gtk3 (Mode mode, string accent) {
         var a = is_colour (accent) ? accent : DEFAULT_ACCENT;
@@ -71,6 +86,7 @@ public class Theme : Object {
         sb.append (resource (mode == Mode.DARK ? "dark.css" : "light.css"));
         sb.append ("\n@define-color accent %s;\n".printf (a));
         sb.append ("@define-color accent_soft alpha(@accent, 0.23);\n");
+        sb.append ("@define-color lcd_digit %s;\n".printf (lit (a)));
         sb.append (mode == Mode.DARK ? "@define-color accent_text mix(@accent, #FFFFFF, 0.45);\n" : "@define-color accent_text @accent;\n");
         sb.append ("@define-color brand %s;\n@define-color danger %s;\n".printf (BRAND, DANGER));
         sb.append (resource ("base-gtk3.css"));
@@ -335,8 +351,55 @@ public class Theme : Object {
         // high contrast is black with white edges and words, so what it leaves alone has to be the dark theme's
         apply_mode (high_contrast ? Mode.DARK : mode, accent);
         set_high_contrast (high_contrast);
+        follows = true;
         watch_glass ();
         watch_touch ();
+    }
+
+    // ── the accent, as it's changed ──
+
+    private static bool follows = false;
+    private static uint accent_later = 0;
+
+    /// Tells a program that open windows have a new accent, for what isn't drawn from the style sheet or accent_rgba ().
+    public class Follower : Object { public signal void accent_changed (); }
+    private static Follower? _follower;
+    public static Follower follower { get { if (_follower == null) _follower = new Follower (); return _follower; } }
+
+    /// For a program that's always dark, and so calls apply_mode () and not apply (): the accent as it's changed, too.
+    public static void follow () {
+        follows = true;
+        watch_glass ();
+    }
+
+    /// The accent this program's windows have now.
+    public static string accent { get { return accent_now; } }
+
+    /// The same, to draw with.
+    public static Gdk.RGBA accent_rgba () {
+        var c = Gdk.RGBA ();
+        if (!c.parse (accent_now)) c.parse (DEFAULT_ACCENT);
+        return c;
+    }
+
+    /// Open windows take a new accent from the settings a moment after it's chosen. Light or dark stays as the window
+    /// opened: programs make more than their style sheet from that.
+    private static void follow_accent () {
+        accent_later = 0;
+        Mode mode;
+        string accent;
+        from_settings (out mode, out accent);
+        if (accent == accent_now) return;
+        apply_mode (mode_now, accent);
+        follower.accent_changed ();
+        var windows = Gtk.Window.get_toplevels ();
+        for (uint i = 0; i < windows.get_n_items (); i++) draw_again ((Gtk.Widget) windows.get_item (i));
+    }
+
+    // what's drawn with Cairo isn't drawn again for a new style sheet by itself
+    private static void draw_again (Gtk.Widget w) {
+        if (w is Gtk.DrawingArea) w.queue_draw ();
+        for (var c = w.get_first_child (); c != null; c = c.get_next_sibling ()) draw_again (c);
     }
 
     // ── the glass an app's window is made of ──
@@ -372,12 +435,14 @@ public class Theme : Object {
     /// Open windows follow the tint and the opacity as they're changed in Settings, as the taskbar does.
     private static void watch_glass () {
         if (glass_monitor != null) return;
+        var settings = File.new_for_path (Path.build_filename (Environment.get_user_config_dir (), "redstaros", "settings.json"));
         try {
-            glass_monitor = File.new_for_path (Path.build_filename (Environment.get_user_config_dir (), "redstaros", "settings.json"))
-                .monitor_file (FileMonitorFlags.WATCH_MOVES);
+            glass_monitor = settings.monitor_file (FileMonitorFlags.WATCH_MOVES);
         } catch (Error e) { return; }       // the glass then changes the next time the program starts
         glass_monitor.changed.connect ((file, other, event) => {
-            if (event == FileMonitorEvent.DELETED || !file.query_exists ()) return;
+            // (the shell writes a new file and renames it over the old one: `file` is then the name that's gone)
+            if (event == FileMonitorEvent.DELETED || !settings.query_exists ()) return;
+            if (follows && accent_later == 0) accent_later = Timeout.add (150, () => { follow_accent (); return Source.REMOVE; });
             int r, g, b, opacity;
             glass_from_settings (out r, out g, out b, out opacity);
             if (r == glass_r && g == glass_g && b == glass_b && opacity == glass_opacity) return;
@@ -719,7 +784,7 @@ public Gtk.Label badge (string text, bool accent = false) {
     return l;
 }
 
-/// Figures that matter, in the display's red digits: labels[i] above values[i].
+/// Figures that matter, in the display's lit digits: labels[i] above values[i].
 public Gtk.Box lcd (string[] labels, string[] values) {
     var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 28);
     row.add_css_class ("lcd");

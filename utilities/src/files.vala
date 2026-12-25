@@ -29,13 +29,8 @@ private bool files_css_added;
 public void files_css () {
     if (files_css_added) return;
     files_css_added = true;
-    Crimson.Mode mode;
-    string accent;
-    Crimson.Theme.from_settings (out mode, out accent);
-    // the display's figures: the accent lit up, or the readouts' own red with our crimson
-    string? digit = accent.up () == Crimson.Theme.DEFAULT_ACCENT.up () ? null : lit_digits (accent);
     var css = new Gtk.CssProvider ();
-    css.load_from_string ("@define-color fm_digit %s;".printf (digit ?? "@lcd_digit") + """
+    css.load_from_string ("""
         .fm-details { background-color: @panel; }
         .fm-side { padding: 18px 8px; }
         .fm-side button.nav { padding: 6px 10px; }
@@ -119,9 +114,7 @@ public void files_css () {
         .fm-status .lcd-digits { font-size: 17px; }
         .fm-status .lcd-rule { min-width: 1px; min-height: 18px; background-color: alpha(@lcd_text, 0.12); }
         .fm-status progressbar > trough { background-color: alpha(@lcd_text, 0.12); min-width: 60px; }
-        .fm-status progressbar > trough > progress { background-color: @fm_digit; }
-        window.files-window:not(.high-contrast) .fm-status .lcd-digits { color: @fm_digit;
-            text-shadow: 0 0 10px alpha(@fm_digit, 0.70), 0 0 2px alpha(@fm_digit, 0.5); }
+        .fm-status progressbar > trough > progress { background-color: @lcd_digit; }
         .fm-status button { color: @lcd_text; }
         .dot { font-size: 10px; }
         .dot.ready { color: alpha(@lcd_text, 0.35); } .dot.busy { color: @warning; } .dot.problem { color: @danger; }
@@ -248,9 +241,23 @@ public void files_css () {
     Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
 }
 
+private FileMonitor? icons_monitor;
+private uint icons_later;
+
 /// The person's own icons (~/.local/share/icons) first and last in GTK's search, as the desktop has them: the shell
-/// draws the folders there in the accent, and GTK 4 would show the installed crimson ones over them.
+/// draws the folders there in the accent, and GTK 4 would show the installed crimson ones over them. Read again when
+/// the shell has drawn them in another accent, which it marks in the theme's folder.
 public void files_icons () {
+    if (icons_monitor == null) {
+        try {
+            icons_monitor = File.new_build_filename (Environment.get_user_data_dir (), "icons", "CrimsonBanner", ".crimson-accent")
+                .monitor_file (FileMonitorFlags.WATCH_MOVES);
+            icons_monitor.changed.connect (() => {
+                if (icons_later != 0) Source.remove (icons_later);
+                icons_later = Timeout.add (500, () => { icons_later = 0; files_icons (); return Source.REMOVE; });
+            });
+        } catch (Error e) { }       // the folders then change the next time Files starts
+    }
     var theme = Gtk.IconTheme.get_for_display (Gdk.Display.get_default ());
     var own = Path.build_filename (Environment.get_user_data_dir (), "icons");
     string[] path = { own };

@@ -259,7 +259,7 @@ public class ReaderWindow : Gtk.ApplicationWindow {
             scrolledwindow.reading-paper.paper { background-color: #FBF8F1; }
             scrolledwindow.reading-paper.sepia { background-color: #F1E7D0; }
             scrolledwindow.reading-paper.night { background-color: #141418; }
-            textview.reading text selection { background-color: alpha(#C8102E, 0.25); }
+            textview.reading text selection { background-color: alpha(@accent, 0.25); }
             .paper textview.reading text selection { color: #1D1D1F; }
             .sepia textview.reading text selection { color: #3B2F22; }
             .night textview.reading text selection { color: #D9D9DE; }

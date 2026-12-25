@@ -991,9 +991,6 @@ int main (string[] args) {
         var r = crumbs ("/etc/pacman.d", "/home/ana");
         eq (r[0].label + "|" + r[1].path + "|" + r[2].path, "This computer|/etc|/etc/pacman.d", "outside home");
         eq (place_text ("/home/ana/Documents", "/home/ana"), "Home › Documents", "as a line");
-        eq (lit_digits ("#107C10"), "#1FF01F", "a dark accent lit up as digits");
-        eq (lit_digits ("#0000FF"), "#6E6EF6", "and paler where that's still hard to read on the glass");
-        yes (lit_digits ("red") == null && lit_digits ("#12345G") == null, "only #RRGGBB");
         eq (string.joinv (" ", folder_pictures ("/home/ana/Music", "/home/ana")), "folder-music folder folder-symbolic", "a usual folder's own mark");
         eq (string.joinv (" ", folder_pictures ("/home/ana", "/home/ana")), "user-home folder folder-symbolic", "home's");
         eq (string.joinv (" ", folder_pictures ("/home/ana/Documents/Music", "/home/ana")), "folder folder-symbolic", "only the usual ones, not others by the name");

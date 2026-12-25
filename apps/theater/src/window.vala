@@ -72,8 +72,13 @@ public class TheaterWindow : Gtk.ApplicationWindow, Deck {
         Crimson.Theme.from_settings (out mode, out accent);
         // a dark room, whatever the theme
         Crimson.Theme.apply_mode (Crimson.Mode.DARK, accent);
+        if (!sample) Crimson.Theme.follow ();
         Crimson.Theme.set_high_contrast (Crimson.Theme.high_contrast_from_settings ());
         marquee.set_ink (accent);
+        Crimson.Theme.follower.accent_changed.connect (() => {
+            marquee.set_ink (Crimson.Theme.accent);
+            couch.accent = Crimson.Theme.accent;
+        });
         try { directory = read_directory ((string) resources_lookup_data ("/org/redstaros/Theater/sites.json", ResourceLookupFlags.NONE).get_data ()); }
         catch (Error e) { warning ("theater: the directory of sites: %s", e.message); }
         if (!sample) {

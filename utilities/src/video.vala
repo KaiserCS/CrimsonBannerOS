@@ -119,6 +119,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
         string accent;
         Crimson.Theme.from_settings (out mode, out accent);
         Crimson.Theme.apply_mode (Crimson.Mode.DARK, accent);
+        if (!sample) Crimson.Theme.follow ();
         add_css_class ("video-window");
         Crimson.glass_window (this);
         Crimson.on_glass (face_slot);
@@ -204,7 +205,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
             .video-lcd .lcd-label { font-size: 9px; color: @muted; text-shadow: none; }
             .video-lcd .lcd-digits { font-size: 18px; }
             .video-flag { font-size: 9px; font-weight: bold; letter-spacing: 0.6px; color: #3A2A2C; }
-            .video-flag.on { color: #F02028; }
+            .video-flag.on { color: @lcd_digit; }
             button.deck-key { min-width: 46px; min-height: 40px; padding: 0; border-radius: 10px; border: none;
                               background-image: linear-gradient(#3A3A40, #26262B 55%, #1C1C20); color: #DCDCE3;
                               box-shadow: inset 0 1px rgba(255, 255, 255, 0.16), 0 0 0 1px #000000, 0 2px #000000, 0 3px 7px rgba(0, 0, 0, 0.55); }

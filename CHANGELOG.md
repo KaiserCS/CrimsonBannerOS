@@ -107,7 +107,11 @@ These come from Software and update separately from the system.
 - In Files, folders in the grid are the glass folders of the desktop, in the accent chosen, no longer one folder drawn on
   another.
 - In Files' sidebar, the bars that show how full a drive is take the accent chosen, in the style of the system's others.
-  The figures under the Shelf take it too.
+- The displays' figures take the accent chosen, lit up, in every app: Calculator, Clock, Files, Disks, Task Manager, Music, Video
+  and the rest. So do the password prompt's lock, selected text in Archive, the rival's bat in Ping Pong and the tile picked in
+  Mahjongg.
+- Open windows change to a new accent as soon as it's chosen, without starting the app again.
+- Open windows follow the glass tint and opacity again when Settings changes them.
 - On the desktop, the first selection box after moving an icon is drawn again.
 - The close button on a taskbar preview opened the window instead of closing it.
 - Long notifications lost their last lines and buttons.
