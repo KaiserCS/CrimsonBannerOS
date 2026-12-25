@@ -1669,6 +1669,10 @@ void drives_and_background_tests () {
         yes (Session.Portal.write_configs (dir) == 1, "leave GTK's file picker behind");
         FileUtils.get_contents (current, out updated);
         yes (updated == got, "and take up our own");
+        FileUtils.set_contents (current, Session.Portal.CHOOSER_CONFIG);
+        yes (Session.Portal.write_configs (dir) == 1, "leave GTK's print window behind");
+        FileUtils.get_contents (current, out updated);
+        yes (updated.contains ("portal.Print=crimson-print;gtk"), "and take up our own print prompt");
         FileUtils.get_contents (alias, out updated);
         yes (updated == Session.Portal.OLD_CONFIG + "# personal settings\n", "keep the person's portal settings");
         FileUtils.unlink (alias);

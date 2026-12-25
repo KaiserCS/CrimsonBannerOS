@@ -1995,9 +1995,9 @@ public class WriterView : Gtk.Widget {
         if (surf.status () != Cairo.Status.SUCCESS) throw new IOError.FAILED ("the PDF couldn't be written (%s)", surf.status ().to_string ());
     }
 
-    public void print_page (Gtk.PrintContext ctx, int pg) {
-        var cr = ctx.get_cairo_context ();
-        double sx = ctx.get_width () / page_w;
+    /// One page, `width` wide. Leaves the scale as it set it.
+    public void print_page (Cairo.Context cr, int pg, double width) {
+        double sx = width / page_w;
         cr.scale (sx, sx);
         cr.translate (0, -page_top (pg));
         draw_page (cr, pg, true);

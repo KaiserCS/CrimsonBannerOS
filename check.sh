@@ -360,7 +360,7 @@ sec_installer-disk() {
   fi
 }
 
-UTILITIES="calculator clock notes voice-memos image-viewer camera screenshot screen-recorder calendar task-manager disks settings files file-chooser unpack studio wallpaper messenger video music writer sheets slides breaker minefield pong blocks chess mahjongg gems"
+UTILITIES="calculator clock notes voice-memos image-viewer camera screenshot screen-recorder calendar task-manager disks settings files file-chooser print unpack studio wallpaper messenger video music writer sheets slides breaker minefield pong blocks chess mahjongg gems"
 sec_utilities() {
   requires "$GTK_NEEDS" gtk_ok || return 0
   needs_pkgs 'nettle >= 4.0' 'hogweed >= 4.0' libxml-2.0 libarchive 'vte-2.91-gtk4 >= 0.76' 'gstreamer-1.0 >= 1.20' \

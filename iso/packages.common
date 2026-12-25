@@ -71,6 +71,8 @@ networkmanager-openvpn
 bluez
 bluez-utils
 cups
+poppler
+bubblewrap
 
 # the desktop's optional programs (crimson-banner's optdepends): video and music, screenshots and recording,
 # drives and users, saved passwords, power modes, the screen reader, Flatpaks

@@ -645,21 +645,11 @@ public class BoardWindow : Gtk.ApplicationWindow {
     // ── printing and passing on ──
 
     private void print_board () {
-        var op = new Gtk.PrintOperation ();
-        op.unit = Gtk.Unit.POINTS;
-        op.use_full_page = true;            // the pages have margins of their own
-        op.job_name = board.name;
-        op.n_pages = board.pages.length;
-        var setup = new Gtk.PageSetup ();
-        setup.set_orientation (Gtk.PageOrientation.LANDSCAPE);
-        op.default_page_setup = setup;
         var b = board;
-        op.draw_page.connect ((c, n) => Drawing.sheet (c.get_cairo_context (), b.pages[n], c.get_width (), c.get_height ()));
-        try {
-            op.run (Gtk.PrintOperationAction.PRINT_DIALOG, this);
-        } catch (Error e) {
-            Crimson.tell.begin (this, "It couldn't be printed", e.message);
-        }
+        // (the pages have margins of their own)
+        var source = new Crimson.PrintDrawing (b.name, () => b.pages.length, (cr, n, w, h) => Drawing.sheet (cr, b.pages[n], w, h));
+        source.landscape = true;
+        Crimson.print_pages.begin (this, source);
     }
 
     private async void save_pdf () {

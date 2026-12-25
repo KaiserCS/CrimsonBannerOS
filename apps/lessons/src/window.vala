@@ -935,21 +935,11 @@ public class LessonsWindow : Gtk.ApplicationWindow {
     }
 
     private void print_pages (bool leading) {
-        var op = new Gtk.PrintOperation ();
-        op.unit = Gtk.Unit.POINTS;
-        op.use_full_page = true;            // the pages have margins of their own
-        op.job_name = paper_name ();
-        Learning.Pages? pages = null;
-        op.begin_print.connect ((c) => {
-            pages = Handout.lay (c.create_pango_context (), course, printing (), leading, c.get_width (), c.get_height ());
-            op.n_pages = pages.pages;
-        });
-        op.draw_page.connect ((c, n) => pages.draw (c.get_cairo_context (), n));
-        try {
-            op.run (Gtk.PrintOperationAction.PRINT_DIALOG, this);
-        } catch (Error e) {
-            Crimson.tell.begin (this, "It couldn't be printed", e.message);
-        }
+        Learning.Pages? pages = null;       // (they have margins of their own)
+        Crimson.print_pages.begin (this, new Crimson.PrintDrawing (paper_name (), (c, w, h) => {
+            pages = Handout.lay (c, course, printing (), leading, w, h);
+            return pages.pages;
+        }, (cr, n) => pages.draw (cr, n)));
     }
 
     private async void save_pdf (bool leading) {

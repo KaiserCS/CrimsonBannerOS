@@ -45,6 +45,9 @@ pack_test = executable('crimson-gtk-themepack-test', 'themepack.vala', 'test/the
                  meson.get_compiler('vala').find_library('posix')])
 test('theme packs: reading, installing, sharing, the icons in an accent', pack_test,
   args: [meson.current_source_dir() / 'data' / 'themes'])
+print_test = executable('crimson-gtk-print-test', 'printmodel.vala', 'test/print.vala',
+  dependencies: [dependency('glib-2.0'), dependency('gobject-2.0'), dependency('gio-2.0')])
+test('the print prompt: printers, paper, pages, what lp is told', print_test)
 gtk3 = dependency('gtk+-3.0', required: false)
 if gtk3.found()
   gtk3_check = executable('crimson-gtk3-check', 'test/gtk3-check.c', dependencies: gtk3)

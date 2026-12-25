@@ -806,7 +806,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private void act_zoom_in () { if (current != null) current.zoom_by (1.1); }
     private void act_zoom_out () { if (current != null) current.zoom_by (1 / 1.1); }
     private void act_zoom_reset () { if (current != null) current.zoom_by (0); }
-    private void act_print () { if (current != null) new WebKit.PrintOperation (current.view).run_dialog (this); }
+    private void act_print () { if (current != null) current.print_page.begin (); }
     private void act_inspector () { if (current != null) current.view.get_inspector ().show (); }
     private void act_reader () { if (current != null) current.toggle_reader.begin (); }
     private void act_save_pdf () { save_pdf.begin (); }

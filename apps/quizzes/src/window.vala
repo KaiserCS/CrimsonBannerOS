@@ -872,21 +872,11 @@ public class QuizWindow : Gtk.ApplicationWindow {
     }
 
     private void print_sheet (bool key) {
-        var op = new Gtk.PrintOperation ();
-        op.unit = Gtk.Unit.POINTS;
-        op.use_full_page = true;            // the sheet has margins of its own
-        op.job_name = title_of (quiz);
-        Learning.Pages? sheet = null;
-        op.begin_print.connect ((c) => {
-            sheet = Sheet.lay (c.create_pango_context (), quiz, key, named, c.get_width (), c.get_height ());
-            op.n_pages = sheet.pages;
-        });
-        op.draw_page.connect ((c, n) => sheet.draw (c.get_cairo_context (), n));
-        try {
-            op.run (Gtk.PrintOperationAction.PRINT_DIALOG, this);
-        } catch (Error e) {
-            Crimson.tell.begin (this, "It couldn't be printed", e.message);
-        }
+        Learning.Pages? sheet = null;       // (it has margins of its own)
+        Crimson.print_pages.begin (this, new Crimson.PrintDrawing (title_of (quiz), (c, w, h) => {
+            sheet = Sheet.lay (c, quiz, key, named, w, h);
+            return sheet.pages;
+        }, (cr, n) => sheet.draw (cr, n)));
     }
 
     private async void save_pdf (bool key) {

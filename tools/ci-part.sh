@@ -147,6 +147,12 @@ utilities)
   draw chooser-light $U/crimson-file-chooser --sample save --light
   crimson-gtk/test/in-compositor.sh env -u NO_AT_BRIDGE GTK_A11Y=atspi GSETTINGS_BACKEND=memory \
     dbus-run-session -- python utilities/test/file-chooser.py $U/crimson-file-chooser
+  # The print prompt: a document, a program's choices, no printers, and light; then asked over D-Bus the same way, with
+  # stand-ins for CUPS's tools
+  for s in document choices none; do draw print-$s $U/crimson-print --sample $s; done
+  draw print-light $U/crimson-print --sample document --light
+  crimson-gtk/test/in-compositor.sh env -u NO_AT_BRIDGE GTK_A11Y=atspi GSETTINGS_BACKEND=memory \
+    dbus-run-session -- python utilities/test/print.py $U/crimson-print
   ;;
 
 shell)

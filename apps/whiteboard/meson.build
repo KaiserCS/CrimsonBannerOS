@@ -21,9 +21,12 @@ if get_option('app')
   # the project's folder)
   tree = get_option('tree')
   theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
+  # and its print prompt
+  theme_print = [configure_file(input: tree / 'crimson-gtk/print.vala', output: 'crimson-print.vala', copy: true),
+    configure_file(input: tree / 'crimson-gtk/printmodel.vala', output: 'crimson-printmodel.vala', copy: true)]
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
-  executable('crimson-whiteboard', model, theme, theme_resources, 'src/canvas.vala', 'src/window.vala', 'src/main.vala',
+  executable('crimson-whiteboard', model, theme, theme_print, theme_resources, 'src/canvas.vala', 'src/window.vala', 'src/main.vala',
     dependencies: base + gtk, install: true)
   install_data('crimson-whiteboard.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('crimson-whiteboard.xml', install_dir: get_option('datadir') / 'mime/packages')

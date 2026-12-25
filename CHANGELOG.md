@@ -30,6 +30,9 @@ study circles joins the catalogue.
   your home folder on the desktop.
 - **Opening and saving.** Programs that open, save or upload files through the desktop now get our own chooser. It has your
   pinned folders and drives, a view of pictures, search, and remembers each program's last folder. It stays over the window that asked.
+- **Printing.** Writer, Whiteboard, Lessons, Quizzes and Crimson Online have a print prompt of our own, and so do programs that
+  print through the desktop. It shows the pages in our own apps and the browser, says how many sheets they take, remembers each
+  printer's paper, sides and colour, and saves as PDF.
 - **Start.** Tiles have live previews and groups that fold, and search finds single settings. Education and Economics are
   new categories.
 - **Tablet mode, pens and touch.** Folding the keyboard back makes controls larger and windows fill the screen, and swipes
