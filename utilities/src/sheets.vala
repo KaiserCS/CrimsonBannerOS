@@ -36,7 +36,8 @@ private class SheetsColour : Gtk.Box {
             var swatch=new Gtk.Button();swatch.add_css_class("office-swatch");swatch.tooltip_text=colour;
             swatch.update_property(Gtk.AccessibleProperty.LABEL,colour,-1);
             var css=new Gtk.CssProvider();css.load_from_string("* { background-color: %s; background-image: none; }".printf(colour));
-            swatch.get_style_context().add_provider(css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+3);
+            // over the glass's own sheet, which draws a menu's buttons
+            swatch.get_style_context().add_provider(css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+11);
             swatch.clicked.connect(()=>cb(value));grid.attach(swatch,i%5,i/5);
         }
         box.append(grid);

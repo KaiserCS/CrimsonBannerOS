@@ -348,9 +348,13 @@ public class Theme : Object {
     private static Gtk.CssProvider? glass_provider;
     private static FileMonitor? glass_monitor;
 
-    /// The pane's sheet (glass.css) in a tint and an opacity. Public for the tests.
+    /// The pane's sheet (glass.css) in a tint and an opacity, and the menus' (glass-menus.css), which are panes of the
+    /// same glass. What sits on a menu is made as what sits on a window's glass, so it takes the same rules. GTK makes
+    /// many menus itself, where on_glass () can't mark them. Public for the tests.
     public static string glass_sheet (int r, int g, int b, int opacity) {
-        return "@define-color glass_pane %s;\n".printf (window_glass_colour (r, g, b, opacity)) + resource ("glass.css");
+        var css = resource ("glass.css");
+        return "@define-color glass_pane %s;\n".printf (window_glass_colour (r, g, b, opacity)) + css
+            + css.replace ("window.glass-look .on-glass", "popover.background:not(.own-glass)") + resource ("glass-menus.css");
     }
 
     /// Puts the pane's sheet above the programs' own (they load theirs at APPLICATION + 1 to + 3), so what sits on the

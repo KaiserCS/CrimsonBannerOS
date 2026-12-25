@@ -19,6 +19,8 @@ apps all use it.
 - `data/glass.css`: an app's window as a pane of the person's glass (DESIGN.md, "An app's window"). It loads above the
   app's own sheet and is left out in high contrast. `Crimson.glass_page (window, box, head, foot)` lays out a simple
   window or dialog. Larger ones call `glass_window`, `on_glass` for the bars and `deck_sheet` for the work.
+- `data/glass-menus.css`: menus, drop-downs and flyouts in the same glass (DESIGN.md, "Menus"). It covers every popover but
+  one marked `.own-glass`. `data/popovers.css` is for other programs' menus, which stay solid.
 
 - `themepack.vala`: theme packs, the accent, the glass and the title bars in one file people can share
   ([THEME-PACKS.md](THEME-PACKS.md)). `crimson-theme` (`theme-tool.vala`) lists, checks, installs, applies and

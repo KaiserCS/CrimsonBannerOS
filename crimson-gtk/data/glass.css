@@ -4,6 +4,7 @@
    straight on it (.on-glass, Crimson.on_glass); the work is a sheet of solid deck set into it (.deck-sheet, whose own
    rules are in deck.css). The pane is the same in light and dark, so what's on it is white in both.
    Theme.load_glass puts this sheet above every program's own and defines @glass_pane, the person's tint and opacity.
+   Theme.glass_sheet repeats the .on-glass rules for what's in a menu, whose own pane is in glass-menus.css.
    High contrast leaves the whole sheet out, so nothing here needs undoing for it. */
 window.glass-look { background-color: @glass_pane;
     background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 64px, rgba(255, 255, 255, 0.0) 180px),
@@ -89,20 +90,3 @@ window.glass-look .on-glass scale > trough, window.glass-look .on-glass progress
     box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45), 0 1px rgba(255, 255, 255, 0.10); }
 window.glass-look .on-glass .badge, window.glass-look .on-glass .count, window.glass-look .on-glass .monogram {
     color: #FFFFFF; background-color: rgba(0, 0, 0, 0.28); background-image: none; border-color: rgba(255, 255, 255, 0.18); }
-
-/* a menu opened from the pane is a menu like any other: a surface of its own, in the theme's colours */
-window.glass-look .on-glass popover { color: @fg; text-shadow: none; }
-window.glass-look .on-glass popover .muted, window.glass-look .on-glass popover .caption, window.glass-look .on-glass popover .dim-label,
-window.glass-look .on-glass popover .kicker, window.glass-look .on-glass popover .kicker.accent { color: @muted; }
-window.glass-look .on-glass popover separator { background-color: @border; box-shadow: none; }
-window.glass-look .on-glass popover scrollbar slider { background-color: alpha(@fg, 0.40); }
-window.glass-look .on-glass popover list, window.glass-look .on-glass popover row { color: @fg; }
-window.glass-look .on-glass popover row:hover, window.glass-look .on-glass popover button.flat:hover { background-color: @hover; }
-window.glass-look .on-glass popover row:selected { color: @fg; background: none; box-shadow: none; }
-window.glass-look .on-glass popover button.flat { color: @fg; text-shadow: none; }
-window.glass-look .on-glass popover button:not(.flat):not(.nav):not(.accent):not(.primary):not(.danger) { color: @fg; text-shadow: none;
-    background-color: mix(@backdrop_top, @fg, 0.04);
-    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
-    box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32); }
-window.glass-look .on-glass popover entry, window.glass-look .on-glass popover spinbutton { color: @fg; caret-color: @fg; background-color: @field; }
-window.glass-look .on-glass popover entry > text > placeholder, window.glass-look .on-glass popover entry > image { color: @muted; }

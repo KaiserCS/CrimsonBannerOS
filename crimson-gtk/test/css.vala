@@ -141,8 +141,15 @@ int main (string[] args) {
         assert (key.label == "Save a copy");
         key.add_css_class ("on");
         window.child = key;
+        // a menu GTK could have made itself: glass, so its words are white in the light theme too
+        var menu = new Gtk.Popover ();
+        var item = new Gtk.Label ("Open");
+        menu.child = item;
+        menu.set_parent (key);
         foreach (var mode in new Crimson.Mode[] { Crimson.Mode.DARK, Crimson.Mode.LIGHT }) {
             Crimson.Theme.apply_mode (mode, "#0078D4");
+            var words = item.get_color ();
+            assert (words.red == 1 && words.green == 1 && words.blue == 1);
             var colour = key.get_color ();
             assert (colour.blue > colour.red && colour.blue > colour.green);
             window.add_css_class ("high-contrast");
@@ -150,6 +157,7 @@ int main (string[] args) {
             assert (colour.red == 1 && colour.green == 1 && colour.blue == 1);
             window.remove_css_class ("high-contrast");
         }
+        menu.unparent ();
         window.destroy ();
         foreach (var name in new string[] { "gtk.css", "gtk-dark.css" }) {
             var path = Path.build_filename (folder, "gtk-4.0", name);
