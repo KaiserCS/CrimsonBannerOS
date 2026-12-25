@@ -2,7 +2,7 @@
 // What Start's live tiles say, from what's already on this computer: the calendar's events (events.json, which the
 // sidebar and Calendar keep), the newest note (Notes keeps each as a .txt file), Weather's last forecast (it keeps one
 // per place, so nothing is fetched here), the memory in use, the home folder's free space, the newest screenshot,
-// photo, recording and voice memo, and the documents opened lately. Without GTK, so the tests can check it.
+// photo, recording and voice memo, the documents opened lately, and Daily Quotes' quotation for the day. Without GTK, so the tests can check it.
 namespace Session {
 
 namespace Live {
@@ -154,7 +154,7 @@ namespace Live {
     }
 
     // The pin's live flag defaults to true even for stationary applications.
-    private const string[] OBJECTS = { "crimson-news", "studio", "calendar", "files", "writer", "sheets", "slides", "taskmgr", "disks",
+    private const string[] OBJECTS = { "crimson-news", "crimson-quotes", "studio", "calendar", "files", "writer", "sheets", "slides", "taskmgr", "disks",
                                        "cdplayer", "voicememos", "recorder", "imageviewer", "camera", "screenshot" };
 
     public bool has_object (string id) { return id in OBJECTS; }
@@ -176,7 +176,7 @@ namespace Live {
         public int unread;                 // News
         public double progress = -1;
         public string? picture = null;
-        public DateTime? page = null;      // Calendar's page
+        public DateTime? page = null;      // Calendar's page, Daily Quotes' leaf
         public bool paused = false;        // Music's transport indicator
         /// Weather's: the sky it shows (a CSS class, "sky-rain-night"), drawn behind the words; "" for none.
         public string sky = "";
@@ -229,6 +229,22 @@ namespace Live {
     private unowned Json.Array? news_array (Json.Object obj, string key) {
         unowned var node = obj.get_member (key);
         return node != null && node.get_node_type () == Json.NodeType.ARRAY ? node.get_array () : null;
+    }
+
+    /// Daily Quotes' quotation for <day>, from the file its package installs in one of <data_dirs>, chosen as its own
+    /// window chooses: who said it, the words, and the work and year. Null when it isn't installed or can't be read.
+    public Face? quote (string[] data_dirs, DateTime day) {
+        foreach (var dir in data_dirs) {
+            string json;
+            try {
+                FileUtils.get_contents (Path.build_filename (dir, "crimson-quotes", "quotes.json"), out json);
+                var q = Quotes.Collection.parse (json).for_day (day);
+                var face = new Face (q.by.name, q.text, q.source ());
+                face.page = day;
+                return face;
+            } catch (Error e) { }
+        }
+        return null;
     }
 
     public delegate bool NameFilter (string name);

@@ -356,6 +356,7 @@ namespace Look {
             button.tile:focus-visible { outline: 2px solid #FFFFFF; outline-offset: -2px; }
             button.tile > overlay { padding: 8px 9px 6px 9px; }
             button.tile.small > overlay { padding: 0; }
+            button.tile.small { opacity: 1; }     /* Start opens from the taskbar, whose .small is faint */
             button.tile.stationary > overlay { padding: 0; }
             button.tile.stationary .tile-name {
                 color: white; font-size: 11px; font-weight: 600; padding: 2px 3px 3px;
