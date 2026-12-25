@@ -174,18 +174,17 @@ public void files_css () {
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), 0 0 0 1px shade(@accent, 0.45), 0 2px shade(@accent, 0.45), 0 3px 8px alpha(@accent, 0.40); }
         window.files-window .fm-shelf button.pill.accent:hover, window.files-window .fm-details button.pill.accent:hover { background-color: shade(@accent, 1.08); }
 
-        /* Recessed drive gauges with a glass highlight. High contrast uses the shared flat bars. */
+        /* how full a drive is: a groove sunk in the glass, as the fields are, filled with the glossy accent of the keys,
+           or the warning colour when it's nearly full. High contrast uses the shared flat bars. */
         window.files-window:not(.high-contrast) .fm-side progressbar.fill > trough {
-            min-height: 10px; border-radius: 2px; border: 1px solid alpha(white, 0.32);
-            background-image: linear-gradient(to bottom, alpha(black, 0.30), alpha(black, 0.42));
-            box-shadow: inset 0 1px 2px alpha(black, 0.045), 0 1px alpha(white, 0.10); }
+            min-height: 8px; border: none; border-radius: 999px; background-color: rgba(0, 0, 0, 0.35);
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.55), 0 1px rgba(255, 255, 255, 0.10); }
         window.files-window:not(.high-contrast) .fm-side progressbar.fill > trough > progress {
-            min-height: 10px; border-radius: 1px; background-color: mix(@lcd_digit, white, 0.19);
-            background-image: linear-gradient(to bottom, alpha(white, 0.15), alpha(white, 0.24) 46%,
-                alpha(black, 0.10) 50%, alpha(black, 0.02) 75%, alpha(white, 0.14));
-            box-shadow: inset 1px 0 alpha(white, 0.24), inset -1px 0 alpha(black, 0.26); }
+            min-height: 8px; border-radius: 999px; background-color: @accent;
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.10) 50%, rgba(0, 0, 0, 0.18));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), 0 0 6px alpha(@accent, 0.35); }
         window.files-window:not(.high-contrast) .fm-side progressbar.fill.full > trough > progress {
-            background-color: mix(@warning, white, 0.24); }
+            background-color: @warning; box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), 0 0 6px alpha(@warning, 0.35); }
         window.files-window columnview > listview > row:selected, window.files-window columnview > listview > row.banded, window.files-window listview.miller > row:selected, window.files-window listview.miller > row.banded {
             background-image: linear-gradient(to bottom, alpha(white, 0.10), alpha(white, 0.0) 55%, alpha(black, 0.08)); }
 
