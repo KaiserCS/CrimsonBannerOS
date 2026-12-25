@@ -1303,6 +1303,18 @@ int main (string[] args) {
         var code = Card.make (ana, "200:1::1", 7730, new GenericArray<Holder> ()).code ();
         var d = Directory.parse ("{\"kind\":\"crimson-directory\",\"issued\":1764000000,\"title\":\"Members\",\"members\":[{\"code\":\"" + code + "\",\"group\":\"Digital Infrastructure\"},{\"code\":\"CB1:bad\"}]}");
         yes (d != null && d.issued == 1764000000 && d.members.length == 1 && d.members[0].group == "Digital Infrastructure", "the directory's members, each card checked");
+        var s = new MessengerStore ("/nonexistent/messenger");
+        yes (s.may_have_directory (d, new InetAddress.from_string ("0200:0001:0::1")), "a member gets the directory, however the address is written");
+        yes (!s.may_have_directory (d, new InetAddress.from_string ("200:1::2")), "a computer it doesn't list gets nothing");
+        var ben = Identity.create ("Ben");
+        s.contacts.add (new Contact () { card = Card.make (ben, "200:1::3", 7730, new GenericArray<Holder> ()) });
+        yes (!s.may_have_directory (d, new InetAddress.from_string ("200:1::3")), "nor a contact who isn't a member");
+        ana.card_time += 5;
+        s.contacts.add (new Contact () { card = Card.make (ana, "200:1::4", 7730, new GenericArray<Holder> ()) });
+        yes (s.may_have_directory (d, new InetAddress.from_string ("200:1::4")), "a member whose address changed still does");
+        ana.card_time -= 10;
+        s.contacts[1].card = Card.make (ana, "200:1::5", 7730, new GenericArray<Holder> ());
+        yes (!s.may_have_directory (d, new InetAddress.from_string ("200:1::5")), "but not at an address older than the directory's");
         yes (Directory.parse ("{\"kind\":\"other\",\"issued\":1}") == null, "only a directory");
         var f = frame ("{\"t\":\"hello\",\"card\":\"x\"}");
         yes (f != null && jtext (f, "t") == "hello", "a frame");

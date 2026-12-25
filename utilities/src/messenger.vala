@@ -161,7 +161,7 @@ string out_frame (string t, string[] keys = {}, string[] values = {}) {
 
 /// Messenger's side of the network: listening on this computer's address, delivering what's written (straight to
 /// the contact, else to whoever holds their messages, else later), collecting what was held for me, holding for my
-/// contacts, and passing the committee's directory on.
+/// contacts, and passing the committee's directory on to its members.
 class Network : Object {
     public MessengerStore store;
     public bool sample;
@@ -322,9 +322,9 @@ class Network : Object {
                 store.release (fetching, jstrings (f, "ids"));
                 reply = out_frame ("ok");
             } else if (t == "dir?") {
-                reply = store.directory_json != null && store.directory_sig != null
+                reply = directory != null && store.directory_sig != null && store.may_have_directory (directory, remote.address)
                     ? out_frame ("dir", { "json", "sig" }, { b64 (store.directory_json.data), b64 (store.directory_sig.data) })
-                    : out_frame ("no", { "why" }, { "no directory" });
+                    : out_frame ("no", { "why" }, { "no directory for you" });
             } else reply = out_frame ("no", { "why" }, { "unknown" });
             var sent = yield link.send (reply);
             if (!sent) break;
@@ -1077,7 +1077,7 @@ class MessengerWindow : Gtk.ApplicationWindow {
         directory_page.append (top);
         if (d == null) {
             var e = Crimson.empty_state ("system-users-symbolic", "No directory yet",
-                "The committee publishes a signed list of members. It reaches this computer from any member you're in touch with, or open the file you were given (members.json, with its .sig beside it).");
+                "The committee publishes a signed list of members. If you're on it, it reaches this computer from any member you're in touch with. Otherwise, open the file you were given (members.json, with its .sig beside it).");
             e.vexpand = true;
             directory_page.append (e);
             return;

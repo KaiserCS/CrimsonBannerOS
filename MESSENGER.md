@@ -18,9 +18,12 @@ new contact. Network membership alone does not establish identity.
 
 Invites contain public keys, the network address, port and designated offline
 holders. Share them deliberately. The committee's directory circulates between
-peers. Messenger checks incoming directory signatures using gpgv and the project
+its members. Messenger sends it only to a computer at the address of somebody
+it lists, or at the address in a newer card of theirs. That address belongs to
+the computer, so other accounts on a member's computer can ask for it too.
+Anyone who isn't listed needs the file from a member. Messenger checks incoming directory signatures using gpgv and the project
 keyring and compares issue dates with the local copy. The signature protects
-integrity. Directory contents are visible to peers who obtain the file.
+integrity. Anyone who obtains the file can read it.
 
 ## What travels over the network
 

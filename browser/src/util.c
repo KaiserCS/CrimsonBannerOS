@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "util.h"
 #include <string.h>
+#include <arpa/inet.h>
 
 static gboolean has_scheme(const char *s)
 {
@@ -47,6 +48,30 @@ static gboolean looks_like_address(const char *s)
 	return ok;
 }
 
+/* "[200:61c7::a]:8080/x", or an address on the Crimson Banner network (200::/7) without its brackets, as Messenger
+ * shows it. Others need them: "a::b" may be words to search for. The URL, or NULL when it isn't one. */
+static char *url_from_ipv6(const char *s)
+{
+	gboolean bracketed = s[0] == '[';
+	const char *start = s + bracketed, *end = start + strcspn(start, bracketed ? "]" : "/?#");
+	if (bracketed && !*end) return NULL;
+	const char *rest = end + bracketed;
+	if (strchr(rest, ' ')) return NULL;
+	if (bracketed && *rest == ':') {
+		gsize digits = strspn(rest + 1, "0123456789");
+		if (!digits || (rest[1 + digits] && !strchr("/?#", rest[1 + digits]))) return NULL;
+	} else if (*rest && !strchr("/?#", *rest)) return NULL;
+	struct in6_addr a;
+	gchar *host = g_strndup(start, end - start), *url = NULL;
+	if (inet_pton(AF_INET6, host, &a) == 1) {
+		gboolean network = (a.s6_addr[0] & 0xfe) == 0x02;
+		gboolean local = network || IN6_IS_ADDR_LOOPBACK(&a) || IN6_IS_ADDR_LINKLOCAL(&a) || (a.s6_addr[0] & 0xfe) == 0xfc;
+		if (bracketed || network) url = g_strdup_printf("%s://[%s]%s", local ? "http" : "https", host, rest);
+	}
+	g_free(host);
+	return url;
+}
+
 char *online_url_from_input(const char *text, const char *search_template)
 {
 	if (!text) return NULL;
@@ -54,6 +79,8 @@ char *online_url_from_input(const char *text, const char *search_template)
 	if (!*t) { g_free(t); return NULL; }
 	if (has_scheme(t)) return t;
 	if (t[0] == '/') { gchar *u = g_filename_to_uri(t, NULL, NULL); if (u) { g_free(t); return u; } }
+	gchar *v6 = url_from_ipv6(t);
+	if (v6) { g_free(t); return v6; }
 	if (looks_like_address(t)) {
 		gboolean local = g_str_has_prefix(t, "localhost") || g_str_has_prefix(t, "127.") || g_str_has_prefix(t, "192.168.") || g_str_has_prefix(t, "10.");
 		gchar *u = g_strconcat(local ? "http://" : "https://", t, NULL);

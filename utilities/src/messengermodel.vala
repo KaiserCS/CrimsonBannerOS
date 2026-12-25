@@ -774,6 +774,17 @@ public class MessengerStore : Object {
         if (changed) save_held ();
     }
 
+    /// Whether the computer at this address may have `d` from me: only a member's, at the address in the directory or
+    /// in a newer card of theirs. Yggdrasil makes each address from its computer's key, so nobody else can call from it.
+    public bool may_have_directory (Directory d, InetAddress from) {
+        foreach (var m in d.members) {
+            if (from.equal (new InetAddress.from_string (m.card.addr))) return true;
+            var k = find (m.card.sign);
+            if (k != null && k.card.time > m.card.time && from.equal (new InetAddress.from_string (k.card.addr))) return true;
+        }
+        return false;
+    }
+
     /// The holders in my card: the contacts I've asked to keep my messages, where they are now.
     public GenericArray<Holder> my_holders () {
         var list = new GenericArray<Holder> ();
