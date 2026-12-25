@@ -1000,9 +1000,16 @@ class PanelWindow : Gtk.ApplicationWindow {
         if (art.has_prefix ("file://")) {
             var pic = new Gtk.Picture.for_filename (art.substring ("file://".length));
             pic.content_fit = Gtk.ContentFit.COVER;
-            pic.set_size_request (44, 44);
-            pic.add_css_class ("cover");
-            cover = pic;
+            // laid over a square of its own: a Gtk.Picture asks for its file's size, and a video's wide still took
+            // the title's room
+            var square = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+            square.set_size_request (44, 44);
+            var framed = new Gtk.Overlay ();
+            framed.child = square;
+            framed.add_overlay (pic);
+            framed.overflow = Gtk.Overflow.HIDDEN;
+            framed.add_css_class ("cover");
+            cover = framed;
         } else {
             var icon = new Gtk.Image.from_icon_name ("audio-x-generic-symbolic");
             icon.pixel_size = 22;
@@ -1021,6 +1028,10 @@ class PanelWindow : Gtk.ApplicationWindow {
         t.ellipsize = Pango.EllipsizeMode.END;
         t.max_width_chars = 1;
         t.hexpand = true;
+        t.wrap = true;                      // a video's title is often long: two lines, and all of it on hover
+        t.wrap_mode = Pango.WrapMode.WORD_CHAR;
+        t.lines = 2;
+        t.tooltip_text = title;
         words.append (t);
         var by = new Gtk.Label (artist != "" ? artist + " · " + who : who);
         by.add_css_class ("caption");
