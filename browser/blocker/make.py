@@ -93,12 +93,20 @@ def pages(out, version):
 
 
 def layer(out):
-    """What differs from Firefox, after its own file for that."""
-    path = out / 'js/vapi-background-ext.js'
-    if 'vAPI.net = new vAPI.Net();' not in path.read_text(encoding='utf-8'):
-        sys.exit('vapi-background-ext.js: starts vAPI.net some other way. See README.md')
-    with path.open('a', encoding='utf-8') as f:
-        f.write((HERE / 'layer.js').read_text(encoding='utf-8'))
+    """What differs from Firefox, after its own files for that."""
+    asked = {
+        'layer.js': ('js/vapi-background-ext.js', ['vAPI.net = new vAPI.Net();\nvAPI.net.start();']),
+        'early.js': ('js/vapi-scripting.js', ['let getContentScripts;', 'function prepareContentScript(url, tabId = -1, frameId = 0) {', 'function registerContentScript(entry) {',
+                                              'entry.isolatedHandle = browser.contentScripts.register({', 'entry.mainHandle = browser.contentScripts.register({',
+                                              'if ( entry.registered !== true ) {\n        manuallyInject(']),
+    }
+    for ours, (name, parts) in asked.items():
+        path = out / name
+        text = path.read_text(encoding='utf-8')
+        for part in parts:
+            if part not in text:
+                sys.exit(f'{name}: no longer has {part!r}, which {ours} needs. See README.md')
+        path.write_text(text + (HERE / ours).read_text(encoding='utf-8'), encoding='utf-8')
 
 
 def panel(out):

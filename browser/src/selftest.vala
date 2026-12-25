@@ -1189,6 +1189,13 @@ private class SelfTest : Object {
         yield go (w.current, there + "/visit");
         yield pause (300);
         check ((yield asks (w.current, "tries()")).has_prefix ("/stopped") && (yield ask (w.current, "'' + document.documentElement.dataset.home")) == "undefined", "on a site that wasn't allowed it does none of that");
+        // from another site, so in a process of its own
+        yield go (w.current, here + "/visit?early");
+        check ((yield ask (w.current, "'' + document.documentElement.dataset.early")) == "0", "a page of another site waits for it, and a script it registers meanwhile comes before the page's first");
+        check (x.added.length == 1, "that script stays while its background runs");
+        yield x.background.evaluate_javascript ("browser.runtime.reload(), 0", -1, null, null);
+        for (int i = 0; i < 100 && x.added.length > 0; i++) yield pause (50);
+        check (x.added.length == 0, "and is gone when that starts afresh");
 
         var p = app.open_window (true);
         p.present ();
