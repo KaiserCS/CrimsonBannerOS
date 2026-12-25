@@ -380,7 +380,9 @@ is in the archive.
 - [ ] **An intranet of signed sites**, adopted on 25 Dec 2026 ([decision](PRINCIPLES.md#decision-record), [how it works](browser/SITES.md)).
   Members' computers copy sites and pass them on, with no server that all of them need. It's for material that can be public:
   sites for members only aren't planned now. Each step is of use without the next.
-  - [ ] A signed site as a file that Crimson Online makes, opens and gives. *Built. It waits for the 27.1.0 release, as every new feature does.*
+  - [x] ~~A signed site as a file that Crimson Online makes, opens and gives.~~ *Merged on 25 Dec 2026
+    ([PR 135](https://github.com/KaiserCS/CrimsonBannerOS/pull/135)), so it's part of 27.1.0. Still to try on a real desktop: the light theme, Orca, and
+    opening a site from Files.*
   - [ ] Fetching sites from one computer to another over the Crimson Banner network. Off until a person turns it on, answering only on the
     network's address, and with no record of who read what. It opens a new listening service, so it needs an outside security review first.
   - [ ] A front page that lists sites, signed by the committee and spread as the members' directory is.
