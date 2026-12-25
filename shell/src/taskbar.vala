@@ -114,6 +114,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         start_popover.child = start_holder;
         start_popover.has_arrow = false;
         start_popover.add_css_class ("start-menu");
+        start_popover.add_css_class ("own-glass");
         start_popover.show.connect (() => { fit_start (); start.opened (); banner.open = true; });
         start_popover.closed.connect (() => banner.open = false);
         start_button.popover = start_popover;
@@ -414,6 +415,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         voice_popup = pop;
         pop.remove_css_class ("menu");
         pop.add_css_class ("start-menu");
+        pop.add_css_class ("own-glass");
         if (edge.vertical ()) pop.valign = Gtk.Align.START;
         else pop.halign = Gtk.Align.START;
         clear_of_bar (pop, voice_button);
@@ -728,6 +730,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         pop.autohide = false;
         pop.can_focus = false;
         pop.add_css_class ("task-preview");
+        pop.add_css_class ("own-glass");
         pop.position = away ();
         pop.child = row;
         var keep = new Gtk.EventControllerMotion ();
@@ -1192,6 +1195,7 @@ public class Taskbar : Gtk.ApplicationWindow {
             tip_pop.can_focus = false;
             tip_pop.can_target = false;
             tip_pop.add_css_class ("taskbar-tip");
+            tip_pop.add_css_class ("own-glass");
             tip_label.xalign = 0;
             tip_label.max_width_chars = 60;
             tip_label.wrap = true;

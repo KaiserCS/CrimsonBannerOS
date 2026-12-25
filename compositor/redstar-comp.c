@@ -191,10 +191,13 @@ struct view {
 };
 
 struct popup {
+	struct server *server;
 	struct wlr_xdg_popup *popup;
-	struct wlr_scene_tree *wrapper;     /* the desktop's menus: drawn above every window (see new_popup) */
-	struct view *root;
-	struct glass_pane *glass;           /* the taskbar's: Start and the window previews are glass (popup_glass) */
+	struct wlr_scene_tree *wrapper;     /* a window's menus: drawn above every window (see new_popup); none for a submenu */
+	struct wlr_scene_tree *tree;        /* the menu itself, a submenu's inside its parent menu's */
+	struct view *root;                  /* the window it's from; NULL for a submenu, which moves with its parent menu */
+	int glass_radius;                   /* its corners where it's a pane of our glass, else 0 (popup_glass_radius) */
+	struct glass_pane *glass;
 	struct wl_list link;                /* server->popups */
 	struct wl_listener commit, destroy, reposition;
 };
@@ -1858,14 +1861,28 @@ static void popups_follow(struct view *v)
 		if (p->root == v) popup_place_wrapper(p);
 }
 
-/* Start and the window previews open from the taskbar in its glass. Their corners are 14 and 10; the larger does for
- * both, as the blur must not show outside a corner. */
+/* Whether a window's menus are panes of glass, by their corners' radius (0: not). Our own programs' are
+ * (crimson-gtk/data/glass-menus.css), and Start and the window previews, which open from the taskbar with corners of 14
+ * and 10; the larger does for all of its, as the blur must not show outside a corner. Other programs' menus can be any
+ * shape, with a shadow inside what they say is theirs, so they're left alone. */
+static int popup_glass_radius(struct view *v)
+{
+	if (v->kind == K_DOCK) return 14;
+	/* the application's id or, as GTK gives it for some, the name of its program */
+	static const char *const ours[] = { "org.redstaros.", "org.crimsonbanner.", "crimson-", "redstar-" };
+	const char *id = v->xdg && v->xdg->app_id ? v->xdg->app_id : "";
+	for (size_t i = 0; i < sizeof ours / sizeof *ours; i++)
+		if (strncmp(id, ours[i], strlen(ours[i])) == 0) return 12;
+	return 0;
+}
+
 static void popup_glass(struct popup *p)
 {
-	if (!p->wrapper || !p->root || p->root->kind != K_DOCK) return;
+	if (!p->tree || !p->glass_radius) return;
 	if (!p->popup->base->surface->mapped) { glass_pane_hide(p->glass); return; }
-	if (!p->glass) glass_pane_create(p->root->server->blur, p->wrapper, &p->glass);
-	glass_pane_place(p->glass, &p->popup->current.geometry, S(14), S(14));
+	if (!p->glass) glass_pane_create(p->server->blur, p->tree, &p->glass);
+	struct wlr_box box = { 0, 0, p->popup->current.geometry.width, p->popup->current.geometry.height };
+	glass_pane_place(p->glass, &box, S(p->glass_radius), S(p->glass_radius));
 }
 
 static void popup_commit(struct wl_listener *l, void *data)
@@ -1892,6 +1909,8 @@ static void popup_destroy(struct wl_listener *l, void *data)
 	wl_list_remove(&p->destroy.link);
 	wl_list_remove(&p->reposition.link);
 	wl_list_remove(&p->link);
+	/* before p: the pane clears p->glass as it goes */
+	if (p->glass) wlr_scene_node_destroy(glass_pane_node(p->glass));
 	if (p->wrapper) wlr_scene_node_destroy(&p->wrapper->node);
 	free(p);
 }
@@ -1905,6 +1924,7 @@ static void new_popup(struct wl_listener *l, void *data)
 	struct wlr_scene_tree *parent_tree = parent->data;
 	struct popup *p = calloc(1, sizeof *p);
 	if (!p) return;
+	p->server = s;
 	p->popup = xp;
 	wl_list_insert(&s->popups, &p->link);
 	/* A window's menus go in the top layer, at the window's position, not inside its frame: there the frame's
@@ -1915,12 +1935,17 @@ static void new_popup(struct wl_listener *l, void *data)
 		struct view *root = view_from_xdg_toplevel(parent->toplevel);
 		if (root) {
 			p->root = root;
+			p->glass_radius = popup_glass_radius(root);
 			p->wrapper = wlr_scene_tree_create(s->l_unmanaged);
 			parent_tree = p->wrapper;
 			popup_place_wrapper(p);
 		}
+	} else {
+		struct popup *up;
+		wl_list_for_each(up, &s->popups, link)
+			if (up->popup->base == parent) p->glass_radius = up->glass_radius;
 	}
-	xp->base->data = wlr_scene_xdg_surface_create(parent_tree, xp->base);
+	xp->base->data = p->tree = wlr_scene_xdg_surface_create(parent_tree, xp->base);
 	p->commit.notify = popup_commit;
 	wl_signal_add(&xp->base->surface->events.commit, &p->commit);
 	p->destroy.notify = popup_destroy;

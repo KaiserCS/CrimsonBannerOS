@@ -540,7 +540,8 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
     private static void set_swatch (Gtk.Widget w, string colour) {
         var p = new Gtk.CssProvider ();
         p.load_from_string ("* { background-color: %s; background-image: none; }".printf (colour));
-        w.get_style_context ().add_provider (p, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 3);
+        // (over the glass's own sheet, which draws a menu's buttons)
+        w.get_style_context ().add_provider (p, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 11);
     }
 
     private Gtk.Widget table_picker (Gtk.Popover? pop) {

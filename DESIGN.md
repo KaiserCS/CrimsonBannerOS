@@ -22,7 +22,7 @@ Pick the material by what the thing does, not by how it would look.
 | Material | Use it for | Follows |
 | --- | --- | --- |
 | **Deck**: solid graphite, raised keys, sunk trays ([Deck](#deck)) | the sheet an app's or a dialog's work is on, everything a person works in for a while | light and dark, and the accent |
-| **Desktop glass**: a tinted pane that shows what is behind it ([Glass](#glass)) | the desktop's own surfaces that lie over windows or the wallpaper, every app's window round its work ([an app's window](#an-apps-window)), Weather's panes over its sky and Atlas's over its map | the person's glass tint and opacity; the same in light and dark |
+| **Desktop glass**: a tinted pane that shows what is behind it ([Glass](#glass)) | the desktop's own surfaces that lie over windows or the wallpaper, every menu, drop-down and flyout, every app's window round its work ([an app's window](#an-apps-window)), Weather's panes over its sky and Atlas's over its map | the person's glass tint and opacity; the same in light and dark |
 | **Fixed smoked glass**: dark, nearly solid, never tinted ([Glass](#glass)) | surfaces shown for a moment or before anyone has signed in: Alt+Tab, signs, tooltips, the lock and login screens | nothing; always dark |
 | **Display glass**: a solid dark face with a sheen | figures and pictures behind a cover: LCD readouts, dials, Terminal's and Video's screens | nothing; it keeps its colours |
 | **Paper, wood, metal and leather** | a few apps whose object is made of them: Notes, Calendar, Paint, Music | nothing; they keep their colours |
@@ -54,7 +54,7 @@ Use the tokens by name (`@accent`, `@fg` and the rest in GTK CSS), never a raw h
 | `@accent_text` | the accent mixed 45% with white on dark (crimson: `#E17C8C`); the accent on light | small text in the accent: links, accent kickers, pills that are on |
 | `@brand` | `#C8102E`, always | the brand mark only, whatever the accent |
 | `@danger` | `#E81123` | destructive actions, a window's close button on hover |
-| Menus and flyouts (`@menu`) | `#1C1C20` at 96%, white 15% edge | every menu, drop-down and flyout |
+| Menus and flyouts (`@menu`) | `#1C1C20` at 96%, white 15% edge | other programs' menus; ours are [glass](#menus) |
 | Glass tint | `#101014`, the smoked glass, unless the person picks the accent or any other colour; a pale one is deepened | the [desktop glass](#glass) |
 | Taskbar | the glass tint at 60% (the person's choice, 30–100%) | the taskbar and glass title bars |
 | Start, sidebar and notification pop-up | the glass tint halfway from the taskbar's opacity to solid (60% gives 80%) | glass that holds text: also the clipboard history, Ctrl+Alt+Delete's menu, window previews and Voice Assistant's pop-up |
@@ -165,7 +165,7 @@ Reach for these before making anything new; they are classes in `crimson-gtk/dat
 | Kicker | `.kicker`, `Crimson.kicker` | 11 bold capitals, spaced | a section's label above its content |
 | Badge | `.badge` (`.accent`) | round, 10 bold capitals | a state word: OPEN, EXAMPLE, ON THIS COMPUTER |
 | LCD readout | `.lcd`, `Crimson.lcd` | dark glass, red digits | figures that matter: counts, sizes, totals |
-| Menus and flyouts | GTK's popovers, restyled (`crimson-gtk/data/popovers.css`) | graphite at 96%, hairline, radius 12, a 16 px line icon on each item | context menus, drop-downs, the shell's panels |
+| Menus and flyouts | GTK's popovers, restyled (`crimson-gtk/data/glass-menus.css`; `popovers.css` for other programs) | [glass](#menus) in our programs, graphite at 96% in others, radius 12, a 16 px line icon on each item | context menus, drop-downs, the shell's panels |
 | Toast | `.toast` | graphite card, app icon, title, one line | notifications |
 | Field | `entry.pill-field` and the default `entry` | sunk (`@field`), radius 8 | text input, search |
 | Tabs | `.deck-seg` round pills, or `stackswitcher.deck-tabs` | pill keys in a sunk tray, the chosen one pressed in with an accent edge | a window's two or three views (Clock, Messenger, Start) |
@@ -222,7 +222,7 @@ Glass is the system's own material: the desktop's surfaces and the frame of ever
 
 From the back to the front:
 
-1. **What's behind it, softened**: redstar-comp puts a blurred picture of the screen under each pane, so words and edges behind it don't run into the words on it. The tint lies over it, so a more solid pane shows less of it. The compositor adds it to app windows, glass frames, the taskbar, Start, window previews, the sidebar and notifications by itself, and a view does nothing for it. A pane an app lays over a picture of its own (Weather's, Atlas's) has none, and other compositors draw none, so a pane has to read without it.
+1. **What's behind it, softened**: redstar-comp puts a blurred picture of the screen under each pane, so words and edges behind it don't run into the words on it. The tint lies over it, so a more solid pane shows less of it. The compositor adds it to app windows, glass frames, the taskbar, Start, window previews, our programs' menus, the sidebar and notifications by itself, and a view does nothing for it. A pane an app lays over a picture of its own (Weather's, Atlas's) has none, and other compositors draw none, so a pane has to read without it.
 2. **The tint** at the pane's opacity: `Crimson.Theme.taskbar_tint ()` gives the colour, and `Crimson.Theme.glass_from_settings ()` the colour and opacity together.
 3. **A frost**: a white wash of 5–6%, so it reads as a pane and not a hole. Start has a faint graphite gradient instead.
 4. **The light from above**: a white sheen that is strongest at the top edge and gone by about the middle.
@@ -246,7 +246,7 @@ The person sets one glass for the whole desktop in Settings → Appearance → G
 | Frames of the other windows | three quarters of that, at least 20% | 23% | 45% |
 | Start, the sidebar, the clipboard history, Ctrl+Alt+Delete's menu, notifications, window previews, Voice Assistant's pop-up | halfway from that to solid (`Panels.glass_alpha ()`) | 65% | 80% |
 | Weather's panes and the coming hours on its large tile | as set, at least 50%; with a coloured tint, a deeper shade of it and at least 76% (`glass_colour ()`) | 50% or 76% | 60% or 76% |
-| An app's window | as Start, at least 76%; with a coloured tint, a deeper shade of it and at least 88% (`window_glass_colour ()`) | 76% or 88% | 80% or 88% |
+| An app's window, and every menu, drop-down and flyout | as Start, at least 76%; with a coloured tint, a deeper shade of it and at least 88% (`window_glass_colour ()`) | 76% or 88% | 80% or 88% |
 | Theater Mode's panes over its lit wall, `.pane` | as Weather's | 50% or 76% | 60% or 76% |
 | Theater Mode's lists, keyboard, film controls and signs, `.pane.solid` | as an app's window | 76% or 88% | 80% or 88% |
 | Atlas's panes over its map | as Start, at least 90%, since the map under them has words of its own | 90% | 90% |
@@ -262,6 +262,10 @@ Every window and dialog of ours is built the same way, so a person who knows one
 - **The work is on one sheet of deck** (`Crimson.deck_sheet ()`), which follows light and dark. Say what it is next to (`under-bar`, `over-foot`, `beside`), so the strip of glass round it is 8 points wide wherever there's no bar. Full screen has the work alone, `bare`.
 - **A simple window or dialog** hands its box to `Crimson.glass_page ()`, which leaves the head and the foot on the glass and moves the rest onto the sheet.
 - **An object keeps its own ground** where it is the work: Terminal's screens, Video's set and the game cabinets are set into the glass where the sheet would be.
+
+### Menus
+
+Right-click menus, drop-downs and flyouts are panes of the same glass, in the desktop and in every program of ours. The words are white in both themes, and a drop-down's chosen item has its tick. GTK makes many of them itself, so every popover is styled and a view does nothing for it. One with a pane of its own (Start, the window previews, the taskbar's names) has the class `.own-glass`. A button in a menu that shows a colour sets it above the glass's sheet, at `APPLICATION + 11`. Other programs keep the solid graphite or white menus of the GTK theme.
 
 ### What sits on glass
 
@@ -299,6 +303,7 @@ Alt+Tab's panel, Task View's wall, the desktop's name and volume signs, the task
 | `panel_glass ()` in `utilities/src/panels.vala` | the sidebar, the clipboard history and Ctrl+Alt+Delete's menu, `window.crimson-panel.glass` |
 | `Crimson.glass_css ()`, `Crimson.glass_colour ()` in `crimson-gtk/theme.vala` | panes an app lays over a picture of its own: Weather's, `.weather-glass`, and its Start tile's hours, `.live-hours`; Atlas's, `.atlas-glass`; Theater Mode's, `.pane` (`Look.glass ()`) |
 | `Crimson.glass_window ()`, `on_glass ()`, `deck_sheet ()`, `glass_page ()` and `window_glass_colour ()` in `crimson-gtk/theme.vala`, `data/glass.css` | an app's window and what sits on its glass |
+| `Crimson.Theme.glass_sheet ()`, `data/glass-menus.css` | menus, drop-downs and flyouts, and what sits on them |
 | `view_glass ()`, `popup_glass ()` in `compositor/redstar-comp.c`, `compositor/glassblur.c` | the softened background, and which windows get them |
 | `glass_paint ()`, `titlebar_glass_side ()` in `compositor/titlebar.c` | glass window frames |
 
