@@ -46,6 +46,8 @@ const css = (text, base, deep = 0) => text
     const u = (a ?? b ?? c).replace(/\\(.)/g, '$1');
     return u === '' || u[0] === '#' ? all : `url("${put(u, base).replace(/["\\\n]/g, x => encodeURIComponent(x))}")`;
   })
+  // a player hides the pointer when it's left alone, and only its script brings it back
+  .replace(/\bcursor\s*:\s*none\b/gi, 'cursor:auto')
   // nothing is defined without its script
   .replace(/:not\(\s*:defined\s*\)/gi, ':not(*)').replace(/:defined\b/gi, ':is(*)');
 const rules = (sheet, base) => {

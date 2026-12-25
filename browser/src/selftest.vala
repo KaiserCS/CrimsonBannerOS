@@ -540,7 +540,7 @@ private class SelfTest : Object {
             } else if (path == "/player") {
                 body = PLAYER_PAGE;
             } else if (path == "/film.webm") {
-                msg.set_response ("video/webm", Soup.MemoryUse.COPY, new uint8[] { 0x1a, 0x45, 0xdf, 0xa3, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
+                msg.set_response ("video/webm", Soup.MemoryUse.COPY, Base64.decode (FILM));
                 film_from = msg.get_request_headers ().get_one ("Referer") ?? "";
                 return;
             } else if (path == "/kept.css" || path == "/more.css") {
@@ -694,8 +694,15 @@ private class SelfTest : Object {
         p.close ();
     }
 
+    /// Two fifths of a second of red, 16 by 16.
+    private const string FILM = "GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAHVEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHGTbuMU6uEElTDZ1OsggEMTbuMU6uEHFO7a1OsggG/7A"
+        + "EAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmoCrXsYMPQkBNgIRM"
+        + "YXZmV0GETGF2ZkSJiEB5AAAAAAAAFlSua8GuAQAAAAAAADjXgQFzxYgAAAAAAAAAAZyBACK1nIN1bmSIgQCGhVZfVlA4g4EBI+ODhAvrwgDgibCBELqBEJqBAhJUw2fQc3PNY8CLY8WIAAAAAAAAAA"
+        + "FnyJhFo4dFTkNPREVSRIeLTGF2YyBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjQwMDAwMDAwMAAfQ7Z12eeBAKO9gQAAgPACAJ0BKhAAEAAARwiFhYiFhIgCAgJ1qgP4A/oCDU0YAP79"
+        + "bvP/45k3MMT/jm3/8WE8DijI//FRAKOVgQDIALEBAAEQEAAYABhYL/QACAAAHFO7a5G7j7OBALeK94EB8YIBYfCBAw==";
+
     /// As a site made of scripts builds it: things in one another that a file can't hold, and a player with its own keys over the video.
-    private const string PLAYER_PAGE = "<!doctype html><title>Player page</title><style>button{border:3px solid}p.wide{padding:0 7px}</style><style id=late></style><main id=main></main><script>"
+    private const string PLAYER_PAGE = "<!doctype html><title>Player page</title><style>button{border:3px solid}p.wide{padding:0 7px}main{cursor:none}</style><style id=late></style><main id=main></main><script>"
         + "const el = (n, to, id) => { const e = document.createElement(n); e.id = id || ''; to.append(e); return e; };"
         + "document.head.append(document.createElement('icon-set')); late.sheet.insertRule('#after{color:rgb(4,5,6)}');"
         + "const b = el('button', main, 'outer'); el('button', b, 'inner').textContent = 'in'; const p = el('p', main, 'para'); p.className = 'wide'; el('div', p, 'block').textContent = 'block';"
@@ -707,7 +714,7 @@ private class SelfTest : Object {
 
     private const string PLAYER = """(() => { const q = s => document.getElementById(s); const v = q('film'), r = v.getBoundingClientRect(); v.scrollIntoView(); const n = v.getBoundingClientRect();
         return [q('inner').parentNode.id, getComputedStyle(q('inner')).borderTopWidth, q('block').parentNode.id, getComputedStyle(q('para')).paddingLeft, q('link2').parentNode.id, q('cell').parentNode.localName, q('after').parentNode.id, getComputedStyle(q('after')).color,
-        document.querySelector('icon-set'), v.controls, document.elementFromPoint(n.x + 160, n.y + 100).id, parked(.5), parked(.9), getComputedStyle(q('top')).display].join('|');
+        document.querySelector('icon-set'), v.controls, document.elementFromPoint(n.x + 160, n.y + 100).id, parked(.5), parked(.9), getComputedStyle(q('top')).display, getComputedStyle(q('film')).cursor].join('|');
         function parked(at) { const e = q('parked'), b = q('wide').getBoundingClientRect(); return document.elementFromPoint(b.x + 320, b.y + b.height * at) === e && getComputedStyle(e).opacity; } })()""";
 
     /// A page built by scripts, and its videos: one that's a file, and one that only its player can fetch.
@@ -730,11 +737,15 @@ private class SelfTest : Object {
         check (k != null && k.films.length == 3, "a page's videos are kept beside it, from their file or by yt-dlp");
         if (k == null || k.films.length != 3) return;
         check (film_from == url, "the site is told what page the video is on (%s)".printf (film_from));
-        check (holds (k.stem + " 3.webm", "player" + url), "yt-dlp is given the page's address");
+        var third = app.library.shelf.videos + Path.get_basename (k.stem) + " 3.webm";
+        check (holds (third, "player" + url), "yt-dlp is given the page's address");
         yield go (w.current, k.file_uri);
         var seen = yield ask (w.current, PLAYER);
-        check (seen == "outer|3px|para|7px|link|div|main|rgb(4, 5, 6)||true|film|1|1|block", "what a script put where no file can have it stays in its place, and the videos' keys can be reached, one parked out of sight too (" + seen + ")");
-        string[] files = { k.stem + ".webm", k.stem + " 3.webm" };
+        check (seen == "outer|3px|para|7px|link|div|main|rgb(4, 5, 6)||true|film|1|1|block|auto", "what a script put where no file can have it stays in its place, and the videos' keys can be reached, one parked out of sight too (" + seen + ")");
+        var wide = "";
+        for (int i = 0; i < 50 && wide != "16"; i++) { wide = yield ask (w.current, "String(document.getElementById('film').videoWidth)"); if (wide != "16") yield pause (100); }
+        check (wide == "16", "the video itself loads, from where a page's process may read");
+        string[] files = { app.library.shelf.videos + Path.get_basename (k.stem) + ".webm", third };
         app.library.remove (k);
         check (!FileUtils.test (files[0], FileTest.EXISTS) && !FileUtils.test (files[1], FileTest.EXISTS), "and Remove deletes them too");
         app.activate_action ("keep-videos", null);

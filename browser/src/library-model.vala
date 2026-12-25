@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Library: the pages a person keeps. Each is two files in one folder, named by the day and the title: the page (.html), which any
-// browser opens with nothing else, and what's known about it (.json). A page's videos are beside it. No window and no WebKit in here (library.vala has those).
+// browser opens with nothing else, and what's known about it (.json). A page's videos are in a folder beside it. No window and no WebKit in here (library.vala has those).
 namespace Online {
 
 /// One page as it was when it was kept.
@@ -12,7 +12,7 @@ public class Kept : Object {
     public int64 at;                // seconds since 1970
     public int64 size;
     public string stem;             // both files' path, without what follows the last dot
-    /// The names of its videos' files.
+    /// Its videos' files, from the Library's folder.
     public string[] films = {};
     /// The title, the address and the page's words, as `LibraryShelf.fold` has them.
     internal string name;
@@ -33,6 +33,9 @@ public class Found : Object {
 
 public class LibraryShelf : Object {
     public string dir { get; construct; }
+    /// The videos have a folder of their own, as the processes that show pages can see into it (Library.open).
+    public const string VIDEOS = "videos/";
+    public string videos { owned get { return Path.build_filename (dir, VIDEOS); } }
     private GenericArray<Kept> all = new GenericArray<Kept> ();
     private string stamp = "none";
 
@@ -171,9 +174,10 @@ public class LibraryShelf : Object {
         var mark = " data-kept-film=\"%d\"".printf (place);
         if (o == null || !html.contains (mark)) throw new IOError.NOT_FOUND ("Its page has no place for it.");
         fill (k, o);                    // (it may have got others since)
-        var name = "%s%s.%s".printf (Path.get_basename (k.stem), place > 0 ? " %d".printf (place + 1) : "", kind);
+        var name = VIDEOS + "%s%s.%s".printf (Path.get_basename (k.stem), place > 0 ? " %d".printf (place + 1) : "", kind);
         var to = Path.build_filename (dir, name);
-        html = html.replace (mark, " controls=\"\" preload=\"metadata\" src=\"%s\"".printf (Uri.escape_string (name))).replace (" data-kept-over=\"%d\"".printf (place), " data-kept-off=\"\"");
+        html = html.replace (mark, " controls=\"\" preload=\"metadata\" src=\"%s\"".printf (Uri.escape_string (name, "/"))).replace (" data-kept-over=\"%d\"".printf (place), " data-kept-off=\"\"");
+        DirUtils.create_with_parents (videos, 0700);
         Posix.chmod (file, 0600);
         if (FileUtils.rename (file, to) != 0) throw new IOError.FAILED ("%s", strerror (errno));
         try {
@@ -256,10 +260,11 @@ public class LibraryShelf : Object {
         k.size = number (o, "Size");
         string[] films = {};
         var list = o.get_member ("Films");
-        // only what's named after its page is ever deleted with it
+        // only what's named after its page is ever deleted with it. (The first ones kept have theirs right beside them)
         if (list != null && list.get_node_type () == Json.NodeType.ARRAY) list.get_array ().foreach_element ((a, i, n) => {
             var f = n.get_value_type () == typeof (string) ? n.get_string () : "";
-            if (f.has_prefix (Path.get_basename (k.stem)) && !f.contains ("/")) films += f;
+            int from = f.has_prefix (VIDEOS) ? VIDEOS.length : 0;
+            if (f.offset (from).has_prefix (Path.get_basename (k.stem)) && !f.offset (from).contains ("/")) films += f;
         });
         k.films = films;
         k.name = fold (k.title);

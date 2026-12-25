@@ -51,15 +51,15 @@ keep the page again to have it. Whether you may copy a video is between you, its
 
 ## Where it is
 
-`~/.local/share/redstaros/online-library/`, two files for each and one for each video, that only the person can read:
+`~/.local/share/redstaros/online-library/`, two files for each page and a folder for the videos, that only the person can read:
 
 | File | What |
 |---|---|
 | `2026-12-23 The title 1a2b3c4d5e6f.html` | the page, whole. Any browser opens it |
 | the same name, `.json` | its address, title, day, words for the search, small picture and icon |
-| the same name, `.webm` or `.mp4` | its video. A second one has a 2 before the dot |
+| `videos/`, the same name, `.webm` or `.mp4` | its video. A second one has a 2 before the dot |
 
-Copy the folder to back it up or move it. What's put in or taken out is noticed. **Clear History** doesn't touch it.
+Copy the whole folder to back it up or move it. What's put in or taken out is noticed. **Clear History** doesn't touch it.
 
 A private window keeps nothing and can't. It can read the Library, as it can the bookmarks.
 
@@ -84,6 +84,9 @@ the two a name of its own (`kept-button`), with the look the browser gives a but
 allowed in a page's head is taken out of it, and rules a script added are read from the sheet.
 
 What a player draws over its video is marked, and hidden once the video is there. A video that waits out of sight until it's played, as YouTube's does, is put in its player.
+
+WebKit's sandbox keeps the person's files from the processes that show pages, and those are the ones that read a video's file. So they may read
+`videos/`, and nothing else of the Library.
 
 The first thing in a copy is a policy of ours that allows no script, form or request, only what's inside the file and videos on this computer. The self-test
 puts scripts and pictures from the network in an open copy and checks that nothing runs and nothing is asked for.

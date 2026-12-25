@@ -17,8 +17,13 @@ public class Library : Object {
         shelf = new LibraryShelf (Path.build_filename (data, "redstaros", "online-library"));
     }
 
-    /// Once the App has its library.
-    public void open () { films = new Films (app); }
+    /// Once the App has its library, and before the first page: a page's process sees nothing of the person's files, but it's the one
+    /// that reads a video's. It may read those, and nothing else of the Library.
+    public void open () {
+        DirUtils.create_with_parents (shelf.videos, 0700);
+        WebKit.WebContext.get_default ().add_path_to_sandbox (shelf.videos, true);
+        films = new Films (app);
+    }
 
     /// Takes a page out, with what's still coming for it.
     public void remove (Kept k) {

@@ -19,9 +19,16 @@ unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS
 export XDG_RUNTIME_DIR="$WORK/runtime" HOME="$WORK/home"
 export XDG_CONFIG_HOME="$WORK/home/.config" XDG_DATA_HOME="$WORK/home/.local/share" XDG_CACHE_HOME="$WORK/home/.cache"
 export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
-# no GPU on a virtual screen: software drawing; WebKit's sandbox needs user namespaces, which test containers lack
+# no GPU on a virtual screen: software drawing
 export GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1
-export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 GDK_BACKEND=wayland NO_AT_BRIDGE=1
+export GDK_BACKEND=wayland NO_AT_BRIDGE=1
+# WebKit's sandbox, as a person has it, wherever its namespaces can be made. Many containers don't allow them
+if bwrap --unshare-all --ro-bind / / --proc /proc --dev /dev true 2>/dev/null; then
+	echo "with WebKit's sandbox"
+else
+	echo "SKIP WebKit's sandbox: bwrap can't make one here"
+	export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
+fi
 status=0
 # (redstar-comp starts its client with an environment of its own, so what the test needs goes on the command line)
 RUN="env REDSTAR_ONLINE_EXTENSIONS='$HERE/extensions' REDSTAR_ONLINE_MODULES='$(cd "$(dirname "$ONLINE")" && pwd)' $ONLINE --self-test"
