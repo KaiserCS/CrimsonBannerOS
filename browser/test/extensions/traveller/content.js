@@ -6,6 +6,12 @@ const style = document.createElement('style');
 style.textContent = 'h1 { color: rgb(1, 2, 3) }';
 document.head.append(style);
 if (top === self) {
+  for (const file of ['among.js', 'own.js']) {        // the second isn't opened to pages
+    const script = document.createElement('script');
+    script.src = browser.runtime.getURL(file);
+    script.onload = script.onerror = e => { root.dataset[file.slice(0, -3)] = e.type; script.remove(); };
+    document.head.append(script);
+  }
   root.dataset.style = style.sheet.cssRules.length + '|' + getComputedStyle(document.querySelector('h1')).color + '|' + [...document.styleSheets].some(s => s.ownerNode === style) + '|' + document.adoptedStyleSheets.length;
   style.textContent = 'h1 { color: rgb(4, 5, 6) }';
   setTimeout(() => {

@@ -106,6 +106,22 @@ void older () throws Error {
     check (three.open_files[0].gives ("/a.js", "https://a.net/x") && !three.open_files[0].gives ("/a.js", "https://b.net/x"), "in a newer one, only on the sites it names");
 }
 
+/// What it says it sends out, by Firefox's names.
+void sending () throws Error {
+    const string SAYS = """{"manifest_version":3,"name":"Sends","version":"1","browser_specific_settings":{"gecko":{"id":"s@example.org","data_collection_permissions":%s}}}""";
+    var m = new Manifest (made ("sends", SAYS.printf ("""{"required":["none","locationInfo"],"optional":["browsingActivity","madeUp",5]}""")));
+    check (m.sends.length == 1 && m.may_send.length == 1 && m.sends_now ("locationInfo") && !m.sends_now ("browsingActivity"), "what it always sends is told from what it may ask to");
+    check ("Send out where you are" in m.in_words () && !("Send out which pages you open" in m.in_words ()), "and said before it's added");
+    var asks = joined (m.asks ());
+    check (asks == Manifest.SEND + "locationInfo", "a version that always sends more waits until that's agreed to");
+    m.also ({ Manifest.SEND + "browsingActivity", Manifest.SEND + "browsingActivity", Manifest.SEND + "healthInfo" });
+    check (m.sends_now ("browsingActivity") && m.sending.length == 1 && !m.sends_now ("healthInfo") && joined (m.asks ()) == asks, "it has what the person let it send, of what it listed, and stays agreed to");
+    foreach (var bad in new string[] { "5", "[]", "{\"required\":\"none\",\"optional\":{}}" }) {
+        var odd = new Manifest (made ("odd", SAYS.printf (bad)));
+        check (odd.sends.length == 0 && odd.may_send.length == 0, "nonsense there is nothing");
+    }
+}
+
 /// Keys, and what else a manifest says that has no words of its own.
 void keys () throws Error {
     string[,] good = { { "Ctrl+Shift+Y", "Ctrl+Shift+Y", "<Control><Shift>y" }, { " command + shift+u", "Ctrl+Shift+U", "<Control><Shift>u" }, { "Shift+Alt+9", "Alt+Shift+9", "<Alt><Shift>9" },
@@ -375,6 +391,7 @@ int main (string[] args) {
         manifests (args[1]);
         catalogue (args[2]);
         older ();
+        sending ();
         keys ();
         programs ();
         packages ();
