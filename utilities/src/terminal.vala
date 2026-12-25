@@ -203,6 +203,11 @@ public class TermWindow : Gtk.ApplicationWindow {
         Crimson.Mode mode;
         Crimson.Theme.from_settings (out mode, out accent);
         this.light = light || (mode == Crimson.Mode.LIGHT && !sample);
+        // the cursor of a scheme that follows the theme
+        Crimson.Theme.follower.accent_changed.connect (() => {
+            accent = Crimson.Theme.accent;
+            foreach (var t in all) foreach (var p in t.panes) apply (p);
+        });
         settings = sample ? sample_settings () : TermSettings.load (term_settings_file ());
 
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);

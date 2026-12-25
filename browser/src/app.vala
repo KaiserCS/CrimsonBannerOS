@@ -171,8 +171,10 @@ public class App : Gtk.Application {
     private void follow_look () {
         apply_look ();
         try {
-            look = File.new_for_path (config_file ("settings.json")).monitor_file (FileMonitorFlags.WATCH_MOVES);
-            look.changed.connect ((file, other, event) => { if (event != FileMonitorEvent.DELETED && file.query_exists ()) apply_look (); });
+            // (the shell writes a new file and renames it over the old one: the event's file is then the name that's gone)
+            var settings = File.new_for_path (config_file ("settings.json"));
+            look = settings.monitor_file (FileMonitorFlags.WATCH_MOVES);
+            look.changed.connect ((file, other, event) => { if (event != FileMonitorEvent.DELETED && settings.query_exists ()) apply_look (); });
         } catch (Error e) { }       // it then changes the next time the browser starts
     }
 

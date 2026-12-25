@@ -226,7 +226,7 @@ class MahjonggWindow : Gtk.ApplicationWindow {
             text_at (area, cr, small, x + w / 2, y + h * 0.6, th * 0.17);
             if (!game.is_free (t)) { cr.set_source_rgba (0, 0, 0, 0.18); rounded (cr, x, y, w, h, 4); cr.fill (); }
             if (t == selected || t == hint_a || t == hint_b) {
-                colour (cr, t == selected ? "#C8102E" : "#D69E2E");
+                colour (cr, t == selected ? Crimson.Theme.accent : "#D69E2E");
                 cr.set_line_width (3);
                 rounded (cr, x, y, w, h, 4);
                 cr.stroke ();

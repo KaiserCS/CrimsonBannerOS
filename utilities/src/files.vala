@@ -174,35 +174,28 @@ public void files_css () {
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), 0 0 0 1px shade(@accent, 0.45), 0 2px shade(@accent, 0.45), 0 3px 8px alpha(@accent, 0.40); }
         window.files-window .fm-shelf button.pill.accent:hover, window.files-window .fm-details button.pill.accent:hover { background-color: shade(@accent, 1.08); }
 
-        /* Recessed drive gauges with a glass highlight. High contrast uses the shared flat bars. */
+        /* how full a drive is: a groove sunk in the glass, as the fields are, filled with the glossy accent of the keys,
+           or the warning colour when it's nearly full. High contrast uses the shared flat bars. */
         window.files-window:not(.high-contrast) .fm-side progressbar.fill > trough {
-            min-height: 10px; border-radius: 2px; border: 1px solid alpha(white, 0.32);
-            background-image: linear-gradient(to bottom, alpha(black, 0.30), alpha(black, 0.42));
-            box-shadow: inset 0 1px 2px alpha(black, 0.045), 0 1px alpha(white, 0.10); }
+            min-height: 8px; border: none; border-radius: 999px; background-color: rgba(0, 0, 0, 0.35);
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.55), 0 1px rgba(255, 255, 255, 0.10); }
         window.files-window:not(.high-contrast) .fm-side progressbar.fill > trough > progress {
-            min-height: 10px; border-radius: 1px; background-color: mix(@lcd_digit, white, 0.19);
-            background-image: linear-gradient(to bottom, alpha(white, 0.15), alpha(white, 0.24) 46%,
-                alpha(black, 0.10) 50%, alpha(black, 0.02) 75%, alpha(white, 0.14));
-            box-shadow: inset 1px 0 alpha(white, 0.24), inset -1px 0 alpha(black, 0.26); }
+            min-height: 8px; border-radius: 999px; background-color: @accent;
+            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.10) 50%, rgba(0, 0, 0, 0.18));
+            box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), 0 0 6px alpha(@accent, 0.35); }
         window.files-window:not(.high-contrast) .fm-side progressbar.fill.full > trough > progress {
-            background-color: mix(@warning, white, 0.24); }
+            background-color: @warning; box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), 0 0 6px alpha(@warning, 0.35); }
         window.files-window columnview > listview > row:selected, window.files-window columnview > listview > row.banded, window.files-window listview.miller > row:selected, window.files-window listview.miller > row.banded {
             background-image: linear-gradient(to bottom, alpha(white, 0.10), alpha(white, 0.0) 55%, alpha(black, 0.08)); }
 
-        /* in the grid, folders and files are raised cards (a folder's with a tab), pictures are prints */
+        /* in the grid, files are raised cards, pictures are prints, and folders stand on their own */
         window.files-window .tile-pic { border-radius: 10px; margin: 2px 2px 6px 2px; background-color: mix(@backdrop_top, @fg, 0.04);
             background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
         window.files-window .tile-pic.photo { border-radius: 2px; background-image: none; background-color: #FFFFFF;
             box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 3px 6px rgba(0, 0, 0, 0.35); }
         window.files-window .tile-pic.photo picture { border-radius: 0; }
-        window.files-window .tile-pic.folder { border-radius: 2px 10px 10px 10px; background-color: transparent;
-            background-image: linear-gradient(to bottom, alpha(white, 0.14), alpha(white, 0.02) 55%, alpha(black, 0.08)),
-                linear-gradient(to bottom, mix(@backdrop_top, @fg, 0.10), mix(@backdrop_top, @fg, 0.10)),
-                linear-gradient(to bottom, mix(@backdrop_top, @fg, 0.16), mix(@backdrop_top, @fg, 0.12));
-            background-size: 100% 86%, 100% 86%, 44% 100%; background-position: 0 100%, 0 100%, 0 0; background-repeat: no-repeat;
-            box-shadow: none; }
-        window.files-window .tile-pic.folder image { margin-top: 10px; }
+        window.files-window .tile-pic.folder { background-color: transparent; background-image: none; box-shadow: none; }
         window.files-window gridview > child { border-radius: 12px; }
         window.files-window gridview > child:selected, window.files-window gridview > child.banded { background-color: alpha(@accent, 0.08); background-image: none;
             box-shadow: inset 0 0 0 2px alpha(@accent, 0.70); }
@@ -246,6 +239,31 @@ public void files_css () {
         window.high-contrast.files-window .fm-side button.nav.on { border: 2px solid #FFD700; }
     """);
     Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
+}
+
+private FileMonitor? icons_monitor;
+private uint icons_later;
+
+/// The person's own icons (~/.local/share/icons) first and last in GTK's search, as the desktop has them: the shell
+/// draws the folders there in the accent, and GTK 4 would show the installed crimson ones over them. Read again when
+/// the shell has drawn them in another accent, which it marks in the theme's folder.
+public void files_icons () {
+    if (icons_monitor == null) {
+        try {
+            icons_monitor = File.new_build_filename (Environment.get_user_data_dir (), "icons", "CrimsonBanner", ".crimson-accent")
+                .monitor_file (FileMonitorFlags.WATCH_MOVES);
+            icons_monitor.changed.connect (() => {
+                if (icons_later != 0) Source.remove (icons_later);
+                icons_later = Timeout.add (500, () => { icons_later = 0; files_icons (); return Source.REMOVE; });
+            });
+        } catch (Error e) { }       // the folders then change the next time Files starts
+    }
+    var theme = Gtk.IconTheme.get_for_display (Gdk.Display.get_default ());
+    var own = Path.build_filename (Environment.get_user_data_dir (), "icons");
+    string[] path = { own };
+    foreach (var d in theme.search_path) if (d != own) path += d;
+    path += own;
+    theme.search_path = path;
 }
 
 // ── what every window shares ──
@@ -1468,6 +1486,12 @@ public class Pane : Object {
         img.set_data<string> ("kind", k);
     }
 
+    /// The same for a file shown large, where a folder has its full picture.
+    public static void picture_into (Gtk.Image img, Entry e, string home) {
+        icon_into (img, e);
+        if (e.kind == FileKind.FOLDER) img.gicon = new ThemedIcon.from_names (folder_pictures (e.path, home));
+    }
+
     // ── the grid ──
 
     private void build_grid () {
@@ -1537,10 +1561,11 @@ public class Pane : Object {
         var pic = (Gtk.Picture) img.get_next_sibling ();
         var l = (Gtk.Label) frame.get_next_sibling ();
         var tags = (Gtk.Box) l.get_next_sibling ();
-        icon_into (img, e);
+        picture_into (img, e, hub.home);
+        img.pixel_size = e.kind == FileKind.FOLDER ? 76 : 44;
         var t = e.thumb as Gdk.Texture;
         if (t == null) hub.thumbs.want (e);
-        // the tile's paper: a manila jacket for a folder, a print for a picture, a sheet for the rest
+        // the tile's paper: none for a folder, which is a picture of its own, a print for a picture, a sheet for the rest
         if (e.kind == FileKind.FOLDER) frame.add_css_class ("folder"); else frame.remove_css_class ("folder");
         if (t != null) frame.add_css_class ("photo"); else frame.remove_css_class ("photo");
         pic.paintable = t;

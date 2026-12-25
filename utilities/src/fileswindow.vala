@@ -79,6 +79,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         add_css_class ("files-window");
         Crimson.glass_window (this);
         files_css ();
+        files_icons ();
         Gtk.IconTheme.get_for_display (get_display ()).add_resource_path ("/org/redstaros/files/icons");
         build ();
         actions ();
@@ -1273,8 +1274,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
 
     private void preview_icon (Gtk.Box b, Entry e) {
         var img = new Gtk.Image ();
-        img.pixel_size = 48;
-        Pane.icon_into (img, e);
+        img.pixel_size = e.kind == FileKind.FOLDER ? 72 : 48;
+        Pane.picture_into (img, e, hub.home);
         img.valign = Gtk.Align.CENTER;
         img.halign = Gtk.Align.CENTER;
         img.height_request = 96;
@@ -1622,7 +1623,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         for (int i = 0; i < sel.length && i < 4; i++) {
             var img = new Gtk.Image ();
             img.pixel_size = 40;
-            Pane.icon_into (img, sel[i]);
+            Pane.picture_into (img, sel[i], hub.home);
             stack.append (img);
         }
         pv.append (stack);

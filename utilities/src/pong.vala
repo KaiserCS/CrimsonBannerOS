@@ -276,7 +276,7 @@ class PongWindow : Gtk.ApplicationWindow {
             cr.set_source_rgba (fg.red, fg.green, fg.blue, 0.18);
             cr.rectangle (0, h / 2.0 - 1, w, 2);
             cr.fill ();
-            colour (cr, Crimson.Theme.BRAND);
+            colour (cr, Crimson.Theme.accent);
             rounded (cr, ai * w - rw / 2, AI_Y, rw, 14, 7);
             cr.fill ();
         }

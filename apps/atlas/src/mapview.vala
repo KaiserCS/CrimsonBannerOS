@@ -80,13 +80,9 @@ public class MapView : Gtk.DrawingArea {
     private HashTable<string, Pango.Layout> texts = new HashTable<string, Pango.Layout> (str_hash, str_equal);
 
     /// What marks the route, the pin and what's measured: the person's accent.
-    private Gdk.RGBA accent;
+    private Gdk.RGBA accent { get { return Crimson.Theme.accent_rgba (); } }
 
     construct {
-        Crimson.Mode mode;
-        string chosen;
-        Crimson.Theme.from_settings (out mode, out chosen);
-        if (!accent.parse (chosen)) accent.parse (Crimson.Theme.DEFAULT_ACCENT);
         focusable = true;
         hexpand = true;
         vexpand = true;

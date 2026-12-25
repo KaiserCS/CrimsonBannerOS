@@ -1095,7 +1095,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             cr.fill ();
         }
         // metal: the accent rule along its top and three keys; glass: the strip of keys, Close red
-        cr.set_source_rgb (0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0);
+        Gdk.cairo_set_source_rgba (cr, Crimson.Theme.accent_rgba ());
         if (!glass) {
             cr.rectangle (x + r, y, ww - 2 * r, 1);
             cr.fill ();

@@ -217,7 +217,7 @@ class AuthDialog : Gtk.ApplicationWindow {
         ((Gtk.Widget) this).map.connect (() => password.grab_focus ());
 
         var css = new Gtk.CssProvider ();
-        css.load_from_string (".auth-lock { background-color: #C8102E; color: #FFFFFF; border-radius: 999px; padding: 10px; }");
+        css.load_from_string (".auth-lock { background-color: @accent; color: #FFFFFF; border-radius: 999px; padding: 10px; }");
         Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
     }
 

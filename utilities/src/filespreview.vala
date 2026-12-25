@@ -150,7 +150,7 @@ public class PreviewWindow : Gtk.Window {
         if (tx != null) { put (picture_of (tx, e)); return; }
         var img = new Gtk.Image ();
         img.pixel_size = 96;
-        Pane.icon_into (img, e);
+        Pane.picture_into (img, e, files.hub.home);
         put (img);
     }
 

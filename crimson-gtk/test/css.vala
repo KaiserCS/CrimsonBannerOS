@@ -64,6 +64,15 @@ int main (string[] args) {
         int yr, yg, yb;
         Crimson.Theme.taskbar_tint ("#FFEB3B", "#C8102E", out yr, out yg, out yb);
         assert (yr > yg && yg > yb);   // yellow stays yellow (an olive gold)
+        // the displays' digits: the accent lit up, readable on their glass; our crimson keeps the LCD's red
+        assert (Crimson.Theme.lit ("#C8102E") == "#F02028" && Crimson.Theme.lit ("nope") == "#F02028");
+        assert (Crimson.Theme.lit ("#107C10") == "#1FF01F");
+        foreach (var a in new string[] { "#0078D4", "#107C10", "#D83B01", "#744DA9", "#00828A", "#5D5A58", "#0000FF", "#000000" }) {
+            var c = Gdk.RGBA ();
+            assert (c.parse (Crimson.Theme.lit (a)));
+            assert ((Crimson.Theme.luminance (c.red, c.green, c.blue) + 0.05) / 0.0537 >= 4.5);
+            assert (Crimson.Theme.css_for (Crimson.Mode.LIGHT, a).contains ("@define-color lcd_digit " + Crimson.Theme.lit (a) + ";"));
+        }
         // a bad accent falls back to crimson
         assert (Crimson.Theme.css_for (Crimson.Mode.DARK, "nope").contains ("@define-color accent #C8102E;"));
     });
