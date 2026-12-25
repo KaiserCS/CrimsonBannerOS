@@ -15,7 +15,6 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-#include <wlr/interfaces/wlr_buffer.h>
 #include <wlr/render/allocator.h>
 #include <wlr/render/drm_format_set.h>
 #include <wlr/render/pass.h>
@@ -32,8 +31,6 @@
 
 #define REACH 32            /* how far outside a pane its blur looks (layout pixels) */
 #define GRID 16             /* the blur's grid is fixed to the screen, so it doesn't crawl as a window is dragged */
-#define GRAIN_SIZE 256      /* the grain's tile */
-#define GRAIN 0.05          /* its strongest speck; the tint over the pane leaves 12–40% of it, and more at 30% opacity */
 #define ROUND_UP(v, to) (((v) + (to) - 1) / (to) * (to))
 
 enum { HALF, QUARTER, EIGHTH, SOFT, N_SCRATCH };      /* SOFT: a quarter too, on the way back up */
@@ -65,69 +62,10 @@ struct glass_blur {
 	struct wlr_allocator *allocator;
 	struct wl_list panes;
 	struct wlr_buffer *scratch[N_SCRATCH];
-	struct wlr_texture *grain;
 	struct wl_array items;
 	bool off;                           /* it can't be drawn here: the glass stays clear */
 	unsigned draws;
 };
-
-/* ───────────── the grain ───────────── */
-
-struct grain_buffer {
-	struct wlr_buffer base;
-	uint32_t px[GRAIN_SIZE * GRAIN_SIZE];
-};
-
-static void grain_destroy(struct wlr_buffer *b)
-{
-	struct grain_buffer *g = wl_container_of(b, g, base);
-	free(g);
-}
-
-static bool grain_begin(struct wlr_buffer *b, uint32_t flags, void **data, uint32_t *format, size_t *stride)
-{
-	struct grain_buffer *g = wl_container_of(b, g, base);
-	if (flags & WLR_BUFFER_DATA_PTR_ACCESS_WRITE) return false;
-	*data = g->px;
-	*format = DRM_FORMAT_ARGB8888;
-	*stride = GRAIN_SIZE * 4;
-	return true;
-}
-
-static void grain_end(struct wlr_buffer *b) { (void)b; }
-
-static const struct wlr_buffer_impl grain_impl = {
-	.destroy = grain_destroy,
-	.begin_data_ptr_access = grain_begin,
-	.end_data_ptr_access = grain_end,
-};
-
-/* Light and dark specks, the same every time, joining at the tile's edges. */
-static struct wlr_texture *grain_create(struct wlr_renderer *renderer)
-{
-	enum { N = GRAIN_SIZE };
-	struct grain_buffer *g = calloc(1, sizeof *g);
-	float *noise = malloc(N * N * sizeof *noise);
-	if (!g || !noise) { free(g); free(noise); return NULL; }
-	uint32_t seed = 0x9E3779B9;
-	for (int i = 0; i < N * N; i++) {
-		seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
-		noise[i] = (float)(seed >> 8) / (float)(1 << 23) - 1.0f;             /* -1 … 1 */
-	}
-	for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
-		/* a speck and a little of its neighbours: ground glass rather than a television's snow */
-		#define AT(dx, dy) noise[((y + (dy) + N) % N) * N + (x + (dx) + N) % N]
-		float v = 0.6f * AT(0, 0) + 0.2f * (AT(1, 0) + AT(-1, 0) + AT(0, 1) + AT(0, -1));
-		#undef AT
-		uint32_t a = (uint32_t)(fminf(fabsf(v), 1.0f) * GRAIN * 255.0 + 0.5);
-		g->px[y * N + x] = v > 0 ? a << 24 | a << 16 | a << 8 | a : a << 24;  /* premultiplied white, or black */
-	}
-	free(noise);
-	wlr_buffer_init(&g->base, &grain_impl, N, N);
-	struct wlr_texture *t = wlr_texture_from_buffer(renderer, &g->base);
-	wlr_buffer_drop(&g->base);
-	return t;
-}
 
 /* ───────────── panes ───────────── */
 
@@ -379,7 +317,7 @@ static void outline(pixman_region32_t *r, int w, int h, int top, int foot)
 	}
 }
 
-/* The softened picture back at full size, with the grain, in the pane's shape. */
+/* The softened picture back at full size, in the pane's shape. */
 static bool draw_pane(struct glass_blur *b, struct glass_pane *p, const struct wlr_box *box, const struct wlr_box *area,
 	double scale, struct wlr_buffer *soft, int sw, int sh, struct wlr_buffer *to, int w, int h)
 {
@@ -396,13 +334,6 @@ static bool draw_pane(struct glass_blur *b, struct glass_pane *p, const struct w
 			(int)lround(area->width * scale), (int)lround(area->height * scale) },
 		.clip = &shape, .blend_mode = WLR_RENDER_BLEND_MODE_NONE,
 	});
-	/* the grain belongs to the glass: it moves with the pane, not with what's behind it */
-	int speck = scale >= 1.5 ? (int)lround(scale) : 1, tile = GRAIN_SIZE * speck;
-	for (int y = 0; y < h; y += tile) for (int x = 0; x < w; x += tile)
-		wlr_render_pass_add_texture(pass, &(struct wlr_render_texture_options){
-			.texture = b->grain, .dst_box = { x, y, tile, tile }, .clip = &shape,
-			.filter_mode = WLR_SCALE_FILTER_NEAREST,
-		});
 	bool ok = wlr_render_pass_submit(pass);
 	pixman_region32_fini(&shape);
 	wlr_texture_destroy(t);
@@ -519,8 +450,6 @@ struct glass_blur *glass_blur_create(struct wlr_scene *scene, struct wlr_output_
 	b->allocator = allocator;
 	wl_list_init(&b->panes);
 	wl_array_init(&b->items);
-	b->grain = grain_create(renderer);
-	if (!b->grain) { free(b); return NULL; }
 	return b;
 }
 
@@ -530,7 +459,6 @@ void glass_blur_destroy(struct glass_blur *b)
 	struct glass_pane *p, *next;
 	wl_list_for_each_safe(p, next, &b->panes, link) wlr_scene_node_destroy(&p->node->node);
 	for (int i = 0; i < N_SCRATCH; i++) if (b->scratch[i]) wlr_buffer_drop(b->scratch[i]);
-	wlr_texture_destroy(b->grain);
 	wl_array_release(&b->items);
 	free(b);
 }

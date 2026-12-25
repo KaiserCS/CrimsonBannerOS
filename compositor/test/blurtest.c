@@ -1,6 +1,6 @@
 /*
  * blurtest — the softened background behind glass (glassblur.c), on wlroots' virtual screen: an edge under a pane
- * comes out soft and grained, its corners stay clear, and it's drawn again only when something under it changes.
+ * comes out soft, its corners stay clear, and it's drawn again only when something under it changes.
  * It draws with whichever renderer WLR_RENDERER names (the tests use pixman).
  *   blurtest
  */
@@ -46,7 +46,7 @@ static bool read_pane(struct wlr_renderer *r, struct glass_pane *p)
 	return ok;
 }
 
-/* the average green of a column, clear of the corners: the grain evens out over it */
+/* the average green of a column, clear of the corners */
 static double column(int x)
 {
 	double sum = 0;
@@ -108,7 +108,7 @@ int main(void)
 	check(rises, "and turns evenly from one side to the other");
 	int lo = 255, hi = 0;
 	for (int y = 20; y < PH - 20; y++) { int v = px[(y * PW + 20) * 4 + 1]; if (v < lo) lo = v; if (v > hi) hi = v; }
-	check(hi - lo >= 4 && hi - lo < 16, "it has a fine, faint grain");
+	check(hi - lo <= 1, "a plain background stays plain");
 	check(px[3] == 0 && px[(PW - 1) * 4 + 3] == 0 && px[14 * 4 + 3] == 255, "its round corners are left clear");
 	check(px[((PH - 1) * PW) * 4 + 3] == 255, "and its square ones are filled");
 

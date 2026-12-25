@@ -1,8 +1,8 @@
 /*
  * glassblur — what shows through a pane of glass, softened (DESIGN.md, "Glass").
  *
- * A pane is a picture under a see-through surface: the part of the screen behind it, slightly out of focus, with the
- * fine grain of frosted glass. The surface's own tint goes over it, so a more solid pane shows less of both.
+ * A pane is a picture under a see-through surface: the part of the screen behind it, slightly out of focus. The
+ * surface's own tint goes over it, so a more solid pane shows less of it.
  */
 #ifndef GLASSBLUR_H
 #define GLASSBLUR_H
