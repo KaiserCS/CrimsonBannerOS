@@ -37,7 +37,8 @@ study circles joins the catalogue.
 - **Settings.** Redrawn with one kind of row. Controls that did nothing now work.
 - **VPN.** Add WireGuard and OpenVPN connections in Settings → VPN. There is no kill switch: if the VPN drops, traffic uses
   the ordinary connection.
-- **Sound.** Choose where sound plays from the sidebar.
+- **Sound.** Choose where sound plays from the sidebar. A playing video's title has its room there beside
+  the picture, on two lines when it's long.
 - **Less work while idle.** The taskbar waits to be told that the volume changed, where it used to ask every 8 seconds.
 
 ### Crimson Online
