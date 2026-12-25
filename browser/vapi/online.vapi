@@ -106,6 +106,15 @@ namespace Online {
 			public int random (void* to, size_t n);
 		}
 
+		// a member's key, from Messenger
+		[CCode (lower_case_cprefix = "online_member_key_", cheader_filename = "softkey.h")]
+		namespace Member {
+			[CCode (cname = "online_member_key_public")]
+			public GLib.Bytes? public_half ([CCode (array_length_type = "gsize")] uint8[] secret);
+			public GLib.Bytes? sign ([CCode (array_length_type = "gsize")] uint8[] secret, [CCode (array_length_type = "gsize")] uint8[] data);
+			public bool verify ([CCode (array_length_type = "gsize")] uint8[] pub, [CCode (array_length_type = "gsize")] uint8[] data, [CCode (array_length_type = "gsize")] uint8[] sig);
+		}
+
 		// the tests' pretend key: only when is_fake ()
 		[CCode (lower_case_cprefix = "online_fake_key_", cheader_filename = "fake-key.h")]
 		namespace Fake {

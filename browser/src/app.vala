@@ -27,6 +27,7 @@ public class App : Gtk.Application {
     public Covers covers;
     public Library library;
     public Shelves shelves;
+    public Sites sites;
     public Offers offers;
     public DialRecord dial;
     /// Security keys, for sites (passkeys.vala).
@@ -115,6 +116,7 @@ public class App : Gtk.Application {
         library = new Library (this, Environment.get_user_data_dir ());
         library.open ();
         shelves = new Shelves (this, Environment.get_user_data_dir ());
+        sites = new Sites (this, Environment.get_user_data_dir ());
         offers = new Offers (this, cache);
         dial = new DialRecord (Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-dial.json"));
         dial.refresh (time_now ());
@@ -283,6 +285,9 @@ public class App : Gtk.Application {
             if (u.has_prefix ("file:") && u.has_suffix (".crimsonshelf")) {
                 if (w.current == null) w.add_tab (START_URL, true);
                 shelves.receive.begin (w, File.new_for_uri (u));
+            } else if (u.has_prefix ("file:") && u.has_suffix (".crimsonsite")) {
+                if (w.current == null) w.add_tab (START_URL, true);
+                sites.receive.begin (w, File.new_for_uri (u));
             } else w.add_tab (u, true);
         }
         w.present ();

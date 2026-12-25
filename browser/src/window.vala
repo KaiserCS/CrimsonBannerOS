@@ -58,7 +58,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         { "find", act_find }, { "find-next", act_find_next }, { "find-prev", act_find_prev },
         { "zoom-in", act_zoom_in }, { "zoom-out", act_zoom_out }, { "zoom-reset", act_zoom_reset },
         { "print", act_print }, { "inspector", act_inspector }, { "reader", act_reader }, { "save-pdf", act_save_pdf },
-        { "bookmark", act_bookmark }, { "pin", null, null, "false", act_pin }, { "store", act_store }, { "keep", act_keep }, { "library", act_library }, { "new-shelf", act_new_shelf }, { "open-shelf", act_open_shelf }, { "dial", act_dial }, { "room", act_room, "s" }, { "new-room", act_new_room }, { "edit-room", act_edit_room }, { "remove-room", act_remove_room }, { "pass-on", act_pass_on }, { "explain", act_explain }, { "passwords", act_passwords }, { "import", act_import }, { "addresses", act_addresses }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
+        { "bookmark", act_bookmark }, { "pin", null, null, "false", act_pin }, { "store", act_store }, { "keep", act_keep }, { "library", act_library }, { "new-shelf", act_new_shelf }, { "open-shelf", act_open_shelf }, { "new-site", act_new_site }, { "open-site", act_open_site }, { "dial", act_dial }, { "room", act_room, "s" }, { "new-room", act_new_room }, { "edit-room", act_edit_room }, { "remove-room", act_remove_room }, { "pass-on", act_pass_on }, { "explain", act_explain }, { "passwords", act_passwords }, { "import", act_import }, { "addresses", act_addresses }, { "next-tab", act_next_tab }, { "prev-tab", act_prev_tab },
         { "select-tab", act_select_tab, "i" }, { "preset", act_preset, "i" }, { "fold-tabs", act_fold_tabs },
         { "move-tab-back", act_move_back }, { "move-tab-on", act_move_on }, { "fullscreen", act_fullscreen }, { "downloads", act_downloads }, { "extensions", act_extensions },
         { "block-site", null, null, "true", act_block_site }
@@ -425,6 +425,9 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         } else if (current != null && current.guest != null) {
             icon = "application-x-addon-symbolic";
             tip = "A page of the extension %s".printf (current.guest.name);
+        } else if (current != null && current.site != null) {
+            icon = "folder-documents-symbolic";
+            tip = "A signed site, from the file on this computer. " + app.sites.hand (current.site);
         } else if (at.has_prefix ("https://")) {
             bool good = current.encrypted;
             icon = good ? "channel-secure-symbolic" : "channel-insecure-symbolic";
@@ -658,6 +661,20 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         shelves.append_section (null, made);
         shelves.append_section (null, more);
         places.append_submenu ("Shelves", shelves);
+        var sites = new Menu ();
+        var held = new Menu ();
+        var stood = app.sites.stand.all ();
+        for (int i = 0; i < int.min (stood.length, 20); i++) {
+            var it = new MenuItem (menu_label (stood[i].name, "", 48), null);
+            it.set_action_and_target_value ("win.open", new Variant.string (stood[i].uri));
+            held.append_item (it);
+        }
+        var new_ones = new Menu ();
+        new_ones.append ("Make a Site…", "win.new-site");
+        new_ones.append ("Open a Site File…", "win.open-site");
+        sites.append_section (null, held);
+        sites.append_section (null, new_ones);
+        places.append_submenu ("Signed Sites", sites);
         places.append ("Passwords", "win.passwords");
         places.append ("Addresses", "win.addresses");
         places.append ("Bring In from Another Browser…", "win.import");
@@ -841,6 +858,8 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     public void show_own (string page) { if (current != null) current.load (page); else add_tab (page, true); }
     private void act_new_shelf () { app.shelves.edit (this, null); }
     private void act_open_shelf () { app.shelves.choose.begin (this); }
+    private void act_new_site () { app.sites.make (this, null); }
+    private void act_open_site () { app.sites.choose.begin (this); }
     private void act_passwords () { app.passwords.show_all (this); }
     private void act_addresses () { app.forms.show_all (this); }
     private void act_import () { new Import.ImportWindow (app, this).present (); }

@@ -4,7 +4,7 @@
 
 static gboolean has_scheme(const char *s)
 {
-	static const char *const schemes[] = { "http://", "https://", "file:", "about:", "redstar:", "data:", "view-source:", "blob:", NULL };
+	static const char *const schemes[] = { "http://", "https://", "file:", "about:", "redstar:", "crimson-site:", "data:", "view-source:", "blob:", NULL };
 	for (int i = 0; schemes[i]; i++) if (g_ascii_strncasecmp(s, schemes[i], strlen(schemes[i])) == 0) return TRUE;
 	return FALSE;
 }
