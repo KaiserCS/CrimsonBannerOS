@@ -108,7 +108,7 @@ int main(void)
 	check(rises, "and turns evenly from one side to the other");
 	int lo = 255, hi = 0;
 	for (int y = 20; y < PH - 20; y++) { int v = px[(y * PW + 20) * 4 + 1]; if (v < lo) lo = v; if (v > hi) hi = v; }
-	check(hi - lo >= 8 && hi - lo < 60, "it has a fine grain");
+	check(hi - lo >= 4 && hi - lo < 16, "it has a fine, faint grain");
 	check(px[3] == 0 && px[(PW - 1) * 4 + 3] == 0 && px[14 * 4 + 3] == 255, "its round corners are left clear");
 	check(px[((PH - 1) * PW) * 4 + 3] == 255, "and its square ones are filled");
 

@@ -33,7 +33,7 @@
 #define REACH 32            /* how far outside a pane its blur looks (layout pixels) */
 #define GRID 16             /* the blur's grid is fixed to the screen, so it doesn't crawl as a window is dragged */
 #define GRAIN_SIZE 256      /* the grain's tile */
-#define GRAIN 0.12          /* its strongest speck; the tint over the pane leaves 12–40% of it, and more at 30% opacity */
+#define GRAIN 0.05          /* its strongest speck; the tint over the pane leaves 12–40% of it, and more at 30% opacity */
 #define ROUND_UP(v, to) (((v) + (to) - 1) / (to) * (to))
 
 enum { HALF, QUARTER, EIGHTH, SOFT, N_SCRATCH };      /* SOFT: a quarter too, on the way back up */
