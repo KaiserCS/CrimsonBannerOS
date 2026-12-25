@@ -34,7 +34,7 @@ study circles joins the catalogue.
   new categories.
 - **Tablet mode, pens and touch.** Folding the keyboard back makes controls larger and windows fill the screen, and swipes
   from the edges open Task View, the sidebar and Start. Pen pressure and touch reach the programs that use them.
-- **On-screen keyboard.** It now looks like the rest of the desktop, in light, dark and high contrast, with Enter in your accent.
+- **On-screen keyboard.** It is now a pane of your glass with glazed keys and Enter in your accent. High contrast has it in black and white.
 - **Switching people.** A second person can sign in while the first stays signed in and locked. Choose a profile picture in
   Settings → Account.
 - **Settings.** Redrawn with one kind of row. Controls that did nothing now work.

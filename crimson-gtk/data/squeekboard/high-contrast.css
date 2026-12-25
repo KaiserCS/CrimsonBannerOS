@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
    The on-screen keyboard in high contrast (DESIGN.md, "Deck"): black with white edges, no gloss or shadow, and a
-   thicker #FFD700 edge on what is pressed, on or locked. Its colours are its own, whatever theme is chosen. See deck.css. */
+   thicker #FFD700 edge on what is pressed, on or locked. Its colours are its own, whatever theme is chosen. See glass.css. */
 @import url("resource:///sm/puri/squeekboard/common.css");
 
 sq_view { color: white; background: black; box-shadow: inset 0 1px white; }

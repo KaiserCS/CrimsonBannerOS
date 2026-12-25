@@ -1,0 +1,64 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   Crimson Banner's look for Squeekboard, the on-screen keyboard (GTK 3): one pane of the desktop's glass along the
+   screen's foot with keys of raised glass on it, the ones that don't type a letter a shade darker, and Enter as the
+   glossy accent key (DESIGN.md, "Glass"; the same parts as ../glass.css). Glass is the same in dark and light, so one
+   sheet does both. redstar-comp softens what's behind it. Squeekboard finds the sheet by the name of the small GTK theme
+   the desktop starts it with, which has the person's @accent and @glass_pane and clears the window under the keys
+   (Session.LookAndFeel.keyboard_theme).
+
+   Squeekboard draws each key itself: it cuts the drawing off at the key's own box, margin included, so a shadow has to
+   fit in the margin; it stretches the keys to the screen's width, corners and lines too, so both are drawn finer here
+   than on other keys; it knows no hover and no shadow under a letter; and it paints a held or locked key over the resting
+   one, so those states darken what's there before they wash it in the accent. */
+
+/* the letters' sizes in each script, and in the small layouts */
+@import url("resource:///sm/puri/squeekboard/common.css");
+
+/* the pane: lit from above, two reflections leaning across it, a dark line and a lit one along its top edge */
+sq_view { color: #FFFFFF; background-color: @glass_pane;
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.03) 7%, rgba(255, 255, 255, 0.0) 40%),
+        linear-gradient(123deg, rgba(255, 255, 255, 0.0) 8%, rgba(255, 255, 255, 0.045) 27%, rgba(255, 255, 255, 0.0) 27.2%,
+            rgba(255, 255, 255, 0.0) 62%, rgba(255, 255, 255, 0.036) 78%, rgba(255, 255, 255, 0.0) 78.2%),
+        linear-gradient(rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.03));
+    box-shadow: inset 0 1px rgba(0, 0, 0, 0.62), inset 0 2px rgba(255, 255, 255, 0.44); }
+
+/* a letter: raised glass with a hard-edged gloss over its upper half, brightest above the letter, which keeps 4.5:1 over a
+   white wallpaper */
+sq_button { color: #FFFFFF; border: none; border-radius: 6px; margin: 2px 2px 4px 2px; background-color: rgba(255, 255, 255, 0.07);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.08) 26%, rgba(255, 255, 255, 0.055) 50%, rgba(255, 255, 255, 0.0) 51%, rgba(255, 255, 255, 0.05));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.36), inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 0 0 1px rgba(0, 0, 0, 0.50), 0 2px rgba(0, 0, 0, 0.34); }
+sq_view.wide sq_button { margin: 3px 3px 5px 3px; }
+
+/* what doesn't type a letter: Shift, 123, Backspace, the layout menu */
+sq_button.altline, sq_button.special, sq_button.special-2, sq_button.special-3, sq_button.wide,
+sq_button.change-view, sq_button.change-view-2, sq_button.change-view-3,
+sq_button.emoji-group, sq_button.character-group { background-color: rgba(0, 0, 0, 0.30);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.04) 50%, rgba(255, 255, 255, 0.0) 51%, rgba(255, 255, 255, 0.03)); }
+
+/* under a finger: pressed in, and lit in the accent, since the finger hides most of the key */
+sq_button:active { color: #FFFFFF; background-color: rgba(0, 0, 0, 0.45);
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.30), rgba(255, 255, 255, 0.05)), linear-gradient(alpha(@accent, 0.50), alpha(@accent, 0.50));
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.50), inset 0 0 0 1px @accent, 0 1px rgba(255, 255, 255, 0.10); }
+
+/* Shift for one letter: on, a wash and an edge in the accent. Locked until it's pressed again: lit through */
+sq_button.latched, sq_button.locked { color: #FFFFFF; background-color: rgba(0, 0, 0, 0.35);
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.05)), linear-gradient(alpha(@accent, 0.30), alpha(@accent, 0.30));
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 0 0 1px alpha(@accent, 0.85), 0 1px rgba(255, 255, 255, 0.10); }
+sq_button.locked {
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.05)), linear-gradient(alpha(@accent, 0.62), alpha(@accent, 0.62));
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 0 0 2px mix(@accent, #FFFFFF, 0.35), 0 1px rgba(255, 255, 255, 0.10); }
+
+/* a gap in the layout, not a key */
+sq_button.placeholder, sq_button.placeholder-2, sq_button.placeholder:active, sq_button.placeholder-2:active {
+    color: rgba(255, 255, 255, 0.72); background-color: transparent; background-image: none; box-shadow: none; }
+
+/* Enter: the one glossy accent key */
+#Return { color: #FFFFFF; background-color: @accent;
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.10) 50%, rgba(255, 255, 255, 0.0) 51%, rgba(0, 0, 0, 0.18));
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.46), 0 0 0 1px shade(@accent, 0.45), 0 2px shade(@accent, 0.45); }
+#Return:active { background-color: @accent;
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.34), rgba(0, 0, 0, 0.12));
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 1px shade(@accent, 0.45); }
+
+/* the PIN pad's keys are square and close together in Squeekboard's own sheet: here they're keys like the rest */
+sq_view.pin sq_button { border-radius: 6px; margin: 2px 2px 4px 2px; }

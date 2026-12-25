@@ -67,7 +67,7 @@ a touchscreen, for anyone who prefers larger targets. Hold a finger on something
 Everything a swipe opens is also on the taskbar or a key: Start (**Super**), Task View
 (**Super+Tab**) and Quick Settings (**Super+N**). Set an edge to **Nothing** if it gets in the way. With
 [Squeekboard](https://gitlab.gnome.org/World/Phosh/squeekboard) installed, the on-screen keyboard comes up in text
-fields, and the taskbar has a key to show or hide it. It follows light and dark, your accent and high contrast.
+fields, and the taskbar has a key to show or hide it. It follows your accent, glass and high contrast.
 
 ## Screen sharing and screenshots
 

@@ -3,7 +3,7 @@
  * GTK 3's own Adwaita not found to start from, fails. Needs a display (it skips without one, unless
  * CRIMSON_GTK_REQUIRE_DISPLAY is set: CI runs it inside redstar-comp).
  * The on-screen keyboard's sheets, if given, are read the same way, over the theme they take their colours from; their
- * import from Squeekboard's own resources is left out, as those are only in Squeekboard.
+ * imports from Squeekboard's resources are left out, as those are only in Squeekboard.
  *   gtk3-check THEME-FOLDER [KEYBOARD.css...] */
 #include <gtk/gtk.h>
 #include <stdlib.h>
@@ -45,7 +45,7 @@ static void check_selected_place(GtkCssProvider *provider, const char *file) {
 	gtk_widget_path_unref(path);
 }
 
-/* A keyboard sheet over the theme: every line read, and the colour of a key's letter and of Enter's as they should be. */
+/* A keyboard sheet over the theme: every line read, and a letter's key and Enter in their colours. */
 static void check_keyboard(const char *file, const char *theme) {
 	char *text = NULL;
 	GError *err = NULL;
@@ -55,8 +55,11 @@ static void check_keyboard(const char *file, const char *theme) {
 		problems++;
 		return;
 	}
-	char *import = strstr(text, "@import"), *end = import ? strchr(import, ';') : NULL;
-	if (end) memset(import, ' ', end - import + 1);
+	for (char *import = text, *end; (import = strstr(import, "@import")) && (end = strchr(import, ';')); import = end)
+		memset(import, ' ', end - import + 1);
+	char *whole = g_strconcat("@define-color glass_pane rgba(16, 16, 20, 0.80);", text, NULL);
+	g_free(text);
+	text = whole;
 	GtkCssProvider *colours = gtk_css_provider_new(), *sheet = gtk_css_provider_new();
 	gtk_css_provider_load_from_path(colours, theme, NULL);
 	g_signal_connect(sheet, "parsing-error", G_CALLBACK(on_error), (gpointer)file);
@@ -75,11 +78,11 @@ static void check_keyboard(const char *file, const char *theme) {
 		gtk_style_context_add_provider(key, GTK_STYLE_PROVIDER(sheet), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
 		gboolean own = strstr(file, "high-contrast") != NULL;
 		GdkRGBA want, *bg = NULL;
-		gdk_rgba_parse(&want, "black");
-		gboolean known = own || gtk_style_context_lookup_color(key, i == 0 ? "backdrop_top" : "accent", &want);
+		gdk_rgba_parse(&want, own ? "black" : "rgba(255, 255, 255, 0.07)");
+		gboolean known = own || i == 0 || gtk_style_context_lookup_color(key, "accent", &want);
 		gtk_style_context_get(key, GTK_STATE_FLAG_NORMAL, "background-color", &bg, NULL);
 		if (!known || !bg || !gdk_rgba_equal(bg, &want)) {
-			fprintf(stderr, "%s: the key %s isn't in the theme's colour (%s)\n", file, names[i], theme);
+			fprintf(stderr, "%s: the key %s isn't in its colour (%s)\n", file, names[i], theme);
 			problems++;
 		}
 		if (bg) gdk_rgba_free(bg);

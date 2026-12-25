@@ -28,13 +28,11 @@ install_data(files('data/themes/crimson-banner.crimson-theme', 'data/themes/harb
                    'data/themes/allotment.crimson-theme', 'data/themes/foundry.crimson-theme'),
   install_dir: get_option('datadir') / 'crimson-banner' / 'themes')
 
-# the on-screen keyboard's look (data/squeekboard/): Squeekboard asks for its sheet by the GTK theme's name, with
-# ":dark" after it when dark is preferred, and the shell lays one of these folders over its own sheets. One sheet does both
-foreach look : ['deck', 'high-contrast']
-  foreach variant : ['', ':dark']
-    install_data('data/squeekboard' / look + '.css', rename: 'style-CrimsonBanner' + variant + '.css',
-      install_dir: get_option('datadir') / 'crimson-banner' / 'squeekboard' / look)
-  endforeach
+# the on-screen keyboard's look (data/squeekboard/): Squeekboard asks for its sheet by the GTK theme's name, and the shell
+# lays one of these folders over its own sheets
+foreach look : ['glass', 'high-contrast']
+  install_data('data/squeekboard' / look + '.css', rename: 'style-CrimsonKeyboard.css',
+    install_dir: get_option('datadir') / 'crimson-banner' / 'squeekboard' / look)
 endforeach
 
 # the tests: the style sheet as GTK reads it, and the theme folder read by GTK 4 and GTK 3 themselves
@@ -51,5 +49,5 @@ gtk3 = dependency('gtk+-3.0', required: false)
 if gtk3.found()
   gtk3_check = executable('crimson-gtk3-check', 'test/gtk3-check.c', dependencies: gtk3)
   test('the theme folder and the on-screen keyboard, read by GTK 3', gtk3_check,
-    args: [theme_folder.full_path(), files('data/squeekboard/deck.css', 'data/squeekboard/high-contrast.css')], depends: theme_folder)
+    args: [theme_folder.full_path(), files('data/squeekboard/glass.css', 'data/squeekboard/high-contrast.css')], depends: theme_folder)
 endif
