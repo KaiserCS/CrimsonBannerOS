@@ -242,6 +242,17 @@ public void files_css () {
     Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
 }
 
+/// The person's own icons (~/.local/share/icons) first and last in GTK's search, as the desktop has them: the shell
+/// draws the folders there in the accent, and GTK 4 would show the installed crimson ones over them.
+public void files_icons () {
+    var theme = Gtk.IconTheme.get_for_display (Gdk.Display.get_default ());
+    var own = Path.build_filename (Environment.get_user_data_dir (), "icons");
+    string[] path = { own };
+    foreach (var d in theme.search_path) if (d != own) path += d;
+    path += own;
+    theme.search_path = path;
+}
+
 // ── what every window shares ──
 
 /// Pictures of pictures (and of videos and PDFs, when another program has made a freedesktop.org thumbnail), made

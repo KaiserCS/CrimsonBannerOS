@@ -79,6 +79,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         add_css_class ("files-window");
         Crimson.glass_window (this);
         files_css ();
+        files_icons ();
         Gtk.IconTheme.get_for_display (get_display ()).add_resource_path ("/org/redstaros/files/icons");
         build ();
         actions ();
