@@ -90,6 +90,9 @@
 #include <wlr/types/wlr_idle_notify_v1.h>
 #include <wlr/types/wlr_xdg_decoration_v1.h>
 #include <wlr/types/wlr_server_decoration.h>
+#include <wlr/types/wlr_xdg_foreign_registry.h>
+#include <wlr/types/wlr_xdg_foreign_v1.h>
+#include <wlr/types/wlr_xdg_foreign_v2.h>
 #include <wlr/types/wlr_xdg_output_v1.h>
 #include <wlr/types/wlr_xdg_shell.h>
 #include <wlr/util/box.h>
@@ -6186,6 +6189,13 @@ int main(int argc, char **argv)
 	wl_signal_add(&s->xdg_shell->events.new_toplevel, &s->new_toplevel);
 	s->new_popup.notify = new_popup;
 	wl_signal_add(&s->xdg_shell->events.new_popup, &s->new_popup);
+	/* A program's window can belong to another program's (the file chooser, to the app that asked for it), by a name
+	 * only the app gives out. wlroots makes it the window's parent, so it's a dialog like the app's own. */
+	struct wlr_xdg_foreign_registry *foreign = wlr_xdg_foreign_registry_create(s->display);
+	if (foreign) {
+		wlr_xdg_foreign_v1_create(s->display, foreign);
+		wlr_xdg_foreign_v2_create(s->display, foreign);
+	}
 	s->deco_mgr = wlr_xdg_decoration_manager_v1_create(s->display);
 	s->new_decoration.notify = new_decoration;
 	wl_signal_add(&s->deco_mgr->events.new_toplevel_decoration, &s->new_decoration);

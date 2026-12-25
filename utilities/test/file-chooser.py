@@ -27,7 +27,8 @@ docs.mkdir()
 (docs / "Kept").mkdir()
 (docs / "old.txt").write_text("old")
 (docs / "picture.png").write_bytes(b"")
-env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), XDG_DATA_HOME=str(home / ".local/share"))
+env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), XDG_DATA_HOME=str(home / ".local/share"),
+           G_DEBUG="fatal-criticals")
 
 # The portal waits for the chooser as both start. This one has the portal's name and never answers, so a chooser that
 # asks it for anything before it's ready doesn't start in time.
@@ -94,14 +95,14 @@ def press(name):
     control(name, BUTTON).do_action(0)
 
 
-def ask(method, title="", **options):
+def ask(method, title="", parent="", **options):
     """Asks, and gives a function that waits for the answer, and the question's own path."""
     global asked
     asked += 1
     path = f"{DESKTOP}/request/1_1/t{asked}"
     got = []
     bus.call(NAME, DESKTOP, "org.freedesktop.impl.portal.FileChooser", method,
-             GLib.Variant("(osssa{sv})", (path, "org.example.Test", "", title, options)), GLib.VariantType("(ua{sv})"),
+             GLib.Variant("(osssa{sv})", (path, "org.example.Test", parent, title, options)), GLib.VariantType("(ua{sv})"),
              Gio.DBusCallFlags.NONE, 60000, None, lambda b, r: got.append(b.call_finish(r).unpack()))
     return (lambda: until(lambda: got, f"{method} wasn't answered")[0]), path
 
@@ -132,6 +133,11 @@ try:
     answer, _ = ask("OpenFile", current_folder=folder(docs))
     press("Cancel")
     same(answer(), (1, {}), "cancelling chooses nothing")
+
+    # (compositor/test/nativetest.c has one that's there)
+    answer, _ = ask("OpenFile", parent="wayland:gone", current_folder=folder(docs))
+    press("Cancel")
+    same(answer(), (1, {}), "it opens for a window that has gone, too")
 
     answer, path = ask("OpenFile", title="Taken back", current_folder=folder(docs))
     control("Cancel", BUTTON)

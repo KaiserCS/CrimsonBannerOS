@@ -18,7 +18,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 gcc -O2 -Wall -Wextra -Werror -o "$WORK/comptest" "$HERE/comptest.c" -lX11
 WP="$(pkg-config --variable=pkgdatadir wayland-protocols)"
-for x in "$WP/stable/xdg-shell/xdg-shell.xml" "$WP/unstable/xdg-decoration/xdg-decoration-unstable-v1.xml"; do
+for x in "$WP/stable/xdg-shell/xdg-shell.xml" "$WP/unstable/xdg-decoration/xdg-decoration-unstable-v1.xml" "$WP/unstable/xdg-foreign/xdg-foreign-unstable-v2.xml"; do
 	n="$(basename "$x" .xml)"
 	wayland-scanner client-header "$x" "$WORK/$n-client-protocol.h"
 	wayland-scanner private-code "$x" "$WORK/$n-protocol.c"

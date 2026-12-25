@@ -88,7 +88,7 @@ public class FileChooserPortal : Object {
     /// Shows the window over the one that asked, where the compositor lets one program's window belong to another's.
     private static void show_over (Gtk.Window w, string parent) {
         if (parent.has_prefix ("wayland:")) {
-            w.realize ();
+            ((Gtk.Widget) w).realize ();       // (Gtk.Native has another realize, which wants the surface this makes)
             var surface = w.get_surface () as Gdk.Wayland.Toplevel;
             if (surface != null) surface.set_transient_for_exported (parent.substring ("wayland:".length));
         }

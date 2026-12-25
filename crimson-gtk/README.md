@@ -39,7 +39,7 @@ Open, Save and uploads have a chooser of our own, `crimson-file-chooser` (`utili
 backend of the desktop portal, so every program that asks the portal gets it: our apps, whose `Gtk.FileDialog` goes
 there by itself, other GTK 4 programs, browsers set to use the portal, and Flatpaks. D-Bus starts it when it's asked for.
 It runs in a process of its own, so the requesting app's styles stay in that app, and the desktop portal still handles
-access to the selected files. It keeps each program's last folder in `~/.config/redstaros/file-chooser.ini`.
+access to the selected files. The chooser is a dialog of the window that asked (`xdg-foreign` in `redstar-comp`). It keeps each program's last folder in `~/.config/redstaros/file-chooser.ini`.
 
 The session selects it through `org.freedesktop.impl.portal.FileChooser=crimson;gtk`. The GTK portal's GTK 3 window is
 used only where ours isn't installed, or where the portal doesn't look (some versions read only
