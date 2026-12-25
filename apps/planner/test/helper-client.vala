@@ -8,6 +8,30 @@ void set_mode (string mode) {
     try { FileUtils.set_contents (mode_file, mode); } catch (Error e) { error ("%s", e.message); }
 }
 
+/// A panel that asks, as the taskbar's assistant does: one handler is its own method, the other holds on to it.
+class Panel : Object {
+    public static int open = 0;
+    public string words = "";
+    private Models.Request? request;
+    construct { open++; }
+    ~Panel () { open--; }
+
+    public void ask (Json.Object req) {
+        var heard = new StringBuilder ();
+        request = new Models.Request (fake, req, 20);
+        request.failed.connect (failed);
+        request.delta.connect ((t) => { heard.append (t); words = heard.str; });
+    }
+
+    private void failed (string code, string message) { words = code; }
+
+    public void close () {
+        var old = request;
+        request = null;
+        old.cancel ();
+    }
+}
+
 /// Runs one request to its ending: "done", or the failure's code. The words written go to text.
 string run (string task, string mode, out string text, uint seconds = 20, uint cancel_after_ms = 0) {
     set_mode (mode);
@@ -90,6 +114,26 @@ int main (string[] args) {
         assert (get_monotonic_time () - started < 5 * 1000000);
         // a helper that doesn't notice its input closing is sent SIGTERM, and the request still ends
         assert (run ("explain_proposal", "deaf", out text, 20, 50) == "cancelled");
+    });
+
+    Test.add_func ("/helper/closed-panel", () => {
+        // closed while the model writes, the panel is kept by the request alone, and goes with it: that aborted the desktop
+        set_mode ("slow");
+        var req = Models.Helper.request ("explain_proposal");
+        req.set_string_member ("model", "Qwen3-0.6B-Q8_0");
+        req.set_object_member ("facts", new Json.Object ());
+        var panel = new Panel ();
+        panel.ask (req);
+        var loop = new MainLoop ();
+        var guard = Timeout.add_seconds (30, () => { error ("the closed panel wasn't let go"); });
+        Timeout.add (20, () => {
+            if (panel != null && panel.words != "") { panel.close (); panel = null; }
+            if (Panel.open > 0) return Source.CONTINUE;
+            loop.quit ();
+            return Source.REMOVE;
+        });
+        loop.run ();
+        Source.remove (guard);
     });
 
     Test.add_func ("/helper/failures", () => {

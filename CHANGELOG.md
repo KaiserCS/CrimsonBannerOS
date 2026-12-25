@@ -98,6 +98,7 @@ These come from Software and update separately from the system.
 
 ### Fixed
 
+- Closing the taskbar's Voice Assistant while a model was answering could end the session and return to the login screen.
 - Opening the taskbar while a program was running could crash the desktop.
 - Files showed an empty Trash for what was deleted on a USB drive, and Undo said it was back when it wasn't. The Trash now
   holds the drives' files too.

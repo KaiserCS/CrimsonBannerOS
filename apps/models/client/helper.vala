@@ -211,7 +211,7 @@ public class Request : Object {
                       ev.get_int_member ("rate"));
             return true;
         }
-        if (kind == "done") { end (); done (ev); return true; }
+        if (kind == "done") { end (); done (ev); let_go (); return true; }
         if (kind == "error") {
             string code = "internal";
             string message = "Models' helper failed.";
@@ -289,6 +289,18 @@ public class Request : Object {
         if (finished) return;
         end ();
         failed (code, message);
+        let_go ();
+    }
+
+    /// Nothing more will be said: drop the handlers now, one at a time. One can hold the last reference to a panel that
+    /// was closed meanwhile, whose other handlers here go with it. GObject aborts the whole program (the desktop, for
+    /// the taskbar's assistant) when that happens while the request itself is being freed.
+    private void let_go () {
+        foreach (var signal_id in Signal.list_ids (typeof (Request))) {
+            ulong handler;
+            while ((handler = SignalHandler.find (this, SignalMatchType.ID, signal_id, 0, null, null, null)) != 0)
+                SignalHandler.disconnect (this, handler);
+        }
     }
 }
 
