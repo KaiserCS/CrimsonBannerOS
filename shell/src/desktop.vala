@@ -17,6 +17,7 @@ public class Desktop : Gtk.ApplicationWindow {
     private Gtk.Fixed icons = new Gtk.Fixed ();
     /// the box dragged round icons to choose them
     private Gtk.Fixed band_layer = new Gtk.Fixed ();
+    private Gtk.GestureDrag? band_drag = null;
     private Gtk.Box band = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
     private Gtk.Overlay overlay = new Gtk.Overlay ();
     private Session.Layout layout;
@@ -465,6 +466,9 @@ public class Desktop : Gtk.ApplicationWindow {
         drag.drag_begin.connect ((d) => {
             drag.set_icon (new Gtk.WidgetPaintable (box), (int) hx, (int) hy);
             drag_hotspot_x = hx; drag_hotspot_y = hy;
+            // The button comes up in the drag, where the selection box's gesture can't see it: it would still be
+            // waiting for that at the next press, and draw no box.
+            if (band_drag != null) band_drag.reset ();
         });
         drag.drag_end.connect ((d, moved) => {
             dragging = null;
@@ -501,6 +505,7 @@ public class Desktop : Gtk.ApplicationWindow {
     /// The box dragged on the empty desktop: the icons it touches are chosen (Ctrl adds them to what was).
     private void make_band () {
         var g = new Gtk.GestureDrag ();
+        band_drag = g;
         g.button = Gdk.BUTTON_PRIMARY;
         double ox = 0, oy = 0;
         string[] before = {};
