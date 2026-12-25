@@ -1121,6 +1121,10 @@ private class SelfTest : Object {
         Ext.Program.only = { place };
         runner.add (x);
         runner.allow_site (x, "127.0.0.1", true);
+        for (int i = 0; i < 100; i++) {
+            yield pause (50);
+            if ((yield x.background.evaluate_javascript ("typeof waved === 'number' && document.readyState === 'complete'", -1, null, null)).to_boolean ()) break;
+        }
         yield pause (300);              // (its background registers scripts as it starts)
         // what it asks for later
         yield x.background.evaluate_javascript ("browser.permissions.request({ permissions: ['nativeMessaging'] }).then(r => window.may = r), 0", -1, null, null);
@@ -1128,7 +1132,7 @@ private class SelfTest : Object {
         var question = Crimson.last_ask;
         check (question != null && !x.manifest.has ("nativeMessaging"), "asked for later, a permission waits for the person");
         if (question != null) question.focus_widget.activate ();
-        yield pause (300);
+        for (int i = 0; i < 100 && !(yield x.background.evaluate_javascript ("window.may !== undefined", -1, null, null)).to_boolean (); i++) yield pause (50);
         check ((yield x.background.evaluate_javascript ("window.may === true", -1, null, null)).to_boolean () && x.running && x.manifest.has ("nativeMessaging"), "agreed to, it has it and goes on running");
         int tabs = w.tabs.get_n_pages ();
         yield go (w.current, here + "/trip");
