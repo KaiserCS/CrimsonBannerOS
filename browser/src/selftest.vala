@@ -701,11 +701,14 @@ private class SelfTest : Object {
         + "const b = el('button', main, 'outer'); el('button', b, 'inner').textContent = 'in'; const p = el('p', main, 'para'); p.className = 'wide'; el('div', p, 'block').textContent = 'block';"
         + "const a = el('a', main, 'link'); a.href = '/one'; el('a', a, 'link2').href = '/two'; el('td', el('div', main), 'cell').textContent = 'cell'; el('p', main, 'after').textContent = 'after';"
         + "const box = el('div', main, 'box'); box.style = 'position:relative;width:320px;height:200px'; const v = el('video', box, 'film'); v.style = 'width:320px;height:200px'; v.src = '/film.webm';"
-        + "const keys = el('div', box, 'keys'); keys.style = 'position:absolute;inset:0'; keys.textContent = 'play'; const s = el('video', main, 'stream'); s.style = 'display:block;width:400px;height:220px';</script>";
+        + "const keys = el('div', box, 'keys'); keys.style = 'position:absolute;inset:0'; keys.textContent = 'play';"
+        + "const wide = el('div', main, 'wide'); wide.style = 'position:relative;overflow:hidden;width:640px;height:240px'; const w = el('video', wide, 'parked'); w.style = 'position:absolute;left:230px;top:-240px;width:180px;height:240px;opacity:0'; w.src = '/film.webm?2';"
+        + "const bar = el('div', wide, 'bar'); bar.style = 'position:absolute;left:0;bottom:0;width:640px;height:60px'; el('nav', document.body, 'top').style = 'position:fixed;top:0;height:20px;width:100%'; const s = el('video', main, 'stream'); s.style = 'display:block;width:400px;height:220px';</script>";
 
     private const string PLAYER = """(() => { const q = s => document.getElementById(s); const v = q('film'), r = v.getBoundingClientRect(); v.scrollIntoView(); const n = v.getBoundingClientRect();
         return [q('inner').parentNode.id, getComputedStyle(q('inner')).borderTopWidth, q('block').parentNode.id, getComputedStyle(q('para')).paddingLeft, q('link2').parentNode.id, q('cell').parentNode.localName, q('after').parentNode.id, getComputedStyle(q('after')).color,
-        document.querySelector('icon-set'), v.controls, document.elementFromPoint(n.x + 160, n.y + 100).id].join('|'); })()""";
+        document.querySelector('icon-set'), v.controls, document.elementFromPoint(n.x + 160, n.y + 100).id, parked(.5), parked(.9), getComputedStyle(q('top')).display].join('|');
+        function parked(at) { const e = q('parked'), b = q('wide').getBoundingClientRect(); return document.elementFromPoint(b.x + 320, b.y + b.height * at) === e && getComputedStyle(e).opacity; } })()""";
 
     /// A page built by scripts, and its videos: one that's a file, and one that only its player can fetch.
     private async void films (BrowserWindow w, string here) throws Error {
@@ -721,17 +724,17 @@ private class SelfTest : Object {
         Environment.set_variable ("PATH", tools + ":" + path, true);
         yield go (w.current, url);
         w.activate_action ("keep", null);
-        for (int i = 0; i < 100 && (app.library.shelf.of (url) == null || app.library.shelf.of (url).films.length < 2); i++) yield pause (100);
+        for (int i = 0; i < 100 && (app.library.shelf.of (url) == null || app.library.shelf.of (url).films.length < 3); i++) yield pause (100);
         Environment.set_variable ("PATH", path, true);
         var k = app.library.shelf.of (url);
-        check (k != null && k.films.length == 2, "a page's videos are kept beside it, from their file or by yt-dlp");
-        if (k == null || k.films.length != 2) return;
+        check (k != null && k.films.length == 3, "a page's videos are kept beside it, from their file or by yt-dlp");
+        if (k == null || k.films.length != 3) return;
         check (film_from == url, "the site is told what page the video is on (%s)".printf (film_from));
-        check (holds (k.stem + " 2.webm", "player" + url) || holds (k.stem + ".webm", "player" + url), "yt-dlp is given the page's address");
+        check (holds (k.stem + " 3.webm", "player" + url), "yt-dlp is given the page's address");
         yield go (w.current, k.file_uri);
         var seen = yield ask (w.current, PLAYER);
-        check (seen == "outer|3px|para|7px|link|div|main|rgb(4, 5, 6)||true|film", "what a script put where no file can have it stays in its place, and the video's keys can be reached (" + seen + ")");
-        string[] files = { k.stem + ".webm", k.stem + " 2.webm" };
+        check (seen == "outer|3px|para|7px|link|div|main|rgb(4, 5, 6)||true|film|1|1|block", "what a script put where no file can have it stays in its place, and the videos' keys can be reached, one parked out of sight too (" + seen + ")");
+        string[] files = { k.stem + ".webm", k.stem + " 3.webm" };
         app.library.remove (k);
         check (!FileUtils.test (files[0], FileTest.EXISTS) && !FileUtils.test (files[1], FileTest.EXISTS), "and Remove deletes them too");
         app.activate_action ("keep-videos", null);

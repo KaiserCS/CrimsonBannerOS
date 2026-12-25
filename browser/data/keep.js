@@ -129,9 +129,11 @@ const settle = (root, doc) => {
       own.textContent = '@layer kept-copy{' + [...renamed].map(n => `kept-${n}{${LIKE[n]}}`).join('') + '}';
       (top.querySelector('head') || top).prepend(own);
     }
-    if (top.querySelector('[data-kept-over]')) {      // (they go once the video is there: LibraryShelf.film)
+    const reels = [...top.querySelectorAll('[data-kept-in]')];
+    if (reels.length || top.querySelector('[data-kept-over]')) {      // (once the video is there, and has its keys: LibraryShelf.film)
       const gone = doc.createElement('style');
-      gone.textContent = '[data-kept-off]{display:none!important}';
+      gone.textContent = '[data-kept-off]{display:none!important}video[data-kept-in][controls]{visibility:visible!important;opacity:1!important;pointer-events:auto!important}'
+        + [...new Set(reels.map(e => e.getAttribute('data-kept-in')))].filter(t => t).map(t => `video[data-kept-in="${t}"][controls]{transform:${t}!important}`).join('');
       (top.querySelector('head') || top).append(gone);
     }
     renamed.clear();
@@ -165,19 +167,40 @@ const films = [], reel = new Map();
   if (main) { reel.set(main, films.length); films.push(''); }
 }
 // What a player draws over its video (keys, a picture to begin with) would keep the copy's own keys from being reached.
-const covers = new Map();
+const covers = new Map(), moved = new Map();
+const on_top = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+const above = e => e.parentElement || e.getRootNode().host;
 for (const [v, at] of reel) {
-  const its = v.getBoundingClientRect(), size = its.width * its.height;
-  const over = e => {
+  let its = v.getBoundingClientRect(), box = null;
+  const size = its.width * its.height;
+  // YouTube has the video wait out of sight, a player's height above its place, until it's played. In the copy it's put there.
+  for (let up = above(v); up; up = above(up)) {
+    const r = up.getBoundingClientRect(), room = r.width * r.height;
+    if (room < size * .8) continue;
+    if (room <= size * 4 && on_top(its, r) < size / 2) {
+      const x = r.left + (r.width - its.width) / 2 - its.left, y = r.top + (r.height - its.height) / 2 - its.top;
+      moved.set(v, `translate(${Math.round(x)}px,${Math.round(y)}px)`);
+      its = new DOMRect(its.x + x, its.y + y, its.width, its.height);
+      box = up;
+    }
+    break;
+  }
+  // What's laid over it goes, and what's in the page's own flow only when most of it is there. What stays put while the page scrolls is the site's.
+  const over = (e, laid) => {
     if (e.localName === 'style' || e.contains(v)) return;
-    const r = e.getBoundingClientRect(), w = Math.min(r.right, its.right) - Math.max(r.left, its.left), h = Math.min(r.bottom, its.bottom) - Math.max(r.top, its.top);
-    if (r.width * r.height === 0) for (const c of e.children) over(c);
-    else if (w > 0 && h > 0 && w * h >= r.width * r.height / 2) covers.set(e, at);
+    const r = e.getBoundingClientRect(), part = on_top(r, its), how = getComputedStyle(e).position;
+    if (how === 'fixed' || how === 'sticky') return;
+    laid = laid || how === 'absolute';
+    if (part > 0 && part >= r.width * r.height * (laid ? .1 : .5)) covers.set(e, at);
+    else for (const c of [...e.children, ...(e.shadowRoot ? e.shadowRoot.children : [])]) over(c, laid);
   };
-  for (let e = v, up; (up = e.parentElement || e.getRootNode().host); e = up) {
-    const r = up.getBoundingClientRect();
-    if (r.width * r.height > size * 2.5) break;
-    for (const c of [...up.children, ...(up.shadowRoot ? up.shadowRoot.children : [])]) if (c !== e) over(c);
+  // The player is the box it was put in, and what's as wide or as high as the video, or not much larger.
+  const like = (a, b) => Math.abs(a - b) <= b * .05;
+  for (let e = v, up; (up = above(e)); e = up) {
+    const r = up.getBoundingClientRect(), room = r.width * r.height;
+    if (!box && room > size * 1.6 && !(room <= size * 4 && (like(r.width, its.width) || like(r.height, its.height)))) break;
+    for (const c of [...up.children, ...(up.shadowRoot ? up.shadowRoot.children : [])]) if (c !== e) over(c, false);
+    if (up === box) box = null;
   }
 }
 
@@ -272,7 +295,7 @@ const page = (from, deep) => {
       if (!n.hasAttribute('width') && size.width) v.setAttribute('width', Math.round(size.width));
       if (!n.hasAttribute('height') && size.height) v.setAttribute('height', Math.round(size.height));
       if (d) v.setAttribute('poster', d);
-      if (reel.has(n)) v.setAttribute('data-kept-film', reel.get(n));
+      if (reel.has(n)) { v.setAttribute('data-kept-film', reel.get(n)); v.setAttribute('data-kept-in', moved.get(n) || ''); }
       return v;
     }
     if (html && (name === 'iframe' || name === 'frame')) {
