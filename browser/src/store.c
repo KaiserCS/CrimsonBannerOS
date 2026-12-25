@@ -125,6 +125,7 @@ static void read_settings(OnlineStore *s)
 	s->settings.save_history = boolean(set, "SaveHistory", TRUE);
 	s->settings.cover_pictures = boolean(set, "CoverPictures", TRUE);
 	s->settings.keep_bookmarks = boolean(set, "KeepBookmarks", TRUE);
+	s->settings.keep_videos = boolean(set, "KeepVideos", TRUE);
 	s->settings.save_passwords = boolean(set, "SavePasswords", TRUE);
 	s->settings.save_addresses = boolean(set, "SaveAddresses", TRUE);
 	s->settings.fold_tabs = boolean(set, "FoldTabs", FALSE);

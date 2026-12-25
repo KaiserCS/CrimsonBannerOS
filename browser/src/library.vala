@@ -6,6 +6,7 @@ namespace Online {
 
 public class Library : Object {
     public LibraryShelf shelf { get; private set; }
+    public Films films { get; private set; }
     private unowned App app;
     /// All that goes into one page. Past it, pictures are left out.
     private const int MOST = 80 * 1024 * 1024;
@@ -16,6 +17,15 @@ public class Library : Object {
         shelf = new LibraryShelf (Path.build_filename (data, "redstaros", "online-library"));
     }
 
+    /// Once the App has its library.
+    public void open () { films = new Films (app); }
+
+    /// Takes a page out, with what's still coming for it.
+    public void remove (Kept k) {
+        films.forget (k.id);
+        shelf.remove (k);
+    }
+
     /// `asked`: by the person, who is then told if it can't be. A bookmark is a bookmark without a copy.
     public async void keep (Tab t, bool asked) {
         if (!t.can_keep || t.keeping) return;
@@ -23,9 +33,14 @@ public class Library : Object {
         app.kept_changed ();
         string? why = null;
         bool stays = true;
-        try { stays = yield copy (t); } catch (Error e) { why = e.message; }
+        string[] videos = {};
+        try { stays = yield copy (t, out videos); } catch (Error e) { why = e.message; }
         t.keeping = false;
         app.kept_changed ();
+        if (why == null && stays && asked && videos.length > 0 && app.store.settings ().keep_videos) {
+            var k = shelf.of (t.view.uri);
+            if (k != null && !t.gone) films.begin (k, videos, t.view.network_session);
+        }
         app.happened ("kept");
         if (why == null && stays && !t.gone) ((BrowserWindow) t.window).say ("Kept in the Library");
         if (t.gone || !asked || app.self_test) { if (why != null) printerr ("online: keeping a page: %s\n", why); return; }
@@ -36,7 +51,8 @@ public class Library : Object {
     /// Pictures that load when they're scrolled to are asked for, and given a few seconds.
     public async void pictures_come (Tab t) throws Error { yield ask (t, "wait", "{}"); }
 
-    private async bool copy (Tab t) throws Error {
+    private async bool copy (Tab t, out string[] videos) throws Error {
+        videos = {};
         var url = t.view.uri;
         yield pictures_come (t);
         var sheets = new Json.Object ();
@@ -85,6 +101,9 @@ public class Library : Object {
         var title = got.get_string_member ("title");
         shelf.add (url, title != "" ? title : t.shown_title, got.get_string_member ("about"), filled (html, inside),
             got.get_string_member ("words"), picture, icon);
+        string[] found = {};
+        got.get_array_member ("films").foreach_element ((a, i, n) => { found += n.get_string (); });
+        videos = found;
         return true;
     }
 

@@ -242,6 +242,8 @@ package_crimson-online() {
   optdepends=('gnome-keyring: saving passwords and passkeys for sites'
               'polkit: checking who is there before a passkey kept on this computer is used'
               'crimson-models: explain or translate a page with a model on this computer'
+              'yt-dlp: keeping videos from YouTube, PeerTube and other players with a page in the Library'
+              'ffmpeg: putting those videos together'
               'gst-plugins-good: sound and video in pages'
               'gst-plugins-bad: sound and video in pages'
               'gst-libav: sound and video in pages')

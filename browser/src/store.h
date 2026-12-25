@@ -16,6 +16,7 @@ typedef struct {
 	gboolean show_bookmarks_bar, block_trackers, restore_session, save_history;
 	gboolean cover_pictures;   /* the home page's covers made of what the pages say of themselves */
 	gboolean keep_bookmarks;   /* a bookmarked page goes in the Library too */
+	gboolean keep_videos;      /* a page kept by hand is kept with its videos */
 	gboolean save_passwords;   /* offer to save one that was just used */
 	gboolean save_addresses;   /* the same for an address typed into a form */
 	gboolean peek_tabs;        /* the folded rack opens while the pointer is on it */

@@ -19,6 +19,7 @@ namespace Online {
 		public bool save_history;
 		public bool cover_pictures;
 		public bool keep_bookmarks;
+		public bool keep_videos;
 		public bool save_passwords;
 		public bool save_addresses;
 		public bool fold_tabs;

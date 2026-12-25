@@ -47,7 +47,8 @@ study circles joins the catalogue.
 - **Staying signed in.** Sites no longer sign you out when the browser closes.
 - **Passwords, addresses and passkeys.** Save them on this computer and choose when each is filled in. Bring bookmarks and
   passwords in from another browser. Sites can also use a security key on USB.
-- **Library.** Keep whole pages on the computer, find them by any word, and read them when the site is gone.
+- **Library.** Keep whole pages on the computer, find them by any word, and read them when the site is gone. Their
+  videos are kept too, those of YouTube and the like with the optional `yt-dlp`.
 - **Rooms.** Windows with sign-ins of their own, to keep two accounts on one site apart.
 - **Shelves.** Collect pages with a note on each, and give them to others as a signed file.
 - **Turn back the dial.** Reopen the tabs you had earlier, for up to a week.

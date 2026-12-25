@@ -537,6 +537,12 @@ private class SelfTest : Object {
             } else if (path == "/kept") {
                 if (site_gone) msg.set_status (404, null);
                 body = site_gone ? "<title>Not found</title>gone" : KEPT_PAGE;
+            } else if (path == "/player") {
+                body = PLAYER_PAGE;
+            } else if (path == "/film.webm") {
+                msg.set_response ("video/webm", Soup.MemoryUse.COPY, new uint8[] { 0x1a, 0x45, 0xdf, 0xa3, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
+                film_from = msg.get_request_headers ().get_one ("Referer") ?? "";
+                return;
             } else if (path == "/kept.css" || path == "/more.css") {
                 type = "text/css";
                 body = path == "/kept.css" ? "@import 'more.css' screen; .far { width: 10px; background: url(ok.png?ground) }" : ".far { height: 77px } p:not(:defined) { color: red }";
@@ -564,6 +570,7 @@ private class SelfTest : Object {
     private bool site_gone;
     private string asked_for = "";
     private string picture_cookies = "";
+    private string film_from = "";
 
     private const string COVER_PAGE = "<!doctype html><title>Cover page</title><meta name=theme-color content='rgb(250, 240, 0)'><meta property=og:site_name content='The \"Site\" <b>'>"
         + "<meta name=description content='A line about it'><meta property=og:image content=/picture.svg><link rel=apple-touch-icon href=/touch.svg>";
@@ -685,6 +692,58 @@ private class SelfTest : Object {
         yield pause (800);
         check (!p.lookup_action ("keep").enabled, "and nothing from a private window");
         p.close ();
+    }
+
+    /// As a site made of scripts builds it: things in one another that a file can't hold, and a player with its own keys over the video.
+    private const string PLAYER_PAGE = "<!doctype html><title>Player page</title><style>button{border:3px solid}p.wide{padding:0 7px}</style><style id=late></style><main id=main></main><script>"
+        + "const el = (n, to, id) => { const e = document.createElement(n); e.id = id || ''; to.append(e); return e; };"
+        + "document.head.append(document.createElement('icon-set')); late.sheet.insertRule('#after{color:rgb(4,5,6)}');"
+        + "const b = el('button', main, 'outer'); el('button', b, 'inner').textContent = 'in'; const p = el('p', main, 'para'); p.className = 'wide'; el('div', p, 'block').textContent = 'block';"
+        + "const a = el('a', main, 'link'); a.href = '/one'; el('a', a, 'link2').href = '/two'; el('td', el('div', main), 'cell').textContent = 'cell'; el('p', main, 'after').textContent = 'after';"
+        + "const box = el('div', main, 'box'); box.style = 'position:relative;width:320px;height:200px'; const v = el('video', box, 'film'); v.style = 'width:320px;height:200px'; v.src = '/film.webm';"
+        + "const keys = el('div', box, 'keys'); keys.style = 'position:absolute;inset:0'; keys.textContent = 'play'; const s = el('video', main, 'stream'); s.style = 'display:block;width:400px;height:220px';</script>";
+
+    private const string PLAYER = """(() => { const q = s => document.getElementById(s); const v = q('film'), r = v.getBoundingClientRect(); v.scrollIntoView(); const n = v.getBoundingClientRect();
+        return [q('inner').parentNode.id, getComputedStyle(q('inner')).borderTopWidth, q('block').parentNode.id, getComputedStyle(q('para')).paddingLeft, q('link2').parentNode.id, q('cell').parentNode.localName, q('after').parentNode.id, getComputedStyle(q('after')).color,
+        document.querySelector('icon-set'), v.controls, document.elementFromPoint(n.x + 160, n.y + 100).id].join('|'); })()""";
+
+    /// A page built by scripts, and its videos: one that's a file, and one that only its player can fetch.
+    private async void films (BrowserWindow w, string here) throws Error {
+        var url = here + "/player";
+        // yt-dlp, as far as the browser sees it
+        var tools = Path.build_filename (dir, "tools");
+        DirUtils.create (tools, 0700);
+        var tool = Path.build_filename (tools, "yt-dlp");
+        FileUtils.set_contents (tool, "#!/bin/sh\nfor a; do case \"$a\" in --dump-single-json) echo '{\"_type\": \"video\", \"is_live\": false, \"filesize_approx\": 20}'; exit;; esac; done\n"
+            + "while [ \"$1\" != -o ]; do shift; done\necho 'crimson  50.0%'\nto=$(echo \"$2\" | sed 's/%(ext)s/webm/')\nprintf '\\032\\105\\337\\243player' > \"$to\"\nprintf \"$4\" >> \"$to\"\n");
+        FileUtils.chmod (tool, 0700);
+        var path = Environment.get_variable ("PATH");
+        Environment.set_variable ("PATH", tools + ":" + path, true);
+        yield go (w.current, url);
+        w.activate_action ("keep", null);
+        for (int i = 0; i < 100 && (app.library.shelf.of (url) == null || app.library.shelf.of (url).films.length < 2); i++) yield pause (100);
+        Environment.set_variable ("PATH", path, true);
+        var k = app.library.shelf.of (url);
+        check (k != null && k.films.length == 2, "a page's videos are kept beside it, from their file or by yt-dlp");
+        if (k == null || k.films.length != 2) return;
+        check (film_from == url, "the site is told what page the video is on (%s)".printf (film_from));
+        check (holds (k.stem + " 2.webm", "player" + url) || holds (k.stem + ".webm", "player" + url), "yt-dlp is given the page's address");
+        yield go (w.current, k.file_uri);
+        var seen = yield ask (w.current, PLAYER);
+        check (seen == "outer|3px|para|7px|link|div|main|rgb(4, 5, 6)||true|film", "what a script put where no file can have it stays in its place, and the video's keys can be reached (" + seen + ")");
+        string[] files = { k.stem + ".webm", k.stem + " 2.webm" };
+        app.library.remove (k);
+        check (!FileUtils.test (files[0], FileTest.EXISTS) && !FileUtils.test (files[1], FileTest.EXISTS), "and Remove deletes them too");
+        app.activate_action ("keep-videos", null);
+        yield go (w.current, url);
+        expect ("kept");
+        w.activate_action ("keep", null);
+        yield arrived ();
+        yield pause (300);
+        k = app.library.shelf.of (url);
+        check (k != null && k.films.length == 0 && app.library.films.newest == "done", "turned off, a page is kept without them");
+        if (k != null) app.library.remove (k);
+        app.activate_action ("keep-videos", null);
     }
 
     private const string KEPT = """(() => { const q = s => document.querySelector(s), far = getComputedStyle(q('.far')), shade = q('#shade').shadowRoot;
@@ -838,6 +897,7 @@ private class SelfTest : Object {
         yield packed (w, runner, here);
         yield covers (w, here);
         yield library (w, here);
+        yield films (w, here);
         yield shelves (w, here);
         yield rooms (w, here, there);
         yield from_the_store (w, runner, here);

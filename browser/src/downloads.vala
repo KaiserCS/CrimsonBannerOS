@@ -253,6 +253,19 @@ public class Downloads : Object {
         return row;
     }
 
+    /// A row of another's (films.vala).
+    public void put_in (Gtk.Widget row) {
+        list.prepend (row);
+        empty.visible = false;
+        count++;
+        added ();
+    }
+    public void take_out (Gtk.Widget row) {
+        list.remove (row);
+        count--;
+        empty.visible = count == 0;
+    }
+
     private void remove (DownloadRow row) {
         forget (row.what);
         if (row.what.part != "") FileUtils.unlink (row.what.part);
