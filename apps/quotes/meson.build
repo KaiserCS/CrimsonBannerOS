@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Daily Quotes: a quotation a day from the Marxist-Leninist tradition, shown at sign-in (README.md). Vala and GTK 4 on
 # Crimson Banner's GTK theme (crimson-gtk/). Arch / CachyOS: sudo pacman -S --needed vala gtk4 json-glib meson ninja
-project('crimson-quotes', ['vala', 'c'], version: '1.0.0', license: 'GPL-3.0-or-later',
+project('crimson-quotes', ['vala', 'c'], version: '1.1.0', license: 'GPL-3.0-or-later',
   default_options: ['warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 0.60')
 
 gnome = import('gnome')
@@ -28,5 +28,7 @@ if get_option('app')
   install_data('crimson-quotes.desktop', install_dir: get_option('datadir') / 'applications')
   # the same name in the autostart folder: Settings → Apps → Startup lists it, and either place can turn it off
   install_data('crimson-quotes-autostart.desktop', install_dir: get_option('sysconfdir') / 'xdg' / 'autostart', rename: 'crimson-quotes.desktop')
+  # the quotations as a file too, for Start's live tile (shell/session/live.vala), so it always has the app's own
+  install_data('data/quotes.json', install_dir: get_option('datadir') / 'crimson-quotes')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-quotes.png')
 endif

@@ -290,6 +290,9 @@ public class TileBoard : Gtk.Box {
                 f = Session.Live.weather (Path.build_filename (Environment.get_user_cache_dir (), "crimson-weather"), settings,
                                           now, Weather.Units.measurement_locale (), desk.settings.clock_24h);
                 break;
+            case "crimson-quotes":
+                f = Session.Live.quote (Environment.get_system_data_dirs (), new DateTime.now_local ());
+                break;
             case "taskmgr":
                 string meminfo = "";
                 try { FileUtils.get_contents ("/proc/meminfo", out meminfo); } catch (FileError e) { }

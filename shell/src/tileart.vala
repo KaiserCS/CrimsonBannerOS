@@ -66,6 +66,45 @@ internal abstract class TilePainter {
         cr.move_to (x, y);
         Pango.cairo_show_layout (cr, layout);
     }
+
+    // A passage as large as its place allows, from <most> pixels down to <least>, set in the middle of the height.
+    // One that is still too long ends in an ellipsis.
+    protected void passage (string text, double x, double y, double width, double height, double most, double least,
+                            int color) {
+        if (text == "") return;
+        var layout = Pango.cairo_create_layout (cr);
+        var font = new Pango.FontDescription ();
+        font.set_family ("Noto Serif");
+        layout.set_single_paragraph_mode (true);
+        layout.set_text (text, -1);
+        layout.set_width ((int) (width * Pango.SCALE));
+        layout.set_wrap (Pango.WrapMode.WORD);
+        layout.set_line_spacing (0.86f);     // the face's own leading would cost a small tile a line
+        int tw = 0, th = 0;
+        double px = most;
+        while (true) {
+            font.set_absolute_size (px * Pango.SCALE);
+            layout.set_font_description (font);
+            layout.get_pixel_size (out tw, out th);
+            if ((tw <= width && th <= height) || px <= least) break;
+            px = double.max (px - 0.5, least);
+        }
+        if (tw > width || th > height) {
+            // Break a word only when even the smallest size can't keep it whole.
+            layout.set_wrap (Pango.WrapMode.WORD_CHAR);
+            int most_lines = layout.get_line_count ();
+            layout.set_ellipsize (Pango.EllipsizeMode.END);
+            // Pango's limit in pixels leaves the line spacing out, so count the lines.
+            for (int lines = most_lines; lines > 0; lines--) {
+                layout.set_height (-lines);
+                layout.get_pixel_size (out tw, out th);
+                if (th <= height) break;
+            }
+        }
+        ink (color);
+        cr.move_to (x, y + double.max (0, (height - th) / 2));
+        Pango.cairo_show_layout (cr, layout);
+    }
 }
 
 internal class TileArt : TilePainter {
@@ -109,6 +148,7 @@ internal class TileArt : TilePainter {
 
     private void draw (bool photo, bool contrast) {
         if (id == "crimson-news") { newspaper (contrast); return; }
+        if (id == "crimson-quotes") { day_leaf (contrast); return; }
         if (id == "studio") { studio (contrast); return; }
         if (contrast && !mini) {
             // Keep real photographs and their captions. Other materials give
@@ -200,6 +240,54 @@ internal class TileArt : TilePainter {
             box (edge, 129, width, 1, type, 0.45);
             label (f.small, edge, 133, width, 11, type, false, 3);
         }
+    }
+
+    // Daily Quotes' tear-off block: the day's leaf under a binding in the accent. The smallest has only the
+    // quotation mark of the app's icon, and the largest adds the date and the work, as the window does.
+    private void day_leaf (bool contrast) {
+        int edge = mini ? 4 : medium ? 7 : 11;
+        int band = mini ? 7 : large ? 14 : 9;
+        int foot = h - (mini ? 3 : 5);
+        int width = w - 2 * edge;
+        int type = contrast ? WHITE : INK;
+        int spot = contrast ? 0xFFD700 : RED;
+        if (contrast) {
+            box (0, 0, w, h, 0);
+            box (0, band, w, 1, WHITE);
+        } else {
+            shade (0, 0, w, h, PAPER, 0xEFE6D0);
+            // the leaves still to come
+            for (int y = foot; y < h; y += 2) {
+                box (0, y, w, 1, 0xA99F86);
+                box (0, y + 1, w, 1, PAPER);
+            }
+            Gdk.cairo_set_source_rgba (cr, accent);
+            cr.rectangle (0, 0, w, band);
+            cr.fill ();
+            box (0, 0, w, band / 2, WHITE, 0.16);
+            box (0, band - 1, w, 1, 0, 0.35);
+            box (0, band, w, 2, 0, 0.12);
+        }
+        if (mini) {
+            label ("“", 0, 1, w, 44, spot, true, 1, true, "Noto Serif");
+            return;
+        }
+        int top = band + 3;
+        if (large) {
+            var day = f.page ?? new DateTime.now_local ();
+            label (day.format ("%-d"), edge, band + 1, 42, 28, spot, true, 1, false, "Noto Serif");
+            label (day.format ("%A"), edge + 43, band + 5, width - 43, 13, type, true, 1, false, "Noto Serif");
+            label (day.format ("%B %Y"), edge + 43, band + 22, width - 43, 10.5, type);
+            box (edge, band + 42, width, 1, type);
+            top = band + 47;
+        }
+        // Without a quotation to show, the app's name takes the leaf.
+        int signed = foot - (f.kicker == "" ? 3 : large ? 37 : 18);
+        passage (f.big, edge, top, width, signed - top - 2, large ? 20 : medium ? 13 : 17, medium ? 9.5 : 10, type);
+        if (f.kicker == "") return;
+        box (edge, signed, width, 1, type, 0.45);
+        label (f.kicker, edge, signed + 2, width, medium ? 9 : large ? 12 : 11, spot, true);
+        if (large) label (f.small, edge, signed + 19, width, 10.5, type, false, 1, false, "Noto Serif");
     }
 
     private void progress (int x, int y, int width, int color) {

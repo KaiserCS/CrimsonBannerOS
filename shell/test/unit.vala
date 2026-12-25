@@ -1347,6 +1347,7 @@ void live_tests () {
     yes (Session.Live.needs_data (tile, "crimson-weather") && Session.Live.needs_data (tile, "notes")
          && Session.Live.needs_data (tile, "cdplayer"), "forecast, notes and playback still refresh");
     yes (Session.Live.needs_data (tile, "crimson-news"), "wide News reads articles");
+    yes (Session.Live.needs_data (tile, "crimson-quotes"), "wide Daily Quotes reads the day's quotation");
     yes (Session.Live.needs_data (tile, "camera"), "growing a tile enables its preview");
     tile.live = false;
     yes (!Session.Live.needs_data (tile, "crimson-news"), "stationary News skips articles");
@@ -1491,6 +1492,25 @@ void more_live_tests () {
              && Weather.Conditions.sky_class (45, false) == "sky-fog-day" && Weather.Conditions.sky_class (67, false) == "sky-snow-day"
              && Weather.Conditions.sky_class (99, true) == "sky-storm-night" && Weather.Conditions.sky_class (3, false) == "sky-overcast-day"
              && Weather.Conditions.sky_class (42, false) == "", "a look for each kind of weather, none for a code Weather doesn't know");
+
+        // Daily Quotes: the day's quotation, from the file its package installs
+        var share = Path.build_filename (dir, "share");
+        DirUtils.create_with_parents (Path.build_filename (share, "crimson-quotes"), 0755);
+        var file = Path.build_filename (share, "crimson-quotes", "quotes.json");
+        var words = """{"people":{"a":{"name":"Rosa Luxemburg"}},"works":[
+            {"by":"a","title":"A Speech","year":1918,"quotes":["One.","Two."]}]}""";
+        FileUtils.set_contents (file, words);
+        var today = new DateTime.local (2026, 12, 31, 23, 59, 0);
+        var first = Session.Live.quote ({ "/nonexistent", share }, today);
+        var next = Session.Live.quote ({ share }, today.add_minutes (2));
+        yes (first != null && first.kicker == "Rosa Luxemburg" && first.small == "A Speech, 1918" && first.page == today
+             && first.big == Quotes.Collection.parse (words).for_day (today).text, "the Daily Quotes tile: who, what and where from");
+        yes (next != null && next.big != first.big, "another quotation after midnight");
+        foreach (string bad in new string[] { "", "{", "[]", "{}", """{"people":{},"works":[]}""" }) {
+            FileUtils.set_contents (file, bad);
+            yes (Session.Live.quote ({ share }, today) == null, "no quotation from a broken or empty file");
+        }
+        yes (Session.Live.quote ({ "/nonexistent" }, today) == null, "nor without Daily Quotes");
 
         // memory in use (GLib writes sizes with a no-break space)
         var m = Session.Live.memory ("MemTotal:       16000000 kB\nMemFree:  1000000 kB\nMemAvailable:   12000000 kB\n");

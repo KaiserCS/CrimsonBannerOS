@@ -80,7 +80,8 @@ These come from Software and update separately from the system.
 - **Theater Mode** (new). Films, music, pictures, DVDs and websites on a television, with a remote, a gamepad or a keyboard.
 - **Quizzes, Lessons and Whiteboard** (new). Write and print questions, plan and share a course, and draw together on pages
   without edges.
-- **Daily Quotes** (new). A quotation a day from the Marxist-Leninist tradition, with its source, when you sign in.
+- **Daily Quotes** (new). A quotation a day from the Marxist-Leninist tradition, with its source, when you sign in
+  and on its live tile in Start.
 - **Voice Assistant** (new, part of Models). Ask by voice or typing, with answers worked out on this computer. Listening for
   a wake word is off until you turn it on.
 - **Atlas** plans routes by car, by bicycle or on foot, measures distances and shows street names. Your routes stay on the computer.

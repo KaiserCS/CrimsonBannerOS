@@ -16,6 +16,13 @@ when you sign in, on the day's leaf of a tear-off block, with who said it, the w
 Daily Quotes never goes online itself. Only **Read the source** does, by handing the page's address to your browser.
 It keeps no record of what you've read.
 
+## Daily Quotes on Start
+
+Pin Daily Quotes to Start and right-click its tile to choose a size. Medium and Wide show the day's quotation and who
+said it, and Large adds the date and the work. A quotation too long for the tile ends in an ellipsis: open Daily Quotes
+to read the rest. Small shows only a quotation mark. Start reads the quotations this app installed, picks the day's as
+the app does, and turns the leaf at midnight. Choose **Turn live tile off** for a plain icon.
+
 ## The quotations
 
 They're in [`data/quotes.json`](data/quotes.json): the people, then each work with its year, the page it's on and the
@@ -45,13 +52,14 @@ leave it out. A change to the number of quotations changes which one falls on a 
 | File | What it holds |
 |---|---|
 | `/etc/xdg/autostart/crimson-quotes.desktop` | opens Daily Quotes at sign-in; part of the package |
+| `/usr/share/crimson-quotes/quotes.json` | the quotations, for Start's live tile; part of the package |
 | `~/.config/autostart/crimson-quotes.desktop` | written only when you turn that off, here or in Settings |
 
 ## Building
 
 | File | What it is |
 |---|---|
-| `src/quotes.vala` | the quotations read from the file, their order and the day's choice |
+| `src/quotes.vala` | the quotations read from the file, their order and the day's choice; Start's tile is built with this file too |
 | `src/signin.vala` | opening at sign-in, on and off |
 | `src/window.vala`, `src/main.vala` | the window |
 | `check-sources.py` | checks the quotations against their pages |
