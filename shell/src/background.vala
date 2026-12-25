@@ -105,7 +105,8 @@ public class Background : Object {
         try {
             var bus = yield Bus.get (BusType.SESSION);
             if (yield has_owner (bus)) return bus;
-            desk.start_program ({ "squeekboard" });
+            keyboard_look = keyboard_look_now ();
+            desk.start_program (keyboard_command ());
             // it takes its name once it's connected to the screen: a few seconds at most
             for (int i = 0; i < 50; i++) {
                 var wait = new TimeoutSource (100);
@@ -119,6 +120,53 @@ public class Background : Object {
         return null;
     }
 
+    private string? keyboard_look = null;        // the look it was started in; null: we haven't started it
+    private uint keyboard_later = 0;
+
+    private string[] keyboard_command () {
+        Crimson.Mode mode;
+        string accent;
+        Crimson.Theme.from_settings (out mode, out accent);
+        return Session.LookAndFeel.keyboard_command (desk.settings, mode == Crimson.Mode.DARK);
+    }
+
+    private string keyboard_look_now () { return string.joinv (" ", keyboard_command ()) + " " + desk.settings.accent; }
+
+    /// Light or dark, the accent or high contrast may have changed. Squeekboard reads its look only as it starts, so it's
+    /// started again, a moment later: crimson-gtk-theme is still writing the person's theme in a new accent.
+    public void keyboard_restyle () {
+        if (keyboard_look == null || keyboard_later != 0 || keyboard_look_now () == keyboard_look) return;
+        keyboard_later = Timeout.add (1200, () => { keyboard_later = 0; keyboard_restart.begin (); return Source.REMOVE; });
+    }
+
+    private async void keyboard_restart () {
+        if (keyboard_look_now () == keyboard_look) return;      // changed back meanwhile
+        try {
+            var bus = yield Bus.get (BusType.SESSION);
+            if (!(yield has_owner (bus))) return;               // it isn't running: the next start has the new look
+            bool visible = yield keyboard_visible (bus);
+            var r = yield bus.call ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID",
+                                    new Variant ("(s)", OSK), new VariantType ("(u)"), DBusCallFlags.NONE, 1000, null);
+            Posix.kill ((Posix.pid_t) r.get_child_value (0).get_uint32 (), Posix.Signal.TERM);
+            for (int i = 0; i < 20 && (yield has_owner (bus)); i++) {
+                Timeout.add (100, keyboard_restart.callback);
+                yield;
+            }
+            bus = yield keyboard_bus ();
+            if (bus != null && visible) yield show_keyboard (bus, true);
+        } catch (Error e) { message ("on-screen keyboard: %s", e.message); }
+    }
+
+    private async bool keyboard_visible (DBusConnection bus) throws Error {
+        var r = yield bus.call (OSK, "/sm/puri/OSK0", "org.freedesktop.DBus.Properties", "Get",
+                                new Variant ("(ss)", OSK, "Visible"), new VariantType ("(v)"), DBusCallFlags.NONE, 1000, null);
+        return r.get_child_value (0).get_variant ().get_boolean ();
+    }
+
+    private async void show_keyboard (DBusConnection bus, bool show) throws Error {
+        yield bus.call (OSK, "/sm/puri/OSK0", OSK, "SetVisible", new Variant ("(b)", show), null, DBusCallFlags.NONE, 1000, null);
+    }
+
     private async bool has_owner (DBusConnection bus) throws Error {
         var r = yield bus.call ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
                                 new Variant ("(s)", OSK), new VariantType ("(b)"), DBusCallFlags.NONE, 1000, null);
@@ -130,11 +178,7 @@ public class Background : Object {
         var bus = yield keyboard_bus ();
         if (bus == null) return;
         try {
-            var r = yield bus.call (OSK, "/sm/puri/OSK0", "org.freedesktop.DBus.Properties", "Get",
-                                    new Variant ("(ss)", OSK, "Visible"), new VariantType ("(v)"), DBusCallFlags.NONE, 1000, null);
-            bool visible = r.get_child_value (0).get_variant ().get_boolean ();
-            yield bus.call (OSK, "/sm/puri/OSK0", OSK, "SetVisible", new Variant ("(b)", !visible), null,
-                            DBusCallFlags.NONE, 1000, null);
+            yield show_keyboard (bus, !(yield keyboard_visible (bus)));
         } catch (Error e) { message ("on-screen keyboard: %s", e.message); }
     }
 

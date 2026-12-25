@@ -301,6 +301,22 @@ namespace Session.LookAndFeel {
         }
     }
 
+    /// How the on-screen keyboard (Squeekboard) is started, in our look (crimson-gtk/data/squeekboard). It takes its style
+    /// sheet from its own resources, by the GTK theme's name, before any theme's or person's: GLib lays our folder over
+    /// those (G_RESOURCE_OVERLAYS), and GTK_THEME names the theme whose colours and accent the sheet uses. Another GTK
+    /// theme, or other programs left as they are, keeps Squeekboard's own look. High contrast has it black and white in any.
+    public string[] keyboard_command (Settings s, bool dark, string[]? dirs = null) {
+        bool contrast = s.high_contrast;
+        if (contrast || (styles_other_programs (s) && gtk_theme (s) == OUR_THEME))
+            foreach (var d in dirs ?? system_data_dirs ()) {
+                var look = Path.build_filename (d, "crimson-banner", "squeekboard", contrast ? "high-contrast" : "deck");
+                if (!FileUtils.test (look, FileTest.IS_DIR)) continue;
+                return { "env", "GTK_THEME=" + OUR_THEME + (dark || contrast ? ":dark" : ""),
+                         "G_RESOURCE_OVERLAYS=/sm/puri/squeekboard=" + look, "squeekboard" };
+            }
+        return { "squeekboard" };
+    }
+
     /// What everything the shell starts from now on inherits: the pointer, the keyboard, Qt's look.
     public void apply_environment (Settings s) {
         var env = SessionEnv.build (s);

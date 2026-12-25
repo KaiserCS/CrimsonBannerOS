@@ -1136,6 +1136,24 @@ void look_tests () {
         yes ("gtk-application-prefer-dark-theme=1" in keys && "gtk-interface-color-scheme=dark" in keys && "gtk-theme-name=Arc" in keys
              && "gtk-icon-theme-name=Papirus" in keys && "gtk-cursor-theme-name=Bibata" in keys && "gtk-font-name=Noto Sans" in keys,
              "dark and the chosen themes reach GTK");
+        // the on-screen keyboard: our look with our GTK theme, its own with another, black and white in high contrast
+        var data = Path.build_filename (dir, "data"), looks = Path.build_filename (data, "crimson-banner", "squeekboard");
+        foreach (var look in new string[] { "deck", "high-contrast" }) DirUtils.create_with_parents (Path.build_filename (looks, look), 0755);
+        string[] dirs = { Path.build_filename (dir, "nothing-here"), data };
+        s.set_bool ("StyleOtherApps", true);
+        yes (string.joinv (" ", Session.LookAndFeel.keyboard_command (s, true, dirs)) == "squeekboard", "the keyboard: another GTK theme keeps its own look");
+        s.set_string ("GtkTheme", "CrimsonBanner");
+        var over = "G_RESOURCE_OVERLAYS=/sm/puri/squeekboard=" + looks;
+        yes (string.joinv (" ", Session.LookAndFeel.keyboard_command (s, true, dirs)) == "env GTK_THEME=CrimsonBanner:dark " + over + "/deck squeekboard",
+             "the keyboard in our look, dark");
+        yes (string.joinv (" ", Session.LookAndFeel.keyboard_command (s, false, dirs)) == "env GTK_THEME=CrimsonBanner " + over + "/deck squeekboard",
+             "the keyboard in our look, light");
+        yes (string.joinv (" ", Session.LookAndFeel.keyboard_command (s, true, { dirs[0] })) == "squeekboard", "the keyboard where our look isn't installed");
+        s.set_bool ("StyleOtherApps", false);
+        yes (string.joinv (" ", Session.LookAndFeel.keyboard_command (s, true, dirs)) == "squeekboard", "the keyboard with other programs left alone");
+        s.set_bool ("HighContrast", true);
+        yes (string.joinv (" ", Session.LookAndFeel.keyboard_command (s, false, dirs)) == "env GTK_THEME=CrimsonBanner:dark " + over + "/high-contrast squeekboard",
+             "the keyboard in high contrast, whatever the theme");
     } catch (Error e) { yes (false, "settings file: " + e.message); }
     var ours = "[X-GNOME-Metatheme]\nGtkTheme=CrimsonBanner\n# accent: #0078D4\n";
     bool want, mine, current;

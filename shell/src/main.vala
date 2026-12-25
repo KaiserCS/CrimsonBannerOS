@@ -273,6 +273,7 @@ public class Desk : Gtk.Application {
         }
         Session.LookAndFeel.apply_environment (settings);
         if (first || look != look_sig) Session.LookAndFeel.apply_other_programs (settings, dark, accent);
+        if (!first && background != null) background.keyboard_restyle ();
         // Crimson Banner chosen as the icon theme again: its tiles brought up to date
         if (!first && look != look_sig && icon_tiles != null) icon_tiles.soon (2);
         if (first || sound != sound_sig) Session.Sounds.apply_to_other_programs (settings);
