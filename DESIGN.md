@@ -222,14 +222,14 @@ Glass is the system's own material: the desktop's surfaces and the frame of ever
 
 From the back to the front:
 
-1. **What's behind it, softened**: redstar-comp puts a slightly blurred picture of the screen under each pane, so words and edges behind it don't run into the words on it. The tint lies over it, so a more solid pane shows less of it. The compositor adds it to app windows, glass frames, the taskbar, Start, window previews, the sidebar and notifications by itself, and a view does nothing for it. A pane an app lays over a picture of its own (Weather's, Atlas's) has none, and other compositors draw none, so a pane has to read without it.
+1. **What's behind it, softened**: redstar-comp puts a blurred picture of the screen under each pane, so words and edges behind it don't run into the words on it. The tint lies over it, so a more solid pane shows less of it. The compositor adds it to app windows, glass frames, the taskbar, Start, window previews, the sidebar and notifications by itself, and a view does nothing for it. A pane an app lays over a picture of its own (Weather's, Atlas's) has none, and other compositors draw none, so a pane has to read without it.
 2. **The tint** at the pane's opacity: `Crimson.Theme.taskbar_tint ()` gives the colour, and `Crimson.Theme.glass_from_settings ()` the colour and opacity together.
 3. **A frost**: a white wash of 5–6%, so it reads as a pane and not a hole. Start has a faint graphite gradient instead.
 4. **The light from above**: a white sheen that is strongest at the top edge and gone by about the middle.
 5. **Reflections**: one or two wide, soft streaks leaning across the pane, 3% white on the taskbar, title bars, sidebar and pop-ups, at most 4.5% on Start and 7% on Weather's small panes. They never move, and they stay put when the pane is resized. Anything stronger shimmers on a long bar.
 6. **The edges**: a dark line outside (55–62% black) and a lit line inside (16% white or more, brightest along the top).
 
-### Tint and opacity
+### Tint, opacity and blur
 
 The person sets one glass for the whole desktop in Settings → Appearance → Glass, or takes it from a [theme pack](crimson-gtk/THEME-PACKS.md).
 
@@ -237,6 +237,7 @@ The person sets one glass for the whole desktop in Settings → Appearance → G
 | --- | --- | --- |
 | Taskbar tint, or Glass tint (`TaskbarTint`) | unset for the smoked `#101014`, `accent`, or any `#RRGGBB` | colours every pane; a pale colour is deepened in its own hue until white text would keep 4.5:1 on the solid colour, and Settings shows that deeper shade |
 | Taskbar opacity, or Glass opacity (`TaskbarOpacity`) | 30–100%, 60% at first | sets the taskbar; the rest follow it, below |
+| Glass blur (`GlassBlur`) | 0–100%, 50% at first | how soft what's behind every pane is; at 0% the glass is clear and no blur is drawn. Theme packs leave it as it is |
 | Window title bars (`WindowChrome`) | `metal` (the default) or `glass` | whether windows are framed in the same glass |
 
 | Surface | How opaque | At 30% | At 60% |

@@ -198,9 +198,10 @@ public class Desk : Gtk.Application {
         if (background != null && tablet.keyboard && !settings.get_bool ("OnScreenKeyboardAuto", false)) background.keyboard_auto (false);
     }
 
-    /// The title bars' material to redstar-comp: glass chrome takes the taskbar's glass tint (TaskbarTint) and opacity
+    /// The glass to redstar-comp: how soft what's behind it is (GlassBlur), and the title bars' material. Glass chrome takes the taskbar's glass tint (TaskbarTint) and opacity
     /// (TaskbarOpacity). High contrast keeps them solid metal, as it keeps the taskbar solid.
     private void send_chrome () {
+        comp.blur (settings.get_int ("GlassBlur", 50).clamp (0, 100));
         comp.chrome (settings.get_string ("WindowChrome", "metal") == "glass" && !settings.get_bool ("HighContrast"),
                      Crimson.Theme.taskbar_tint_hex (settings.get_optional ("TaskbarTint") ?? "", settings.accent),
                      settings.get_int ("TaskbarOpacity", 60).clamp (Session.ShellSettings.TASKBAR_OPACITY_MIN, 100));

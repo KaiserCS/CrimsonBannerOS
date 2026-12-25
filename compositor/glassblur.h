@@ -1,7 +1,7 @@
 /*
  * glassblur — what shows through a pane of glass, softened (DESIGN.md, "Glass").
  *
- * A pane is a picture under a see-through surface: the part of the screen behind it, slightly out of focus. The
+ * A pane is a picture under a see-through surface: the part of the screen behind it, out of focus. The
  * surface's own tint goes over it, so a more solid pane shows less of it.
  */
 #ifndef GLASSBLUR_H
@@ -27,6 +27,10 @@ void glass_pane_create(struct glass_blur *b, struct wlr_scene_tree *parent, stru
 void glass_pane_place(struct glass_pane *p, const struct wlr_box *box, int top_radius, int foot_radius);
 void glass_pane_hide(struct glass_pane *p);
 struct wlr_scene_node *glass_pane_node(struct glass_pane *p);
+
+/* How soft it is, 0 (clear glass: no panes are drawn) to 100. */
+#define GLASS_BLUR_DEFAULT 50
+void glass_blur_set_strength(struct glass_blur *b, int percent);
 
 /* Draws the panes again whose background changed. Called before a screen is drawn; costs next to nothing when
  * nothing behind a pane has changed. */

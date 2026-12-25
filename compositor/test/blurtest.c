@@ -142,6 +142,7 @@ int main(void)
 	for (int i = 0; i < 3; i++) FRAME();
 	check(q && r, "off the screen, in part or whole, is no trouble");
 
+	unsigned drawn;
 	/* what was blurred before, over a larger area, leaves nothing at the screens' far corner */
 	glass_pane_hide(q);
 	glass_pane_hide(r);
@@ -159,9 +160,34 @@ int main(void)
 	check(got && edge < inside + 3 && foot < inside + 3, "nothing blurred earlier shows at a screen's edge");
 	wlr_scene_node_set_enabled(&light->node, true);
 
+	/* the strength: none, then softer and softer without a jump the wrong way */
+	drawn = glass_blur_draws(b);
+	wlr_scene_node_set_position(&light->node, PX + PW / 2, 0);
+	glass_pane_place(p, &(struct wlr_box){ PX, PY, PW, PH }, 0, 0);
+	glass_blur_set_strength(b, 0);
+	FRAME();
+	check(glass_blur_draws(b) == drawn && !glass_pane_node(p)->enabled, "at 0 the glass is clear and nothing is drawn");
+	double last = 0;
+	bool softer = true, even = true;
+	for (int strength = 5; strength <= 100; strength += 5) {
+		glass_blur_set_strength(b, strength);
+		FRAME();
+		if (!read_pane(renderer, p)) { softer = false; break; }
+		/* the light that reaches into the dark half */
+		double spill = 0;
+		for (int x = 0; x < PW / 2; x++) spill += column(x) / 255;
+		if (spill < last) softer = false;
+		last = spill;
+		for (int x = 0; x < PW - 4; x += 4) if (column(x + 4) < column(x) - 2) even = false;
+	}
+	check(softer && last > 8, "each step up is softer than the one before");
+	check(even, "and stays even");
+	check(glass_blur_draws(b) == drawn + 20, "each is drawn once");
+	glass_blur_set_strength(b, GLASS_BLUR_DEFAULT);
+
 	/* what a full-screen pane costs */
 	struct timespec t0, t1;
-	unsigned drawn = glass_blur_draws(b);
+	drawn = glass_blur_draws(b);
 	glass_pane_place(p, &(struct wlr_box){ 0, 0, W, H }, 0, 0);
 	glass_blur_update(b);
 	clock_gettime(CLOCK_MONOTONIC, &t0);
