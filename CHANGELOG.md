@@ -56,6 +56,8 @@ study circles joins the catalogue.
   now comes with the browser.
 - **Rooms.** Windows with sign-ins of their own, to keep two accounts on one site apart.
 - **Shelves.** Collect pages with a note on each, and give them to others as a signed file.
+- **Signed sites.** Turn a folder of web pages into one file signed with your Messenger key. Others can read it offline, see who
+  signed it, and pass it on.
 - **Turn back the dial.** Reopen the tabs you had earlier, for up to a week.
 - **Cordon.** A blocker made from uBlock Origin, off until you add it. Its panel names every site a page reaches.
 - **Extensions.** The store offers 43 made for Firefox that ran here without faults. Developer mode opens others. Extensions can have keyboard
