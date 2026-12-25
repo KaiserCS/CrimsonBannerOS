@@ -1,4 +1,5 @@
-let waved = 0;
+let waved = 0, rang = '';
+browser.alarms.onAlarm.addListener(a => { rang += a.name; });
 browser.commands.onCommand.addListener(name => { if (name === 'wave') waved++; });
 browser.contentScripts.register({ matches: ['http://127.0.0.1/trip*'], js: [{ code: 'document.documentElement.dataset.registered = typeof browser + [...document.documentElement.classList]' }], css: [{ code: 'p { color: rgb(9, 8, 7) }' }], runAt: 'document_end' });
 const own = browser.runtime.getURL('own.html');
@@ -27,6 +28,8 @@ async function trip(here, tab) {
     const said = await browser.tabs.sendMessage(t.id, 'who');
     const found = (await browser.tabs.query({ url: own + '*' })).map(o => o.id === t.id).join();
     await browser.tabs.remove([t.id]);
+    out.alarm = said.alarm + ',' + rang;
+    out.using = said.using + ',' + typeof Symbol.dispose;
     return [said.me === t.id, said.from === t.id, found].join();
   });
   await attempt('keys', async () => (await browser.commands.getAll()).map(c => c.shortcut).join('|'));

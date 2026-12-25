@@ -1239,6 +1239,21 @@ private class SelfTest : Object {
         if (question != null) question.focus_widget.activate ();
         for (int i = 0; i < 100 && !(yield x.background.evaluate_javascript ("window.may !== undefined", -1, null, null)).to_boolean (); i++) yield pause (50);
         check ((yield x.background.evaluate_javascript ("window.may === true", -1, null, null)).to_boolean () && x.running && x.manifest.has ("nativeMessaging"), "agreed to, it has it and goes on running");
+        // what it may send out is asked about the same way, by its own names, and can be taken back
+        const string SENDS = "browser.permissions.getAll().then(p => browser.permissions.contains({ data_collection: ['browsingActivity'] }).then(c => window.sends = p.data_collection + '|' + c)), 0";
+        yield x.background.evaluate_javascript ("window.lost = ''; browser.permissions.onRemoved.addListener(p => lost += p.data_collection); browser.permissions.request({ data_collection: ['browsingActivity'] }).then(r => window.send = r), 0", -1, null, null);
+        for (int i = 0; i < 50 && Crimson.last_ask == null; i++) yield pause (50);
+        question = Crimson.last_ask;
+        check (question != null && !x.manifest.sends_now ("browsingActivity"), "to send out what pages are opened, it waits for the person");
+        if (question != null) question.focus_widget.activate ();
+        for (int i = 0; i < 100 && !(yield x.background.evaluate_javascript ("window.send !== undefined", -1, null, null)).to_boolean (); i++) yield pause (50);
+        yield x.background.evaluate_javascript (SENDS, -1, null, null);
+        yield pause (200);
+        check ((yield x.background.evaluate_javascript ("send + '|' + sends", -1, null, null)).to_string () == "true|browsingActivity|true", "agreed to, it's told so whenever it looks");
+        runner.let_send (x, "browsingActivity", false);
+        yield x.background.evaluate_javascript (SENDS, -1, null, null);
+        yield pause (200);
+        check ((yield x.background.evaluate_javascript ("lost + '|' + sends", -1, null, null)).to_string () == "browsingActivity||false" && x.running, "and that it's over when the person takes it back");
         int tabs = w.tabs.get_n_pages ();
         yield go (w.current, here + "/trip");
         var style = yield left_on (w.current, "style");
@@ -1246,6 +1261,8 @@ private class SelfTest : Object {
         check (style == "1|rgb(1, 2, 3)|true|0", "its style works on a page whose rules turn styles away");
         check ((yield left_on (w.current, "changed")) == "rgb(4, 5, 6)" && (yield left_on (w.current, "taken")) == "true", "and follows what it does with it");
         check ((yield ask (w.current, "getComputedStyle(document.querySelector('p')).color")) == "rgb(9, 8, 7)" && (yield left_on (w.current, "registered")) == "object", "text it registers as a script or a style goes into pages, among its own");
+        check ((yield ask (w.current, "String(window.among)")) == "1" && (yield left_on (w.current, "among")) == "load", "a script it opens to pages runs once among theirs, where the page's rules turn it away");
+        check ((yield left_on (w.current, "own")) == "error", "and one it doesn't open stays out");
         string trip = "";
         for (int i = 0; i < 4 && trip == ""; i++) trip = yield left_on (w.current, "trip");
         var o = Json.from_string (trip + " ").get_object ();
@@ -1255,6 +1272,8 @@ private class SelfTest : Object {
             { "to nobody", "refused: Could not establish connection. Receiving end does not exist.", "and to a frame that isn't there it fails" },
             { "everywhere", "/inside,/trip", "its scripts run in every frame" }, { "style", "3px,3px", "and its styles" },
             { "line", "hello /inside", "a line can be held open to a frame" }, { "own page", "true,true,true", "its own page opens in a tab, knows which, and hears it" },
+            { "alarm", "from a page,from a page,false,from a page", "an alarm its page sets is kept by its background, and both hear it" },
+            { "using", "symbol,symbol,symbol", "it has the newer names its code looks for" },
             { "keys", "Alt+Shift+W||", "it has the key it asks for, and none of the browser's" }, { "another key", "Alt+Shift+Q|", "it can choose another, and go back" },
             { "no key", "refused: Q can't be a shortcut", "but not one for typing" }, { "history", "ok", "it changes the history" },
             { "reading history", "refused: Crimson Online doesn't offer history.search", "and can't read it" }, { "cache", "ok", "it clears the cache" }, { "idle", "active", "it's told whether the screen is locked" },

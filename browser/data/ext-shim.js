@@ -8,6 +8,8 @@
 // Firefox and Chrome find the older names here as well, and what isn't offered says so when it's used.
 (function (door, info) {
   'use strict';
+  // newer than WebKit: what code made for `using` looks for. Bitwarden can't finish signing in without
+  for (const n of ['dispose', 'asyncDispose']) if (!Symbol[n]) Object.defineProperty(Symbol, n, { value: Symbol('Symbol.' + n) });
   const framed = info.kind === 'frame', content = framed || info.kind === 'content';
   const handler = framed ? null : webkit.messageHandlers[door], get = framed && fetch.bind(globalThis);
   let lastError, request = async () => '{}';
@@ -96,6 +98,7 @@
     request: text => request(text),
     knock,
     tell: (name, text) => { run(name, JSON.parse(text)); return true; },
+    alarms: async (name, text) => JSON.stringify(await api.alarms[name](...JSON.parse(text))),
   }) });
 
   const area = name => {
@@ -160,6 +163,27 @@
   const api = { runtime, storage, i18n: { getMessage: message, getUILanguage: () => info.language, getAcceptLanguages: both(async () => [info.language]), detectLanguage: nothing({ isReliable: false, languages: [] }) },
     extension: { getURL: url, inIncognitoContext: false } };
 
+  // Pages with rules about scripts turn away the extension's too, which other browsers let by. The browser runs those the
+  // manifest opens to pages. A script in a frame, and a module, stay turned away.
+  if (content && !framed && globalThis === top) {
+    const refused = new Map(), given = new Set(), bare = u => u.split('#')[0];
+    addEventListener('securitypolicyviolation', e => {
+      const at = e.blockedURI;
+      if (!e.isTrusted || e.disposition !== 'enforce' || !/^script-src/.test(e.effectiveDirective) || !at.startsWith(info.base)) return;
+      // each of a page's rules that turns it away says so: it still runs once for each time it was added
+      if (!refused.has(at)) refused.set(at, { by: {}, ran: 0 });
+      const r = refused.get(at), n = r.by[e.originalPolicy] = (r.by[e.originalPolicy] || 0) + 1;
+      if (n <= r.ran) return;
+      r.ran = n;
+      const s = [...document.scripts].find(s => bare(s.src) === at && !given.has(s));
+      if (s) given.add(s);
+      if (s && s.type === 'module') return;
+      ask('page.script', new URL(at).pathname).then(() => 'load', () => 'error').then(came => { if (s) s.dispatchEvent(new Event(came)); });
+    }, true);
+    // the element hears how that went instead
+    addEventListener('error', e => { if (e.isTrusted && given.has(e.target) && e.target.type !== 'module') e.stopImmediatePropagation(); }, true);
+  }
+
   if (!content) {
     const may = new Set(info.may), lacks = new Set(info.lacks), optional = new Set(info.manifest.optional_permissions || []);
     // what may be asked for later is here from the start, and refused by the browser until then
@@ -212,7 +236,7 @@
     api.permissions = {
       contains: both((p = {}) => ask('permissions.contains', p)),
       getAll: both(() => ask('permissions.all')),
-      request: both((p = {}) => ask('permissions.ask', p)), remove: nothing(false), onAdded: event('permissions.added'), onRemoved: event('permissions.removed'),
+      request: both((p = {}) => ask('permissions.ask', p)), remove: both((p = {}) => ask('permissions.drop', p)), onAdded: event('permissions.added'), onRemoved: event('permissions.removed'),
     };
 
     const old = info.manifest.browser_action || info.manifest.page_action;
@@ -409,13 +433,15 @@
       websites: settings('privacy.websites', ['hyperlinkAuditingEnabled', 'referrersEnabled', 'thirdPartyCookiesAllowed', 'doNotTrackEnabled', 'resistFingerprinting', 'firstPartyIsolate', 'cookieConfig', 'trackingProtectionMode', 'topicsEnabled', 'fledgeEnabled', 'adMeasurementEnabled', 'relatedWebsiteSetsEnabled', 'protectedContentEnabled']) };
     if (lacks.has('browserSettings')) api.browserSettings = settings('browserSettings', ['newTabPageOverride', 'homepageOverride', 'cacheEnabled', 'allowPopupsForUserEvents', 'colorManagement', 'contextMenuShowEvent', 'imageAnimationBehavior', 'openBookmarksInNewTabs', 'openSearchResultsInNewTabs', 'openUrlbarResultsInNewTabs', 'webNotificationsDisabled', 'overrideDocumentColors', 'useDocumentFonts', 'zoomFullPage', 'zoomSiteSpecific']);
     if (info.manifest.sidebar_action) { api.sidebarAction = {}; for (const n of ['open', 'close', 'toggle', 'setPanel', 'getPanel', 'setTitle', 'setIcon']) api.sidebarAction[n] = refuses('a panel at the side'); api.sidebarAction.isOpen = nothing(false); }
-    if (may.has('alarms') && info.kind !== 'background') { api.alarms = { onAlarm: event('alarm') }; for (const n of ['create', 'clear', 'clearAll', 'get', 'getAll']) api.alarms[n] = refuses('alarms outside the background'); }
+    // the background keeps them, so they outlast the page that sets them
+    if (may.has('alarms') && info.kind !== 'background') { api.alarms = { onAlarm: event('alarm') }; for (const n of ['create', 'clear', 'clearAll', 'get', 'getAll']) api.alarms[n] = both((...args) => ask('alarms.' + n, ...args)); }
     if (may.has('alarms') && info.kind === 'background') {
       const set = new Map(), ring = event('alarm');
       const wait = a => { a.timer = setTimeout(() => {
         const seen = { name: a.name, scheduledTime: a.scheduledTime, ...a.periodInMinutes && { periodInMinutes: a.periodInMinutes } };
         if (a.periodInMinutes) { a.scheduledTime += a.periodInMinutes * 60000; wait(a); } else set.delete(a.name);
         run('alarm', [seen]);
+        ask('alarms.rang', seen).catch(() => {});
       }, Math.min(2 ** 31 - 1, Math.max(0, a.scheduledTime - Date.now()))); };
       const clear = name => { const a = set.get(name); if (a) clearTimeout(a.timer); return set.delete(name); };
       const plain = a => a && { name: a.name, scheduledTime: a.scheduledTime, periodInMinutes: a.periodInMinutes };
