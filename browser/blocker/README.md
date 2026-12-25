@@ -12,6 +12,7 @@ make and support. Cordon does nothing until a person adds it, under **Extensions
 | `build.sh` | builds the extension's folder: `browser/blocker/build.sh OUT` |
 | `make.py` | our changes. It stops if uBlock Origin has something else where a change goes |
 | `layer.js` | what this browser can't do and Firefox can, added to uBlock Origin's own file for Firefox |
+| `early.js` | has a site's scriptlets there before its first page is, added to its file that puts them in pages |
 | `../src/cordon-panel.vala` | its panel in the browser, in place of uBlock Origin's popup |
 | `../src/cordon-sites.vala` | the sites a page reached, in that panel |
 | `about.html`, `support.html`, `icon.svg` | our pages and icon |
@@ -27,6 +28,9 @@ what people set in it is kept under that name.
   uBlock Origin's makers, who don't support this version.
 - Settings that can't work here are hidden or greyed out: pre-fetching, hyperlink auditing and uncloaking names.
 - No keyboard shortcuts and no side panel, which Crimson Online doesn't offer to extensions.
+- A page waits until the scriptlets for its site are registered. uBlock Origin puts them in the first page of a site once that has begun,
+  which is too late here: YouTube's player had read its adverts by then, and waited on a black picture for what was blocked until
+  the page was loaded again.
 
 ## Its panel
 
@@ -68,7 +72,10 @@ filter HTML, and its lists have other rules for such browsers. `webRequest` does
 WebKit doesn't say what a request is for on sites without a secure connection. There Crimson Online guesses from the request
 (`guess_type` in `src/ext-model.vala`), so a script with an address that doesn't end in `.js` can get past a rule for scripts.
 
-Not tried yet: YouTube and other big sites, long use, and slow computers. In the test, 300 small requests took 0.7 to 0.8 seconds
+YouTube turns the test computer away. On 25 December 2026 its scriptlets were tried on a stand-in with its address and its rules for
+scripts: they come before the page's first script by a link, by a redirect and as the first page after the browser starts.
+
+Not tried yet: YouTube itself and other big sites, long use, and slow computers. In the test, 300 small requests took 0.7 to 0.8 seconds
 with it on.
 
 ## With the built-in blocker

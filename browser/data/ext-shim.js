@@ -265,6 +265,9 @@
           return css ? undefined : (got || []).map(r => r.result);
         });
         Object.assign(api.tabs, { executeScript: put(false), insertCSS: put(true), removeCSS: put(true, true) });
+        // these last as long as the background that made them, which knows nothing of an earlier one's
+        const passing = s => s.id.startsWith('registered-');
+        if (info.kind === 'background') turn = turn.then(async () => { const list = await ask('kept.get', 'scripts'); if (list.some(passing)) await ask('kept.set', 'scripts', list.filter(s => !passing(s))); }).catch(() => {});
         api.contentScripts = { register: both(async o => {
           const id = 'registered-' + crypto.randomUUID();
           await kept.add([{ ...o, id }]);

@@ -54,6 +54,8 @@ public class Extension : Object {
     public bool session_open;
     /// It's listening for requests.
     public bool watches;
+    /// Its background has begun and may be about to: pages that open wait for it a moment (ext-requests.vala).
+    public bool starting;
     /// The person said no to more, so it doesn't ask again until the browser starts afresh.
     public bool told_no;
     private HashTable<string, Shelf> shelves = new HashTable<string, Shelf> (str_hash, str_equal);
@@ -87,7 +89,7 @@ public class Extension : Object {
         menu.length = 0;
         hidden = null;
         popup_now = null;
-        session_open = watches = false;
+        session_open = watches = starting = false;
     }
 
     /// The scripts it added, kept from one run to the next. The kinds of list `kept` holds: see Runner.KEPT.
@@ -288,6 +290,11 @@ public class Seat : Object {
     internal HashTable<string, Asked> asked = new HashTable<string, Asked> (str_hash, str_equal);
     /// Something was changed in Cordon's panel that the page only follows once it's loaded again.
     internal bool stale;
+    /// The address the tab, or a frame in it, was last let go to (tab.vala), until the page there asks for it.
+    internal string going = "";
+    /// The page on its way in a process of its own, which WebKit doesn't call the tab's yet, and its address (ext-requests.vala).
+    internal uint64 coming;
+    internal string coming_to = "";
     /// Numbers for the frames in the page, by address: WebKit doesn't tell them apart, so two at one address are one.
     private HashTable<string, int> frames = new HashTable<string, int> (str_hash, str_equal);
     private static int last = 0;
@@ -310,6 +317,7 @@ public class Seat : Object {
         coats.length = 0;
         frames.remove_all ();
         stale = false;
+        coming = 0;
         frame_keys.remove_all ();
     }
 }
@@ -380,6 +388,7 @@ public class Runner : Object {
         }
         list_own ();
         for (int i = 0; i < all.length; i++) if (all[i].running) wake (all[i], "startup");
+        requests.look ();
     }
 
     /// Those from the store, and in developer mode the experimental ones and the rest.
@@ -1024,12 +1033,22 @@ public class Runner : Object {
     private void wake (Extension x, string? first, string arg = "") {
         make_rules.begin (x);
         if (x.manifest.has ("idle")) extras.watch.begin ();
-        x.watches = false;
+        x.watches = x.starting = false;
         if (x.hidden != null) { var old = x.hidden; x.hidden = null; close_page (x, old); }
         if (x.background != null) { var old = x.background; x.background = null; close_page (x, old); }
         if (x.manifest.background.length == 0 && x.manifest.background_page == null) return;
         var view = open_page (x, x.manifest.background_page ?? BACKGROUND, "background");
         x.background = view;
+        x.starting = x.manifest.has ("webRequestBlocking");
+        if (x.starting) view.load_changed.connect ((v, ev) => {
+            var it = owner (v);
+            if (ev != WebKit.LoadEvent.FINISHED || it == null || it.background != v || !it.starting) return;
+            // what it asked for by then is still on its way here
+            Timeout.add (500, () => {
+                if (it.background == v && it.starting) { it.starting = false; requests.look (); }
+                return Source.REMOVE;
+            });
+        });
         if (first != null) {
             ulong once = 0;
             var name = first;
@@ -1304,6 +1323,7 @@ public class Runner : Object {
         case "requests.watch":
             if (door.view != x.background || !x.manifest.has ("webRequest")) throw new IOError.PERMISSION_DENIED ("Only its background can watch requests");
             x.watches = true;
+            x.starting = false;
             requests.look ();
             return null;
         case "tabs.current":

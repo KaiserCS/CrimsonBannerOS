@@ -11,3 +11,10 @@ vAPI.browserSettings = Object.assign(Object.create(null), {
     set() {},
 });
 vAPI.net.canUncloakCnames = false;
+
+// After uBlock Origin's own listener, which waits until its lists are there
+import { early } from './vapi-scripting.js';
+browser.webRequest.onBeforeRequest.addListener(async details => {
+    if ( details.tabId === -1 ) { return; }
+    await early(details);
+}, { urls: [ 'http://*/*', 'https://*/*' ], types: [ 'main_frame', 'sub_frame' ] }, [ 'blocking' ]);

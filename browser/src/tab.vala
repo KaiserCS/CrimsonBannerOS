@@ -481,6 +481,7 @@ public class Tab : Gtk.Box {
                 win.add_tab (to, false);
                 return true;
             }
+            seat.going = to.split ("#")[0];
         } else if (type == WebKit.PolicyDecisionType.RESPONSE) {
             var r = (WebKit.ResponsePolicyDecision) d;
             if (r.is_main_frame_main_resource ()) {

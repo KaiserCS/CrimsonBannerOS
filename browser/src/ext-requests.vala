@@ -2,7 +2,7 @@
 // Requests, for an extension that asked to watch or stop them (webRequest). WebKit lets a request be held only in the
 // process that shows the page, so a small part of the browser runs there (request-watch.c) and asks here. This puts the
 // question to the extensions that may see that page, and answers for them. The page waits meanwhile, so one that's slow is
-// passed over. While no extension watches, nothing asks.
+// passed over. While no extension watches, or is starting and may be about to, nothing asks.
 //
 // What comes in is from a page's process, which a site might have broken into. It's checked, and all it can get is an answer:
 // whether a request goes ahead, and the headers an extension gives it. Such a process could name another tab's page, though:
@@ -12,7 +12,7 @@ namespace Online.Ext {
 private class Requests : Object {
     private const string FOLDER = "/usr/lib/crimson-online";
     private const int MOST = 4 << 20;
-    private const uint PATIENCE = 4000;     // milliseconds, for all of them together; request-watch.c gives up a little later
+    private const uint PATIENCE = 5000;     // milliseconds, for all of them together; request-watch.c gives up a little later
     private unowned App app;
     private unowned Runner runner;
     private string password = Uuid.string_random () + Uuid.string_random ();
@@ -53,7 +53,7 @@ private class Requests : Object {
     /// Whether any extension that's on is watching may have changed.
     public void look () {
         bool any = false;
-        for (int i = 0; i < runner.all.length; i++) if (runner.all[i].running && runner.all[i].watches) any = true;
+        for (int i = 0; i < runner.all.length; i++) if (runner.all[i].running && (runner.all[i].watches || runner.all[i].starting)) any = true;
         if (any == watching) return;
         watching = any;
         app.each_tab ((t) => tell (t));
@@ -103,16 +103,19 @@ private class Requests : Object {
         uint64 page = q.get_child_value (1).get_uint64 ();
         app.each_tab ((one) => { if (one.view.get_page_id () == page) t = one; });
         var url = q.get_child_value (3).get_string ();
-        if (t == null) return answer (false, "", null, {});
         string kind = "", takes = "";
         var sent = q.get_child_value (5);
         for (size_t i = 0; i < sent.n_children (); i++)
             if (sent.get_child_value (i).get_child_value (0).get_string ().down () == "sec-fetch-dest") kind = sent.get_child_value (i).get_child_value (1).get_string ();
             else if (sent.get_child_value (i).get_child_value (0).get_string ().down () == "accept") takes = sent.get_child_value (i).get_child_value (1).get_string ();
+        // a page of another site is begun in a process of its own, and its tab has it once it has come
+        if (t == null) t = opening (page, url, kind, takes);
+        if (t == null) return answer (false, "", null, {});
         // WebKit only says what it's for to sites with a secure connection
-        var type = kind != "" ? type_of (kind) : guess_type (url, takes, url == t.view.uri);
+        var type = kind != "" ? type_of (kind) : guess_type (url, takes, url == t.view.uri || t.seat.coming == page && url == t.seat.coming_to);
         // the page it's for is what the person allowed the extension on: for a page being opened, that page
-        var at = type == "main_frame" ? url : t.shown_uri;
+        if (type == "main_frame" && t.seat.coming == page) t.seat.coming_to = url;
+        var at = type == "main_frame" ? url : t.seat.coming == page ? t.seat.coming_to : t.shown_uri;
         var headers = new Json.Array ();
         for (size_t i = 0; i < sent.n_children (); i++) {
             var h = new Json.Object ();
@@ -148,6 +151,8 @@ private class Requests : Object {
         bool stop = false;
         for (int i = 0; i < runner.all.length && !stop && !patience.is_cancelled (); i++) {
             var x = runner.all[i];
+            // the browser has only just begun: it would miss the first pages
+            while (x.starting && !patience.is_cancelled ()) { Timeout.add (20, decide.callback); yield; }
             if (!x.watches || x.background == null || !runner.shown_in (x, t.in_private) || !may (x, t, at, url)) continue;
             var v = new VariantDict ();
             v.insert ("details", "s", object_text (o));
@@ -178,6 +183,16 @@ private class Requests : Object {
         }
         Source.remove (late);
         return answer (stop, to, set, gone);
+    }
+
+    /// The tab that's opening `url` in a page it doesn't have yet. From then on it's known by the page's number.
+    private Tab? opening (uint64 page, string url, string kind, string takes) {
+        Tab? t = null;
+        app.each_tab ((one) => { if (one.seat.coming == page) t = one; });
+        if (t != null || kind != "document" && (kind != "" || !takes.has_prefix ("text/html"))) return t;
+        app.each_tab ((one) => { if (t == null && one.seat.going == url.split ("#")[0]) t = one; });
+        if (t != null) { t.seat.going = ""; t.seat.coming = page; t.seat.coming_to = url; }
+        return t;
     }
 
     private static void note (Seat seat, string url, string type) {

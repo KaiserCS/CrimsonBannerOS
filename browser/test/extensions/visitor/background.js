@@ -7,6 +7,10 @@ browser.webRequest.onBeforeRequest.addListener(d => {
 }, { urls: ['<all_urls>'] }, ['blocking']);
 browser.webRequest.onBeforeSendHeaders.addListener(d => ({ requestHeaders: [...d.requestHeaders, { name: 'X-Visitor', value: 'was here' }] }),
   { urls: ['*://*/headers'] }, ['blocking', 'requestHeaders']);
+// a script for a page, made while that page waits to be asked for
+browser.webRequest.onBeforeRequest.addListener(async d => {
+  if (d.url.endsWith('?early')) await browser.contentScripts.register({ matches: ['http://127.0.0.1/*'], runAt: 'document_start', world: 'MAIN', js: [{ code: 'document.documentElement.dataset.early = document.scripts.length' }] });
+}, { urls: ['<all_urls>'], types: ['main_frame'] }, ['blocking']);
 let ended;
 browser.webRequest.onCompleted.addListener(d => { ended = d.statusCode + ',' + d.method; }, { urls: ['*://*/headers'] });
 
