@@ -689,6 +689,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         var prefs = new Menu ();
         prefs.append ("Pictures on Covers", "app.cover-pictures");
         prefs.append ("Keep Bookmarked Pages", "app.keep-bookmarks");
+        prefs.append ("Keep Videos with Pages", "app.keep-videos");
         prefs.append ("Offer to Save Passwords", "app.save-passwords");
         prefs.append ("Offer to Save Addresses", "app.save-addresses");
         prefs.append ("Fold the Tabs", "app.fold-tabs");

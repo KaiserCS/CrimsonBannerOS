@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Library: the pages a person keeps. Each is two files in one folder, named by the day and the title: the page (.html), which any
-// browser opens with nothing else, and what's known about it (.json). No window and no WebKit in here (library.vala has those).
+// browser opens with nothing else, and what's known about it (.json). A page's videos are beside it. No window and no WebKit in here (library.vala has those).
 namespace Online {
 
 /// One page as it was when it was kept.
@@ -12,6 +12,8 @@ public class Kept : Object {
     public int64 at;                // seconds since 1970
     public int64 size;
     public string stem;             // both files' path, without what follows the last dot
+    /// The names of its videos' files.
+    public string[] films = {};
     /// The title, the address and the page's words, as `LibraryShelf.fold` has them.
     internal string name;
     internal string where;
@@ -159,8 +161,41 @@ public class LibraryShelf : Object {
         return k;
     }
 
+    /// Puts a video beside its page: `file` is moved here, and the `place`th video of the page plays it. `kind` ends its name.
+    public void film (Kept k, int place, string file, string kind) throws Error {
+        if (find (k.id) == null) throw new IOError.NOT_FOUND ("Its page isn't in the Library any more.");
+        var o = read (k.stem + ".json");
+        string html;
+        FileUtils.get_contents (k.path, out html);
+        // (a quote inside an attribute is written &quot;, so only a mark of ours looks like this in a tag)
+        var mark = " data-kept-film=\"%d\"".printf (place);
+        if (o == null || !html.contains (mark)) throw new IOError.NOT_FOUND ("Its page has no place for it.");
+        fill (k, o);                    // (it may have got others since)
+        var name = "%s%s.%s".printf (Path.get_basename (k.stem), place > 0 ? " %d".printf (place + 1) : "", kind);
+        var to = Path.build_filename (dir, name);
+        html = html.replace (mark, " controls=\"\" preload=\"metadata\" src=\"%s\"".printf (Uri.escape_string (name))).replace (" data-kept-over=\"%d\"".printf (place), " data-kept-off=\"\"");
+        Posix.chmod (file, 0600);
+        if (FileUtils.rename (file, to) != 0) throw new IOError.FAILED ("%s", strerror (errno));
+        try {
+            FileUtils.set_contents_full (k.path, html, -1, FileSetContentsFlags.CONSISTENT, 0600);
+            var films = new Json.Array ();
+            foreach (var f in k.films) films.add_string_element (f);
+            films.add_string_element (name);
+            int64 size = html.length;
+            films.foreach_element ((a, i, n) => { Posix.Stat s; if (Posix.stat (Path.build_filename (dir, n.get_string ()), out s) == 0) size += (int64) s.st_size; });
+            o.set_array_member ("Films", films);
+            o.set_int_member ("Size", size);
+            var n = new Json.Node (Json.NodeType.OBJECT);
+            n.set_object (o);
+            FileUtils.set_contents_full (k.stem + ".json", Json.to_string (n, false), -1, FileSetContentsFlags.CONSISTENT, 0600);
+        } catch (Error e) { FileUtils.unlink (to); throw e; }
+        fill (k, o);
+        stamp = "none";
+    }
+
     /// Takes one off the shelf and deletes it.
     public void remove (Kept k) {
+        foreach (var f in k.films) FileUtils.unlink (Path.build_filename (dir, f));
         FileUtils.unlink (k.stem + ".json");
         FileUtils.unlink (k.path);
         all.remove (k);
@@ -219,6 +254,14 @@ public class LibraryShelf : Object {
         k.about = text (o, "About");
         k.at = number (o, "Kept");
         k.size = number (o, "Size");
+        string[] films = {};
+        var list = o.get_member ("Films");
+        // only what's named after its page is ever deleted with it
+        if (list != null && list.get_node_type () == Json.NodeType.ARRAY) list.get_array ().foreach_element ((a, i, n) => {
+            var f = n.get_value_type () == typeof (string) ? n.get_string () : "";
+            if (f.has_prefix (Path.get_basename (k.stem)) && !f.contains ("/")) films += f;
+        });
+        k.films = films;
         k.name = fold (k.title);
         k.where = fold (k.url);
         k.words = fold (text (o, "Words"));

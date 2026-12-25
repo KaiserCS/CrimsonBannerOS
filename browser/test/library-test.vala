@@ -41,6 +41,24 @@ int main () {
         again.remove (again.find (a.id));
         check (!FileUtils.test (a.path, FileTest.EXISTS) && again.pages ().length == 1, "removing one deletes it");
         check (s.pages ().length == 1, "and one put in or taken out elsewhere is noticed");
+        var v = s.add ("https://d.net/", "100% film", "", "<p> data-kept-film=\"9\"<video data-kept-film=\"0\"></video><b data-kept-over=\"0\"></b><video data-kept-film=\"1\"></video>", "", "", "");
+        var made = Path.build_filename (dir, ".film");
+        FileUtils.set_contents (made, "moving");
+        s.film (v, 1, made, "webm");
+        string html;
+        FileUtils.get_contents (v.path, out html);
+        var film = v.stem + " 2.webm";
+        check (FileUtils.test (film, FileTest.EXISTS) && !FileUtils.test (made, FileTest.EXISTS) && html.contains ("src=\"" + Uri.escape_string (Path.get_basename (film)) + "\"") && html.contains ("data-kept-film=\"0\"") && html.contains ("data-kept-over"), "a video goes beside its page, which plays it");
+        FileUtils.set_contents (made, "moving");
+        s.film (v, 0, made, "mp4");
+        FileUtils.get_contents (v.path, out html);
+        check (html.contains ("data-kept-off") && !html.contains ("data-kept-over") && v.films.length == 2 && s.find (v.id).size == v.size && v.size > html.length, "and what lay over it is out of the way");
+        FileUtils.set_contents (made, "moving");
+        try { s.film (v, 5, made, "mp4"); check (false, "a video with no place on the page is refused"); } catch (IOError e) { check (true, "a video with no place on the page is refused"); }
+        var later = new LibraryShelf (dir);
+        later.remove (later.find (v.id));
+        check (!FileUtils.test (film, FileTest.EXISTS) && !FileUtils.test (v.stem + ".mp4", FileTest.EXISTS), "they're deleted with it");
+        try { s.film (v, 0, made, "mp4"); check (false, "and don't come back after it's gone"); } catch (IOError e) { check (true, "and don't come back after it's gone"); }
         check (LibraryShelf.file_name ("..") == "Page" && LibraryShelf.file_name ("../../x\n\0y") == "x" && LibraryShelf.file_name (string.nfill (300, 'x').replace ("x", "é")).length < 110, "no title leads out of the folder or is too long for it");
     } catch (Error e) { check (false, e.message); }
     print ("%d failed\n", failed);

@@ -53,7 +53,7 @@ public class App : Gtk.Application {
         { "new-window", act_new_window }, { "new-private-window", act_new_private },
         { "clear-history", act_clear_history }, { "quit", act_quit },
         { "block-ads", null, null, "true", act_block_ads }, { "show-bookmarks-bar", null, null, "true", act_show_bar },
-        { "cover-pictures", null, null, "true", act_covers }, { "keep-bookmarks", null, null, "true", act_keep_bookmarks }, { "save-passwords", null, null, "true", act_save_passwords }, { "save-addresses", null, null, "true", act_save_addresses }, { "fold-tabs", null, null, "false", act_fold }, { "peek-tabs", null, null, "false", act_peek }, { "tabs-on-top", null, null, "false", act_on_top },
+        { "cover-pictures", null, null, "true", act_covers }, { "keep-bookmarks", null, null, "true", act_keep_bookmarks }, { "keep-videos", null, null, "true", act_keep_videos }, { "save-passwords", null, null, "true", act_save_passwords }, { "save-addresses", null, null, "true", act_save_addresses }, { "fold-tabs", null, null, "false", act_fold }, { "peek-tabs", null, null, "false", act_peek }, { "tabs-on-top", null, null, "false", act_on_top },
         { "save-history", null, null, "true", act_save_history }, { "restore-session", null, null, "true", act_restore },
         { "search-engine", null, "s", "'DuckDuckGo'", act_engine }
     };
@@ -113,6 +113,7 @@ public class App : Gtk.Application {
         filters = new Filters (cache);
         covers = new Covers (this, cache);
         library = new Library (this, Environment.get_user_data_dir ());
+        library.open ();
         shelves = new Shelves (this, Environment.get_user_data_dir ());
         offers = new Offers (this, cache);
         dial = new DialRecord (Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-dial.json"));
@@ -411,7 +412,7 @@ public class App : Gtk.Application {
         var k = library.shelf.find (id);
         if (k == null) return;
         if (!self_test && (yield Crimson.ask (w, "Remove “%s” from the Library?".printf (k.title), "The copy kept on %s is deleted for good.".printf (k.day), { "Cancel", "Remove" }, 0, 1, true)) != 1) return;
-        library.shelf.remove (k);
+        library.remove (k);
         tell_own_pages (LIBRARY_URL, "location.reload()");
         kept_changed ();
     }
@@ -555,6 +556,7 @@ public class App : Gtk.Application {
     private void act_clear_history () { store.clear_history (); dial.clear (); covers.tidy (); rebuild_menus (); }
     protected override void shutdown () {
         downloads.leave ();
+        library.films.leave ();
         dial.save ();
         base.shutdown ();
     }
@@ -571,6 +573,7 @@ public class App : Gtk.Application {
         set_state ("show-bookmarks-bar", s.show_bookmarks_bar);
         set_state ("cover-pictures", s.cover_pictures);
         set_state ("keep-bookmarks", s.keep_bookmarks);
+        set_state ("keep-videos", s.keep_videos);
         set_state ("save-passwords", s.save_passwords);
         set_state ("save-addresses", s.save_addresses);
         set_state ("fold-tabs", s.fold_tabs);
@@ -599,6 +602,7 @@ public class App : Gtk.Application {
         }
     }
     private void act_keep_bookmarks (SimpleAction a, Variant? on) { turn (a, "KeepBookmarks", on); }
+    private void act_keep_videos (SimpleAction a, Variant? on) { turn (a, "KeepVideos", on); }
     private void act_save_passwords (SimpleAction a, Variant? on) { turn (a, "SavePasswords", on); }
     private void act_save_addresses (SimpleAction a, Variant? on) { turn (a, "SaveAddresses", on); }
     private void act_fold (SimpleAction a, Variant? on) { turn (a, "FoldTabs", on); foreach (var w in browsers) w.update (); }
