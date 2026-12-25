@@ -3,6 +3,7 @@
 #   comptest    an X11 client (through Xwayland, like the Red Star shell): frames, placement, work area, snapping…
 #   nativetest  a native Wayland window, checked through the shell's connection (taskbar list, commands, positions)
 #   titlebar-shot  the title bars drawn on their own (titlebar.c, without wlroots)
+#   blurtest    the softened background behind glass (glassblur.c), in a scene of its own
 #   inputtest   a virtual keyboard and mouse: Alt+Tab and the other shortcuts, menus closing on outside clicks,
 #               title-bar double-click and buttons, menus that reach past their window
 #   pentouchtest  a simulated pen tablet and touchscreen: as themselves, as a mouse, and at the lock screen
@@ -57,6 +58,10 @@ status=0
 gcc -std=c11 -O2 -Wall -Wextra -Werror -o "$WORK/titlebar-shot" "$HERE/titlebar-shot.c" "$HERE/../titlebar.c" \
 	$(pkg-config --cflags --libs cairo cairo-ft fontconfig) -lm
 "$WORK/titlebar-shot" "$WORK/titlebars.png" || exit 1
+echo "--- behind glass ---"
+gcc -std=c11 -D_POSIX_C_SOURCE=200809L -DWLR_USE_UNSTABLE -O2 -Wall -Wextra -Werror -o "$WORK/blurtest" "$HERE/blurtest.c" "$HERE/../glassblur.c" \
+	$(pkg-config --cflags --libs wlroots-0.20 wayland-server pixman-1 libdrm) -lm
+timeout 60 "$WORK/blurtest" || exit 1
 REDSTAR_TEST_CAPTURE="$WORK/locktest" WLR_HEADLESS_OUTPUTS=2 timeout 20 "$COMP" -- "$WORK/locktest" 2>"$WORK/lock.log" || { tail -40 "$WORK/lock.log"; exit 1; }
 timeout 60 "$COMP" -- "$WORK/pentouchtest" 2>"$WORK/pentouch.log" || { tail -40 "$WORK/pentouch.log"; exit 1; }
 # exec keeps the session PID for the native client that tests shell-only thumbnails.

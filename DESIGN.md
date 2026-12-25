@@ -216,17 +216,18 @@ High contrast flattens all of it, whichever theme is chosen: no gradients, shado
 
 ## Glass
 
-Glass is the system's own material: the desktop's surfaces and the frame of every app are panes of it. It lets the person's wallpaper and windows show through, so the desktop feels laid over their work rather than in front of it. It is smoked, tinted and lightly frosted, with the same light as the deck.
+Glass is the system's own material: the desktop's surfaces and the frame of every app are panes of it. It lets the person's wallpaper and windows show through, so the desktop feels laid over their work rather than in front of it. It is smoked, tinted and lightly frosted: what is behind it is a little out of focus, and the light is the deck's.
 
 ### How a pane is made
 
 From the back to the front:
 
-1. **The tint** at the pane's opacity: `Crimson.Theme.taskbar_tint ()` gives the colour, and `Crimson.Theme.glass_from_settings ()` the colour and opacity together.
-2. **A frost**: a white wash of 5–6%, so it reads as a pane and not a hole. Start has a faint graphite gradient instead. redstar-comp has no blur, so nothing may depend on one.
-3. **The light from above**: a white sheen that is strongest at the top edge and gone by about the middle.
-4. **Reflections**: one or two wide, soft streaks leaning across the pane, 3% white on the taskbar, title bars, sidebar and pop-ups, at most 4.5% on Start and 7% on Weather's small panes. They never move, and they stay put when the pane is resized. Anything stronger shimmers on a long bar.
-5. **The edges**: a dark line outside (55–62% black) and a lit line inside (16% white or more, brightest along the top).
+1. **What's behind it, softened**: redstar-comp puts a slightly blurred picture of the screen under each pane, so words and edges behind it don't run into the words on it. The tint lies over it, so a more solid pane shows less of it. The compositor adds it to app windows, glass frames, the taskbar, Start, window previews, the sidebar and notifications by itself, and a view does nothing for it. A pane an app lays over a picture of its own (Weather's, Atlas's) has none, and other compositors draw none, so a pane has to read without it.
+2. **The tint** at the pane's opacity: `Crimson.Theme.taskbar_tint ()` gives the colour, and `Crimson.Theme.glass_from_settings ()` the colour and opacity together.
+3. **A frost**: a white wash of 5–6%, so it reads as a pane and not a hole. Start has a faint graphite gradient instead.
+4. **The light from above**: a white sheen that is strongest at the top edge and gone by about the middle.
+5. **Reflections**: one or two wide, soft streaks leaning across the pane, 3% white on the taskbar, title bars, sidebar and pop-ups, at most 4.5% on Start and 7% on Weather's small panes. They never move, and they stay put when the pane is resized. Anything stronger shimmers on a long bar.
+6. **The edges**: a dark line outside (55–62% black) and a lit line inside (16% white or more, brightest along the top).
 
 ### Tint and opacity
 
@@ -285,6 +286,7 @@ Alt+Tab's panel, Task View's wall, the desktop's name and volume signs, the task
 - Design every pane over a white window, a dark window and a busy photo, with the smoked glass, the accent and a pale tint, at 30%, 60% and 100%.
 - Keep paragraphs off the taskbar and title bars. Long text goes in a more solid pane, a well or the deck.
 - Keep it cheap. Title bars are redrawn on the thread that moves the pointer, and `compositor/test/titlebar-shot.c` fails a glass bar that takes over 20 ms.
+- The blur is drawn again only when something behind a pane changes, and `compositor/test/blurtest.c` checks that it is.
 - High contrast has no glass. Panes go solid black with white edges, title bars go back to metal, and what is on or chosen gets a 2-point `#FFD700` edge.
 
 ### Where glass lives
@@ -296,6 +298,7 @@ Alt+Tab's panel, Task View's wall, the desktop's name and volume signs, the task
 | `panel_glass ()` in `utilities/src/panels.vala` | the sidebar, the clipboard history and Ctrl+Alt+Delete's menu, `window.crimson-panel.glass` |
 | `Crimson.glass_css ()`, `Crimson.glass_colour ()` in `crimson-gtk/theme.vala` | panes an app lays over a picture of its own: Weather's, `.weather-glass`, and its Start tile's hours, `.live-hours`; Atlas's, `.atlas-glass`; Theater Mode's, `.pane` (`Look.glass ()`) |
 | `Crimson.glass_window ()`, `on_glass ()`, `deck_sheet ()`, `glass_page ()` and `window_glass_colour ()` in `crimson-gtk/theme.vala`, `data/glass.css` | an app's window and what sits on its glass |
+| `view_glass ()`, `popup_glass ()` in `compositor/redstar-comp.c`, `compositor/glassblur.c` | the softened background, and which windows get them |
 | `glass_paint ()`, `titlebar_glass_side ()` in `compositor/titlebar.c` | glass window frames |
 
 ## Where it's used
