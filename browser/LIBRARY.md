@@ -83,7 +83,7 @@ the first is ended there and all that follows lands in the wrong place, which is
 the two a name of its own (`kept-button`), with the look the browser gives a button, and adds that name to the page's rules. What isn't
 allowed in a page's head is taken out of it, and rules a script added are read from the sheet.
 
-What a player draws over its video is marked, and hidden once the video is there.
+What a player draws over its video is marked, and hidden once the video is there. A video that waits out of sight until it's played, as YouTube's does, is put in its player.
 
 The first thing in a copy is a policy of ours that allows no script, form or request, only what's inside the file and videos on this computer. The self-test
 puts scripts and pictures from the network in an open copy and checks that nothing runs and nothing is asked for.
@@ -93,7 +93,7 @@ fetches frames when it's opened, and never finishes loading if a picture is miss
 
 ## Not there yet
 
-- YouTube's own videos, from start to end: it asked the test computer to sign in, so only its pages were tried there. PeerTube's were tried whole.
+- YouTube's own videos, from start to end on the test computer: it asked that one to sign in, so its pages were tried there with another video in the place of theirs. PeerTube's were tried whole.
 - Videos in frames of other sites, and those behind a sign-in.
 - Showing what changed between two copies.
 - Words of every page read, not only of those kept. It would be off until asked for.
