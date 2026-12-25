@@ -107,6 +107,7 @@ These come from Software and update separately from the system.
 - In Files, folders in the grid are the glass folders of the desktop, in the accent chosen, no longer one folder drawn on
   another.
 - In Files' sidebar, the bars that show how full a drive is take the accent chosen, in the style of the system's others.
+  The figures under the Shelf take it too.
 - On the desktop, the first selection box after moving an icon is drawn again.
 - The close button on a taskbar preview opened the window instead of closing it.
 - Long notifications lost their last lines and buttons.

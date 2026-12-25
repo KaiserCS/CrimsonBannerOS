@@ -183,6 +183,26 @@ public string kind_icon (FileKind k) {
     }
 }
 
+/// How bright a colour looks, 0 to 1 (WCAG's relative luminance), from its red, green and blue, 0 to 1.
+private double luminance (double[] rgb) {
+    double[] l = {};
+    foreach (var c in rgb) l += c <= 0.04045 ? c / 12.92 : Math.pow ((c + 0.055) / 1.055, 2.4);
+    return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+}
+
+/// An accent, #RRGGBB, as lit digits on the display's black glass: its hue at full brightness, then paler until it
+/// reads at 4.5:1. Null for what isn't such a colour.
+public string? lit_digits (string accent) {
+    uint64 v = 0;
+    if (accent.length != 7 || accent[0] != '#' || !uint64.try_parse (accent.substring (1), out v, null, 16)) return null;
+    double[] rgb = { ((v >> 16) & 255) / 255.0, ((v >> 8) & 255) / 255.0, (v & 255) / 255.0 };
+    double most = double.max (rgb[0], double.max (rgb[1], rgb[2]));
+    for (int i = 0; i < 3; i++) rgb[i] = most > 0 ? rgb[i] / most * 0.94 : 0.94;
+    double glass = luminance ({ 12 / 255.0, 12 / 255.0, 14 / 255.0 });     // lcd_glass, #0C0C0E
+    while ((luminance (rgb) + 0.05) / (glass + 0.05) < 4.6) for (int i = 0; i < 3; i++) rgb[i] += (1 - rgb[i]) * 0.05;
+    return "#%02X%02X%02X".printf ((uint) Math.round (rgb[0] * 255), (uint) Math.round (rgb[1] * 255), (uint) Math.round (rgb[2] * 255));
+}
+
 /// The full picture of a folder shown large, as on the desktop, first choice first: the usual folders have their own
 /// mark. The line icon is for an icon theme that has no pictures.
 public string[] folder_pictures (string path, string home) {
