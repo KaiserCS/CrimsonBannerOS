@@ -23,7 +23,8 @@ else
   for f in "${FILES[@]}"; do
     read -r sum name url <<<"$f"
     echo "$sum  $FROM/$name" | sha256sum --check --status 2>/dev/null && continue
-    curl -fsSL --retry 3 --max-time 120 -o "$FROM/$name.part" "$url"
+    # (GitHub turns people away for a minute or two at times)
+    curl -fsSL --retry 7 --max-time 120 -o "$FROM/$name.part" "$url" || { echo "$url can't be fetched" >&2; exit 1; }
     mv "$FROM/$name.part" "$FROM/$name"
   done
 fi
