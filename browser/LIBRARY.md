@@ -42,7 +42,7 @@ The page is kept first, and its videos are fetched after. Each is a row in Downl
 arrives it plays in the copy, without a network, with the browser's own keys in place of the site's.
 
 - **A video that's a plain file** comes from its site, as a download does, with the site's cookies. Up to twelve on a page.
-- **One that only the site's player can put together**, as on YouTube and PeerTube, needs `yt-dlp`, which Software has. It's given the
+- **One that only the site's player can put together**, as on YouTube and PeerTube, is left to `yt-dlp`, which comes with the browser. It's given the
   page's address and none of your cookies, so it can't fetch what you have to be signed in for. Only the page's largest video, up to 1080 lines.
 
 Not kept: live video, a page's whole list of videos, one over 4 GB, and one under a lock (DRM). The site can also refuse. The row says why.

@@ -897,7 +897,8 @@ private class SelfTest : Object {
         yield packed (w, runner, here);
         yield covers (w, here);
         yield library (w, here);
-        yield films (w, here);
+        // (without a way to play sound, WebKit's own process crashes on a page with a video)
+        if (Gst.ElementFactory.find ("autoaudiosink") != null) yield films (w, here); else print ("SKIP a page's videos: they need gst-plugins-good\n");
         yield shelves (w, here);
         yield rooms (w, here, there);
         yield from_the_store (w, runner, here);

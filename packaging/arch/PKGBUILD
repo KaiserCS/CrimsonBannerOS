@@ -238,12 +238,11 @@ package_redstar-comp() {
 
 package_crimson-online() {
   pkgdesc="Crimson Online, Crimson Banner OS's web browser (GTK 4 + WebKitGTK)"
-  depends=(webkitgtk-6.0 'gtk4>=4.14' json-glib libsoup3 libfido2 openssl libsecret glib2 gstreamer glibc)
+  depends=(webkitgtk-6.0 'gtk4>=4.14' json-glib libsoup3 libfido2 openssl libsecret glib2 gstreamer glibc
+           yt-dlp ffmpeg)     # run as programs, to keep a page's video with it in the Library
   optdepends=('gnome-keyring: saving passwords and passkeys for sites'
               'polkit: checking who is there before a passkey kept on this computer is used'
               'crimson-models: explain or translate a page with a model on this computer'
-              'yt-dlp: keeping videos from YouTube, PeerTube and other players with a page in the Library'
-              'ffmpeg: putting those videos together'
               'gst-plugins-good: sound and video in pages'
               'gst-plugins-bad: sound and video in pages'
               'gst-libav: sound and video in pages')

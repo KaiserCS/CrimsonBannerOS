@@ -310,7 +310,7 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   *23 Dec 2026: a [Library](browser/LIBRARY.md) keeps pages whole on the computer, finds them by any word from the address, and offers
   the copy when a site is gone (the owner's decision, first of the plan for what sets the browser apart). Bookmarked pages are kept too, which can be turned off.*
   *25 Dec 2026: pages built by scripts keep their layout, and a kept page's videos are [kept with it](browser/LIBRARY.md#videos), at the owner's request
-  (`browser/test/library-test.vala`, `browser/test/run-selftest.sh`). yt-dlp, which some need, is proposed for the committee head's review. YouTube's own videos are still to be tried.*
+  (`browser/test/library-test.vala`, `browser/test/run-selftest.sh`). yt-dlp, which some need, is one of the browser's packages by the owner's decision. YouTube's own videos are still to be tried.*
   *24 Dec 2026: sign-ins last after the browser closes. Until then WebKit was never told where to keep cookies, and forgot them all
   (`browser/test/run-selftest.sh`).*
   *23 Dec 2026: [shelves](browser/SHELVES.md) of pages, with a note on each, can be signed and given to others as a file (`browser/test/shelf-test.vala`). They hold

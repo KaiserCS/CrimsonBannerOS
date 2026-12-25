@@ -157,7 +157,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed git gcc meson ninja pkgconf vala webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 libsecret gnome-keyring \
             wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland \
-            mesa ttf-dejavu dbus gdb xorg-server-xvfb xdotool python-gobject at-spi2-core
+            mesa ttf-dejavu dbus gdb xorg-server-xvfb xdotool python-gobject at-spi2-core gst-plugins-good
 
       - uses: actions/checkout@v5
 

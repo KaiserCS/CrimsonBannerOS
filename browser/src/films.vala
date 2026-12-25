@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The videos of a page kept in the Library (library.vala): each is fetched once the page is on its shelf, and put beside it. One that's a
 // plain file comes from its site as any download does (resume.vala). One that only the site's player can put together is left to yt-dlp,
-// a program of its own, when the person has it. Nothing here gets round a lock: a video sold or lent under one isn't kept.
+// a program of its own that comes with the browser's package. Nothing here gets round a lock: a video sold or lent under one isn't kept.
 namespace Online {
 
 /// One on its way, as a row among the downloads.
@@ -178,7 +178,7 @@ public class Films : Object {
 
     private async string from_player (FilmRow row, string dir) throws Error {
         var tool = Environment.find_program_in_path (TOOL);
-        if (tool == null) throw new IOError.NOT_FOUND ("Videos from this site's player need %s, which isn't installed. Software has it. The page is kept without the video.", TOOL);
+        if (tool == null) throw new IOError.NOT_FOUND ("Videos from this site's player need %s, which isn't installed. The page is kept without the video.", TOOL);
         if (!row.page.url.has_prefix ("http")) throw new IOError.INVALID_ARGUMENT ("This page's address can't be asked.");
         row.show_progress (-1, "Asking for the video…");
         // first what it is: a list of videos, or one that's still being filmed, has no end
