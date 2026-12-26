@@ -103,7 +103,8 @@ These come from Software and update separately from the system.
 - **Quizzes, Lessons and Whiteboard** (new). Write and print questions, plan and share a course, and draw together on pages
   without edges.
 - **Site Builder** (new). Make a signed site by typing on its pages and adding ready-made parts, without knowing HTML. Crimson Online
-  signs it.
+  signs it. Sound and video are made smaller for the site, without where they were recorded, and can have captions.
+- **Sound and video in signed sites** now play in Crimson Online. The player used to refuse them.
 - **Daily Quotes** (new). A quotation a day from the Marxist-Leninist tradition, with its source, when you sign in
   and on its live tile in Start.
 - **Voice Assistant** (new, part of Models). Ask by voice or typing, with answers worked out on this computer. Listening for

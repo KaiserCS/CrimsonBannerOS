@@ -6,7 +6,7 @@ namespace SiteBuilder {
 public class Canvas : Gtk.Widget {
     private const string SCHEME = "crimson-draft";
     private const string WORLD = "builder";
-    private const string POLICY = "default-src 'none'; img-src 'self'; style-src 'self'; form-action 'none'; base-uri 'none'";
+    private const string POLICY = "default-src 'none'; img-src 'self'; media-src 'self' data:; style-src 'self'; form-action 'none'; base-uri 'none'";
     /// The narrowest the page is laid out at in a wide window, so that its columns show. A narrower place makes it smaller.
     private const int WIDE = 1020;
 
@@ -48,6 +48,7 @@ public class Canvas : Gtk.Widget {
         ucm.register_script_message_handler (WORLD, WORLD);
         ucm.script_message_received[WORLD].connect ((v) => hear (v.to_string ()));
         ucm.add_script (new WebKit.UserScript.for_world (Writer.data ("edit.js"), WebKit.UserContentInjectedFrames.TOP_FRAME, WebKit.UserScriptInjectionTime.END, WORLD, { SCHEME + "://edit/*" }, null));
+        ucm.add_script (new WebKit.UserScript.for_world (Writer.data ("site-media.js"), WebKit.UserContentInjectedFrames.TOP_FRAME, WebKit.UserScriptInjectionTime.END, WORLD, { SCHEME + "://*/*" }, null));
         var s = new WebKit.Settings ();
         s.enable_javascript_markup = false;
         s.enable_developer_extras = false;
@@ -174,18 +175,23 @@ public class Canvas : Gtk.Widget {
         else if (host == "edit" && name == "edit.css") answer (r, "text/css", Writer.data ("edit.css").data);
         else if (name == "stitch.svg") answer (r, "image/svg+xml", Writer.data ("stitch.svg").data);
         else if (Site.media_name (name) || (host == "try" && (Site.page_name (name) || name == "style.css"))) {
-            uint8[] data;
+            string[,] types = { { ".html", "text/html" }, { ".css", "text/css" }, { ".png", "image/png" }, { ".jpg", "image/jpeg" }, { ".webm", "video/webm" }, { ".ogg", "audio/ogg" }, { ".vtt", "text/vtt" } };
+            var type = "application/octet-stream";
+            for (int i = 0; i < types.length[0]; i++) if (name.has_suffix (types[i, 0])) type = types[i, 1];
             // (one that was just put back may still be waiting beside the site)
             foreach (var at in new string[] { Path.build_filename (folder, name), Path.build_filename (folder, Site.UNUSED, name) }) {
-                try { FileUtils.get_data (at, out data); } catch (Error e) { continue; }
-                answer (r, name.has_suffix (".html") ? "text/html" : name.has_suffix (".css") ? "text/css" : name.has_suffix (".png") ? "image/png" : name.has_suffix (".jpg") ? "image/jpeg" : "application/octet-stream", data);
-                return;
+                try {
+                    var from = File.new_for_path (at).read ();
+                    give (r, type, from, from.query_info (FileAttribute.STANDARD_SIZE).get_size ());
+                    return;
+                } catch (Error e) { }
             }
             r.finish_error (new FileError.NOENT ("It isn't there"));
         } else r.finish_error (new FileError.NOENT ("It isn't there"));
     }
-    private static void answer (WebKit.URISchemeRequest r, string type, uint8[] data) {
-        var reply = new WebKit.URISchemeResponse (new MemoryInputStream.from_data (data), data.length);
+    private static void answer (WebKit.URISchemeRequest r, string type, uint8[] data) { give (r, type, new MemoryInputStream.from_data (data), data.length); }
+    private static void give (WebKit.URISchemeRequest r, string type, InputStream from, int64 size) {
+        var reply = new WebKit.URISchemeResponse (from, size);
         reply.set_content_type (type);
         var h = new Soup.MessageHeaders (Soup.MessageHeadersType.RESPONSE);
         h.append ("Content-Type", type);

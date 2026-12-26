@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A site being made: its pages, the parts on them, undo, and the folder it's kept in. No GTK here, so it's tested anywhere.
 //
-// The folder is the site itself, ready to be signed (browser/SITES.md): index.html and the other pages, style.css, pictures/ and files/.
+// The folder is the site itself, ready to be signed (browser/SITES.md): index.html and the other pages, style.css, pictures/, media/ and files/.
 // What they're made from is beside them in .crimson-site.json. Hidden files never go into a signed site, so neither does that.
 namespace SiteBuilder {
 
@@ -40,7 +40,7 @@ public class Part : Object {
     public string name { owned get { return values["title"].strip () != "" ? values["title"].strip () : kind.name; } }
     /// There's nothing in it to show. A heading over nothing counts as nothing, except over words.
     public bool blank { get {
-        if (kind.entry == "") return kind.id == "picture" ? values["picture"] == "" : values.blank;
+        if (kind.entry == "") return kind.id == "picture" ? values["picture"] == "" : kind.id == "sound" || kind.id == "video" ? values["file"] == "" : values.blank;
         for (int i = 0; i < entries.length; i++) if (!entries[i].blank) return false;
         return true;
     } }
@@ -69,7 +69,7 @@ public class Site : Object {
     public string accent = "#c8102e";
     public bool star = true;
     public GenericArray<Page> pages = new GenericArray<Page> ();
-    /// Every picture and document added so far, in use or not. Only these are ever put aside.
+    /// Every picture, recording and document added so far, in use or not. Only these are ever put aside.
     public GenericArray<string> media = new GenericArray<string> ();
     /// Every page written so far. Only these are ever deleted.
     public GenericArray<string> written = new GenericArray<string> ();
@@ -200,8 +200,8 @@ public class Site : Object {
 
     public static bool colour (string s) { return Regex.match_simple ("^#[0-9a-f]{6}$", s, RegexCompileFlags.DOLLAR_ENDONLY); }
     public static bool page_name (string s) { return Regex.match_simple ("^[a-z0-9][a-z0-9-]{0,60}\\.html$", s, RegexCompileFlags.DOLLAR_ENDONLY); }
-    /// pictures/ or files/ and one plain name, never a way out of the folder.
-    public static bool media_name (string s) { return Regex.match_simple ("^(pictures|files)/[A-Za-z0-9_][A-Za-z0-9._-]{0,120}$", s, RegexCompileFlags.DOLLAR_ENDONLY); }
+    /// pictures/, media/ or files/ and one plain name, never a way out of the folder.
+    public static bool media_name (string s) { return Regex.match_simple ("^(pictures|media|files)/[A-Za-z0-9_][A-Za-z0-9._-]{0,120}$", s, RegexCompileFlags.DOLLAR_ENDONLY); }
 
     // ── names ──
 
@@ -229,7 +229,7 @@ public class Site : Object {
 
     public static bool has (GenericArray<string> list, string s) { return list.find_with_equal_func (s, str_equal); }
 
-    /// A name in pictures/ or files/ that's free, near the one a file had.
+    /// A name in pictures/, media/ or files/ that's free, near the one a file had.
     public string free_media (string under, string name, string folder) {
         int dot = name.last_index_of_char ('.');
         var stem = slug (dot > 0 ? name.substring (0, dot) : name);

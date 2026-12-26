@@ -279,6 +279,76 @@ public class Form : Gtk.Box {
         desk.changed (true);
     }
 
+    /// A film, a recording or a film's captions.
+    private Gtk.Widget media (Field f, Values v, string where) {
+        bool captions = f.ask == Ask.CAPTIONS, film = f.ask == Ask.VIDEO, some = v[f.key] != "";
+        var b = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+        if (captions) { var l = new Gtk.Label (f.label); l.xalign = 0; l.wrap = true; b.append (l); }
+        var ask = film ? "Choose a Video…" : "Choose a Recording…";
+        if (captions) ask = "Choose a File…";
+        if (some) ask = "Choose Another…";
+        var k = Crimson.pill (ask);
+        k.halign = Gtk.Align.START;
+        k.clicked.connect (() => choose_media.begin (f, v));
+        k.update_property (Gtk.AccessibleProperty.LABEL, "%s: %s".printf (f.label, k.label), -1);
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+        row.append (k);
+        if (some && captions) row.append (small ("edit-clear-symbolic", "Take the captions away", () => { desk.before (); v[f.key] = ""; desk.changed (true); }));
+        b.append (row);
+        var now = "";
+        if (some && captions) now = "Added. ";
+        else if (some && v["length"] != "") now = "It lasts %s. ".printf (Recording.lasts (int.parse (v["length"])));
+        var note = Crimson.muted (now + (captions ? "A .srt or .vtt file, which subtitle programs and many video services make." : "The copy that goes in the site is smaller, and leaves out where and when it was made."));
+        note.add_css_class ("caption");
+        b.append (note);
+        return keep (where, b);
+    }
+    private async void choose_media (Field f, Values v) {
+        bool captions = f.ask == Ask.CAPTIONS, film = f.ask == Ask.VIDEO;
+        var d = new Gtk.FileDialog ();
+        d.title = film ? "Choose a Video" : "Choose a Recording";
+        if (captions) d.title = "Choose Captions";
+        var kind = new Gtk.FileFilter ();
+        kind.name = film ? "Videos" : "Recordings";
+        if (captions) { kind.name = "Captions (.srt, .vtt)"; kind.add_suffix ("srt"); kind.add_suffix ("vtt"); }
+        else { kind.add_mime_type (film ? "video/*" : "audio/*"); if (!film) kind.add_mime_type ("application/ogg"); }
+        var kinds = new GLib.ListStore (typeof (Gtk.FileFilter));
+        kinds.append (kind);
+        d.filters = kinds;
+        string? path;
+        try { path = (yield d.open (desk, null)).get_path (); } catch (Error e) { return; }     // cancelled
+        if (path == null) { yield Crimson.tell (desk, "That file isn't on this computer", "Copy it here first, then choose the copy."); return; }
+        var what = film ? "The video wasn't" : "The recording wasn't";
+        if (captions) what = "The captions weren't";
+        try { if (captions) use_captions (v, path); else yield use_recording (v, path, film); }
+        catch (IOError.CANCELLED e) { }
+        catch (Error e) { yield Crimson.tell (desk, "%s added".printf (what), e.message + "."); }
+    }
+    public async void use_recording (Values v, string path, bool film) throws Error {
+        var made = new Recording (path, film);
+        // (the window over this one keeps the site as it is until it's done)
+        var wait = new BringWindow (desk, made);
+        wait.present ();
+        var to = "";
+        try { to = yield made.add (desk.site, desk.folder); } finally { wait.destroy (); }
+        desk.before ();
+        v["file"] = to;
+        v["size"] = made.size;
+        v["length"] = made.seconds.to_string ();
+        // (what was said and shown in the last one isn't in this one)
+        foreach (var k in new string[] { "alt", "captions", "words", "plain" }) v[k] = "";
+        desk.changed (true);
+    }
+    public void use_captions (Values v, string path) throws Error {
+        string said;
+        var to = Captions.add (desk.site, desk.folder, path, out said);
+        desk.before ();
+        v["captions"] = to;
+        // they're the words too, to be put right by hand
+        if (v["words"].strip () == "") v["words"] = said;
+        desk.changed (true);
+    }
+
     private Gtk.Widget? field (Field f, Values v, int entry) {
         var where = "%d/%s".printf (entry, f.key);
         switch (f.ask) {
@@ -288,6 +358,7 @@ public class Form : Gtk.Box {
         case Ask.LINK: return link (f, v, where);
         case Ask.CHECK: return check (f, v, where);
         case Ask.PICTURE: return picture (f, v, where);
+        case Ask.SOUND: case Ask.VIDEO: case Ask.CAPTIONS: return media (f, v, where);
         default: return null;
         }
     }

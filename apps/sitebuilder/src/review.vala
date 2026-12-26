@@ -43,7 +43,13 @@ public class Review : Object {
         var name = "“%s” on %s".printf (p.name, on);
         if (p.kind.id == "picture" && p.values["alt"].strip () == "" && p.values["plain"] == "")
             found.add (new Finding (true, "A picture on %s doesn't say what it shows. Describe it, or say it's only decoration.".printf (on), i, j));
-        if (p.kind.entry != "" && p.values["title"].strip () == "" && p.kind.id != "steps") found.add (new Finding (false, "%s has no heading, which people who listen to a page find their way by.".printf (name), i, j));
+        bool film = p.kind.id == "video";
+        if (film && p.values["alt"].strip () == "") found.add (new Finding (true, "%s doesn't say what it shows, for people who can't see it.".printf (name), i, j));
+        if ((film || p.kind.id == "sound") && p.values["plain"] == "") {
+            if (p.values["words"].strip () == "") found.add (new Finding (true, "%s has nothing for people who can't hear it. Write what's said, or say there are no words in it.".printf (name), i, j));
+            if (film && p.values["captions"] == "") found.add (new Finding (false, "%s has no captions, which let people who can't hear it follow along as it plays.".printf (name), i, j));
+        }
+        if ((p.kind.entry != "" || film || p.kind.id == "sound") && p.values["title"].strip () == "" && p.kind.id != "steps") found.add (new Finding (false, "%s has no heading, which people who listen to a page find their way by.".printf (name), i, j));
         var d = Date ();
         if (p.kind.id == "event" && Writer.day (p.values["date"], out d) && d.compare (today) < 0) found.add (new Finding (false, "%s was on %s, which has passed.".printf (name, Writer.long_day (d)), i, j));
         bool mail = false, phone = false;
@@ -58,6 +64,7 @@ public class Review : Object {
                 else if (f.ask == Ask.LINK && t != "" && (w.address (t) == "" || gone (folder, t)))
                     found.add (new Finding (true, "“%s” on %s has a link that goes nowhere.".printf (p.kind.id == "event" ? v["key"] : v["title"], on), i, j));
                 if (f.ask == Ask.PICTURE && gone (folder, t)) found.add (new Finding (true, "The file of a picture on %s is gone from the site's folder. Choose it again.".printf (on), i, j));
+                if ((f.ask == Ask.SOUND || f.ask == Ask.VIDEO || f.ask == Ask.CAPTIONS) && gone (folder, t)) found.add (new Finding (true, "The file of %s is gone from the site's folder. Choose it again.".printf (name), i, j));
                 if (f.ask != Ask.LINE && f.ask != Ask.TEXT) continue;
                 if (f.ask == Ask.TEXT) lost (w, t, folder, on, i, j, found);
                 mail |= Regex.match_simple ("[^\\s@]+@[^\\s@]+\\.[a-z]{2,}", t, RegexCompileFlags.CASELESS);

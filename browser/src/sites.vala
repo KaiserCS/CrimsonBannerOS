@@ -13,8 +13,13 @@ public class Sites : Object {
     // Only what's in the site itself, and no scripts, forms or frames. Links to the web are followed when they're pressed (Tab.decide)
     private const string POLICY = "default-src 'none'; img-src 'self' data:; media-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'";
 
+    private const string WORLD = "crimson-sites";
+    private string media_script;
+
     public Sites (App app, string data) {
         this.app = app;
+        try { media_script = (string) resources_lookup_data ("/org/redstaros/Online/site-media.js", ResourceLookupFlags.NONE).get_data (); }
+        catch (Error e) { error ("%s", e.message); }
         stand = new SiteStand (Path.build_filename (data, "redstaros", "online-sites"));
         shut.enable_developer_extras = app.web_settings.enable_developer_extras;
         shut.enable_back_forward_navigation_gestures = app.web_settings.enable_back_forward_navigation_gestures;
@@ -25,6 +30,11 @@ public class Sites : Object {
         unowned var context = WebKit.WebContext.get_default ();
         context.get_security_manager ().register_uri_scheme_as_display_isolated (SITE_SCHEME);        // the web can't look for what's here
         context.register_uri_scheme (SITE_SCHEME, serve);
+    }
+
+    /// A new tab: what brings a site's sound and video to the player. Before the runner settles its scripts (extensions.vala).
+    public void follow (Tab t) {
+        t.seat.scripts.add (new WebKit.UserScript.for_world (media_script, WebKit.UserContentInjectedFrames.TOP_FRAME, WebKit.UserScriptInjectionTime.END, WORLD, { SITE_SCHEME + "://*/*" }, null));
     }
 
     /// Sets a tab for the address it's going to.
@@ -72,7 +82,8 @@ public class Sites : Object {
     private static string type_of (string file) {
         string[,] types = { { ".html", "text/html" }, { ".htm", "text/html" }, { ".css", "text/css" }, { ".txt", "text/plain" }, { ".svg", "image/svg+xml" }, { ".png", "image/png" },
             { ".jpg", "image/jpeg" }, { ".jpeg", "image/jpeg" }, { ".gif", "image/gif" }, { ".webp", "image/webp" }, { ".avif", "image/avif" }, { ".ico", "image/x-icon" }, { ".woff2", "font/woff2" }, { ".woff", "font/woff" },
-            { ".ttf", "font/ttf" }, { ".otf", "font/otf" }, { ".mp4", "video/mp4" }, { ".webm", "video/webm" }, { ".mp3", "audio/mpeg" }, { ".ogg", "audio/ogg" }, { ".opus", "audio/ogg" } };
+            { ".ttf", "font/ttf" }, { ".otf", "font/otf" }, { ".mp4", "video/mp4" }, { ".m4v", "video/mp4" }, { ".webm", "video/webm" }, { ".ogv", "video/ogg" },
+            { ".mp3", "audio/mpeg" }, { ".ogg", "audio/ogg" }, { ".oga", "audio/ogg" }, { ".opus", "audio/ogg" }, { ".m4a", "audio/mp4" }, { ".flac", "audio/flac" }, { ".wav", "audio/wav" }, { ".vtt", "text/vtt" } };
         for (int i = 0; i < types.length[0]; i++) if (file.down ().has_suffix (types[i, 0])) return types[i, 1];
         return "application/octet-stream";
     }

@@ -17,6 +17,11 @@ details ul:not([class]) { margin: 0 0 12px 24px; }
 figure { margin: 0 0 44px; }
 figure img { display: block; max-width: 100%; height: auto; border-radius: 6px; box-shadow: 0 0 0 1px #0000003d, 0 4px 12px #0004; }
 figcaption { margin-top: 10px; color: var(--muted); font-size: 14px; max-width: 68ch; }
+.recording { margin-bottom: 44px; }
+.recording video { display: block; max-width: 100%; height: auto; border-radius: 6px; background: #000; }
+/* (WebKit draws its white keys on see-through grey: they need something dark behind them) */
+.recording audio { display: block; width: 100%; max-width: 560px; border-radius: 8px; background: #2c2c31; }
+.recording details { margin-top: 12px; }
 @media (max-width: 700px) { nav a.under { display: none; } }
 @media (prefers-contrast: more) { nav a[aria-current] { background: none; text-decoration: underline; } }
 @media print { figure { break-inside: avoid; } figure img { box-shadow: none; max-height: 12cm; } }

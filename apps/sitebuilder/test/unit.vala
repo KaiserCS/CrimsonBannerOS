@@ -26,6 +26,34 @@ double light (string c) {
     return sum;
 }
 
+/// Makes a recording with GStreamer.
+void fill (string how) throws Error {
+    var line = Gst.parse_launch (how);
+    line.set_state (Gst.State.PLAYING);
+    var m = line.get_bus ().timed_pop_filtered (30 * Gst.SECOND, Gst.MessageType.EOS | Gst.MessageType.ERROR);
+    line.set_state (Gst.State.NULL);
+    assert (m != null && m.type == Gst.MessageType.EOS);
+}
+/// A file with its zeros taken out, so that it can be looked through as text.
+string bytes_of (string path) {
+    uint8[] d;
+    try { FileUtils.get_data (path, out d); } catch (Error e) { error ("%s", e.message); }
+    var b = new StringBuilder ();
+    foreach (var c in d) if (c != 0) b.append_c ((char) c);
+    return b.str;
+}
+/// Where it went, or "" when it was refused.
+string bring (Recording r, Site s, string dir) {
+    var loop = new MainLoop ();
+    var to = "";
+    r.add.begin (s, dir, (o, done) => {
+        try { to = r.add.end (done); } catch (Error e) { print ("# %s\n", e.message); }
+        loop.quit ();
+    });
+    loop.run ();
+    return to;
+}
+
 int main (string[] args) {
     Test.init (ref args);
 
@@ -230,6 +258,88 @@ int main (string[] args) {
             part.values["alt"] = "The hall \"in\" snow";
             s.pages[0].parts.add (part);
             assert ("<img src=\"pictures/img-1.jpg\" width=\"800\" height=\"1600\" alt=\"The hall &quot;in&quot; snow\">" in new Writer (s, s.pages[0], false).body ());
+            clear (dir);
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
+    Test.add_func ("/recordings", () => {
+        try {
+            unowned string[]? none = null;
+            Gst.init (ref none);
+            var dir = temp ();
+            var s = new Site ("x");
+            // a film as a phone makes one: held upright, and saying where it was
+            var tags = "taginject tags=\"title=SECRETNAME,geo-location-name=SECRETPLACE,comment=SECRETWORDS\"";
+            fill (("qtmux name=m ! filesink location=\"%s\"  videotestsrc num-buffers=100 ! video/x-raw,width=1920,height=1080,framerate=50/1 ! " + tags
+                + " ! jpegenc ! m.  audiotestsrc num-buffers=94 samplesperbuffer=1024 ! audio/x-raw,rate=48000,channels=2 ! " + tags + " ! opusenc ! m.").printf (at (dir, "My film.mov")));
+            // (its first track's turn, a quarter round, 40 bytes after the name of its header)
+            uint8[] raw, quarter = { 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x04, 0x38, 0, 0, 0, 0, 0, 0, 0x40, 0, 0, 0 };
+            FileUtils.get_data (at (dir, "My film.mov"), out raw);
+            int head = 0;
+            while (!(raw[head] == 't' && raw[head + 1] == 'k' && raw[head + 2] == 'h' && raw[head + 3] == 'd')) head++;
+            for (int i = 0; i < quarter.length; i++) raw[head + 44 + i] = quarter[i];
+            FileUtils.set_data (at (dir, "My film.mov"), raw);
+            assert ("SECRETNAME" in bytes_of (at (dir, "My film.mov")));
+            var film = new Recording (at (dir, "My film.mov"), true);
+            var made = bring (film, s, dir);
+            assert (made == "media/my-film.webm" && film.size == "720x1280" && film.seconds == 2);
+            var got = bytes_of (at (dir, "media/my-film.webm"));
+            assert (got.length > 1000 && !("SECRET" in got) && "webm" in got && "V_VP8" in got && "A_OPUS" in got);
+            // its sound by itself, as a recording
+            var sound = new Recording (at (dir, "My film.mov"), false);
+            assert (bring (sound, s, dir) == "media/my-film.ogg" && sound.size == "" && sound.seconds == 2);
+            got = bytes_of (at (dir, "media/my-film.ogg"));
+            assert (!("SECRET" in got) && "OpusHead" in got);
+            // and what can't be one
+            FileUtils.set_contents (at (dir, "words.mp4"), "words");
+            FileUtils.set_contents (at (dir, "list.m3u8"), "#EXTM3U\n#EXT-X-TARGETDURATION:9\n#EXTINF:9,\nhttp://127.0.0.1:9/a.ts\n#EXT-X-ENDLIST\n");
+            foreach (var bad in new string[] { "words.mp4", "list.m3u8", "nothing.mp4", "media/my-film.ogg" }) assert (bring (new Recording (at (dir, bad), true), s, dir) == "");
+            var dropped = new Recording (at (dir, "My film.mov"), true);
+            dropped.stop.cancel ();
+            assert (bring (dropped, s, dir) == "" && !there (dir, ".unused/coming.webm") && s.media.length == 2);
+            clear (dir);
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
+    Test.add_func ("/captions", () => {
+        var said = "";
+        assert (Captions.read ("1\r\n00:00:01,000 --> 00:00:02,500\r\n<i>Tom & Ana</i>\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\n{\\an8}5 < 6\r\n", out said)
+            == "WEBVTT\n\n00:00:01.000 --> 00:00:02.500\nTom &amp; Ana\n\n00:00:03.000 --> 00:00:04.000\n5 &lt; 6\n" && said == "Tom & Ana 5 < 6");
+        assert (Captions.read ("WEBVTT\n\nNOTE by Sam\n\nSTYLE\n::cue { background: url(x) }\n\n01:02.000 --> 01:03.000 line:0\nHello", out said) == "WEBVTT\n\n00:01:02.000 --> 00:01:03.000\nHello\n" && said == "Hello");
+        assert (Captions.read ("only words", out said) == "" && Captions.read ("", out said) == "");
+        try {
+            var dir = temp ();
+            var s = new Site ("x");
+            FileUtils.set_data (at (dir, "old.srt"), "1\n00:00:01,000 --> 00:00:02,000\nCaf\xe9\n".data);
+            assert (Captions.add (s, dir, at (dir, "old.srt"), out said) == "media/old.vtt" && said == "Café");
+
+            var film = Part.fresh ("video");
+            assert (film.blank);
+            film.values["file"] = "media/a.webm";
+            film.values["size"] = "720x1280";
+            film.values["alt"] = "The \"new\" hall";
+            film.values["captions"] = "media/old.vtt";
+            film.values["words"] = "Welcome";
+            s.pages[0].parts.add (film);
+            var sound = Part.fresh ("sound");
+            sound.values["file"] = "media/a.ogg";
+            sound.values["title"] = "The song";
+            sound.values["plain"] = "yes";
+            s.pages[0].parts.add (sound);
+            var h = new Writer (s, s.pages[0], false).document ();
+            assert ("<video controls preload=\"metadata\" src=\"media/a.webm\" width=\"720\" height=\"1280\" aria-label=\"The &quot;new&quot; hall\"><track kind=\"captions\" src=\"media/old.vtt\" srclang=\"en\" label=\"Captions\" default></video>" in h);
+            assert ("<audio controls preload=\"metadata\" src=\"media/a.ogg\" aria-label=\"The song\"></audio>" in h && h.split ("What's said").length == 2 && !("autoplay" in h));
+            assert (s.uses ("media/old.vtt") && s.uses ("media/a.ogg") && Site.from_text (s.to_text ()).to_text () == s.to_text ());
+
+            Date today;
+            Writer.day ("2027-01-02", out today);
+            assert (!says (Review.of (s, null, today), "", true));
+            assert (says (Review.of (s, dir, today), "The file of “The song” on the front page is gone", true));
+            foreach (var k in new string[] { "alt", "words", "captions" }) film.values[k] = "";
+            sound.values["plain"] = "";
+            var found = Review.of (s, null, today);
+            assert (says (found, "“Video” on the front page doesn't say what it shows", true) && says (found, "“Video” on the front page has nothing for people who can't hear", true) && says (found, "has no captions", false));
+            assert (says (found, "“The song” on the front page has nothing for people who can't hear", true));
             clear (dir);
         } catch (Error e) { error ("%s", e.message); }
     });

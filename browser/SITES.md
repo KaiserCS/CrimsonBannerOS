@@ -75,7 +75,13 @@ A signature says who published a site. It doesn't say that what's in it is true,
 
 ## What a site can do
 
-Pages, styles, pictures, fonts, sound and video from its own file. Other files, such as documents, can be saved. It can't:
+Pages, styles, pictures, fonts, sound and video from its own file. Other files, such as documents, can be saved.
+
+Sound and video can be `.webm`, `.ogv`, `.mp4`, `.m4v`, `.ogg`, `.oga`, `.opus`, `.mp3`, `.m4a`, `.flac` or `.wav`. Captions are a `.vtt` file in a
+`<track>`, and show from the start when it says `default`. WebKit's player can't read a site's file itself, so Crimson Online brings each one into
+the page as it comes near the window (`data/site-media.js`). It needs memory for all of it: keep films short.
+
+It can't:
 
 - run scripts, send forms or hold frames. Script files are left out when a site is made;
 - load anything from the web, or call a server ahead of time. Links to the web are followed only when they're pressed;

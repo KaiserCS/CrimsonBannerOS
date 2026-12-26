@@ -4,6 +4,7 @@
     <!-- the homepage template's own, from browser/templates/homepage -->
     <file>style.css</file>
     <file>stitch.svg</file>
+    <file>site-media.js</file>
     <file>more.css</file>
     <file>edit.css</file>
     <file>edit.js</file>

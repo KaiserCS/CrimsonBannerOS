@@ -49,7 +49,16 @@
     show(html, now, part, to) {
       const at = scrollY;
       typing = null;
+      // a player whose file is the same stays, where it was in it, and its file needn't be brought in again (browser/data/site-media.js)
+      const players = new Map([...document.querySelectorAll('[data-file]')].map((e) => [e.dataset.file, e]));
       document.body.innerHTML = html;
+      for (const e of document.querySelectorAll('[data-file]')) {
+        const old = players.get(e.dataset.file);
+        if (!old || old.localName !== e.localName) continue;
+        players.delete(e.dataset.file);
+        old.setAttribute('aria-label', e.getAttribute('aria-label'));
+        e.replaceWith(old);
+      }
       round = now;
       for (const e of document.querySelectorAll('[data-key]')) {
         e.contentEditable = 'plaintext-only';

@@ -58,6 +58,7 @@ expect "one app: Whiteboard's canvas" "apps/whiteboard/src/canvas.vala" "whitebo
 expect "one app: Folio's writer" "apps/folio/src/writer.vala" "folio"
 expect "one app: Site Builder's pages" "apps/sitebuilder/src/writer.vala" "sitebuilder"
 expect "the homepage template, which Site Builder takes its look from" "browser/templates/homepage/style.css" "browser sitebuilder"
+expect "what plays sound and video in a site, which Site Builder shares" "browser/data/site-media.js" "browser sitebuilder"
 expect "one app: Daily Quotes' quotations" "apps/quotes/data/quotes.json" "quotes"
 expect "Daily Quotes' choice of the day, on its live tile too" "apps/quotes/src/quotes.vala" "quotes shell"
 expect "the pages the learning apps print on" "apps/learning/pages.vala" "quizzes lessons"

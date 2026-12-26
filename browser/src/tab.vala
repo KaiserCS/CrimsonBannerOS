@@ -105,6 +105,7 @@ public class Tab : Gtk.Box {
         app.keys.follow (this);
         passwords = app.passwords.follow (this);
         forms = app.forms.follow (this);
+        app.sites.follow (this);
         app.extensions.settle (seat, win.private_window);
         // (one a page opened would share the other tab's, and its extensions' messages would seem to come from there)
         if (guest != null) {

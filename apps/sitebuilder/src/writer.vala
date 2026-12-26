@@ -212,6 +212,7 @@ public class Writer : Object {
         var here = edit ? " data-part=\"%d\" data-name=\"%s\"".printf (i, safe (k.name)) : "";
         if (k.id == "event") { event (p, ids[i], here); return; }
         if (k.id == "picture") { picture (p, ids[i], here); return; }
+        if (k.id == "sound" || k.id == "video") { recording (p, ids[i], here); return; }
         b.append ("<section id=\"%s\"%s%s>\n".printf (ids[i], k.id == "dates" ? " class=\"well\"" : "", here));
         b.append (slot ("h2", "", -1, k.field ("title", false), v));
         if (k.id == "words") b.append (slot ("div", "prose", -1, k.field ("words", false), v));
@@ -289,6 +290,29 @@ public class Writer : Object {
         } else b.append ("<div class=\"no-picture\">Choose a picture</div>\n");
         b.append (slot ("figcaption", "", -1, p.kind.field ("words", false), v));
         b.append ("</figure>\n\n");
+    }
+
+    /// Sound or video, with the player's own keys, and what's said in it under them. It never starts by itself.
+    private void recording (Part p, string id, string here) {
+        var v = p.values;
+        bool film = p.kind.id == "video";
+        var file = v["file"];
+        b.append ("<section class=\"recording\" id=\"%s\"%s>\n".printf (id, here));
+        b.append (slot ("h2", "", -1, p.kind.field ("title", false), v));
+        var name = film && v["alt"].strip () != "" ? v["alt"].strip () : p.name;
+        // (typed on, the page keeps the player it has while its file stays the same: edit.js)
+        var same = edit ? " data-file=\"%s\"".printf (safe (file + " " + v["captions"])) : "";
+        if (!Site.media_name (file)) b.append ("<div class=\"no-picture\">%s</div>\n".printf (film ? "Choose a video" : "Choose a recording"));
+        else if (!film) b.append ("<audio controls preload=\"metadata\" src=\"%s\" aria-label=\"%s\"%s></audio>\n".printf (file, safe (name), same));
+        else {
+            int w, h;
+            var size = v["size"].scanf ("%dx%d", out w, out h) == 2 && w > 0 && h > 0 ? " width=\"%d\" height=\"%d\"".printf (w, h) : "";
+            var track = Site.media_name (v["captions"]) ? "<track kind=\"captions\" src=\"%s\" srclang=\"en\" label=\"Captions\" default>".printf (v["captions"]) : "";
+            b.append ("<video controls preload=\"metadata\" src=\"%s\"%s aria-label=\"%s\"%s>%s</video>\n".printf (file, size, safe (name), same, track));
+        }
+        var said = slot ("div", "", -1, p.kind.field ("words", false), v);
+        if (said != "" && (v["plain"] == "" || v["words"].strip () != "")) b.append ("<details%s>\n<summary>What's said</summary>\n%s</details>\n".printf (edit ? " open" : "", said));
+        b.append ("</section>\n\n");
     }
 }
 

@@ -30,6 +30,7 @@ public class PublishWindow : Gtk.Window {
         page.append (Crimson.kicker ("Before you sign"));
         foreach (var t in new string[] { "Anybody who gets the site can read all of it and pass it on, and there's no taking it back. Leave out home addresses, phone numbers and anything said in confidence.",
             "Documents you added go as they are, and may say who wrote them.",
+            "People can be known by their faces and voices. Ask those in your pictures and recordings first.",
             "Crimson Online signs the site with your Messenger key, so readers can tell whose it is. After a change, publish again to give out a new edition." }) page.append (Crimson.muted (t));
         page.append (Crimson.muted ("The site's folder is %s. If Crimson Online doesn't ask about it, choose Menu, Signed Sites, Make a Site there and give it this folder.".printf (over.folder)));
 

@@ -2,7 +2,7 @@
 // The parts a page can be made of, and what's asked for each. The forms, the page and the file are all made from this list.
 namespace SiteBuilder {
 
-public enum Ask { LINE, TEXT, DATE, CHECK, LINK, PICTURE, HIDDEN }
+public enum Ask { LINE, TEXT, DATE, CHECK, LINK, PICTURE, SOUND, VIDEO, CAPTIONS, HIDDEN }
 
 public class Field : Object {
     public string key;
@@ -93,7 +93,22 @@ public class Kind : Object {
                 new Field ("size", "", Ask.HIDDEN),
                 new Field ("alt", "What it shows, for people who can't see it", Ask.LINE),
                 new Field ("plain", "It's only decoration", Ask.CHECK),
-                new Field ("words", "Words under it", Ask.LINE, "Words under the picture") })
+                new Field ("words", "Words under it", Ask.LINE, "Words under the picture") }),
+            new Kind ("sound", "Sound", "A recording to listen to, with its words for people who can't hear it", "", {
+                new Field ("title", "Heading", Ask.LINE, "Heading"),
+                new Field ("file", "Recording", Ask.SOUND),
+                new Field ("length", "", Ask.HIDDEN),
+                new Field ("words", "What's said, for people who can't hear it", Ask.TEXT, "Everything that's said, and who says it"),
+                new Field ("plain", "There are no words in it", Ask.CHECK) }),
+            new Kind ("video", "Video", "A film, with its words for people who can't hear or see it", "", {
+                new Field ("title", "Heading", Ask.LINE, "Heading"),
+                new Field ("file", "Film", Ask.VIDEO),
+                new Field ("size", "", Ask.HIDDEN),
+                new Field ("length", "", Ask.HIDDEN),
+                new Field ("alt", "What it shows, for people who can't see it", Ask.LINE),
+                new Field ("captions", "Captions, shown over the film", Ask.CAPTIONS),
+                new Field ("words", "What's said, for people who can't hear it", Ask.TEXT, "Everything that's said, and who says it"),
+                new Field ("plain", "There are no words in it", Ask.CHECK) })
         };
         return list;
     }

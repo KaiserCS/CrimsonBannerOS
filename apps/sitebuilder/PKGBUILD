@@ -9,17 +9,19 @@ pkgdesc='Site Builder: make a site for the intranet without knowing HTML (Crimso
 arch=(x86_64 aarch64)
 url='https://github.com/KaiserCS/CrimsonBannerOS'
 license=(GPL-3.0-or-later)
-depends=(gtk4 webkitgtk-6.0 libsoup3 json-glib glib2 gdk-pixbuf2 cairo pango noto-fonts)
-optdepends=('crimson-online: signing a site with your Messenger key')
+depends=(gtk4 webkitgtk-6.0 libsoup3 json-glib glib2 gdk-pixbuf2 gstreamer gst-plugins-base gst-plugins-good cairo pango noto-fonts)
+optdepends=('crimson-online: signing a site with your Messenger key'
+            'gst-libav: adding videos and recordings from phones')
 makedepends=(vala meson ninja)
 
 prepare() {
   : "${CRIMSON_TREE:?Site Builder is built from the source tree: set CRIMSON_TREE to it (tools/publish-app.sh does)}"
   # the parts of the tree Site Builder is built from, laid out as in it
   rm -rf "$srcdir/tree"
-  mkdir -p "$srcdir/tree/apps" "$srcdir/tree/browser/templates"
+  mkdir -p "$srcdir/tree/apps" "$srcdir/tree/browser/templates" "$srcdir/tree/browser/data"
   cp -a "$CRIMSON_TREE/crimson-gtk" "$srcdir/tree/"
   cp -a "$CRIMSON_TREE/browser/templates/homepage" "$srcdir/tree/browser/templates/"
+  cp -a "$CRIMSON_TREE/browser/data/site-media.js" "$srcdir/tree/browser/data/"
   cp -a "$CRIMSON_TREE/apps/sitebuilder" "$srcdir/tree/apps/"
   rm -rf "$srcdir/tree/apps/sitebuilder/build" "$srcdir/tree/apps/sitebuilder/build-model" "$srcdir/tree/crimson-gtk/build"
 }

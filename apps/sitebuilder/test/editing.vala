@@ -87,6 +87,25 @@ async void run () {
         win.form.use_picture (win.page.parts[8].values, photo);
         check (yield until ("document.querySelector('[data-part=\"8\"] img')?.naturalWidth === 40"), "a picture shows as soon as it's chosen");
 
+        // a video, made smaller, with its captions
+        unowned string[]? none = null;
+        Gst.init (ref none);
+        var film = Path.build_filename (folder, ".film.mkv");
+        var line = Gst.parse_launch ("videotestsrc num-buffers=40 ! video/x-raw,width=320,height=240,framerate=20/1 ! jpegenc ! matroskamux ! filesink location=\"%s\"".printf (film));
+        line.set_state (Gst.State.PLAYING);
+        line.get_bus ().timed_pop_filtered (20 * Gst.SECOND, Gst.MessageType.EOS | Gst.MessageType.ERROR);
+        line.set_state (Gst.State.NULL);
+        FileUtils.set_contents (Path.build_filename (folder, ".film.srt"), "1\n00:00:00,000 --> 00:00:02,000\nWelcome in\n");
+        win.insert ("video");
+        yield win.form.use_recording (win.page.parts[9].values, film, true);
+        var shown = "document.querySelector('[data-part=\"9\"] video')";
+        check (yield until (shown + "?.videoWidth === 320 && Math.round(" + shown + ".duration) === 2"), "a video shows as soon as it's been made ready");
+        win.form.use_captions (win.page.parts[9].values, Path.build_filename (folder, ".film.srt"));
+        check (win.page.parts[9].values["words"] == "Welcome in" && (yield until (shown + "?.textTracks[0]?.mode === 'showing' && " + shown + ".videoWidth === 320")), "its captions show over it, and are its written words too");
+        yield page ("window.player = " + shown + "; 1");
+        ((Gtk.Entry) find (win.form, "What it shows, for people who can't see it")).text = "The door opens";
+        check (yield until (shown + ".getAttribute('aria-label') === 'The door opens' && " + shown + " === window.player && window.player.src.startsWith('data:')"), "and it stays while it's written about");
+
         // trying it
         check (win.flush (), "it saves");
         check ("Yearly meeting" in file ("index.html") && !("data-" in file ("index.html")) && "Write here" in (yield page ("document.body.innerHTML")) && !("Write here" in file ("index.html")), "the page in the folder has the words, and nothing of the editor");
@@ -94,6 +113,8 @@ async void run () {
         yield wait_ms (700);
         check (win.canvas.trying && (yield page ("location.href")) == "crimson-draft://try/index.html", "Try it shows the page from the folder");
         check ((yield page ("document.querySelectorAll('[contenteditable], .tools').length")) == "0", "which can't be typed on");
+        yield page ("document.querySelector('video').scrollIntoView(); 1");
+        check (yield until ("document.querySelector('video').videoWidth === 320"), "and plays the video too");
         var said = "";
         win.canvas.elsewhere.connect ((to) => { said = to; });
         yield page ("document.querySelector('.sites a').click(); 1");
