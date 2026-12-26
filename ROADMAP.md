@@ -1,6 +1,6 @@
 # Crimson Banner OS roadmap
 
-**First, test and release 27.1.0, codename Monoceros. Features are frozen until then.**
+**First, test and release 27.1.0, codename Monoceros. The major system apps' features are frozen until then.**
 Afterwards shorten the time it takes to check a change, consolidate shared application code
 and finish the exchange of records between Resources, Planner and Council.
 
@@ -12,7 +12,8 @@ and the scope of [Gates A, B and C](ROADMAP-ARCHIVE.md#8-after-the-conversion-de
 
 On 23 Dec 2026 the owner froze features and settled the next release: it is 27.1.0, no release
 takes place before January 2027, and the codename Monoceros opens a new era after Project Andromeda.
-Fixes continue. The new features listed further down wait until after it.
+Fixes continue. The new features listed further down wait until after it. On 26 Dec 2026 the owner made clear that
+the freeze is for the major system apps, so an optional app that isn't on the ISO can be published before the release.
 
 - [ ] **Installation.** Run the [ISO workflow](.github/workflows/iso.yml) on `main` with `publish` off and
   `test_encryption` on. A release tag doesn't run the encrypted install, so start that one by hand.
@@ -260,8 +261,8 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   and with Orca, and decide who may sign a course pack. A class book is a proposal.
 - [ ] **Folio.** An optional [PDF app](apps/folio/README.md) that reads, comments, fills in, signs, redacts and arranges pages,
   built and tested in a headless session at the owner's request of 26 Dec 2026. It isn't on the ISO, so it can be published on
-  its own (`tools/publish-app.sh apps/folio`). Because of the freeze that waits until after 27.1.0, unless the owner
-  decides otherwise. Still open: the register's proposed entries for Poppler and qpdf, and trying it with scans, others' forms, a
+  its own (`tools/publish-app.sh apps/folio`). It doesn't wait for 27.1.0: the freeze is for
+  the major system apps. Still open: the register's proposed entry for qpdf, publishing it, and trying it with scans, others' forms, a
   pen, a real printer and Orca.
 - [ ] **Theme packs and Firefox.** Check in release Firefox that the
   [signed 1.1 theme](packaging/firefox/README.md#checking-it) follows the default accent

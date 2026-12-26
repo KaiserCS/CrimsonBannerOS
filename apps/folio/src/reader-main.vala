@@ -9,6 +9,10 @@
 //   {"ask":"text","page":0}                           its words, and where each letter is
 //   {"ask":"find","page":0,"text":"…","case":false,"whole":false}
 //   {"ask":"links","page":0}    {"ask":"signatures"}
+
+// In a namespace, and it must stay in one: a plain open () here would take the place of the C library's for Poppler too.
+namespace Reader {
+
 Poppler.Document? doc;
 string file;
 string? password;
@@ -313,4 +317,6 @@ int main () {
             if (data.length > 0) output.write_all (data, null);
         } catch (Error e) { return 1; }
     }
+}
+
 }
