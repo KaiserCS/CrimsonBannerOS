@@ -39,6 +39,7 @@ int main(int argc, char **argv)
 		{ false, true, false, TITLE_MIN, "Files (glass, navy, 30%)", true, { 0x14 / 255.0, 0x29 / 255.0, 0x4B / 255.0 }, 0.3 },
 		{ false, true, false, TITLE_NONE, "Files (glass, navy, 90%)", true, { 0x14 / 255.0, 0x29 / 255.0, 0x4B / 255.0 }, 0.9 },
 		{ false, true, false, TITLE_MAX, "Writer (glass, yellow drawn deeper)", true, { 0x81 / 255.0, 0x77 / 255.0, 0x1E / 255.0 }, 0.6 },
+		{ false, true, false, TITLE_CLOSE, "Files (glass, in the accent)", true, { 0xC8 / 255.0, 0x10 / 255.0, 0x2E / 255.0 }, 0.6 },
 		{ false, false, false, TITLE_NONE, "Terminal (glass, not in use)", true, { 0x14 / 255.0, 0x29 / 255.0, 0x4B / 255.0 }, 0.6 },
 	};
 	int n = (int)(sizeof rows / sizeof rows[0]);
