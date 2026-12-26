@@ -236,7 +236,7 @@ public class BatchRenameWindow : Gtk.Window {
         problems.label = bad > 0 ? "%s: %s".printf (bad == 1 ? "One name can't be used" : "%d names can't be used".printf (bad), first_problem) : "";
         problems.visible = bad > 0;
         go.sensitive = changes > 0 && bad == 0;
-        go.label = changes > 0 ? "Rename %s".printf (items_text (changes)) : "Rename";
+        Crimson.reword_key (go, changes > 0 ? "Rename %s".printf (items_text (changes)) : "Rename");
     }
 
     private void apply () {

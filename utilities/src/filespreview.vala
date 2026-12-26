@@ -53,12 +53,17 @@ public class PreviewWindow : Gtk.Window {
             words.append (l);
         }
         foot.append (words);
-        foot.append (step_button ("go-previous-symbolic", "Previous file (Left)", -1));
-        foot.append (step_button ("go-next-symbolic", "Next file (Right)", 1));
-        open_btn = Crimson.pill ("Open", true);
-        open_btn.valign = Gtk.Align.CENTER;
+        var steps = new Crimson.KeyTray ();
+        steps.add_css_class ("small");
+        steps.append (step_key ("go-previous-symbolic", "Previous file", "Left", -1));
+        steps.append (step_key ("go-next-symbolic", "Next file", "Right", 1));
+        foot.append (steps);
+        open_btn = Crimson.word_key ("Open");
         open_btn.clicked.connect (() => open_it ());
-        foot.append (open_btn);
+        var act = new Crimson.KeyTray ();       // a tray of its own, so its rim lines up with the arrows'
+        act.add_css_class ("small");
+        act.append (open_btn);
+        foot.append (act);
         page.append (foot);
         child = Crimson.glass_page (this, page, null, foot);
 
@@ -84,12 +89,8 @@ public class PreviewWindow : Gtk.Window {
         if (chosen.length > 0) show_entry (chosen[0]);
     }
 
-    private Gtk.Button step_button (string icon, string tip, int way) {
-        var b = new Gtk.Button.from_icon_name (icon);
-        b.add_css_class ("circle");
-        b.valign = Gtk.Align.CENTER;
-        b.tooltip_text = tip;
-        b.update_property (Gtk.AccessibleProperty.LABEL, tip, -1);
+    private Gtk.Button step_key (string icon, string name, string key, int way) {
+        var b = Crimson.icon_key (icon, name, key);
         b.clicked.connect (() => step (way));
         return b;
     }

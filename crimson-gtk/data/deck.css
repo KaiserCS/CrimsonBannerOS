@@ -35,14 +35,29 @@ window.deck-look .deck-seg { padding: 4px; border-radius: 999px; border: none; b
     box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
 window.deck-look .deck-seg > button { border-radius: 999px; margin: 0 1px; }
 /* round keys with faces of their own (navkeys.vala), whose light is the accent; Back and Forward stand in one plate */
-window.deck-look button.nav-key, window.deck-look menubutton.nav-key > button { min-width: 38px; min-height: 38px; padding: 0; border-radius: 999px; }
+window.deck-look button.nav-key, window.deck-look menubutton.nav-key > button { background: none; box-shadow: none; text-shadow: none; min-width: 38px; min-height: 38px; padding: 0; border-radius: 999px; }
 window.deck-look .nav-plate { padding: 4px; }
 window.deck-look .nav-plate button.nav-key { min-width: 32px; min-height: 32px; }
 window.deck-look .nav-plate button.nav-key:first-child, window.deck-look menubutton.nav-key > button { min-width: 40px; min-height: 40px; }
+/* pills in a tray of the same metal, and a tile */
+window.deck-look .key-plate { padding: 4px; }
+window.deck-look .key-plate button.icon-key { min-width: 40px; min-height: 28px; }
+window.deck-look .key-plate.small { padding: 3px; }
+window.deck-look .key-plate.small button.icon-key { min-width: 32px; min-height: 24px; }
+window.deck-look .key-plate button.word-key { min-height: 28px; padding: 0 16px; font-weight: 700; }
+window.deck-look .key-plate.small button.word-key { min-height: 24px; }
+window.deck-look button.word-key, window.deck-look menubutton.word-key > button { min-width: 0; min-height: 28px; padding: 0 14px; font-size: 12px; font-weight: 700; color: #FFFFFF; }
+window.deck-look .key-plate.small menubutton.word-key > button { min-height: 24px; }
+window.deck-look button.mini.icon-key { min-width: 24px; min-height: 24px; }
+window.deck-look button.mini.word-key { min-height: 24px; padding: 0 11px; font-size: 11px; }
+window.deck-look.glass-look:not(.high-contrast) .deck-tab.key-box, window.deck-look.glass-look:not(.high-contrast) .deck-tab.key-box.on,
+window.deck-look.glass-look:not(.high-contrast) .deck-tab.key-box:hover { background: none; border: none; box-shadow: none; color: #FFFFFF; }
+window.deck-look menubutton.icon-key > button { min-width: 36px; min-height: 36px; border-radius: 9px; }
 window.deck-look:not(.high-contrast) button.nav-key, window.deck-look:not(.high-contrast) menubutton.nav-key > button { border-width: 0; }
 window.deck-look:not(.high-contrast) button.nav-key:disabled { opacity: 1; filter: none; }
 window.deck-look.high-contrast button.nav-key:disabled { opacity: 0.45; }
 window.deck-look keyface { color: @accent; }
+window.deck-look button.risky keyface { color: @danger; }
 
 /* a file or folder that's open, as a raised pill beside the others (Files, Sheets, Slides): the one in front pressed in */
 window.deck-look .deck-tab { border-radius: 999px; color: @fg; background-color: mix(@backdrop_top, @fg, 0.04);
@@ -116,6 +131,6 @@ window.high-contrast.deck-look button.nav.on, window.high-contrast.deck-look but
 window.high-contrast.deck-look button.deck-key.on, window.high-contrast.deck-look button.deck-key:checked,
 window.high-contrast.deck-look button.pill.latched, window.high-contrast.deck-look button.deck-key.latched,
 window.high-contrast.deck-look .deck-tab.on, window.high-contrast.deck-look .deck-seg > button.on, window.high-contrast.deck-look .deck-seg > button:checked,
-window.high-contrast.deck-look menubutton.pill.on > button, window.high-contrast.deck-look menubutton.pill > button:checked {
+window.high-contrast.deck-look button.nav-key.on, window.high-contrast.deck-look menubutton.pill.on > button, window.high-contrast.deck-look menubutton.pill > button:checked {
     border: 2px solid #FFD700;
 }

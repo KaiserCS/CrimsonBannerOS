@@ -32,18 +32,18 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
     private Gtk.SearchEntry search = new Gtk.SearchEntry ();
     private Gtk.Button[] view_btns = {};
     private Gtk.Button split_btn;
-    private Gtk.Box chips = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+    private Gtk.Box chips = new Crimson.KeyTray ();
     private Gtk.Box shelf = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
     private Gtk.Box shelf_items = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
     private Gtk.ScrolledWindow shelf_scroll = new Gtk.ScrolledWindow ();
     private Gtk.Label shelf_sub = new Gtk.Label ("");
-    private Gtk.Box shelf_actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+    private Gtk.Box shelf_actions = new Crimson.KeyTray ();
     private Gtk.Button shelf_move;
     private Gtk.Button shelf_copy;
     private Gtk.Label status_dot = new Gtk.Label ("●");
     private Gtk.Label status_words = new Gtk.Label ("");
     private Gtk.ProgressBar status_bar = new Gtk.ProgressBar ();
-    private Gtk.Button status_stop = new Gtk.Button.from_icon_name ("process-stop-symbolic");
+    private Gtk.Button status_stop = Crimson.icon_key ("process-stop-symbolic", "Stop");
     private Gtk.Box lcd_sel;
     private Gtk.Box lcd_shelf;
     private Gtk.Widget lcd_rule;
@@ -79,6 +79,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         add_css_class ("files-window");
         Crimson.glass_window (this);
         files_css ();
+        Crimson.glass_pills ();
         files_icons ();
         Gtk.IconTheme.get_for_display (get_display ()).add_resource_path ("/org/redstaros/files/icons");
         build ();
@@ -180,9 +181,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         strip_scroll.propagate_natural_width = true;
         strip_scroll.hexpand = false;
         strip_row.append (strip_scroll);
-        var plus = new Gtk.Button.from_icon_name ("list-add-symbolic");
-        plus.add_css_class ("flat");
-        plus.tooltip_text = "New tab (Ctrl+T)";
+        var plus = Crimson.icon_key ("list-add-symbolic", "New tab", "Ctrl+T");
         plus.action_name = "win.new-tab";
         strip_row.append (plus);
         main.append (strip_row);
@@ -195,6 +194,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         folder.hexpand = true;
         work.append (folder);
         main.append (Crimson.deck_sheet (work, "under-bar beside"));
+        chips.add_css_class ("small");
+        chips.halign = Gtk.Align.START;
         chips.margin_top = 12;
         chips.margin_start = 14;
         chips.margin_end = 14;
@@ -238,16 +239,11 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
     private Gtk.Widget toolbar () {
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         row.add_css_class ("fm-tools");
-        back_btn = new Gtk.Button.from_icon_name ("go-previous-symbolic");
-        back_btn.add_css_class ("circle");
-        back_btn.tooltip_text = "Back (Alt+Left)";
+        back_btn = Crimson.nav_key (Crimson.KeyFace.Sign.BACK, "Back", "Alt+Left");
         back_btn.action_name = "win.back";
-        row.append (back_btn);
-        fwd_btn = new Gtk.Button.from_icon_name ("go-next-symbolic");
-        fwd_btn.add_css_class ("circle");
-        fwd_btn.tooltip_text = "Forward (Alt+Right)";
+        fwd_btn = Crimson.nav_key (Crimson.KeyFace.Sign.FORWARD, "Forward", "Alt+Right");
         fwd_btn.action_name = "win.forward";
-        row.append (fwd_btn);
+        row.append (new Crimson.NavPlate (back_btn, fwd_btn));
 
         crumbs_box.add_css_class ("crumbs");
         var edit = new Gtk.GestureClick ();
@@ -300,34 +296,25 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         search.stop_search.connect (() => { search.text = ""; });
         row.append (search);
 
-        var seg = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
-        seg.add_css_class ("deck-seg");
-        seg.valign = Gtk.Align.CENTER;
         // icons, so the path keeps the room; the words are in the tooltips and for screen readers
+        var views = new Crimson.KeyTray ();
         string[] labels = { "List", "Grid", "Columns" };
         string[] ids = { "list", "grid", "columns" };
-        string[] keys = { "Ctrl+1", "Ctrl+2", "Ctrl+3" };
         for (int i = 0; i < 3; i++) {
-            var b = new Gtk.Button.from_icon_name ("crimson-files-%s-symbolic".printf (ids[i]));
-            b.tooltip_text = "%s (%s)".printf (labels[i], keys[i]);
-            b.update_property (Gtk.AccessibleProperty.LABEL, labels[i], -1);
+            var b = Crimson.icon_key ("crimson-files-%s-symbolic".printf (ids[i]), labels[i], "Ctrl+%d".printf (i + 1));
             b.action_name = "win.view";
             b.action_target = new Variant.string (ids[i]);
-            seg.append (b);
+            views.append (b);
             view_btns += b;
         }
-        split_btn = new Gtk.Button.from_icon_name ("crimson-files-split-symbolic");
+        split_btn = Crimson.icon_key ("crimson-files-split-symbolic", "Side by side", "F3");
         split_btn.tooltip_text = "Two folders side by side (F3)";
-        split_btn.update_property (Gtk.AccessibleProperty.LABEL, "Side by side", -1);
         split_btn.action_name = "win.split";
-        seg.append (split_btn);
-        row.append (seg);
+        views.append (split_btn);
+        row.append (views);
 
         var menu = new Gtk.MenuButton ();
-        menu.icon_name = "open-menu-symbolic";
-        menu.add_css_class ("circle");
-        menu.tooltip_text = "More";
-        menu.valign = Gtk.Align.CENTER;
+        Crimson.icon_menu (menu, "open-menu-symbolic", "Menu", null, 9);
         menu.menu_model = main_menu ();
         row.append (menu);
         return row;
@@ -359,8 +346,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         shelf_copy = Crimson.pill ("Copy here");
         shelf_copy.clicked.connect (() => shelf_send (false));
         var clear = Crimson.pill ("Clear");
-        clear.add_css_class ("flat");
         clear.clicked.connect (() => hub.store.clear_shelf ());
+        shelf_actions.add_css_class ("small");
         shelf_actions.append (shelf_move);
         shelf_actions.append (shelf_copy);
         shelf_actions.append (clear);
@@ -496,8 +483,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         status_bar.valign = Gtk.Align.CENTER;
         status_bar.visible = false;
         row.append (status_bar);
-        status_stop.add_css_class ("flat");
-        status_stop.tooltip_text = "Stop";
+        status_stop.add_css_class ("mini");
         status_stop.visible = false;
         status_stop.clicked.connect (() => { if (hub.running != null) hub.running.cancel.cancel (); });
         row.append (status_stop);
@@ -682,10 +668,9 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         search.tooltip_text = p.folder != null ? "Search %s and the folders in it (Ctrl+F)".printf (p.title) : (p.location == SEARCH ? "Search %s and the folders in it (Ctrl+F)".printf (Path.get_basename (p.search_root)) : null);
         search.sensitive = p.folder != null || p.location == SEARCH;
         for (int i = 0; i < view_btns.length; i++) {
-            if (view_id (p.mode) == (i == 0 ? "list" : (i == 1 ? "grid" : "columns"))) view_btns[i].add_css_class ("on");
-            else view_btns[i].remove_css_class ("on");
+            ((Crimson.KeyFace) view_btns[i].child).chosen = view_id (p.mode) == (i == 0 ? "list" : (i == 1 ? "grid" : "columns"));
         }
-        if (tab.split) split_btn.add_css_class ("on"); else split_btn.remove_css_class ("on");
+        ((Crimson.KeyFace) split_btn.child).chosen = tab.split;
         refresh_chips (p);
         highlight_place ();
         update_shelf_buttons ();
@@ -784,9 +769,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         for (int g = 0; g < KIND_GROUPS; g++) {
             if (g != KindGroup.ALL && counts[g] == 0 && p.group != (KindGroup) g) continue;
             var kg = (KindGroup) g;
-            var b = new Gtk.Button.with_label ("%s %d".printf (group_name (kg), counts[g]));
-            b.add_css_class ("kchip");
-            if (p.group == kg) b.add_css_class ("on");
+            var b = Crimson.word_key ("%s %d".printf (group_name (kg), counts[g]));
+            ((Crimson.KeyFace) b.child).chosen = p.group == kg;
             b.clicked.connect (() => active.set_group (active.group == kg ? KindGroup.ALL : kg));
             chips.append (b);
         }
@@ -800,13 +784,10 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         var m = new GLib.Menu ();
         for (int i = 0; i < choices.length; i++) m.append (choices[i], "%s(%d)".printf (action, i));
         var b = new Gtk.MenuButton ();
-        b.label = choices[now];
+        Crimson.word_menu (b, choices[now]);
         b.menu_model = m;
         b.tooltip_text = what;
-        b.add_css_class ("limit");
-        var key = b.get_first_child ();          // (the button inside: a chip like the others)
-        key.add_css_class ("kchip");
-        if (now != 0) key.add_css_class ("on");
+        if (now != 0) ((Crimson.KeyFace) b.child).chosen = true;
         return b;
     }
 
@@ -1036,8 +1017,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         if (hub.sample) {
             var usb = Path.build_filename (Path.get_dirname (hub.home), "media", "CRIMSON 26.11");
             if (FileUtils.test (usb, FileTest.IS_DIR)) {
-                var e = new Gtk.Button.from_icon_name ("media-eject-symbolic");
-                e.add_css_class ("flat");
+                var e = Crimson.icon_key ("media-eject-symbolic", "Eject");
+                e.add_css_class ("mini");
                 e.add_css_class ("eject");
                 place (g, "CRIMSON 26.11", "drive-removable-media-symbolic", usb, "1.4 GB", 0.91, e);
             }
@@ -1131,10 +1112,9 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
 
     private Gtk.Widget? eject_button (Mount m) {
         if (!m.can_eject () && !m.can_unmount ()) return null;
-        var b = new Gtk.Button.from_icon_name ("media-eject-symbolic");
-        b.add_css_class ("flat");
+        var b = Crimson.icon_key ("media-eject-symbolic", m.can_eject () ? "Eject “%s”".printf (m.get_name ()) : "Close “%s”".printf (m.get_name ()));
+        b.add_css_class ("mini");
         b.add_css_class ("eject");
-        b.tooltip_text = m.can_eject () ? "Eject “%s”".printf (m.get_name ()) : "Close “%s”".printf (m.get_name ());
         var mount = m;
         b.clicked.connect (() => eject.begin (mount));
         return b;
@@ -1437,6 +1417,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             r.action_name = "win.restore";
             acts.append (r);
             var d = Crimson.pill ("Delete");
+            d.add_css_class ("risky");
             d.action_name = "win.delete";
             acts.append (d);
         } else {
@@ -1445,8 +1426,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             acts.append (o);
             if (!e.is_dir && e.content_type != null) {
                 var w = new Gtk.MenuButton ();
-                w.label = "Open with…";
-                w.add_css_class ("pill");
+                Crimson.word_menu (w, "Open with…");
                 w.menu_model = open_with_menu (e);
                 acts.append (w);
             }
@@ -1516,13 +1496,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         flow.row_spacing = 6;
         flow.homogeneous = false;
         foreach (var t in hub.store.tags_of (e.path)) {
-            var b = new Gtk.Button ();
-            var inner = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
-            inner.append (new Gtk.Label (t));
-            var x = new Gtk.Image.from_icon_name ("window-close-symbolic");
-            x.pixel_size = 10;
-            inner.append (x);
-            b.child = inner;
+            var b = Crimson.word_key ("%s  ×".printf (t), true);        // glass lit in the tag's own colour
+            b.update_property (Gtk.AccessibleProperty.LABEL, "Take off the tag %s".printf (t), -1);
             b.add_css_class ("tag");
             b.add_css_class ("t-%d".printf (hub.store.tag_colour (t)));
             b.tooltip_text = "Take the tag off";
@@ -1531,7 +1506,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             flow.append (b);
         }
         var add = new Gtk.MenuButton ();
-        add.label = "+ Tag";
+        Crimson.word_menu (add, "+ Tag");
         add.add_css_class ("add-tag");
         add.popover = tag_popover (e);
         flow.append (add);
@@ -1588,8 +1563,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
                 l.xalign = 0;
                 l.hexpand = true;
                 row.append (l);
-                var restore = new Gtk.Button.with_label ("Restore");
-                restore.add_css_class ("flat");
+                var restore = Crimson.word_key ("Restore");
+                restore.add_css_class ("mini");
                 var ver = v;
                 restore.clicked.connect (() => restore_earlier.begin (e.path, ver));
                 row.append (restore);

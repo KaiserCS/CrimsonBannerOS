@@ -698,8 +698,14 @@ public Gtk.Box panel (Gtk.Orientation orientation = Gtk.Orientation.VERTICAL, in
     return b;
 }
 
+/// What makes a program's pills, its questions' among them, when they aren't the deck's: navkeys.vala's glass_pills () sets it.
+[CCode (has_target = false)]
+public delegate Gtk.Button PillMaker (string text, bool accent);
+public PillMaker? pill_maker = null;
+
 /// A pill button; accent: the one filled with the accent. Keep the caller’s sentence case.
 public Gtk.Button pill (string text, bool accent = false) {
+    if (pill_maker != null) return pill_maker (text, accent);
     var b = new Gtk.Button.with_label (text);
     b.add_css_class ("pill");
     if (accent) b.add_css_class ("accent");

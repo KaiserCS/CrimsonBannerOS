@@ -141,8 +141,9 @@ if get_option('app')
   # Files, on GIO (GLib's files, drives and network folders)
   # the view switcher's icons, drawn on the line-icon grid (DESIGN.md, "Line icons"): no theme has a columns view
   files_icons = gnome.compile_resources('files-icons', 'data/files.gresource.xml', source_dir: 'data', c_name: 'files_icons')
+  navkeys = configure_file(input: '../crimson-gtk/navkeys.vala', output: 'crimson-navkeys.vala', copy: true)
   taskprogress = configure_file(input: '../crimson-gtk/taskprogress.vala', output: 'crimson-taskprogress.vala', copy: true)
-  executable('crimson-files', common, taskprogress, 'src/files.vala', 'src/fileswindow.vala', 'src/filesdialogs.vala', 'src/filespreview.vala', 'src/filesthumbs.vala',
+  executable('crimson-files', common, taskprogress, navkeys, 'src/files.vala', 'src/fileswindow.vala', 'src/filesdialogs.vala', 'src/filespreview.vala', 'src/filesthumbs.vala',
     sheets_model, 'src/slidesmodel.vala', files_icons,   # (for a new spreadsheet or presentation)
     link_with: shared, dependencies: base + [gtk, posix] + pixbuf, install: true)
   install_data('crimson-files.desktop', install_dir: get_option('datadir') / 'applications')
