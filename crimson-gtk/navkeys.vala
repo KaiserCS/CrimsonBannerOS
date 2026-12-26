@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The keys along the top of Crimson Online, Encyclopedia and Files, as those of a good radio (DESIGN.md, "Crimson Online"): dark
 // glass in chrome rims, Back and Forward set in one plate, and Menu a knob of turned metal.
-// Files has them as pills and a tile too, with line icons. The buttons are ordinary ones; this
+// Files has them as pills and a tile too, with line icons or words. The buttons are ordinary ones; this
 // is only their faces. A program that has them compiles this beside theme.vala; their sizes are in data/deck.css.
 namespace Crimson {
 
@@ -31,16 +31,37 @@ public Gtk.Button icon_key (string icon, string name, string? key = null, float 
     return b;
 }
 
-/// The same pill in words.
-public Gtk.Button word_key (string words) {
+/// The same pill in words. The main one of several is lit at rest, as is one that destroys something (`risky`).
+public Gtk.Button word_key (string words, bool main = false) {
     var b = new Gtk.Button ();
     b.child = new KeyFace.with_words (b, words);
     b.add_css_class ("flat");
     b.add_css_class ("word-key");
+    if (main) b.add_css_class ("main");
     label_key (b, words, null);
     b.tooltip_text = null;                      // it says so itself
     return b;
 }
+
+/// Other words on it.
+public void reword_key (Gtk.Button b, string words) {
+    ((KeyFace) b.child).say (words);
+    b.update_property (Gtk.AccessibleProperty.LABEL, words, -1);
+}
+
+/// The same for a button that opens something, with an arrow after its words.
+public void word_menu (Gtk.MenuButton b, string words) {
+    b.child = new KeyFace.with_words (b.get_first_child (), words);
+    b.child.margin_end = 6;
+    b.always_show_arrow = true;
+    b.has_frame = false;
+    b.add_css_class ("word-key");
+    label_key (b, words, null);
+    b.tooltip_text = null;
+}
+
+/// From here on Crimson.pill () makes these, so a program's dialogs and questions have them too.
+public void glass_pills () { pill_maker = (text, accent) => word_key (text, accent); }
 
 /// The same for a button that opens something.
 public void icon_menu (Gtk.MenuButton b, string icon, string name, string? key = null, float corner = 999) {
@@ -69,11 +90,11 @@ private Gdk.RGBA grey (float v, float alpha = 1) { return { v, v, v, alpha }; }
 public class KeyFace : Gtk.Widget {
     public enum Sign { BACK, FORWARD, RELOAD, STOP, HOME, MENU, CONTENTS, STAR, STARRED, LETTERS, UP, DOWN, PLUS, MINUS }
     private const Gtk.StateFlags SHOWN = Gtk.StateFlags.PRELIGHT | Gtk.StateFlags.ACTIVE | Gtk.StateFlags.CHECKED | Gtk.StateFlags.INSENSITIVE;
-    private const int ICON = 16;
     private unowned Gtk.Widget button;
     private Sign sign;
     private string? icon;
     private Pango.Layout? words;
+    private int words_wide;
     private float corner = 999;
     private bool _chosen;
 
@@ -109,6 +130,11 @@ public class KeyFace : Gtk.Widget {
         this.words = create_pango_layout (words);
     }
 
+    public void say (string text) {
+        words.set_text (text, -1);
+        queue_resize ();
+    }
+
     protected override void measure (Gtk.Orientation way, int for_size, out int least, out int natural, out int least_line, out int natural_line) {
         int w = 0, h = 0;
         if (words != null) words.get_pixel_size (out w, out h);
@@ -118,7 +144,13 @@ public class KeyFace : Gtk.Widget {
 
     protected override void css_changed (Gtk.CssStyleChange change) {
         base.css_changed (change);
-        if (words != null) words.context_changed ();
+        if (words == null) return;
+        words.context_changed ();
+        int w, h;
+        words.get_pixel_size (out w, out h);
+        // its font can come after it was measured, and a resize asked for in the middle of that is lost
+        if (w != words_wide) Idle.add (() => { queue_resize (); return GLib.Source.REMOVE; });
+        words_wide = w;
     }
 
     /// Reload is Stop while a page loads, and a star is filled once pressed.
@@ -133,7 +165,6 @@ public class KeyFace : Gtk.Widget {
         float x = all.origin.x + all.size.width / 2, y = all.origin.y + all.size.height / 2;
         float r = float.min (all.size.width, all.size.height) / 2;
         if (icon == null && words == null) all = round_at (x, y, r);
-        float wide = all.size.width / all.size.height;
         var state = button.get_state_flags ();
         bool off = (state & Gtk.StateFlags.INSENSITIVE) != 0, open = chosen || (state & Gtk.StateFlags.CHECKED) != 0;
         bool down = (state & Gtk.StateFlags.ACTIVE) != 0 || open, lit = !off && ((state & Gtk.StateFlags.PRELIGHT) != 0 || open);
@@ -142,6 +173,16 @@ public class KeyFace : Gtk.Widget {
             draw_sign (s, x, y, r, grey (1), grey (1));
             return;
         }
+        // the main key of several, and one that destroys, have a light at rest
+        bool rest = !off && (button.has_css_class ("main") || button.has_css_class ("risky"));
+        body (s, all, corner, off, down, lit, rest, icon == null && words == null && sign == Sign.MENU, get_color ());
+        draw_sign (s, x, down && !open ? y + 0.5f : y, r, grey (1, off ? 0.36f : 1), grey (off ? 1 : 0.84f, off ? 0.36f : 1));
+    }
+
+    /// The key itself, without a sign.
+    internal static void body (Gtk.Snapshot s, Graphene.Rect all, float corner, bool off, bool down, bool lit, bool rest, bool knob, Gdk.RGBA light) {
+        float x = all.origin.x + all.size.width / 2, y = all.origin.y + all.size.height / 2;
+        float r = float.min (all.size.width, all.size.height) / 2, wide = all.size.width / all.size.height;
         // the rim: chrome in a dark seat, dull when there's nowhere to go
         fill (s, rounded (all, 0, corner), grey (0.02f));
         s.push_rounded_clip (rounded (all, 1, corner));
@@ -156,15 +197,17 @@ public class KeyFace : Gtk.Widget {
         var shape = rounded (all, 3.5f, corner);
         var face = shape.bounds;
         s.push_rounded_clip (shape);
-        if (sign == Sign.MENU) turned (s, face, x, y, down); else {
+        if (knob) turned (s, face, x, y, down); else {
             Gsk.ColorStop[] glass = { { 0, grey (off ? 0.15f : down ? 0.05f : 0.25f) }, { 1, grey (off ? 0.09f : down ? 0.13f : 0.06f) } };
             s.append_linear_gradient (face, { x, y - inside }, { x, y + inside }, glass);
         }
-        if (lit) glow (s, face, x, y + inside, inside, wide, get_color ());
-        else if (!off && sign != Sign.MENU) glow (s, face, x, y + inside, inside * 0.8f, wide, { 0.72f, 0.74f, 0.80f, 0.42f });
-        if (sign != Sign.MENU) reflection (s, face, x, y, inside, wide, off ? 0.10f : down ? 0.12f : 0.40f);
+        if (lit) glow (s, face, x, y + inside, inside, wide, light);
+        else if (rest) {
+            light.alpha = 0.75f;
+            glow (s, face, x, y + inside, inside * 0.8f, wide, light);
+        } else if (!off && !knob) glow (s, face, x, y + inside, inside * 0.8f, wide, { 0.72f, 0.74f, 0.80f, 0.42f });
+        if (!knob) reflection (s, face, x, y, inside, wide, off ? 0.10f : down ? 0.12f : 0.40f);
         s.pop ();
-        draw_sign (s, x, down && !open ? y + 0.5f : y, r, grey (1, off ? 0.36f : 1), grey (off ? 1 : 0.84f, off ? 0.36f : 1));
     }
 
     /// Metal turned on a lathe: the light lies across it in streaks from the middle.
@@ -228,7 +271,7 @@ public class KeyFace : Gtk.Widget {
             create_pango_layout ("H").get_extents (out capital, null);
             words.get_pixel_extents (null, out line);
             s.save ();
-            s.translate ({ Math.roundf (x - line.width / 2f), Math.floorf (y - (capital.y + capital.height / 2f) / Pango.SCALE) - 1 });
+            s.translate ({ Math.roundf ((get_width () - line.width) / 2f), Math.floorf (y - (capital.y + capital.height / 2f) / Pango.SCALE) - 1 });
             if (above.alpha == 1) s.append_layout (words, grey (0, 0.60f));
             s.translate ({ 0, 1 });
             s.append_layout (words, above);
@@ -236,12 +279,13 @@ public class KeyFace : Gtk.Widget {
             return;
         }
         if (icon != null) {
-            var picture = Gtk.IconTheme.get_for_display (get_display ()).lookup_icon (icon, null, ICON, get_scale_factor (), get_direction (), Gtk.IconLookupFlags.FORCE_SYMBOLIC);
+            int px = r < 12 ? 12 : 16;
+            var picture = Gtk.IconTheme.get_for_display (get_display ()).lookup_icon (icon, null, px, get_scale_factor (), get_direction (), Gtk.IconLookupFlags.FORCE_SYMBOLIC);
             s.save ();
-            s.translate ({ x - ICON / 2, y - ICON / 2 - 1 });
-            if (above.alpha == 1) picture.snapshot_symbolic (s, ICON, ICON, { grey (0, 0.60f) });
+            s.translate ({ x - px / 2, y - px / 2 - 1 });
+            if (above.alpha == 1) picture.snapshot_symbolic (s, px, px, { grey (0, 0.60f) });
             s.translate ({ 0, 1 });
-            picture.snapshot_symbolic (s, ICON, ICON, { above });
+            picture.snapshot_symbolic (s, px, px, { above });
             s.restore ();
             return;
         }
@@ -307,6 +351,28 @@ public class KeyTray : Gtk.Box {
         var b = new Gsk.PathBuilder ();
         b.add_rounded_rect (rounded (all, by, 999));
         return b.to_path ();
+    }
+}
+
+/// A key with buttons of its own on it, such as a tab with its cross: pressed in and lit while it has the class `on`.
+public class KeyBox : Gtk.Box {
+    public KeyBox () {
+        Object (orientation: Gtk.Orientation.HORIZONTAL, spacing: 0);
+        add_css_class ("key-box");
+        state_flags_changed.connect (() => queue_draw ());
+        notify["css-classes"].connect (() => queue_draw ());
+    }
+
+    protected override void snapshot (Gtk.Snapshot s) {
+        var window = get_root () as Gtk.Widget;
+        Graphene.Rect all = {};
+        if ((window == null || !window.has_css_class ("high-contrast")) && compute_bounds (this, out all)) {
+            bool on = has_css_class ("on");
+            Gdk.RGBA light;
+            if (!get_style_context ().lookup_color ("accent", out light)) light = get_color ();
+            KeyFace.body (s, all, 999, false, on, on || (get_state_flags () & Gtk.StateFlags.PRELIGHT) != 0, false, false, light);
+        }
+        base.snapshot (s);
     }
 }
 
