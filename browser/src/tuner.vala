@@ -99,6 +99,7 @@ public class Tuner : Gtk.Box {
         row.append (percent);
         Crimson.icon_menu (offers, "send-to-symbolic", "Pass on to another app");
         offers.add_css_class ("tuner-offers");
+        offers.add_css_class ("mini");
         row.append (offers);
         row.append (keep);
         row.append (star);
