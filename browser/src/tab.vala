@@ -218,7 +218,7 @@ public class Tab : Gtk.Box {
             if (on) link.label = hit.get_link_uri ();
             link.visible = on;
         });
-        view.context_menu.connect ((menu, hit) => { app.rooms.add_menu (this, win, menu, hit); app.extensions.add_menu (this, menu, hit); return false; });
+        view.context_menu.connect ((menu, hit) => { SearchMenu.add (this, win, menu); app.rooms.add_menu (this, win, menu, hit); app.extensions.add_menu (this, menu, hit); return false; });
         view.resource_load_started.connect ((resource, request) => {
             app.extensions.follow (this, resource, request);
             if (!win.private_window && parts.size () < 4000 && resource.uri.has_prefix ("http")) parts[resource.uri.split ("#")[0]] = resource;

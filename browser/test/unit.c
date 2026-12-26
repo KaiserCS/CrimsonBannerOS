@@ -176,6 +176,25 @@ static void test_address_bar(void)
 	g_assert_null(online_url_from_input("   ", ddg));
 }
 
+static void test_search(void)
+{
+	const char *ddg = "https://duckduckgo.com/?q={0}";
+	static const struct { const char *in, *out; } cases[] = {
+		{ " bread & roses ", "https://duckduckgo.com/?q=bread%20%26%20roses" },
+		{ "example.com", "https://duckduckgo.com/?q=example.com" },
+		{ "https://example.com/", "https://duckduckgo.com/?q=https%3A%2F%2Fexample.com%2F" },
+		{ "/etc/passwd", "https://duckduckgo.com/?q=%2Fetc%2Fpasswd" },
+		{ "хлеб", "https://duckduckgo.com/?q=%D1%85%D0%BB%D0%B5%D0%B1" },
+	};
+	for (size_t i = 0; i < G_N_ELEMENTS(cases); i++) {
+		char *u = online_search_url(cases[i].in, ddg);
+		g_assert_cmpstr(u, ==, cases[i].out);
+		g_free(u);
+	}
+	g_assert_null(online_search_url(" \n ", ddg));
+	g_assert_null(online_search_url(NULL, ddg));
+}
+
 static void test_hosts_and_blocking(void)
 {
 	char *h = online_host("https://User@WWW.Example.COM:8443/p?q");
@@ -248,6 +267,7 @@ int main(int argc, char **argv)
 	g_test_add_func("/address-bar", test_address_bar);
 	g_test_add_func("/hosts", test_hosts_and_blocking);
 	g_test_add_func("/download-names", test_unique_paths);
+	g_test_add_func("/search", test_search);
 	g_test_add_func("/menu-labels", test_menu_labels);
 	return g_test_run();
 }

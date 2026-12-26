@@ -398,7 +398,9 @@ is in the archive.
     Still open: publishing it, and trying it with people who don't write HTML, with Orca and on a real desktop.
   - [ ] Fetching sites from one computer to another over the Crimson Banner network. Off until a person turns it on, answering only on the
     network's address, and with no record of who read what. It opens a new listening service, so it needs an outside security review first.
-  - [ ] A front page that lists sites, signed by the committee and spread as the members' directory is.
+  - [ ] A front page that lists sites, signed by the committee and spread as the members' directory is. *Its pages and the tool that
+    lists sites in it are made ([the hub](browser/SITES.md#the-hub)). It's a site given by hand until sites are fetched, and it waits for the
+    committee's contact and signature.*
   - [ ] An always-on computer that keeps a copy of every site listed. The head of the committee runs it.
 - [ ] Revisit the libre and Intel Mac ISO recipes when hardware and testing capacity permit.
 

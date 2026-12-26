@@ -79,6 +79,8 @@ jobs:
         run: python3 tools/test-update-space.py
       - name: Hardware report privacy and untested defaults
         run: python3 tools/test-hardware-report.py
+      - name: The intranet hub's listing
+        run: python3 tools/test-intranet-hub.py
       - name: Local model transfers and inference protocol (offline fixtures)
         run: python3 -B apps/models/test_models.py
       - name: crimson-models-helper against a stand-in llama-server

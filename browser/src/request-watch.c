@@ -11,6 +11,7 @@
 #include <gio/gunixsocketaddress.h>
 #include <webkit/webkit-web-process-extension.h>
 #include "screen-reader.h"
+#include "selection.h"
 
 #define ANSWER_LIMIT (1 << 20)
 #define WAIT_SECONDS 6
@@ -90,6 +91,7 @@ static gboolean told (WebKitWebPage *page, WebKitUserMessage *message, gpointer 
 static void page_created (WebKitWebProcessExtension *process, WebKitWebPage *page, gpointer data) {
   g_signal_connect (page, "send-request", G_CALLBACK (send_request), NULL);
   g_signal_connect (page, "user-message-received", G_CALLBACK (told), NULL);
+  online_selection_follow (page);
 }
 
 G_MODULE_EXPORT void webkit_web_process_extension_initialize_with_user_data (WebKitWebProcessExtension *process, const GVariant *data);

@@ -61,7 +61,7 @@ section() { SECTIONS+=("$1"); SKINDS[$1]=" $2 "; TITLE[$1]=$3; PATHS[$1]=$4; }
 GTK_SHARED='^(crimson-gtk/|vapi/|assets/)'
 section version     "static"                  "Version (VERSION, tools/version.sh)"            '^(VERSION$|tools/(version|release|test-version)\.sh$|packaging/arch/PKGBUILD$)'
 section greeter-scripts "static unit"         "Login screen scripts (packaging/greeter)"       '^(packaging/greeter/|tools/test-greeter\.sh$)'
-section publishing  "static unit"             "Publishing apps, updates and ISOs"             '^(tools/|\.github/scripts/iso-|packaging/crimson-(apps-)?repo$|apps/[^/]+/PKGBUILD$)'
+section publishing  "static unit"             "Publishing apps, updates and ISOs"             '^(tools/|browser/hub/|\.github/scripts/iso-|packaging/crimson-(apps-)?repo$|apps/[^/]+/PKGBUILD$)'
 section models      "unit screenshot"         "Models (apps/models)"                           "$GTK_SHARED|^apps/models/|^apps/weather/src/(forecast|alerts)\.vala$"
 section principles  "static unit"             "Principles and the network's settings"         '^(PRINCIPLES\.md$|tools/test-principles\.sh$|packaging/network/)'
 section icons       "static"                  "Icon theme (icons/CrimsonBanner)"               '^(icons/|tools/test-icon-theme\.sh$)'
@@ -277,6 +277,8 @@ sec_publishing() {
   check unit "tools/test-signing-key.sh" tools/test-signing-key.sh
   check unit "tools/test-root-recovery.sh" tools/test-root-recovery.sh
   check unit "tools/test-release-gate.py" python3 tools/test-release-gate.py
+  if has openssl; then check unit "the intranet hub's listing (tools/test-intranet-hub.py)" python3 tools/test-intranet-hub.py
+  else skip "the intranet hub's listing" "it needs openssl"; fi
   check unit "tools/test-ext4-recovery.py" python3 tools/test-ext4-recovery.py
   check unit "tools/test-update-space.py" python3 tools/test-update-space.py
   check unit "tools/test-hardware-report.py" python3 tools/test-hardware-report.py

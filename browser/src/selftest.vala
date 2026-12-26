@@ -311,6 +311,7 @@ private class SelfTest : Object {
         yield extensions (w);
         yield passing_on (w);
         yield explaining (w);
+        searching (w);
         yield turning_back (w);
         yield passwords (w);
         yield addresses (w);
@@ -2239,6 +2240,26 @@ esac
         Environment.set_variable ("CRIMSON_MODELS_HELPER", "/nonexistent", true);
     }
     private async void answer (Tab t, string key) { expect ("explained"); t.panel.press (key); yield arrived (); }
+
+    /// The menu over selected words. (Opened with a real right click in test/screen-reader.py.)
+    private void searching (BrowserWindow w) {
+        var t = w.current;
+        var menu = new WebKit.ContextMenu ();
+        menu.append (new WebKit.ContextMenuItem.from_stock_action (WebKit.ContextMenuAction.COPY));
+        menu.append (new WebKit.ContextMenuItem.separator ());
+        menu.append (new WebKit.ContextMenuItem.from_stock_action (WebKit.ContextMenuAction.SELECT_ALL));
+        SearchMenu.add (t, w, menu);
+        check (menu.get_n_items () == 3, "with nothing selected, the page's menu offers no search");
+        var engine = uri ("b.html") + "?q={0}";
+        menu.set_user_data (new Variant.string ("example.com"));
+        SearchMenu.add (t, w, menu, engine);
+        check (menu.get_n_items () == 4 && menu.get_item_at_position (1).get_gaction () != null, "with words selected it does, after Copy");
+        int tabs = w.tabs.get_n_pages (), at = t.place;
+        menu.get_item_at_position (1).get_gaction ().activate (null);
+        check (w.tabs.get_n_pages () == tabs + 1 && w.current.place == at + 1 && w.current.address () == uri ("b.html") + "?q=example.com", "which opens beside the page, in front: " + w.current.address ());
+        w.close_tab (w.current);
+        w.bring (t);
+    }
 
     /// The scale turned back to the day's earlier tabs.
     private async void turning_back (BrowserWindow w) {
