@@ -1,0 +1,18 @@
+{
+  "id": "folio",
+  "name": "Folio",
+  "summary": "Read, comment on, fill in, sign, redact and arrange PDFs",
+  "description": "Folio opens PDFs and does what's usually wanted with them, on your own computer and without an account.\n\nRead with the pages, bookmarks or comments beside you, and find words. Highlight, underline or strike them through, put notes, text, lines and stamps on a page, and answer other people's comments. They're ordinary PDF comments, so other programs show them too.\n\nFill in forms, and add a signature you draw, type or take from a photo. Folio also shows whether a certificate signature already on a PDF still holds.\n\nPut pages in order by dragging, turn, copy and delete them, add pages from other PDFs or pictures, combine files into one or split one into several.\n\nRedact for good: a redacted page is made again as a picture, so nothing is left under the black. Lock a PDF with a password, make a smaller copy, or save its pages as pictures and its words as text.\n\nEach PDF is read by a separate program with no network and no access to your other files.\n\nFolio doesn't change the words a PDF was made with, read words out of scans, or sign with a certificate.",
+  "license": "GPL-3.0-or-later",
+  "developer": "Crimson Banner OS",
+  "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/folio",
+  "categories": [
+    "Office"
+  ],
+  "icon": "icon.png",
+  "screenshots": [
+    "screenshot-1.png",
+    "screenshot-2.png"
+  ],
+  "package": "crimson-folio"
+}
