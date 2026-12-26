@@ -129,6 +129,19 @@ try:
     time.sleep(.5)
     assert not any(app.get_name() == "crimson-panels" and app.get_child_count()
                    for app in Atspi.get_desktop(0)), "Escape left the sidebar open"
+
+    # The emoji panel, by the keyboard alone: found by a word and picked, which closes it. (Only the session's own shell
+    # may type into a window, which this one isn't: compositor/test/edgetest.c checks that part.)
+    press("+super . -super")
+    expect("Search emoji")
+    press("r o s e ~600 down")
+    expect("rose")
+    press("enter")
+    time.sleep(.8)
+    used = Path(os.environ["XDG_CONFIG_HOME"]) / "redstaros" / "emoji"
+    assert "\U0001f339" in used.read_text().splitlines(), "the emoji picked was not remembered"
+    assert not any(app.get_name() == "crimson-panels" and app.get_child_count()
+                   for app in Atspi.get_desktop(0)), "picking an emoji left its panel open"
 finally:
     for child in (desktop, keyboard):
         child.terminate()

@@ -21,6 +21,7 @@ On the lock screen, **Escape** clears the password and keeps the session locked.
 | Super+A | Open the sidebar with focus on Quick Settings |
 | Super+X | Open Start's menu with Settings, Task Manager, Disks, Terminal and power. Right-click Start for the same menu |
 | Super+I, Super+P | Open Settings, or its Displays page |
+| Super+. or Super+; | Open the emoji panel with focus in its search. Down moves to the emoji, the arrows go through them, Enter types one into the window you were in and Shift+Enter picks several |
 | Super+R | Open Start with focus in Search, to start a program by name |
 | Super+M | Minimise every window. Super+D brings them back |
 | Super+Shift+S | Drag over an area to copy it and save it in Pictures/Screenshots. Escape cancels |

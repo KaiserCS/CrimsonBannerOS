@@ -345,6 +345,8 @@ int main(void)
 	check(wait_line("key\tminimize-all", 1000), "Super+M minimises every window");
 	key(KEY_LEFTMETA, true); tap(KEY_P); key(KEY_LEFTMETA, false);
 	check(wait_line("key\tdisplays", 1000), "Super+P opens the display settings");
+	key(KEY_LEFTMETA, true); tap(KEY_DOT); key(KEY_LEFTMETA, false);
+	check(wait_line("key\temoji", 1000), "Super+. opens the emoji panel");
 	key(KEY_LEFTMETA, true); key(KEY_LEFTSHIFT, true); tap(KEY_S); key(KEY_LEFTSHIFT, false); key(KEY_LEFTMETA, false);
 	check(wait_line("key\tscreenshot-area", 1000), "Super+Shift+S takes an area of the screen");
 	key(KEY_LEFTCTRL, true); key(KEY_LEFTSHIFT, true); tap(KEY_ESC); key(KEY_LEFTSHIFT, false); key(KEY_LEFTCTRL, false);

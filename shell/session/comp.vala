@@ -335,10 +335,32 @@ public class Comp : Object {
         return lines;
     }
 
+    /// Types a text into the window that has the keyboard, once a panel that's open has closed.
+    public void type_text (string text) { send ("type\t" + Base64.encode (text.data)); }
+
     /// Makes a text the clipboard (redstar-comp offers it, so the shell needs no window with the keyboard).
     public void set_clipboard (string text) {
         foreach (var l in clip_lines (text)) send (l);
     }
+}
+
+/// Whether a text is emoji and nothing else, at most 1000 bytes of it: pictures, and what joins and changes them
+/// (skin tones, variation selectors, flags' letters and tags, a figure on a keycap).
+public bool only_emoji (string text) {
+    if (text == "" || text.length > 1000 || !text.validate ()) return false;
+    unichar c;
+    int i = 0;
+    bool picture = false;
+    while (text.get_next_char (ref i, out c)) {
+        if (c >= '0' && c <= '9' || c == '#' || c == '*') {
+            if (!text.substring (i).has_prefix ("\xEF\xB8\x8F\xE2\x83\xA3")) return false;
+            picture = true;
+        } else if (c >= 0x1F000 && c <= 0x1FAFF || c >= 0x2190 && c <= 0x2BFF || c == 0xA9 || c == 0xAE || c == 0x203C
+                   || c == 0x2049 || c == 0x2122 || c == 0x2139 || c == 0x3030 || c == 0x303D || c == 0x3297 || c == 0x3299) {
+            picture = true;
+        } else if (!(c == 0x200D || c == 0xFE0F || c == 0x20E3 || c >= 0xE0020 && c <= 0xE007F)) return false;
+    }
+    return picture;
 }
 
 }

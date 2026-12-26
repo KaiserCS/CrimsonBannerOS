@@ -20,13 +20,13 @@ model = files('src/model.vala', 'src/calcmodel.vala', 'src/media.vala', 'src/hol
               'src/filesmodel.vala', 'src/studiomodel.vala', 'src/wallpapermodel.vala',
               'src/messengermodel.vala', 'src/videomodel.vala', 'src/dvd.vala',
               'src/musicmodel.vala', 'src/podcastmodel.vala', 'src/writermodel.vala', 'src/writerformats.vala',
-              'src/panelsmodel.vala', 'src/vpnmodel.vala')
+              'src/panelsmodel.vala', 'src/emojimodel.vala', 'src/vpnmodel.vala')
 # compiled once, and linked into every program and test below (each used to compile all of it again)
 model_lib = static_library('utilities-model', model, dependencies: base)
 
 unit = executable('utilities-unit', 'test/unit.vala', link_with: model_lib,
   dependencies: base + [meson.get_compiler('vala').find_library('posix')])
-test('the calculator, the clock, notes, voice memos, pictures, screenshots, recordings, the calendar, the games, the running programs, the drives, the terminal, files, studio, wallpapers, messenger, video, music and podcasts', unit)
+test('the calculator, the clock, notes, voice memos, pictures, screenshots, recordings, the calendar, the games, the running programs, the drives, the terminal, files, studio, wallpapers, messenger, video, music and podcasts', unit, env: {'EMOJI_TSV': meson.current_source_dir() / 'data/emoji.tsv'})
 
 # Sheets' model is tested independently of GTK and the legacy shell.
 sheets_model = files('src/sheetsmodel.vala', 'src/sheetsformula.vala', 'src/sheetsformats.vala', 'src/sheetsxlsx.vala', 'src/sheetschartmodel.vala')
@@ -166,9 +166,10 @@ if get_option('app')
   configure_file(input: 'data/portal/org.freedesktop.impl.portal.desktop.crimson_print.service.in',
     output: 'org.freedesktop.impl.portal.desktop.crimson_print.service', configuration: {'bindir': get_option('prefix') / get_option('bindir')},
     install_dir: get_option('datadir') / 'dbus-1' / 'services')
-  # The shell's panels: Quick Settings, notifications, the clock's calendar, the clipboard history and
+  # The shell's panels: Quick Settings, notifications, the clock's calendar, the clipboard history, the emoji and
   # Ctrl+Alt+Delete's menu (the shell starts them; redstar-comp and redstar-wm put them above the taskbar)
-  executable('crimson-panels', common, 'src/panels.vala', link_with: shared, dependencies: base + [gtk, dependency('gio-unix-2.0'), posix] + pixbuf,
+  emoji_list = gnome.compile_resources('emoji-list', 'data/emoji.gresource.xml', source_dir: 'data', c_name: 'emoji_list')
+  executable('crimson-panels', common, 'src/panels.vala', 'src/emojipanel.vala', emoji_list, link_with: shared, dependencies: base + [gtk, dependency('gio-unix-2.0'), posix] + pixbuf,
     install: true)
   # the administrator password prompt: the session's polkit authentication agent (libpolkit-agent-1, polkit's own)
   executable('crimson-polkit-agent', common, 'src/polkitagent.vala',

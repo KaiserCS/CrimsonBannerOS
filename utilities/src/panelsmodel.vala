@@ -5,7 +5,7 @@
 namespace Panels {
 
 /// The panels the program draws, and the title of each one's window (redstar-comp knows a panel by its title).
-public const string[] NAMES = { "sidebar", "clipboard", "power" };
+public const string[] NAMES = { "sidebar", "clipboard", "emoji", "power" };
 
 /// Quick Settings, the clock's calendar and the notification centre became one sidebar (10 Dec 2026): their old
 /// names open it.
@@ -17,6 +17,7 @@ public string title_of (string panel) {
     switch (canonical (panel)) {
     case "sidebar": return "Quick settings, calendar and notifications";
     case "clipboard": return "Clipboard history";
+    case "emoji": return "Emoji";
     default: return "Lock, log off or shut down";
     }
 }

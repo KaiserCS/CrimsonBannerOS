@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The shell's panels, in GTK: the sidebar (Quick Settings, the clock's calendar, what's playing and the
-// notifications, in one), the clipboard history and Ctrl+Alt+Delete's menu. The shell starts this program with the
+// notifications, in one), the clipboard history, the emoji (Super+., emojipanel.vala) and Ctrl+Alt+Delete's menu. The shell starts this program with the
 // panel and where it goes:
-//   crimson-panels sidebar|clipboard|power [--at X] [--height H] [--sample] [--light] [--outputs] [--screenshot FILE]
+//   crimson-panels sidebar|clipboard|emoji|power [--at X] [--height H] [--sample] [--light] [--outputs] [--screenshot FILE]
 //   --at X       the x of the panel's right edge, at the taskbar (0, or none: centred on the screen)
 //   --height H   how tall it is (the sidebar: the screen above the taskbar); it scrolls inside
 //   --quick      the sidebar with the keyboard on Quick Settings (Super+A)
@@ -270,6 +270,7 @@ class PanelWindow : Gtk.ApplicationWindow {
             quick_first = false;
             break;
         case "clipboard": clipboard.begin (); break;
+        case "emoji": emoji (); break;
         default: power (); break;
         }
     }
@@ -1356,6 +1357,24 @@ class PanelWindow : Gtk.ApplicationWindow {
         shell_ask.begin ("ClipboardAction", new Variant ("(ss)", op, text));
     }
 
+    // ── the emoji ──
+
+    private void emoji () {
+        var pane = new EmojiPanel (this, sample);
+        pane.picked.connect ((text) => { type_emoji.begin (text); close (); });
+        content.append (pane);
+        pane.grab_focus ();
+    }
+
+    /// Typed into the window that was in use, by redstar-comp once this one has gone. When the shell can't, they're
+    /// left on the clipboard.
+    private async void type_emoji (string text) {
+        if (sample) return;
+        var clipboard = get_clipboard ();
+        var typed = yield shell_ask ("TypeEmoji", new Variant ("(s)", text));
+        if (typed == null) clipboard.set_text (text);
+    }
+
     // ── Ctrl+Alt+Delete ──
 
     private void power () {
@@ -1483,6 +1502,33 @@ void add_panel_css () {
         window.crimson-panel button.day .dot { font-size: 8px; margin-top: -2px; color: @accent; }
         window.crimson-panel .event-mark { min-width: 3px; border-radius: 2px; background-color: @accent; }
         window.crimson-panel .clip { border-radius: 8px; background-color: alpha(@fg, 0.06); }
+        /* the emoji: a tray of them, the chosen one on a lighter key, the group shown lit in the accent as a pill that is on */
+        window.crimson-panel .emoji-groups button { min-width: 0; min-height: 32px; padding: 0; border-radius: 8px; border: none; }
+        window.crimson-panel .emoji-groups button:checked { background-color: alpha(@accent, 0.30); background-image: none;
+                box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 0 0 1px alpha(@accent, 0.85); }
+        window.crimson-panel gridview { background: none; }
+        window.crimson-panel gridview > child { padding: 4px 0; border-radius: 8px; background: none; outline-offset: -2px; }
+        window.crimson-panel gridview > child label.emoji { font-size: 24px; }
+        window.crimson-panel gridview > child:selected { background-color: alpha(@fg, 0.16); box-shadow: inset 0 1px rgba(255, 255, 255, 0.18); }
+        window.crimson-panel gridview > child:focus-visible { outline: 2px solid currentColor; }
+        window.crimson-panel.glass label.emoji { text-shadow: none; }
+        window.crimson-panel .emoji-foot { min-height: 40px; }
+        window.crimson-panel .emoji-foot label.emoji { font-size: 28px; }
+        window.crimson-panel .emoji-foot label.waiting { font-size: 20px; text-shadow: none; }
+        window.crimson-panel button.tone { min-width: 24px; min-height: 24px; padding: 0; border-radius: 999px; background: none; border: none; box-shadow: none; }
+        window.crimson-panel button.tone > box { min-width: 14px; min-height: 14px; border-radius: 999px;
+                background-image: radial-gradient(ellipse at 50% 18%, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.0) 60%);
+                box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.35); }
+        window.crimson-panel button.tone:hover { background-color: @hover; }
+        window.crimson-panel button.tone:checked { box-shadow: inset 0 0 0 2px @fg; }
+        window.crimson-panel .tone-0 { background-color: #F0BC4A; }
+        window.crimson-panel .tone-1 { background-color: #F5CDB0; }
+        window.crimson-panel .tone-2 { background-color: #E3B48A; }
+        window.crimson-panel .tone-3 { background-color: #BC8558; }
+        window.crimson-panel .tone-4 { background-color: #8E5836; }
+        window.crimson-panel .tone-5 { background-color: #573628; }
+        window.high-contrast.crimson-panel .emoji-groups button:checked, window.high-contrast.crimson-panel gridview > child:selected {
+                background: none; box-shadow: none; outline: 2px solid #FFD700; outline-offset: -2px; }
         window.crimson-panel .link-button { color: @accent_text; padding: 0 4px; }
         window.crimson-panel .count { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px;
                                       background-color: @accent; color: #FFFFFF;

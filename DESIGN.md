@@ -121,7 +121,7 @@ Depth is the same on both materials: things you can press are raised and lit fro
 
 ## Icons
 
-There are three kinds, and no emoji anywhere in the interface.
+There are three kinds, and no emoji anywhere in the interface. [Emoji](#emoji) are for what people write.
 
 **App icons** stand for an app wherever it appears: Start menu, taskbar, switcher, notifications, Settings, Software. Each is an object standing on one of the deck's raised keys (see [Deck](#deck)): the thing the app is in its restyle, made of the deck's materials.
 
@@ -149,6 +149,17 @@ There are three kinds, and no emoji anywhere in the interface.
 - They take the colour of the text around them: white on the accent, muted when the label is muted.
 - Sizes: 16 in menus and lists, 18 in toolbars and panels, 20–22 in navigation.
 - A new icon is drawn with the same construction and a plain name (`chevron-left`, `bell-off`). Draw it next to its neighbours at 16 and 24 before committing.
+
+### Emoji
+
+Emoji belong to what people write, so they appear in their text and in the panel they pick them from (Super+.), and the interface itself still has none. The everyday ones are our own drawings, like enamel pins: they are lit from above, have a fine rim, and use the deck's materials.
+
+- **Faces** are brass in a gold rim, with a gloss over the forehead, ink-brown features and a crimson mouth. Only the angriest is crimson.
+- **Hands** start in the same brass and come in Unicode's five skin tones, with a crimson cuff.
+- **Hearts and signs** are glossy enamel. **Things** are porcelain, chrome, brass and paper, as on the app icons, with one crimson part where it suits them.
+- Each must read at 20 px and stand on a dark page and a pale one, so each has a dark outline of its own.
+- Every one is a standard Unicode emoji and keeps its meaning. Don't draw one that would be read differently elsewhere. The hammer and sickle (☭) is the exception: Unicode has it as a plain symbol, so other systems show it in black, and here it is drawn in colour everywhere.
+- Sources: `branding/emoji_art.py` draws them into `assets/emoji`. `branding/emoji-font.py` puts them into a copy of Noto Color Emoji, called Crimson Emoji, which draws the rest.
 
 ## Components
 
@@ -334,7 +345,7 @@ Alt+Tab's panel, Task View's wall, the desktop's name and volume signs, the task
 | --- | --- |
 | `Crimson.Theme.taskbar_tint ()`, `glass_from_settings ()` in `crimson-gtk/theme.vala` | the tint and opacity, for everyone |
 | `Look.taskbar_glass ()` in `shell/src/look.vala` | the taskbar, Start, notifications and window previews |
-| `panel_glass ()` in `utilities/src/panels.vala` | the sidebar, the clipboard history and Ctrl+Alt+Delete's menu, `window.crimson-panel.glass` |
+| `panel_glass ()` in `utilities/src/panels.vala` | the sidebar, the clipboard history, the emoji and Ctrl+Alt+Delete's menu, `window.crimson-panel.glass` |
 | `Crimson.glass_css ()`, `Crimson.glass_colour ()` in `crimson-gtk/theme.vala` | panes an app lays over a picture of its own: Weather's, `.weather-glass`, and its Start tile's hours, `.live-hours`; Atlas's, `.atlas-glass`; Theater Mode's, `.pane` (`Look.glass ()`) |
 | `Crimson.glass_window ()`, `on_glass ()`, `deck_sheet ()`, `glass_page ()` and `window_glass_colour ()` in `crimson-gtk/theme.vala`, `data/glass.css` | an app's window and what sits on its glass |
 | `Crimson.Theme.glass_sheet ()`, `data/glass-menus.css` | menus, drop-downs and flyouts, and what sits on them |
@@ -388,7 +399,7 @@ All in `shell/src/look.vala` unless named.
 - **Taskbar**: 48 px of [glass](#glass) (64 px in [tablet mode](#tablet-mode)), with a sheen along its top and one faint reflection every 220 px. A running app's icon stands on a plate of glass, and the one in front has a chrome rim and the accent's light at its foot. An app that isn't running has no plate. A pin being dragged is a raised key of the glass over a well sunk where it will settle. Task View's glyph sits on a glazed plate like the apps' icons. The window previews above it are panes of the same glass, the window in front's card washed in the accent. A button also glows in its icon's colour and shows progress, as described under [Taskbar buttons](#taskbar-buttons).
 - **Start's banner**: a white star on crimson cloth with a gold stitch inside its edge. With the taskbar at the foot it rises 3 px (`Taskbar.OVERHANG`) above the bar, over the windows' edge, with no rod, and Start opens that much higher; redstar-comp makes the taskbar that much taller than the space it keeps, and the strip beside the banner takes no clicks. On the other edges it hangs from a short rod along the bar's edge.
 - **Start**: a pane of glass with its search, tabs and Recent sunk into it, the chosen row washed in the accent, its tiles glazed graphite with a name too long for one line on two, the Weather tile's sky with the same leaning reflections as Weather's window and its coming hours on the same pane of glass (`.live-hours`), fine rules and folding arrows at group headings, and a brushed graphite strip with the account, Settings and Power keys.
-- **The sidebar, the clipboard history and Ctrl+Alt+Delete's menu**: panes of glass. Each tile is a lighter card, the toggles raised glass keys pressed in with an accent edge while on, today and the count glossy domes, the cover sunk, the player's keys round.
+- **The sidebar, the clipboard history, the emoji and Ctrl+Alt+Delete's menu**: panes of glass. Each tile is a lighter card, the toggles raised glass keys pressed in with an accent edge while on, today and the count glossy domes, the cover sunk, the player's keys round.
 - **Notifications**: a small pane of the same glass, its buttons raised glass keys.
 - **Task View, Alt+Tab and Snap Assist** (`src/taskview.vala`, `src/switcher.vala`, `src/windowcard.vala`, `src/desktoptray.vala`): a monitor wall, dark in both themes because it shows other windows. Each window is a monitor, its picture in a raised graphite bezel over a label strip with the program's icon and title; the window that was in front when Task View opened has a lit tally lamp beside its title. The wall picks one to five columns so every window fits without scrolling (`Switching.wall_columns`, cards at most 460 px wide). Below it a line of keycaps names what the keys do, and the desktops are raised keys in a sunk tray, the one shown pressed in with an accent edge and the one in use with a lit lamp; resting on a desktop's key for 250 ms, or moving onto it with the keyboard, shows its windows on the wall. Alt+Tab is one row of the same monitors in a raised panel, scrolling with the chosen one centred and faded at the ends, over a readout with the chosen window's name, its desktop (when Alt+Tab shows every desktop) and "3 of 8". Settings → Windows & desktops → "Alt+Tab shows windows as" offers **A stack** (`AltTabStyle`): the windows in perspective, leaning back towards the left, the chosen one in front and taking up most of the screen (its picture fitted into 58% of the screen's width and 55% of its height, `Switching.stack_picture`) with an accent top edge and the rest darker the further back they are; the readout is a pill below. Stack needs the GPU renderer and falls back to the row with Cairo. In high contrast the wall is black with white edges, and the lit lamps, the shown desktop, the chosen window and focus are #FFD700.
 - **Lock screen**: the field sunk glass, its keys round glossy domes 40 px across, the account picture (here and in Start) under a dome's highlight. With Crimson Banner's login screen installed, a **Switch user** pill key in the same glass sits bottom left, opposite Restart and Shut down. Start's Power menu offers Switch user after Lock.
@@ -540,7 +551,7 @@ Before a screen ships:
 - [ ] The right [material](#materials): the window a pane of glass, the work on one sheet of deck, nothing long to read on the glass
 - [ ] Only `crimson-gtk` classes and tokens; no new colours or raw hex in views
 - [ ] At most one filled accent element in view (status lamps, progress and your own messages aside)
-- [ ] Line icons on the grid above, or the app pictures; no emoji
+- [ ] Line icons on the grid above, or the app pictures; no emoji (but the ones a person picks or writes)
 - [ ] Looks right dark and light, with another accent, and in high contrast
 - [ ] Glass takes its tint and opacity from the settings, and was looked at over white, dark and a photo, with a pale tint, at 30%, 60% and 100%
 - [ ] Works with the keyboard alone, focus visible

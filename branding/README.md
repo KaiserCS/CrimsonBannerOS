@@ -11,6 +11,7 @@ someone else's artwork, except the woodcut in News's masthead, which its maker g
 | `src/tile.svg` | the app icon's graphite tile (the mark goes on it) |
 | `app-icons.py`, `deck_art.py` | draw the app icons and computer parts below (`src/apps/*.svg`, `src/app-*.svg`, `src/parts/*.svg`) and the icon theme's pictures from the deck's materials: run `python3 branding/app-icons.py` after changing one, then `render.py` and `icon-theme.py` |
 | `file_art.py` | draws the icon theme's folders, Trash and files: run `icon-theme.py` after changing one |
+| `emoji_art.py` | **Our emoji** (`assets/emoji/{code points}.png`, 136 × 128): run `python3 branding/emoji_art.py` after changing one (`--sheet OUT.png` shows them all), then `python3 tools/emoji-list.py` if one was added. `emoji-font.py` puts them into the system's emoji font when the packages are built |
 | `src/apps/*.svg` | **The shell's app icons**, one per app (`assets/apps/{id}.png`, shown wherever the app appears: Start menu, taskbar, switcher, notifications, Settings); Writer, Sheets and Slides also make Studio's three pictures |
 | `src/parts/*.svg` | **The parts of a computer** in Task Manager's Specifications (`utilities/data/parts/`): the case, the processor, memory and a graphics card. Storage uses Disks' picture, and System the app icon |
 | `src/app-planner.svg` | Planner (`apps/planner`): a chart's columns rising to a crimson target line |

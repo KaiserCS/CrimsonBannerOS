@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- the emoji panel's list (tools/emoji-list.py) -->
+<gresources>
+  <gresource prefix="/org/redstaros/emoji">
+    <file compressed="true">emoji.tsv</file>
+  </gresource>
+</gresources>

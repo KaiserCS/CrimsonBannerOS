@@ -43,7 +43,9 @@ wayland-scanner private-code "$lock" "$WORK/lock.c"
 gcc -O2 -Wall -Wextra -Werror -I"$WORK" -o "$WORK/locktest" "$HERE/locktest.c" "$WORK/lock.c" "$WORK"/ext-*.c -lX11 $(pkg-config --cflags --libs wayland-client)
 wayland-scanner client-header "$HERE/../protocols/wlr-layer-shell-unstable-v1.xml" "$WORK/wlr-layer-shell.h"
 wayland-scanner private-code "$HERE/../protocols/wlr-layer-shell-unstable-v1.xml" "$WORK/wlr-layer-shell.c"
-gcc -O2 -Wall -Wextra -Werror -I"$WORK" -o "$WORK/edgetest" "$HERE/edgetest.c" "$WORK/wlr-layer-shell.c" "$WORK"/xdg-*-protocol.c "$WORK"/ext-*.c \
+wayland-scanner client-header "$WP/unstable/text-input/text-input-unstable-v3.xml" "$WORK/text-input-unstable-v3.h"
+wayland-scanner private-code "$WP/unstable/text-input/text-input-unstable-v3.xml" "$WORK/text-input.c"
+gcc -O2 -Wall -Wextra -Werror -I"$WORK" -o "$WORK/edgetest" "$HERE/edgetest.c" "$WORK/text-input.c" "$WORK/wlr-layer-shell.c" "$WORK"/xdg-*-protocol.c "$WORK"/ext-*.c \
 	-lX11 $(pkg-config --cflags --libs wayland-client xkbcommon)
 # a second redstar-comp as a window inside the first (like the AppImage on KDE), with the probe inside it
 cat > "$WORK/nested.sh" <<NESTED
