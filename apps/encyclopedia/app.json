@@ -1,0 +1,18 @@
+{
+  "id": "encyclopedia",
+  "name": "Encyclopedia",
+  "summary": "Download Wikipedia or its sister projects once, then read them without a network",
+  "description": "Encyclopedia keeps a free encyclopedia on your own computer. Download Wikipedia, Wiktionary, Wikivoyage or another project once, in one of many languages, and it's there without a network and without an account.\n\nFind an article as you type its name, or search the words of every article. Follow links, go to a section, find words on a page, make the letters larger, and save articles to come back to.\n\nChoose what fits your disk: introductions only, everything without pictures, or everything. There are also small selections on one subject. A file from a disk or from someone else works too, so a group can download once and pass it on.\n\nThe copies are made by the Kiwix project. Its server is asked only when you look for something to download, and every download is checked. Pages run no scripts and can't reach the network. What you read isn't recorded.\n\nEncyclopedia doesn't edit articles or update them by itself: download a newer copy when you want one. The largest are over 100 GB.\n\nThe pictures here show articles from Wikipedia (CC BY-SA 4.0, by its contributors) and a photo by Markus Bärlocher (public domain).",
+  "license": "GPL-3.0-or-later",
+  "developer": "Crimson Banner OS",
+  "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/encyclopedia",
+  "categories": [
+    "Education"
+  ],
+  "icon": "icon.png",
+  "screenshots": [
+    "screenshot-1.png",
+    "screenshot-2.png"
+  ],
+  "package": "crimson-encyclopedia"
+}

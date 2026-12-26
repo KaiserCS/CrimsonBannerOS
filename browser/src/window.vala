@@ -160,13 +160,9 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         return b;
     }
 
-    private static Gtk.Button nav_key (KeyFace.Sign sign, string name, string key, string? action) {
-        var b = new Gtk.Button ();
-        b.child = new KeyFace (b, sign);
+    private static Gtk.Button nav_key (Crimson.KeyFace.Sign sign, string name, string key, string? action) {
+        var b = Crimson.nav_key (sign, name, key);
         b.action_name = action;
-        b.add_css_class ("flat");                   // its face draws all of it
-        b.add_css_class ("nav-key");
-        label_tool (b, name, key);
         return b;
     }
 
@@ -180,17 +176,17 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private void build_toolbar () {
         toolbar.add_css_class ("online-toolbar");
         Crimson.on_glass (toolbar);
-        back = nav_key (KeyFace.Sign.BACK, "Back", "Alt+Left", "win.back");
-        forward = nav_key (KeyFace.Sign.FORWARD, "Forward", "Alt+Right", "win.forward");
-        reload = nav_key (KeyFace.Sign.RELOAD, "Reload", "Ctrl+R", null);
+        back = nav_key (Crimson.KeyFace.Sign.BACK, "Back", "Alt+Left", "win.back");
+        forward = nav_key (Crimson.KeyFace.Sign.FORWARD, "Forward", "Alt+Right", "win.forward");
+        reload = nav_key (Crimson.KeyFace.Sign.RELOAD, "Reload", "Ctrl+R", null);
         reload.clicked.connect (() => {
             var t = current;
             if (t == null) return;
             if (t.view.is_loading) t.view.stop_loading (); else t.view.reload ();
         });
-        toolbar.append (new NavPlate (back, forward));
+        toolbar.append (new Crimson.NavPlate (back, forward));
         toolbar.append (reload);
-        toolbar.append (nav_key (KeyFace.Sign.HOME, "Home", "Alt+Home", "win.home"));
+        toolbar.append (nav_key (Crimson.KeyFace.Sign.HOME, "Home", "Alt+Home", "win.home"));
         badge.margin_start = 6;                     // in words too: colour alone wouldn't say it
         badge.ellipsize = Pango.EllipsizeMode.END;
         badge.max_width_chars = 14;
@@ -253,10 +249,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         downloads.popover = app.downloads.popover ();
         downloads.visible = app.downloads.count > 0;
         toolbar.append (downloads);
-        menu.child = new KeyFace (menu.get_first_child (), KeyFace.Sign.MENU);
-        menu.has_frame = false;                     // its face draws all of it
-        menu.add_css_class ("nav-key");
-        label_tool (menu, "Menu", null);
+        Crimson.nav_menu (menu, Crimson.KeyFace.Sign.MENU, "Menu");
         menu.primary = true;                        // F10 opens it
         toolbar.append (menu);
     }
@@ -389,7 +382,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         ((SimpleAction) lookup_action ("forward")).set_enabled (t != null && t.view.can_go_forward ());
         if (stops != loading) {
             stops = loading;
-            ((KeyFace) reload.child).show_sign (loading ? KeyFace.Sign.STOP : KeyFace.Sign.RELOAD);
+            ((Crimson.KeyFace) reload.child).show_sign (loading ? Crimson.KeyFace.Sign.STOP : Crimson.KeyFace.Sign.RELOAD);
             label_tool (reload, loading ? "Stop" : "Reload", loading ? null : "Ctrl+R");
         }
         tuner.show_load (loading, loading ? t.view.estimated_load_progress : 0, t == null || t.address () == "");

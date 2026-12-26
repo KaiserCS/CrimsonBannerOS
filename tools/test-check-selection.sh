@@ -5,7 +5,7 @@
 # Run by ./check.sh.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-GTK="gtk browser installer utilities shell council resources planner archive atlas news weather quizzes lessons whiteboard folio quotes theater software models"
+GTK="gtk browser installer utilities shell council resources planner archive atlas news weather quizzes lessons whiteboard folio encyclopedia quotes theater software models"
 fails=0
 
 expect() {  # expect WHAT "FILES..." "SECTIONS..."
@@ -56,6 +56,7 @@ expect "one app: Quizzes' practice" "apps/quizzes/src/practice.vala" "quizzes"
 expect "one app: Lessons' packs" "apps/lessons/src/pack.vala" "lessons"
 expect "one app: Whiteboard's canvas" "apps/whiteboard/src/canvas.vala" "whiteboard"
 expect "one app: Folio's writer" "apps/folio/src/writer.vala" "folio"
+expect "one app: Encyclopedia's reader" "apps/encyclopedia/src/zim.vala" "encyclopedia"
 expect "one app: Daily Quotes' quotations" "apps/quotes/data/quotes.json" "quotes"
 expect "Daily Quotes' choice of the day, on its live tile too" "apps/quotes/src/quotes.vala" "quotes shell"
 expect "the pages the learning apps print on" "apps/learning/pages.vala" "quizzes lessons"
