@@ -34,8 +34,10 @@ MOST_BYTES = 2000 << 20
 MOST_PACKED = 100 << 20
 MOST_FILES = 2000
 
-SECTIONS = {"party": "The Party", "unions": "Unions", "cooperatives": "Cooperatives", "tenants": "Tenants and community",
-            "schools": "Schools and libraries"}
+# Name a section here and it takes a placeholder's banner. Placeholders are plain, open nothing, and no site can be listed in one.
+SECTIONS = {"party": "The Party"}
+BANNERS = 5
+PLACEHOLDERS = max(0, BANNERS - len(SECTIONS))
 LATEST = 5
 
 
@@ -136,7 +138,7 @@ def banners(sites):
         n = sum(s["In"] == key for s in sites)
         out.append('    <a%s href="sites.html#%s"><b>%s</b> <span>%s</span></a>'
                    % (' class="dyed"' if n else "", key, title, "None yet" if n == 0 else "1 site" if n == 1 else "%d sites" % n))
-    return out
+    return out + ["    <div><b>TBD</b> <span>To be decided</span></div>"] * PLACEHOLDERS
 
 
 def latest(folder, sites):
@@ -153,6 +155,8 @@ def everything(folder, sites):
         here = sorted((s for s in sites if s["In"] == key), key=lambda s: (s["Name"].casefold(), s["Address"]))
         out += [line for s in here for line in entry(folder, s)] or ['<p class="none quiet">None listed yet.</p>']
         out.append("</section>")
+    if PLACEHOLDERS:
+        out += ['<section id="tbd">', "<h2>TBD</h2>", '<p class="none quiet">The other sections are still to be decided.</p>', "</section>"]
     return out
 
 
@@ -170,8 +174,10 @@ def written(folder, sites):
     with tempfile.TemporaryDirectory() as d:        # (two marks in one page)
         Path(d, "index.html").write_text(index, encoding="utf-8")
         index = between(Path(d), "index.html", "latest", latest(folder, sites))
+    parts = [{"Id": k, "Name": t, "Sites": sum(s["In"] == k for s in sites)} for k, t in SECTIONS.items()]
+    parts += [{"Id": "", "Name": "TBD", "Sites": 0}] * PLACEHOLDERS
     return {"index.html": index, "sites.html": between(folder, "sites.html", "sites", everything(folder, sites)),
-            "listing.json": json.dumps({"Parts": [{"Id": k, "Name": t, "Sites": sum(s["In"] == k for s in sites)} for k, t in SECTIONS.items()], "Sites": sites}, indent=2, ensure_ascii=False) + "\n"}
+            "listing.json": json.dumps({"Parts": parts, "Sites": sites}, indent=2, ensure_ascii=False) + "\n"}
 
 
 def replace(path, data):

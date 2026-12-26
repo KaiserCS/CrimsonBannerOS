@@ -153,6 +153,10 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
         h.append ("<div class=shelf><nav class='pane hub' aria-label='Intranet Hub'><a class=lead href='redstar:hub?'><span class=flag aria-hidden=true>★</span>"
             + "<span><strong>Intranet Hub</strong><small>Sponsored by the Workers Party of America</small></span></a><ul>");
         foreach (var p in hub.parts ()) {
+            if (p.id == "") {
+                h.append_printf ("<li><div class=flag><strong>%s</strong><small>To be decided</small></div></li>", html_escape (p.name));
+                continue;
+            }
             string held = "None yet";
             if (p.sites > 0) held = p.sites == 1 ? "1 site" : @"$(p.sites) sites";
             h.append_printf ("<li><a class='flag%s' href='redstar:hub?sites.html%%23%s'><strong>%s</strong><small>%s</small></a></li>", p.sites > 0 ? " dyed" : "",

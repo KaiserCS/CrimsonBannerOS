@@ -211,9 +211,9 @@ int main (string[] args) {
         var hub = new HubFolder (args[2]);
         check (hub.here && hub.at ("/sites.html") != null && hub.at ("/") == hub.at ("/index.html"), "the hub's pages are found");
         check (hub.at ("/../meson.build") == null && hub.at ("/%2e%2e/meson.build") == null && hub.at ("//etc/passwd") == null && hub.at ("/gone.html") == null, "and nothing outside it is");
-        put ("hub/listing.json", "{\"Parts\":[{\"Id\":\"unions\",\"Name\":\"Unions\",\"Sites\":2},{\"Id\":\"x\"},7],\"Sites\":[]}");
+        put ("hub/listing.json", "{\"Parts\":[{\"Id\":\"unions\",\"Name\":\"Unions\",\"Sites\":2},{\"Id\":\"x\"},{\"Id\":\"\",\"Name\":\"TBD\"},7],\"Sites\":[]}");
         var parts = new HubFolder (at ("hub")).parts ();
-        check (hub.parts ().length == 5 && parts.length == 1 && parts[0].name == "Unions" && parts[0].sites == 2, "with what's in each part of its listing");
+        check (hub.parts ().length == 5 && parts.length == 2 && parts[0].name == "Unions" && parts[0].sites == 2 && parts[1].id == "" && parts[1].name == "TBD", "with what's in each part of its listing");
         check (!new HubFolder (at ("hub")).here && new HubFolder (at ("none")).parts ().length == 0, "without its pages it isn't there");
     } catch (Error e) { check (false, e.message); }
     print ("%d failed\n", failed);

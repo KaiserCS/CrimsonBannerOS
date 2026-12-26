@@ -331,7 +331,7 @@ public class SignedSite : Object {
     }
 }
 
-/// One part of the hub's listing, by who publishes the sites in it.
+/// One part of the hub's listing, by who publishes the sites in it. Without an id it's a placeholder, for a part still to be decided.
 public class HubPart : Object {
     public string id;
     public string name;
@@ -373,7 +373,7 @@ public class HubFolder : Object {
             p.id = SignedSite.text (n.get_object (), "Id", 40);
             p.name = SignedSite.text (n.get_object (), "Name", 60);
             p.sites = int64.max (0, SignedSite.number (n.get_object (), "Sites"));
-            if (p.id != "" && p.name != "") all.add (p);
+            if (p.name != "") all.add (p);
         }
         return all;
     }
