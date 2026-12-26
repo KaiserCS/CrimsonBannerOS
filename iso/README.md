@@ -1,17 +1,16 @@
 # The installer ISOs
 
-Three live, installable ISOs of Crimson Banner OS, built with archiso. Each one boots the whole desktop and opens
+Two live, installable ISOs of Crimson Banner OS, built with archiso. Each one boots the whole desktop and opens
 the installer (`installer/`), which copies that live system to the disk as it is. See [disk layouts and recovery limits](../installer/README.md).
 Manual partitioning assigns existing partitions. Advanced partitioning opens Calamares for creating, deleting or resizing partitions and for shared-disk encryption.
 Installation works offline.
 
-**The Linux ISO is built on request and on release tags.** The `libre` and `mac` ones are put aside until
-later: their recipes stay here, and `tools/iso.sh all libre` or the workflow's `libre_and_mac` option still builds them.
+**The Linux ISO is built on request and on release tags.** The `mac` one is put aside until
+later: its recipes stay here, and `tools/iso.sh all mac` or the workflow's `mac` option still builds it.
 
 | Variant | Kernel | Firmware | Built from |
 |---|---|---|---|
 | `linux` | Arch's `linux` | linux-firmware, AMD/Intel microcode, sof-firmware | Arch's repositories |
-| `libre` | `linux-libre` | none (`tools/iso.sh` fails the build if any non-free package gets on it) | `pkgs/linux-libre` (FSFLA's source, Arch's patch and configuration) |
 | `mac` | `linux-t2` (t2linux) | as `linux`, plus Broadcom's `wl` (DKMS) for older Macs; T2 Macs' Wi-Fi/Bluetooth firmware is copied from their macOS when the live session starts | `pkgs/linux-t2`, `pkgs/t2fanrd`, `pkgs/tiny-dfr`, `pkgs/apple-*` |
 
 ## Building
@@ -19,14 +18,14 @@ later: their recipes stay here, and `tools/iso.sh all libre` or the workflow's `
 On any Arch-based machine, with `archiso` and `base-devel` installed:
 
 ```bash
-tools/iso.sh all                 # all three: builds the packages (as you), then the ISOs (asks for sudo)
-tools/iso.sh all libre           # just one
-tools/iso.sh packages mac        # only the packages (the kernels take an hour or two each; built once per version)
+tools/iso.sh all                 # both: builds the packages (as you), then the ISOs (asks for sudo)
+tools/iso.sh all mac             # just one
+tools/iso.sh packages mac        # only the packages (its kernel takes an hour or two; built once per version)
 sudo tools/iso.sh image mac      # only the ISO, from packages already built
 ```
 
-The ISOs go to `out/`, each with a `.sha256` file. CI does the same (`.github/workflows/iso.yml`): it keeps the two
-kernels between runs, starts each ISO in QEMU to check that the live session comes up, and attaches the ISOs to a
+The ISOs go to `out/`, each with a `.sha256` file. CI does the same (`.github/workflows/iso.yml`): it keeps the Mac
+kernel between runs, starts each ISO in QEMU to check that the live session comes up, and attaches the ISOs to a
 release when it's tagged.
 
 ## What's where
@@ -38,7 +37,7 @@ release when it's tagged.
 | `variants/*/` | each variant's kernel and firmware (`packages`), its settings (`variant.conf`: kernel, boot parameters, services) and extra files (`airootfs/`) |
 | `installer/` | `install.conf`: the variant's kernel, boot parameters and services, for crimson-install-system |
 | `calamares/` | the advanced installer's settings, its modules' configuration and its branding |
-| `pkgs/` | recipes for what Arch doesn't ship: Calamares, ckbcomp, Linux-libre, and t2linux's kernel and tools |
+| `pkgs/` | recipes for what Arch doesn't ship: Calamares, ckbcomp, and t2linux's kernel and tools |
 
 `tools/iso.sh` fills in the `@…@` values (kernel, boot parameters, version) for each variant.
 
@@ -55,11 +54,6 @@ the system (`/etc/os-release`) and, once `tools/publish-os.sh` has published it,
 update repository, so Software Updates brings each release. After
 that, the installer creates the person's account, removes the installer's packages, builds the initramfs and installs
 GRUB. Whole-disk installs include the fallback EFI path. Shared layouts use only their own UEFI loader.
-
-## Still to do
-
-- On the libre edition, a blacklist of Arch's non-free packages (like Parabola's `your-freedom`).
-- Free firmware for the libre ISO (`linux-libre-firmware`).
 
 ## Snapshots before upgrades
 

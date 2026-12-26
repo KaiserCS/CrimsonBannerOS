@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Crimson Banner OS's live, installable ISO (archiso). tools/iso.sh fills in the @…@ values for each variant:
 #   linux   Linux with the firmware most PCs need      crimson-banner-VERSION-x86_64.iso
-#   libre   Linux-libre, nothing non-free on it         crimson-banner-libre-VERSION-x86_64.iso
 #   mac     Linux for Intel Macs (T2 and older)         crimson-banner-mac-VERSION-x86_64.iso
 # shellcheck disable=SC2034
 

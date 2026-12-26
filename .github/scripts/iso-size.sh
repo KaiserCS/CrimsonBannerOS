@@ -52,7 +52,7 @@ head -n 45 "$T/pkgs" | mib
 echo "-- by kind --"
 awk '{ k = "other"
        if ($2 ~ /firmware|ucode/) k = "firmware (linux-firmware-*, sof, microcode)"
-       else if ($2 ~ /^(linux|linux-lts|linux-zen|linux-libre)$/) k = "the kernel and its modules"
+       else if ($2 ~ /^(linux|linux-lts|linux-zen)$/) k = "the kernel and its modules"
        else if ($2 ~ /font|noto|ttf|otf/) k = "fonts"
        else if ($2 ~ /^(llvm|clang|gcc|binutils|gdb|python|perl|ruby|nodejs|dotnet)/) k = "compilers and interpreters (llvm, gcc, python, perl, gdb…)"
        else if ($2 ~ /^(qt|kf6|plasma|kirigami)/) k = "Qt and KDE (for Calamares, the installer)"

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Crimson Banner OS's installer ISOs (tools/iso.sh, iso/), each started in QEMU to check the live session comes up.
 # The Linux ISO is built for a release tag and when asked for by hand (Actions → Installer ISOs → Run workflow); it took
-# about an hour of CI for every change to main, which was then cancelled. The libre and Mac ones (and the two kernels Arch doesn't ship) are put
-# aside for now and only built when asked for by hand ("libre_and_mac"). On a v* tag they are attached to its release; run by
+# about an hour of CI for every change to main, which was then cancelled. The Mac one (and its kernel, which Arch doesn't ship) is put
+# aside for now and only built when asked for by hand ("mac"). On a v* tag they are attached to its release; run by
 # hand with "publish", they go to the "iso-testing" pre-release. Everything here is also tools/iso.sh on any Arch
 # machine: CI only repeats it.
 name: Installer ISOs
@@ -20,8 +20,8 @@ on:
         description: Also install and boot an encrypted Btrfs system in QEMU
         type: boolean
         default: false
-      libre_and_mac:
-        description: Also the libre and Mac ISOs (put aside for now; they build their own kernels, an hour or two each)
+      mac:
+        description: Also the Mac ISO (put aside for now; it builds its own kernel, an hour or two)
         type: boolean
         default: false
 
@@ -68,8 +68,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kernel: [linux-libre, linux-t2]
-    if: ${{ inputs.libre_and_mac }}
+        kernel: [linux-t2]
+    if: ${{ inputs.mac }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -280,12 +280,11 @@ jobs:
   iso:
     name: ISO (${{ matrix.variant }})
     needs: [verify, kernel]
-    if: ${{ inputs.libre_and_mac }}
+    if: ${{ inputs.mac }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { variant: libre, kernel: linux-libre }
           - { variant: mac, kernel: linux-t2 }
     runs-on: ubuntu-latest
     timeout-minutes: 240
@@ -298,13 +297,6 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
           df -h / /mnt
-      - name: The libre kernel, from the cache
-        if: matrix.variant == 'libre'
-        uses: actions/cache/restore@v4
-        with:
-          path: iso-repo
-          key: kernel-linux-libre-${{ hashFiles('iso/pkgs/linux-libre/**') }}
-          fail-on-cache-miss: true
       - name: The Mac kernel, from the cache
         if: matrix.variant == 'mac'
         uses: actions/cache/restore@v4

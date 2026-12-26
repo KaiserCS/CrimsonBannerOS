@@ -163,9 +163,8 @@ Erase the disk.** Check the target drive and every partition operation before co
   Uninstalling keeps settings, the repository and the local signing key.
 
 The standard Linux image includes hardware firmware and CPU microcode. The
-[Linux-libre and Intel Mac recipes](iso/README.md) are deferred. The libre recipe
-excludes the listed non-free firmware but retains Arch package sources. The Mac
-recipe adds hardware-specific support including Broadcom’s proprietary driver.
+[Intel Mac recipe](iso/README.md) is deferred. It adds hardware-specific
+support including Broadcom’s proprietary driver.
 
 ### Verify an installer ISO
 

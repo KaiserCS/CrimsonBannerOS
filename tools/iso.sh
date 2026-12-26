@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Crimson Banner OS's installer ISOs (iso/, PRINCIPLES.md "Installer images"): live systems with the whole desktop
-# and Calamares, installing offline. Three of them, one per kernel:
+# and Calamares, installing offline. Two of them, one per kernel:
 #   linux   Linux, with the firmware most PCs need        out/crimson-banner-VERSION-x86_64.iso
-#   libre   Linux-libre, nothing non-free on it            out/crimson-banner-libre-VERSION-x86_64.iso
 #   mac     t2linux's Linux for Intel Macs (T2 and older)  out/crimson-banner-mac-VERSION-x86_64.iso
 #
 #   tools/iso.sh packages VARIANT…   (as yourself) build what the ISOs need that Arch doesn't ship: Crimson Banner
 #                                    OS's own packages, Calamares, and the variant's kernel (an hour or two each),
 #                                    into a local pacman repository. Already-built versions are kept.
 #   sudo tools/iso.sh image VARIANT… make the ISOs from that repository and Arch's (mkarchiso)
-#   tools/iso.sh all [VARIANT…]      both, asking for the password for the second (all three when none is named)
+#   tools/iso.sh all [VARIANT…]      both, asking for the password for the second (both ISOs when no variant is named)
 #
 # Needs an Arch-based system: archiso, base-devel, and for the kernels a few GB of disk. The repository is
 # $REDSTAR_ISO_REPO (default ~/.cache/redstaros/iso-repo), the ISOs go to $REDSTAR_ISO_OUT (default ./out), and the
@@ -24,11 +23,11 @@ REPO="${REDSTAR_ISO_REPO:-${XDG_CACHE_HOME:-$HOME/.cache}/redstaros/iso-repo}"
 OUT="${REDSTAR_ISO_OUT:-$ROOT/out}"
 WORK="${REDSTAR_ISO_WORK:-/var/tmp/crimson-iso}"
 DB="$REPO/crimson-banner.db.tar.zst"
-ALL=(linux libre mac)
+ALL=(linux mac)
 
 die() { echo "iso.sh: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 is missing: $2"; }
-variants() { if [ "$#" -eq 0 ]; then echo "${ALL[@]}"; else for v; do [ -f "iso/variants/$v/variant.conf" ] || die "no variant '$v' (linux, libre, mac)"; echo "$v"; done; fi; }
+variants() { if [ "$#" -eq 0 ]; then echo "${ALL[@]}"; else for v; do [ -f "iso/variants/$v/variant.conf" ] || die "no variant '$v' (linux, mac)"; echo "$v"; done; fi; }
 
 # ── packages ───────────────────────────────────────────────────────────────────────────────────────────────────────
 # builds iso/pkgs/NAME unless the repository already has that version; makedepends and depends from Arch's
@@ -50,8 +49,6 @@ build_recipe() {
   local sign=(); [ -n "${REDSTAR_REPO_KEY:-}" ] && sign=(--sign --key "$REDSTAR_REPO_KEY")
   (cd "$dir" && PKGDEST="$REPO" BUILDDIR="$WORK/build" SRCDEST="$WORK/sources" \
      makepkg --nodeps --noconfirm --cleanbuild --force "${sign[@]}")
-  # the libre kernel's tarball has no pinned checksum yet: show it, to pin (iso/pkgs/linux-libre/PKGBUILD)
-  if [ "$name" = linux-libre ]; then sha256sum "$WORK"/sources/linux-libre-*-gnu.tar.xz 2>/dev/null || true; fi
 }
 
 # the keys the recipe's signed sources are checked against: from its keys/pgp folder (kept in the repository, so no
@@ -134,7 +131,7 @@ cmd_image() {
   local v
   for v in $(variants "$@"); do
     # shellcheck disable=SC1090
-    TITLE=""; ISO_NAME=""; KERNEL=""; PARAMS=""; SERVICES=""; NONFREE=""; source "iso/variants/$v/variant.conf"
+    TITLE=""; ISO_NAME=""; KERNEL=""; PARAMS=""; SERVICES=""; source "iso/variants/$v/variant.conf"
     KPARAMS=""; for p in $PARAMS; do KPARAMS+=", \"$p\""; done
     SERVICE_UNITS=""; for s in $SERVICES; do SERVICE_UNITS+="    - name: $s"$'\n'"      action: enable"$'\n'; done
     echo "==> $ISO_NAME $VERSION ($TITLE, kernel $KERNEL)"
@@ -154,27 +151,18 @@ cmd_image() {
     fi
     mkarchiso -v -r -w "$WORK/work-$v" -o "$OUT" "$P"
     local iso; iso="$(ls -t "$OUT/$ISO_NAME-$VERSION"-*.iso | head -n1)"
-    check_iso "$iso" "$v"
+    check_iso "$iso"
     (cd "$OUT" && sha256sum "$(basename "$iso")" > "$(basename "$iso").sha256")
   done
   ls -lh "$OUT"
 }
 
-# what is on the ISO: the libre one may hold nothing non-free; every one must fit a GitHub release file (2 GiB)
+# what is on the ISO, and whether it fits a GitHub release file (2 GiB)
 check_iso() {
-  local iso="$1" v="$2" list
+  local iso="$1" list
   list="$(mktemp)"
   bsdtar -xOf "$iso" crimson/pkglist.x86_64.txt > "$list" 2>/dev/null || osirrox -indev "$iso" -extract /crimson/pkglist.x86_64.txt "$list" >/dev/null 2>&1 || true
   echo "$(wc -l < "$list") packages on $(basename "$iso")"
-  if [ -n "$NONFREE" ]; then
-    local bad="" pat
-    for pat in $NONFREE; do
-      bad+="$(awk '{print $1}' "$list" | grep -x -- "$(echo "$pat" | sed 's/\*/.*/g')" || true)"$'\n'
-    done
-    bad="$(echo "$bad" | sed '/^$/d')"
-    [ -z "$bad" ] || die "$v must hold nothing non-free, but has: $(echo "$bad" | tr '\n' ' ')"
-    echo "Nothing non-free on it (checked: $NONFREE)."
-  fi
   rm -f "$list"
   local size; size=$(stat -c %s "$iso")
   echo "Size: $((size / 1024 / 1024)) MiB"
@@ -189,5 +177,5 @@ case "${1:-}" in
   image) shift; cmd_image "$@" ;;
   all) shift; cmd_packages "$@"; sudo --preserve-env=REDSTAR_ISO_REPO,REDSTAR_ISO_OUT,REDSTAR_ISO_WORK,REDSTAR_REPO_KEY \
          REDSTAR_ISO_REPO="$REPO" "$0" image "$@" ;;
-  *) sed -n '3,20p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

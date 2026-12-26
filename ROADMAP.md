@@ -408,7 +408,7 @@ is in the archive.
     one is still to be signed and published with `tools/publish-hub.sh`.*
   - *Not needed, as decided on 25 Dec 2026: fetching sites from one computer to another over the Crimson Banner network, and with it an always-on
     computer that keeps a copy of every site. Sites are given as files and carried by the hub.*
-- [ ] Revisit the libre and Intel Mac ISO recipes when hardware and testing capacity permit.
+- [ ] Revisit the Intel Mac ISO recipe when hardware and testing capacity permit.
 
 ## How we review changes
 
