@@ -4,6 +4,8 @@
 // lists (filters.h).
 //   redstar-online [--private] [--new-window] [URL…]
 //   redstar-online --clear-data=cookies,cache     clears them and stops (Settings → Crimson Online)
+//   redstar-online --make-site=FOLDER [--site-name=NAME] [--site-about=WORDS]     opens Make a Site on a folder of pages, or New
+//                                               Edition for a folder a site was made from (Site Builder does; nothing is signed by itself)
 //   redstar-online --self-test                    selftest.vala
 //   redstar-online --version
 namespace Online {
@@ -253,11 +255,15 @@ public class App : Gtk.Application {
     protected override int command_line (ApplicationCommandLine cl) {
         bool private_window = false, new_window = false, cleared = false;
         string[] urls = {};
+        string make_site = "", site_name = "", site_about = "";
         var args = cl.get_arguments ();
         for (int i = 1; i < args.length; i++) {
             if (args[i].has_prefix ("--clear-data=")) { clear_data.begin (args[i].substring (13).split (",")); cleared = true; }
             else if (args[i] == "--private") private_window = true;
             else if (args[i] == "--new-window") new_window = true;
+            else if (args[i].has_prefix ("--make-site=")) make_site = cl.create_file_for_arg (args[i].substring (12)).get_path () ?? "";
+            else if (args[i].has_prefix ("--site-name=")) site_name = args[i].substring (12);
+            else if (args[i].has_prefix ("--site-about=")) site_about = args[i].substring (13);
             else if (args[i].has_prefix ("-")) continue;
             else {
                 // a file next to the caller, or what the address bar would make of it
@@ -292,6 +298,7 @@ public class App : Gtk.Application {
             } else w.add_tab (u, true);
         }
         w.present ();
+        if (make_site != "") sites.make_from (w, make_site, site_name, site_about);
         return 0;
     }
 

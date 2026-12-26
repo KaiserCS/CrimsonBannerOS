@@ -13,7 +13,7 @@ out="${GITHUB_OUTPUT:-/dev/stdout}"
 event="${EVENT:-push}" ref="${REF:-}" before="${BEFORE:-}" base="${BASE:-}" head="${HEAD_SHA:-HEAD}"
 
 # tools/ci-part.sh's parts, which are check.sh's sections of the same names
-PARTS=(gtk installer utilities shell software council resources planner exchange archive atlas news weather quizzes lessons whiteboard folio encyclopedia quotes theater models)
+PARTS=(gtk installer utilities shell software council resources planner exchange archive atlas news weather quizzes lessons whiteboard folio sitebuilder encyclopedia quotes theater models)
 json() { local s="" p; for p in "$@"; do s+="\"$p\","; done; echo "[${s%,}]"; }
 
 everything() {
