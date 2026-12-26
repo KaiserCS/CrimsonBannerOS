@@ -5,6 +5,7 @@
 //   crimson-panels sidebar|clipboard|power [--at X] [--height H] [--sample] [--light] [--outputs] [--screenshot FILE]
 //   --at X       the x of the panel's right edge, at the taskbar (0, or none: centred on the screen)
 //   --height H   how tall it is (the sidebar: the screen above the taskbar); it scrolls inside
+//   --quick      the sidebar with the keyboard on Quick Settings (Super+A)
 //   --outputs    the sidebar with its list of sound outputs open (for the sample's picture)
 // The panels are the taskbar's glass (its tint and opacity, TaskbarTint and TaskbarOpacity), with white text in the
 // light theme as in the dark, as the taskbar has; high contrast keeps them solid.
@@ -39,7 +40,7 @@ class PanelsApp : Gtk.Application {
         var argv = cl.get_arguments ();
         string panel = "sidebar";
         int at = 0, height = 0;
-        bool sample = false, light = false, outputs = false;
+        bool sample = false, light = false, outputs = false, quick = false;
         string? shot = null;
         for (int i = 1; i < argv.length; i++) {
             if (argv[i] == "--at" && i + 1 < argv.length) at = int.parse (argv[++i]);
@@ -47,6 +48,7 @@ class PanelsApp : Gtk.Application {
             else if (argv[i] == "--sample") sample = true;
             else if (argv[i] == "--light") light = true;
             else if (argv[i] == "--outputs") outputs = true;
+            else if (argv[i] == "--quick") quick = true;
             else if (argv[i] == "--screenshot" && i + 1 < argv.length) shot = argv[++i];
             else if (!argv[i].has_prefix ("--")) panel = argv[i];
         }
@@ -58,11 +60,11 @@ class PanelsApp : Gtk.Application {
         if (!looked || sample) { prepare_look (light); looked = true; }
         else Crimson.Theme.apply ();         // the person may have changed it since the last panel
         panel_glass (sample);
-        open (panel, at, height, sample, shot, outputs);
+        open (panel, at, height, sample, shot, outputs, quick);
         return 0;
     }
 
-    private void open (string panel, int at, int height, bool sample, string? shot, bool outputs) {
+    private void open (string panel, int at, int height, bool sample, string? shot, bool outputs, bool quick) {
         if (open_panel != null) {
             bool same = open_panel.panel == panel;
             open_panel.close ();
@@ -70,7 +72,7 @@ class PanelsApp : Gtk.Application {
         } else if (panel == last_closed && get_monotonic_time () - closed_at < 400000) {
             return;   // the click on its button took the focus, which closed it: that click meant "close"
         }
-        var w = new PanelWindow (this, panel, at, height, sample, outputs);
+        var w = new PanelWindow (this, panel, at, height, sample, outputs, quick);
         open_panel = w;
         w.close_request.connect (() => {
             if (open_panel == w) { open_panel = null; last_closed = panel; closed_at = get_monotonic_time (); }
@@ -132,6 +134,7 @@ class PanelWindow : Gtk.ApplicationWindow {
     private Gtk.Widget? quick;
     private Gtk.Widget? quiet_switch;
     private bool focus_notes;
+    private bool quick_first;         // opened for Quick Settings: the keyboard starts there, not in the notifications
     private uint note_request;
     private uint changed_id;
     private DBusConnection? bus;
@@ -140,13 +143,14 @@ class PanelWindow : Gtk.ApplicationWindow {
     private uint ticking;
     private bool outputs_open;        // the list of sound outputs, kept open as the sidebar is rebuilt
 
-    public PanelWindow (Gtk.Application app, string panel, int at, int height, bool sample, bool outputs = false) {
+    public PanelWindow (Gtk.Application app, string panel, int at, int height, bool sample, bool outputs = false, bool quick_first = false) {
         Object (application: app, title: Panels.title_of (panel));
         this.panel = panel;
         this.at = at;
         this.height = height;
         this.sample = sample;
         outputs_open = outputs;
+        this.quick_first = quick_first;
         decorated = false;
         resizable = false;
         add_css_class ("crimson-panel");
@@ -262,6 +266,8 @@ class PanelWindow : Gtk.ApplicationWindow {
         case "sidebar":
             sidebar ();
             if (keep != null) restore_control (content, keep);
+            else if (quick_first && quick != null) { focus_notes = false; set_focus_visible (true); quick.grab_focus (); }
+            quick_first = false;
             break;
         case "clipboard": clipboard.begin (); break;
         default: power (); break;

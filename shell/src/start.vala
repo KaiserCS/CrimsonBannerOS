@@ -531,13 +531,7 @@ public class StartMenu : Gtk.Widget {
         power_pop.add_css_class ("menu");
         power_pop.has_arrow = false;
         var power_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        // Sleep as on Windows, only as the session: in a window on another desktop the computer isn't ours to stop
-        string[] acts = { "Lock", "lock" };
-        // Switch user with Crimson Banner's login screen, to let someone else sign in while this stays signed in
-        if (Desk.can_switch_user ()) { acts += "Switch user"; acts += "switchuser"; }
-        acts += "Log off"; acts += "logoff";
-        if (Session.ShellSettings.is_session ()) { acts += "Sleep"; acts += "sleep"; }
-        foreach (var a in new string[] { "Restart", "restart", "Shut down", "shutdown" }) acts += a;
+        var acts = desk.power_acts ();
         for (int i = 0; i < acts.length; i += 2) {
             var b = new Gtk.Button.with_label (acts[i]);
             b.add_css_class ("flat");
@@ -546,9 +540,7 @@ public class StartMenu : Gtk.Widget {
             b.clicked.connect (() => {
                 power_pop.popdown ();
                 this.close ();
-                if (what == "sleep") desk.suspend ();
-                else if (what == "switchuser") desk.switch_user ();
-                else desk.session_action (what);
+                desk.power_act (what);
             });
             power_box.append (b);
         }
