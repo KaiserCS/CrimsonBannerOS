@@ -7,7 +7,7 @@
 
 Needs rsvg-convert (librsvg), and Pillow for the sheet. The results are committed. branding/emoji-font.py puts them into
 the system's emoji font when the packages are built. Every one is a standard Unicode emoji, so what is typed reads
-anywhere; here it is drawn our way. Faces are brass with a crimson mouth, hearts and signs glossy enamel, and things
+anywhere; here it is drawn our way. The hammer and sickle is the exception: Unicode has it as a plain symbol (U+262D). Faces are brass with a crimson mouth, hearts and signs glossy enamel, and things
 are made of the same porcelain, chrome and paper as the app icons.
 """
 import math
@@ -332,6 +332,15 @@ def hammer(angle=45):
     return turn(angle, rect(56, 34, 16, 90, 7, "url(#walnut)", "#2A1408", 3.5), path("M28 12 L86 12 Q104 14 110 32 Q98 28 86 38 L28 38 Q22 38 22 32 L22 18 Q22 12 28 12Z", "url(#chrome)", "#303036", 3.5))
 
 
+def hammer_and_sickle():
+    edge = "#5E3A0A"
+    grip = "M41 94 L17 117"
+    return (line(grip, 21, edge) + line(grip, 14, "#C98E2C") + line("M38 93 L16 114", 4, "#FFF0B0")
+            + path("M42 8 C90 2 121 32 119 67 C117 105 76 124 36 102 L45 87 C72 102 97 88 98 63 C99 39 78 18 42 8Z", "url(#brass)", edge, 4)
+            + line("M62 12 C92 16 112 38 112 66", 3.5, "#FFF6D2")
+            + turn(-45, rect(56.5, 34, 15, 88, 6, "url(#brass)", edge, 4), rect(36, 8, 56, 29, 6, "url(#brass)", edge, 4), rect(40, 12, 48, 9, 4, "url(#gloss)")))
+
+
 def wrench():
     return turn(-45, path("M54 48 L74 48 L74 112 Q74 124 64 124 Q54 124 54 112Z", "url(#steel)", "#303036", 3.5), path("M46 4 L46 24 L64 34 L82 24 L82 4 Q100 16 96 36 Q90 54 64 56 Q38 54 32 36 Q28 16 46 4Z", "url(#chrome)", "#303036", 3.5))
 
@@ -465,7 +474,7 @@ THINGS = {
     "2764": heart(), "1F9E1": heart("orange"), "1F49B": heart("yellow"), "1F49A": heart("green"), "1F499": heart("blue"), "1F49C": heart("purple"), "1F5A4": heart("black"),
     "1F90D": heart("white"), "1F90E": heart("brown"), "1FA77": heart("pink"), "1FA75": heart("sky"), "1FA76": heart("grey"), "1F494": broken(),
     "2B50": star(), "1F525": flame(), "1F4A5": burst(), "2728": spark(50, 72, 46) + spark(98, 30, 26) + spark(100, 100, 20), "1F4AF": hundred(), "1F440": looking(), "1F4AC": bubble(),
-    "1F480": skull(), "1F916": robot(), "1F6A9": flag(), "1F4E3": megaphone(), "1F528": hammer(), "1F527": wrench(), "1F6E0": wrench() + hammer(), "2699": gear(), "1F3ED": factory(), "1F33E": wheat(), "1F339": rose(),
+    "1F480": skull(), "1F916": robot(), "1F6A9": flag(), "1F4E3": megaphone(), "1F528": hammer(), "1F527": wrench(), "1F6E0": wrench() + hammer(), "262D": hammer_and_sickle(), "2699": gear(), "1F3ED": factory(), "1F33E": wheat(), "1F339": rose(),
     "1F4D6": book(), "1F4DD": memo(), "1F4C5": calendar(), "1F4A1": bulb(), "1F512": lock(), "1F513": lock(True), "1F511": key(), "1F514": bell(), "1F3C6": trophy(), "1F680": rocket(), "2615": coffee(),
     "2600": sun(), "2601": f'<g transform="translate(-4 -2) scale(1.06)">{path(CLOUD, "url(#porcelain)", "#5C5C66", 4)}{ell(56, 50, 20, 9, "url(#gloss)")}</g>', "1F319": pin("M84 10 C52 16 34 40 38 68 C42 96 68 114 100 104 C84 124 52 126 30 106 C4 82 6 40 34 18 C48 8 68 4 84 10Z", "yellow"), "1F308": rainbow(),
     "2705": rect(8, 8, 112, 112, 26, "url(#e-green)", ENAMEL["green"][3], 5) + rect(14, 13, 100, 46, 20, "url(#gloss)", extra=' fill-opacity="0.55"') + line("M34 66 L56 88 L96 42", 15, "#FFFFFF"),

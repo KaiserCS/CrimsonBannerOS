@@ -214,6 +214,8 @@ package_crimson-banner-shell() {
   install -Dm644 packaging/fontconfig/56-crimson-emoji.conf "$pkgdir/usr/share/fontconfig/conf.avail/56-crimson-emoji.conf"
   install -d "$pkgdir/usr/share/fontconfig/conf.default"
   ln -s ../conf.avail/56-crimson-emoji.conf "$pkgdir/usr/share/fontconfig/conf.default/56-crimson-emoji.conf"
+  # its rule changes what fontconfig notes about the other fonts, and Arch's own hook keeps the old notes
+  install -Dm644 packaging/crimson-emoji-font.hook "$pkgdir/usr/share/libalpm/hooks/95-crimson-emoji-font.hook"
   # the Crimson Banner network (Messenger): Yggdrasil's settings, written before it starts, and on at boot
   install -Dm755 packaging/network/crimson-network-setup "$pkgdir/usr/lib/crimson-banner/crimson-network-setup"
   install -Dm644 packaging/network/network.conf "$pkgdir/usr/share/crimson-banner/network/network.conf"

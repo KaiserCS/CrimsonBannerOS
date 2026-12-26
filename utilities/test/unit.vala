@@ -1888,6 +1888,7 @@ int main (string[] args) {
         yes (Emoji.search (all, "heart")[0].name.has_suffix (" heart"), "a heart before the faces with hearts for eyes");
         eq (Emoji.search (all, "Solidarity")[0].text, "✊", "found by what it means");
         eq (Emoji.search (all, "red fla")[0].text, "🚩", "two words, the last half typed");
+        eq (Emoji.search (all, "sickle")[0].text, "☭", "the hammer and sickle, which Unicode's list lacks");
         eq (Emoji.search (all, "norw")[0].text, "🇳🇴", "a country's flag");
         eq (Emoji.search (all, "🚀")[0].name, "rocket", "one pasted finds itself");
         yes (Emoji.search (all, "zzqx").length == 0 && Emoji.search (all, " - ").length == 0, "nothing for nonsense");

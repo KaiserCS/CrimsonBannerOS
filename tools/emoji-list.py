@@ -47,6 +47,11 @@ with open(os.path.join(unicode_dir, "emoji/emoji-test.txt"), encoding="utf-8") a
         if m and group and all(int(c, 16) in drawable for c in m[1].split() if c != "FE0F"):
             rows.append((group, "".join(chr(int(c, 16)) for c in m[1].split()), m[2]))
 
+# the hammer and sickle, a plain symbol to Unicode, goes beside the peace symbol
+at = next(i for i, r in enumerate(rows) if r[2] == "peace symbol")
+rows.insert(at, ("symbols", "☭", "hammer and sickle"))
+words["☭"] = sorted({*words.get("☭", []), "communism", "hammer", "labour", "party", "sickle", "workers"})
+
 every = {r[1] for r in rows}
 out = os.path.join(ROOT, "utilities", "data", "emoji.tsv")
 count = 0

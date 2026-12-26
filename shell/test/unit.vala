@@ -1015,7 +1015,7 @@ void clip_tests () {
     yes (got == null, "a text with a NUL isn't taken");
 
     // what the emoji panel may type
-    foreach (var e in new string[] { "😀", "✊🏽", "❤️‍🔥", "👩🏿‍🚀", "🇳🇴", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "7️⃣", "©️", "😀😂🚩" })
+    foreach (var e in new string[] { "😀", "✊🏽", "❤️‍🔥", "👩🏿‍🚀", "🇳🇴", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "7️⃣", "©️", "😀😂🚩", "☭" })
         yes (Session.only_emoji (e), e + " is an emoji");
     foreach (var t in new string[] { "", "a", "7", "😀 ", "😀rm", "\n", "\t😀", "7️", "\xE2\x80\x8D", "é" })
         yes (!Session.only_emoji (t), "“%s” isn't only emoji".printf (t.escape ()));

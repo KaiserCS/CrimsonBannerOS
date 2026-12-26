@@ -9,6 +9,7 @@ in front of Noto's because an emoji can be several characters (a face with a ski
 those only join up inside one font. The result is a changed version of Noto Color Emoji, so it stays under the SIL Open
 Font License 1.1 and has a name of its own. Needs python-fonttools.
 """
+import copy
 import os
 import sys
 
@@ -18,6 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, "assets", "emoji")
 NOTO = "/usr/share/fonts/noto/NotoColorEmoji.ttf"
 NAME = "Crimson Emoji"
+ADDED = (0x262D,)  # the hammer and sickle, which Unicode doesn't count as an emoji, so Noto's font has none
 
 
 def ligatures(font):
@@ -32,10 +34,27 @@ def ligatures(font):
     return found
 
 
+def add(font, code):
+    """A glyph for a character the font lacks, with the measures and, until it gets its own, the picture of the star."""
+    like, name = font.getBestCmap()[0x2B50], f"uni{code:04X}"
+    font.setGlyphOrder([*font.getGlyphOrder(), name])
+    for table in ("hmtx", "vmtx"):
+        font[table][name] = font[table][like]
+    for table in font["cmap"].tables:
+        if table.isUnicode() and table.cmap:
+            table.cmap[code] = name
+    pictures = font["CBDT"].strikeData[0]
+    pictures[name] = copy.deepcopy(pictures[like])
+    font["CBLC"].strikes[0].indexSubTables[-1].names.append(name)
+
+
 def make(noto, out):
     font = TTFont(noto)
     if "CBDT" not in font:
         sys.exit(f"{noto}: not a font of pictures (CBDT), so ours can't be put in it")
+    for code in ADDED:
+        if code not in font.getBestCmap():
+            add(font, code)
     cmap, joined = font.getBestCmap(), ligatures(font)
     pictures = font["CBDT"].strikeData[0]
     count = 0
@@ -64,7 +83,7 @@ def make(noto, out):
         elif record.nameID == 6:
             record.string = "CrimsonEmoji"
         elif record.nameID == 0:
-            record.string = f"{record.toUnicode()} Changed by the Crimson Banner OS project: {count} pictures replaced."
+            record.string = f"{record.toUnicode()} Changed by the Crimson Banner OS project: {count} pictures replaced or added."
     font.save(out)
     print(f"{out}: {NAME}, {count} of our own pictures")
 

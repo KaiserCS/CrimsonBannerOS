@@ -158,7 +158,7 @@ Emoji belong to what people write, so they appear in their text and in the panel
 - **Hands** start in the same brass and come in Unicode's five skin tones, with a crimson cuff.
 - **Hearts and signs** are glossy enamel. **Things** are porcelain, chrome, brass and paper, as on the app icons, with one crimson part where it suits them.
 - Each must read at 20 px and stand on a dark page and a pale one, so each has a dark outline of its own.
-- Every one is a standard Unicode emoji and keeps its meaning. Don't draw one that would be read differently elsewhere.
+- Every one is a standard Unicode emoji and keeps its meaning. Don't draw one that would be read differently elsewhere. The hammer and sickle (☭) is the exception: Unicode has it as a plain symbol, so other systems show it in black, and here it is drawn in colour everywhere.
 - Sources: `branding/emoji_art.py` draws them into `assets/emoji`. `branding/emoji-font.py` puts them into a copy of Noto Color Emoji, called Crimson Emoji, which draws the rest.
 
 ## Components
