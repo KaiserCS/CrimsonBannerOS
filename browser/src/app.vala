@@ -109,7 +109,7 @@ public class App : Gtk.Application {
             var html = req.get_path () == "extensions" ? Pages.shop (shop, extensions)
                 : req.get_path () == "library" ? Pages.library (library.shelf)
                 : req.get_path ().has_prefix ("shelf/") ? Pages.shelf (shelves, covers, req.get_path ().substring (6))
-                : Pages.start (store, covers, shelves.rack, from == null || from.private_window, from != null ? from.room : null, shop.shown.length, library.shelf.pages ().length);
+                : Pages.start (store, covers, shelves.rack, from == null || from.private_window, from != null ? from.room : null, shop.shown.length, library.shelf.pages ().length, sites.hub);
             req.finish (new MemoryInputStream.from_data (html.data), html.length, "text/html");
         });
 
@@ -409,6 +409,9 @@ public class App : Gtk.Application {
         case "redstar:open":
             var k = library.shelf.find (with);
             if (k != null && w.current != null) { w.current.load (k.file_uri); w.current.view.grab_focus (); }
+            break;
+        case "redstar:hub":
+            if (w.current != null) { w.current.load (HubFolder.URI + with); w.current.view.grab_focus (); }
             break;
         case "redstar:drop":
             drop.begin (w, with);

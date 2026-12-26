@@ -119,6 +119,8 @@ code { font: .92em "DejaVu Sans Mono", monospace; }
 .reading p { max-width: 68ch; }
 .reading p + p { margin-top: 10px; }
 .reading h2 { margin-top: 34px; }
+.address { user-select: all; -webkit-user-select: all; }
+/* words still to be filled in, which tools/intranet-hub.py looks for */
 .fill { padding: 2px 8px; border-radius: 6px; color: #1a1a1e; background: #ffd97a; }
 
 @media (max-width: 1000px) { body { gap: 0 30px; padding-right: 28px; } .march { gap: 10px; } .march b { font-size: 15px; } .march a { padding-inline: 7px; } }

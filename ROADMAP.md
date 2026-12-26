@@ -386,9 +386,9 @@ is in the archive.
 - [ ] Prepare a user guide, contributor guide and issue templates. Prepare interfaces
   for translation now and start translating after beta. Update public branding as code
   changes while preserving installed IDs, session names and configuration paths.
-- [ ] **An intranet of signed sites**, adopted on 25 Dec 2026 ([decision](PRINCIPLES.md#decision-record), [how it works](browser/SITES.md)).
-  Members' computers copy sites and pass them on, with no server that all of them need. It's for material that can be public:
-  sites for members only aren't planned now. Each step is of use without the next.
+- [x] **An intranet of signed sites**, adopted on 25 Dec 2026 ([decision](PRINCIPLES.md#decision-record), [how it works](browser/SITES.md)).
+  People copy sites and pass them on, with no server that all of them need. It's for material that can be public:
+  sites for members only aren't planned now.
   - [x] ~~A signed site as a file that Crimson Online makes, opens and gives.~~ *Merged on 25 Dec 2026
     ([PR 135](https://github.com/KaiserCS/CrimsonBannerOS/pull/135)), so it's part of 27.1.0. Still to try on a real desktop: the light theme, Orca, and
     opening a site from Files.*
@@ -397,12 +397,10 @@ is in the archive.
     added at the owner's request the same day. It isn't on the ISO, so it can be published on its own
     (`tools/publish-app.sh apps/sitebuilder`). Signing from it needs a Crimson Online with `--make-site`; with an older one the folder is chosen by hand.
     Still open: publishing it, and trying it with people who don't write HTML, with Orca and on a real desktop.
-  - [ ] Fetching sites from one computer to another over the Crimson Banner network. Off until a person turns it on, answering only on the
-    network's address, and with no record of who read what. It opens a new listening service, so it needs an outside security review first.
-  - [ ] A front page that lists sites, signed by the committee and spread as the members' directory is. *Its pages and the tool that
-    lists sites in it are made ([the hub](browser/SITES.md#the-hub)). It's a site given by hand until sites are fetched, and it waits for the
-    committee's contact and signature.*
-  - [ ] An always-on computer that keeps a copy of every site listed. The head of the committee runs it.
+  - [x] ~~A hub that lists sites and carries copies of them.~~ *It comes with Crimson Online and is on the new tab page
+    ([the hub](browser/SITES.md#the-hub)). New listings come with updates.*
+  - *Not needed, as decided on 25 Dec 2026: fetching sites from one computer to another over the Crimson Banner network, and with it an always-on
+    computer that keeps a copy of every site. Sites are given as files and carried by the hub.*
 - [ ] Revisit the libre and Intel Mac ISO recipes when hardware and testing capacity permit.
 
 ## How we review changes

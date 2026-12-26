@@ -1,3 +1,30 @@
 {
+  "Parts": [
+    {
+      "Id": "party",
+      "Name": "The Party",
+      "Sites": 0
+    },
+    {
+      "Id": "unions",
+      "Name": "Unions",
+      "Sites": 0
+    },
+    {
+      "Id": "cooperatives",
+      "Name": "Cooperatives",
+      "Sites": 0
+    },
+    {
+      "Id": "tenants",
+      "Name": "Tenants and community",
+      "Sites": 0
+    },
+    {
+      "Id": "schools",
+      "Name": "Schools and libraries",
+      "Sites": 0
+    }
+  ],
   "Sites": []
 }

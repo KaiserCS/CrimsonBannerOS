@@ -54,7 +54,7 @@ all of it**, so read it through yourself.
 
 - **Pictures** are drawn again at up to 1,600 pixels, without where and when they were taken.
 - **Sound and video** are made again too, smaller and without what a phone writes in them: video as WebM (VP8 and Opus) at up to 1,280
-  pixels and about 10 MB a minute at most, sound as Ogg (Opus), well under 1 MB a minute. A site can hold 100 MB. It takes about half as
+  pixels and about 10 MB a minute at most, sound as Ogg (Opus), well under 1 MB a minute. A site can hold 2 GB, but a small one is easier to pass on. It takes about half as
   long as the film lasts on a computer with four cores. Films from phones need `gst-libav`, which comes with Crimson Banner OS.
 - **Captions** are a `.srt` or `.vtt` file that a subtitle program made. Only their times and words are kept, and they fill in **What's
   said** when that's empty. Nothing plays until the reader starts it.
@@ -86,7 +86,7 @@ and its `entries`. The kinds and their fields are in [`src/kinds.vala`](src/kind
 - Its own few words on the pages, such as "Homepage" and the months, are in English, and pages are marked as English.
 - It doesn't take in pages made by other means.
 - It doesn't write captions or what's said by itself, record, or cut a film.
-- Sound and video play in Crimson Online from this version on. An earlier one shows the page, with a player that doesn't start.
+- Sound and video play in Crimson Online from this version on. An earlier one shows the page, with a player that doesn't start, and refuses a site over 100 MB.
 - It has been tried with a simulated pointer and keyboard. Orca and a real desktop are still to come ([roadmap](../../ROADMAP.md)).
 
 ## Building

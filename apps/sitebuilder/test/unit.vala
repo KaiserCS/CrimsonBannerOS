@@ -188,6 +188,16 @@ int main (string[] args) {
             assert (!there (folder, "files/budget-draft-2.csv") && there (folder, ".unused/files/budget-draft-2.csv"));
             assert (Site.free_folder (home, "Millbrook Branch") == at (home, "millbrook-branch-2"));
 
+            // as much as Crimson Online takes, and no more (empty files that say they're large)
+            Date today;
+            Writer.day ("2027-01-02", out today);
+            foreach (var size in new int[] { 1900, 2001 }) {
+                Posix.close (Posix.creat (at (folder, "large.bin"), 0644));
+                assert (Posix.truncate (at (folder, "large.bin"), (Posix.off_t) size << 20) == 0);
+                assert (says (Review.of (s, folder, today), "up to 2 GB", true) == (size > 2000));
+            }
+            FileUtils.unlink (at (folder, "large.bin"));
+
             // a page and a paper taken out go, what somebody put there stays, and undo brings them back
             FileUtils.set_contents (at (folder, "mine.html"), "by hand");
             var h = new History ();

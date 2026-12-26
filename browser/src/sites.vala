@@ -4,9 +4,14 @@ namespace Online {
 
 public class Sites : Object {
     public SiteStand stand { get; private set; }
+    /// The hub that's installed with the browser. REDSTAR_ONLINE_HUB is another folder, for writing and testing it.
+    public HubFolder hub { get; private set; }
     private unowned App app;
     /// How a tab is set while it shows a site: a second wall behind the policy below, which has no say over calling a server ahead of time.
-    private WebKit.Settings shut = new WebKit.Settings ();
+    private WebKit.Settings shut;
+    /// The same as `shut` and as WebKit's own, to change to for a moment (settle).
+    private WebKit.Settings shut_too;
+    private WebKit.Settings plain = new WebKit.Settings ();
     /// The window that's open to make one, for the self-test.
     public weak SiteMaker? maker;
 
@@ -25,16 +30,12 @@ public class Sites : Object {
         door.asked.connect ((site, path, by) => {
             var s = stand.find (site);
             var p = s != null && !s.withdrawn ? s.at (path) : null;
-            if (p == null || !plays (p)) { MediaDoor.Door.refuse (by); return; }
-            try { MediaDoor.Door.give (by, new Bytes.take (s.read (p)), type_of (p.path)); } catch (Error e) { MediaDoor.Door.refuse (by); }
+            if (p == null || !plays (p)) MediaDoor.Door.refuse (by); else film.begin (s, p, by);
         });
+        hub = new HubFolder (Environment.get_variable ("REDSTAR_ONLINE_HUB") ?? "/usr/share/crimson-online/hub");
         stand = new SiteStand (Path.build_filename (data, "redstaros", "online-sites"));
-        shut.enable_developer_extras = app.web_settings.enable_developer_extras;
-        shut.enable_back_forward_navigation_gestures = app.web_settings.enable_back_forward_navigation_gestures;
-        shut.enable_smooth_scrolling = app.web_settings.enable_smooth_scrolling;
-        shut.enable_javascript_markup = false;
-        var all = WebKitMore.FeatureList.all ();
-        for (size_t i = 0; i < all.length; i++) if (all[i].identifier in new string[] { "LinkPreconnect", "LinkPreconnectEarlyHintsEnabled", "LinkDNSPrefetchEnabled", "LinkPrefetchEnabled" }) WebKitMore.set_feature (shut, all[i], false);
+        shut = walled ();
+        shut_too = walled ();
         unowned var context = WebKit.WebContext.get_default ();
         context.get_security_manager ().register_uri_scheme_as_display_isolated (SITE_SCHEME);        // the web can't look for what's here
         context.register_uri_scheme (SITE_SCHEME, serve);
@@ -45,11 +46,33 @@ public class Sites : Object {
         t.seat.scripts.add (new WebKit.UserScript.for_world (media_script, WebKit.UserContentInjectedFrames.TOP_FRAME, WebKit.UserScriptInjectionTime.END, WORLD, { SITE_SCHEME + "://*/*" }, null));
     }
 
+    private WebKit.Settings walled () {
+        var s = new WebKit.Settings ();
+        s.enable_developer_extras = app.web_settings.enable_developer_extras;
+        s.enable_back_forward_navigation_gestures = app.web_settings.enable_back_forward_navigation_gestures;
+        s.enable_smooth_scrolling = app.web_settings.enable_smooth_scrolling;
+        s.enable_javascript_markup = false;
+        var all = WebKitMore.FeatureList.all ();
+        for (size_t i = 0; i < all.length; i++) if (all[i].identifier in new string[] { "LinkPreconnect", "LinkPreconnectEarlyHintsEnabled", "LinkDNSPrefetchEnabled", "LinkPrefetchEnabled" }) WebKitMore.set_feature (s, all[i], false);
+        return s;
+    }
+
     /// Sets a tab for the address it's going to.
     public void prepare (WebKit.WebView view, string to) {
         var right = is_site (to) ? shut : app.web_settings;
         shut.hardware_acceleration_policy = app.web_settings.hardware_acceleration_policy;       // (turned off after a crash, playback.vala)
         if (view.get_settings () != right) view.set_settings (right);
+    }
+
+    /// Tells WebKit again, once a tab that has shown a site arrives anywhere. Back and Forward can change to a process that was put aside,
+    /// which wasn't told of settings changed meanwhile: without this, pages after a site had no scripts, and a site lost its second wall.
+    public void settle (WebKit.WebView view, string at) {
+        prepare (view, at);
+        var right = view.get_settings ();
+        var other = right == shut ? shut_too : plain;
+        other.hardware_acceleration_policy = right.hardware_acceleration_policy;
+        view.set_settings (other);
+        view.set_settings (right);
     }
 
     /// Who's who, as Messenger has it now.
@@ -65,21 +88,69 @@ public class Sites : Object {
         var s = of (req.get_uri ());
         string path = "";
         try { path = Uri.parse (req.get_uri (), UriFlags.ENCODED).get_path (); } catch (Error e) { }
-        if (s == null) { answer (req, 404, "text/html", Pages.error (null, "This site isn't on this computer", "Open its file again, or ask whoever gave it to you.").data); return; }
-        if (s.withdrawn) { answer (req, 410, "text/html", Pages.error (null, "“%s” was taken down".printf (s.name), "Its publisher withdrew it on %s.".printf (s.day)).data); return; }
+        if (HubFolder.has (req.get_uri ())) { serve_hub (req, path); return; }
+        if (s == null) { answer (req, 404, "text/html", new Bytes (Pages.error (null, "This site isn't on this computer", "Open its file again, or ask whoever gave it to you.").data)); return; }
+        if (s.withdrawn) { answer (req, 410, "text/html", new Bytes (Pages.error (null, "“%s” was taken down".printf (s.name), "Its publisher withdrew it on %s.".printf (s.day)).data)); return; }
         // (data/site-media.js asks; no site can have a file of that name)
-        if (path == "/.player") { answer (req, 200, "text/plain", door.address ().data); return; }
+        if (path == "/.player") { answer (req, 200, "text/plain", new Bytes (door.address ().data)); return; }
         var p = s.at (path);
-        if (p == null) { answer (req, 404, "text/html", Pages.error (null, "There's no such page in “%s”".printf (s.name), "The link to it may be wrong.").data); return; }
+        if (p == null) { answer (req, 404, "text/html", new Bytes (Pages.error (null, "There's no such page in “%s”".printf (s.name), "The link to it may be wrong.").data)); return; }
+        if (s.slow (p)) { show_big.begin (req, s, p); return; }
         // a page that may hold a player may load from where it gets its files, and nowhere else
         var also = "";
         if (type_of (p.path) == "text/html") foreach (var q in s.parts) if (plays (q)) { also = door.address (); break; }
         try { answer (req, 200, type_of (p.path), s.read (p), also); }
-        catch (Error e) { answer (req, 500, "text/html", Pages.error (null, "This page can't be shown", e.message).data); }
+        catch (Error e) { answer (req, 500, "text/html", new Bytes (Pages.error (null, "This page can't be shown", e.message).data)); }
     }
 
-    private static void answer (WebKit.URISchemeRequest req, int status, string type, uint8[] data, string also = "") {
-        var reply = new WebKit.URISchemeResponse (new MemoryInputStream.from_data (data), data.length);
+    /// A film that's shown for the first time: it's looked through beside the window, which can take some seconds.
+    private async void show_big (WebKit.URISchemeRequest req, SignedSite s, SitePart p) {
+        Bytes? got = null;
+        var wrong = "";
+        SourceFunc back = show_big.callback;
+        new Thread<void> ("site", () => {
+            try { got = s.read (p); } catch (Error e) { wrong = e.message; }
+            Idle.add ((owned) back);
+        });
+        yield;
+        if (got != null) answer (req, 200, type_of (p.path), got);
+        else answer (req, 500, "text/html", new Bytes (Pages.error (null, "This page can't be shown", wrong).data));
+    }
+
+    /// Requests for films that are being looked through, by site and path: once is enough for all of them.
+    private HashTable<string, GenericArray<Soup.ServerMessage>> waiting = new HashTable<string, GenericArray<Soup.ServerMessage>> (str_hash, str_equal);
+
+    /// Sound or video for the player.
+    private async void film (SignedSite s, SitePart p, Soup.ServerMessage by) {
+        var name = s.address + "/" + p.path;
+        if (waiting.contains (name)) { waiting[name].add (by); return; }
+        Bytes? got = null;
+        var all = new GenericArray<Soup.ServerMessage> ();
+        all.add (by);
+        if (s.slow (p)) {
+            waiting[name] = all;
+            SourceFunc back = film.callback;
+            new Thread<void> ("film", () => {
+                try { got = s.read (p); } catch (Error e) { }
+                Idle.add ((owned) back);
+            });
+            yield;
+            waiting.remove (name);
+        } else try { got = s.read (p); } catch (Error e) { }
+        foreach (var one in all) if (got != null) MediaDoor.Door.give (one, got, type_of (p.path)); else MediaDoor.Door.refuse (one);
+    }
+
+    private void serve_hub (WebKit.URISchemeRequest req, string path) {
+        var file = hub.at (path);
+        if (file == null) { answer (req, 404, "text/html", new Bytes (Pages.error (null, "There's no such page in the hub", "The link to it may be wrong.").data)); return; }
+        Bytes data;
+        try { data = new MappedFile (file, false).get_bytes (); }
+        catch (Error e) { answer (req, 500, "text/html", new Bytes (Pages.error (null, "This page can't be shown", e.message).data)); return; }
+        answer (req, 200, type_of (file), data);
+    }
+
+    private static void answer (WebKit.URISchemeRequest req, int status, string type, Bytes data, string also = "") {
+        var reply = new WebKit.URISchemeResponse (new MemoryInputStream.from_bytes (data), (int64) data.length);
         reply.set_status (status, null);
         reply.set_content_type (type);
         var h = new Soup.MessageHeaders (Soup.MessageHeadersType.RESPONSE);
@@ -105,6 +176,10 @@ public class Sites : Object {
 
     /// Whether an address asks for something to save, not to show.
     public bool to_save (string url) {
+        if (HubFolder.has (url)) {
+            var file = hub.at (path_of (url));
+            return file != null && type_of (file) == "application/octet-stream";
+        }
         var s = of (url);
         var p = s != null ? s.at (path_of (url)) : null;
         return p != null && type_of (p.path) == "application/octet-stream";
@@ -114,14 +189,17 @@ public class Sites : Object {
     public async void save_part (Gtk.Window w, string url) {
         var s = of (url);
         var p = s != null ? s.at (path_of (url)) : null;
-        if (p == null) return;
+        var file = HubFolder.has (url) ? hub.at (path_of (url)) : null;
+        if (p == null && file == null) return;
         var d = new Gtk.FileDialog ();
-        d.title = "Save a File from “%s”".printf (s.name);
-        d.initial_name = Path.get_basename (p.path);
+        d.title = "Save a File from “%s”".printf (s != null ? s.name : "Intranet Hub");
+        d.initial_name = Path.get_basename (p != null ? p.path : file);
         File f;
         try { f = yield d.save (w, null); } catch (Error e) { return; }     // cancelled
-        try { yield f.replace_contents_async (s.read (p), null, false, FileCreateFlags.REPLACE_DESTINATION, null, null); }
-        catch (Error e) { yield Crimson.tell (w, "The file wasn't saved", e.message); }
+        try {
+            var data = p != null ? s.read (p) : new MappedFile (file, false).get_bytes ();
+            yield f.replace_contents_bytes_async (data, null, false, FileCreateFlags.REPLACE_DESTINATION, null, null);
+        } catch (Error e) { yield Crimson.tell (w, "The file wasn't saved", e.message); }
     }
 
     // ── whose it is ──
@@ -190,8 +268,8 @@ public class Sites : Object {
         maker.write (name.strip () != "" || old == null ? name : old.name, about.strip () != "" || old == null ? about : old.about);
     }
 
-    internal SignedSite publish (SignedSite s, string folder, Members me) throws Error {
-        var done = stand.publish (s, folder, me);
+    internal async SignedSite publish (SignedSite s, string folder, Members me) throws Error {
+        var done = yield stand.publish (s, folder, me);
         app.rebuild_menus ();
         return done;
     }
@@ -234,7 +312,8 @@ public class Sites : Object {
             }
             // (what's kept is read again, in case the file changed while the question was up)
             var sign = s.address;
-            s = stand.take (path);
+            w.set_cursor_from_name ("progress");
+            try { s = yield stand.take (path); } finally { w.set_cursor (null); }
             if (s.address != sign) { stand.remove (s); throw new SiteTrouble.FORGED ("The file changed while it was being opened."); }
             app.rebuild_menus ();
             w.add_tab (s.uri, true);
@@ -262,6 +341,7 @@ public class SiteMaker : Gtk.Window {
     private SignedSite site;
     private Members me;
     private string? folder;
+    private bool busy;
     private Gtk.Entry name_box = new Gtk.Entry ();
     private Gtk.Entry about_box = new Gtk.Entry ();
     private Gtk.Label found = Crimson.muted ("");
@@ -300,7 +380,7 @@ public class SiteMaker : Gtk.Window {
         scroll.child = page;
         var cancel = Crimson.pill ("Cancel");
         cancel.clicked.connect (close);
-        done.clicked.connect (() => keep ());
+        done.clicked.connect (() => keep.begin ());
         name_box.changed.connect (check);
         var foot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         foot.halign = Gtk.Align.END;
@@ -320,6 +400,7 @@ public class SiteMaker : Gtk.Window {
             return true;
         });
         ((Gtk.Widget) this).add_controller (keys);
+        close_request.connect (() => busy);
         look_in (old != null ? app.sites.stand.folder_of (old) : null);
     }
 
@@ -358,15 +439,25 @@ public class SiteMaker : Gtk.Window {
 
     private void check () { done.sensitive = folder != null && name_box.text.strip () != ""; }
 
-    public void keep () {
+    /// Signs it and takes it in. That's a while for a folder of films, and the window stays until it's done.
+    public async void keep () {
         site.name = name_box.text.strip ();
         site.about = about_box.text.strip ();
-        try {
-            var s = app.sites.publish (site, folder, me);
+        var before = found.label;
+        found.label = "Signing and saving…";
+        busy = true;
+        child.sensitive = false;
+        SignedSite? s = null;
+        Error? wrong = null;
+        try { s = yield app.sites.publish (site, folder, me); } catch (Error e) { wrong = e; }
+        busy = false;
+        child.sensitive = true;
+        found.label = before;
+        if (s != null) {
             var w = transient_for as BrowserWindow;
             close ();
             if (w != null) w.show_own (s.uri);
-        } catch (Error e) { Crimson.tell.begin (this, "The site wasn't made", e.message); }
+        } else Crimson.tell.begin (this, "The site wasn't made", wrong.message);
     }
 
     /// For the self-test.

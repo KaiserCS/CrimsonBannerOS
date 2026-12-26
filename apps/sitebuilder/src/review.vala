@@ -14,7 +14,7 @@ public class Finding : Object {
 
 public class Review : Object {
     // as a signed site can have them (browser/src/site-model.vala)
-    private const int64 MOST_BYTES = 100 << 20;
+    private const int64 MOST_BYTES = 2000 << 20;
     private const int MOST_FILES = 2000;
 
     public static GenericArray<Finding> of (Site s, string? folder, Date today) {
@@ -96,7 +96,7 @@ public class Review : Object {
         int64 bytes = 0;
         count (folder, ref files, ref bytes);
         if (files > MOST_FILES) found.add (new Finding (true, "It has %d files. A site can have up to %d.".printf (files, MOST_FILES)));
-        if (bytes > MOST_BYTES) found.add (new Finding (true, "It's %s. A site can have up to 100 MB.".printf (format_size (bytes))));
+        if (bytes > MOST_BYTES) found.add (new Finding (true, "It's %s. A site can have up to 2 GB.".printf (format_size (bytes))));
     }
     private static void count (string at, ref int files, ref int64 bytes) {
         try {
