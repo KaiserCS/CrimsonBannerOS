@@ -451,7 +451,7 @@ jobs:
           done
           crimson-gtk-theme /tmp/own-theme '#0078D4' && grep -q "accent #0078D4" /tmp/own-theme/gtk-4.0/gtk-dark.css
           # the theme packs and crimson-theme: the shipped packs listed, and our icons drawn in another accent
-          crimson-theme list | grep -q 'Crimson Banner' && crimson-theme check /usr/share/crimson-banner/themes/*.crimson-theme
+          crimson-theme list | grep -q 'Crimson Banner' && crimson-theme check /usr/share/crimson-banner/themes/*.cbtheme
           crimson-theme icons /usr/share/icons/CrimsonBanner /tmp/own-icons '#0078D4'
           grep -q '^accent #0078D4' /tmp/own-icons/.crimson-accent && test -s /tmp/own-icons/48x48/apps/crimson-files.png
           test -s /tmp/own-icons/48x48/places/folder.png && test -s /tmp/own-icons/scalable/mimetypes/text-x-generic.svg

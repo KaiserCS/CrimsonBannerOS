@@ -380,7 +380,7 @@ public class QuizWindow : Gtk.ApplicationWindow {
         try {
             var dir = Dir.open (folder ());
             string? f;
-            while ((f = dir.read_name ()) != null) if (f.has_suffix (".quiz")) paths.add (Path.build_filename (folder (), f));
+            while ((f = dir.read_name ()) != null) if (Quiz.is_name (f)) paths.add (Path.build_filename (folder (), f));
         } catch (Error e) { }                // no folder yet
         paths.sort ((a, b) => Path.get_basename (a).collate (Path.get_basename (b)));
         for (int i = 0; i < paths.length; i++) list.append (quiz_row (paths[i]));
@@ -429,7 +429,7 @@ public class QuizWindow : Gtk.ApplicationWindow {
     }
 
     private async void open_file () {
-        var f = yield choose ("Open a quiz", "Quizzes", { "*.quiz" });
+        var f = yield choose ("Open a quiz", "Quizzes", { "*" + Quiz.EXTENSION, "*" + Quiz.OLD_EXTENSION });
         if (f != null) open_path (f);
     }
 
@@ -868,7 +868,7 @@ public class QuizWindow : Gtk.ApplicationWindow {
 
     /// The title as a file's name.
     private string file_name (string more) {
-        return Path.get_basename (Quiz.free_path ("/", title_of (quiz))).replace (".quiz", "") + more;
+        return Path.get_basename (Quiz.free_path ("/", title_of (quiz))).replace (Quiz.EXTENSION, "") + more;
     }
 
     private void print_sheet (bool key) {
@@ -893,7 +893,7 @@ public class QuizWindow : Gtk.ApplicationWindow {
     }
 
     private async void save_copy () {
-        var path = yield choose_new ("Save a copy", file_name (".quiz"));
+        var path = yield choose_new ("Save a copy", file_name (Quiz.EXTENSION));
         if (path == null) return;
         try {
             quiz.write_to (path);

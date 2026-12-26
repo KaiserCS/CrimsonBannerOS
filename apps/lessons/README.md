@@ -23,7 +23,7 @@ Lay a course out as sessions, print it, date it and pass it on. It's in Software
 
 ## Course packs
 
-A `.course` file (`application/x-crimson-course`) is a zip of the course and the files its sessions use. Opening one
+A `.cbcourse` file (`application/x-crimson-course`; `.course` before, which still opens) is a zip of the course and the files its sessions use. Opening one
 makes a new course in `Documents/Lessons`, separate from the one it came from. Dates, times and places are left out
 unless you tick the box, because they belong to one group. Notes for leading are included.
 

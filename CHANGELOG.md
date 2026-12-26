@@ -32,7 +32,7 @@ study circles joins the catalogue.
 - **Windows shortcuts.** Super+I opens Settings, Super+X a menu on Start, Super+A Quick Settings, Super+R Start's search,
   Super+P the display settings and Ctrl+Shift+Esc Task Manager. Super+M minimises every window, and Super+Shift+S copies and
   saves an area of the screen. In Files, F5 now reloads the folder, and Shift+F5 copies to the other side.
-- **Theme packs.** Save your accent, glass and title bars in one `.crimson-theme` file, share it, or start from one of four.
+- **Theme packs.** Save your accent, glass and title bars in one `.cbtheme` file, share it, or start from one of four.
 - **Wallpapers.** The Cone Nebula leads a new collection and is on the login screen too. Wallpapers shows each picture's
   credit. Seven of them follow your accent.
 - **Desktop icons.** Select by dragging a box, move files by drag and drop, see pictures as thumbnails, and keep the Trash and
@@ -112,6 +112,9 @@ study circles joins the catalogue.
 - **Writer** has a **Page layout** menu with the paper size, portrait or landscape, and page numbers. New documents are
   US Letter; A4 is there too, and documents you already have keep their paper. The layout is saved in Writer, OpenDocument
   and Word files, and Print and Export as PDF follow it.
+- **One family of file names.** Files of our own kinds now end in `.cb` and what they are, as Writer's `.cbdoc` does: `.cbslides`,
+  `.cbboard`, `.cbquiz`, `.cbcourse`, `.cbtheme`, `.cbshelf` and `.cbsite`. Files you already have still open, and keep their
+  names when you save them. An earlier version can't open the new names, so update both computers before passing one on.
 
 ### Optional apps
 

@@ -8,7 +8,7 @@ Nothing about it goes through a server.
 - **Make one** with **Menu → Shelves → Make a Shelf…**, or the key on the Library's page. Pages come from the Library and the bookmarks.
   Type a few words and press Enter to add the first one found, then write why it's there.
 - It opens on a page of its own, and has a row on the home page. The note on the page in front is under the covers.
-- **Give…** on its page saves it as a `.crimsonshelf` file, to send in any way.
+- **Give…** on its page saves it as a `.cbshelf` file, to send in any way. A `.crimsonshelf` file from before still opens.
 - **Open one** from the Files app, or with **Menu → Shelves → Open a Shelf File…**. Crimson Online says who it's from before keeping it.
 
 ## What's in the file

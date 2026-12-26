@@ -392,12 +392,22 @@ public class Board : Object {
         return s == "" ? "Whiteboard" : s;
     }
 
+    /// What a board's file's name ends in, and what it ended in before: those still open, and keep their names.
+    public const string EXTENSION = ".cbboard";
+    public const string OLD_EXTENSION = ".board";
+
+    public static bool is_name (string name) { return name.has_suffix (EXTENSION) || name.has_suffix (OLD_EXTENSION); }
+
     /// Where a new board of that title goes: never over one that's there.
     public static string free_path (string folder, string title) {
         var stem = clean (title);
-        var path = Path.build_filename (folder, stem + ".board");
-        for (int n = 2; FileUtils.test (path, FileTest.EXISTS); n++) path = Path.build_filename (folder, "%s %d.board".printf (stem, n));
-        return path;
+        var path = Path.build_filename (folder, stem);
+        for (int n = 2; taken (path); n++) path = Path.build_filename (folder, "%s %d".printf (stem, n));
+        return path + EXTENSION;
+    }
+
+    private static bool taken (string path) {
+        return FileUtils.test (path + EXTENSION, FileTest.EXISTS) || FileUtils.test (path + OLD_EXTENSION, FileTest.EXISTS);
     }
 }
 

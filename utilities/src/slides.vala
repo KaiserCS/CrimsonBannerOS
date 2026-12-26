@@ -952,7 +952,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     }
     private async bool save (bool as_new, bool powerpoint = false) {
         try {
-            string kind = powerpoint || is_pptx (path) ? ".pptx" : ".rsslides";
+            string kind = powerpoint || is_pptx (path) ? ".pptx" : ".cbslides";
             string? dest = as_new || imported ? null : path;
             if (dest == null) {
                 var d = new Gtk.FileDialog ();
@@ -964,7 +964,8 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             }
             if (dest == null) return false;
             if (is_odp (dest)) throw new IOError.INVALID_ARGUMENT ("Use Export as OpenDocument to make an ODP copy.");
-            if (!dest.down ().has_suffix (".rsslides") && !is_pptx (dest)) {
+            // one saved before as .rsslides keeps its name
+            if (!dest.down ().has_suffix (".cbslides") && !dest.down ().has_suffix (".rsslides") && !is_pptx (dest)) {
                 dest += kind;
                 if (FileUtils.test (dest, FileTest.EXISTS)) throw new IOError.EXISTS ("Choose a new presentation name.");
             }

@@ -13,7 +13,9 @@ public errordomain ThemePackError { INVALID, NEWER }
 public class ThemePack : Object {
     public const string GROUP = "Crimson Banner Theme";
     public const int FORMAT = 1;
-    public const string EXTENSION = ".crimson-theme";
+    public const string EXTENSION = ".cbtheme";
+    /// What a pack's name ended in before: those still open.
+    public const string OLD_EXTENSION = ".crimson-theme";
     /// The largest pack read: a real one is a few hundred bytes.
     public const int MAX_BYTES = 16384;
     public const int MAX_NAME = 60;
@@ -192,6 +194,14 @@ public class ThemePack : Object {
         return (sb.len > 0 ? sb.str : "theme") + EXTENSION;
     }
 
+    public static bool is_name (string file) { return file.has_suffix (EXTENSION) || file.has_suffix (OLD_EXTENSION); }
+
+    /// A pack's file name without its extension, the present one or the one before.
+    public static string stem (string file) {
+        if (file.has_suffix (EXTENSION)) return file[0:file.length - EXTENSION.length];
+        return file.has_suffix (OLD_EXTENSION) ? file[0:file.length - OLD_EXTENSION.length] : file;
+    }
+
     // ── where packs are ──
 
     /// The person's own packs: ~/.local/share/crimson-banner/themes.
@@ -216,11 +226,11 @@ public class ThemePack : Object {
             try { dir = Dir.open (folders[i]); } catch (FileError e) { continue; }
             string? n;
             var names = new GenericArray<string> ();
-            while ((n = dir.read_name ()) != null) if (n.has_suffix (EXTENSION)) names.add (n);
-            names.sort (strcmp);
+            while ((n = dir.read_name ()) != null) if (is_name (n)) names.add (n);
+            names.sort (strcmp);            // (.cbtheme comes before .crimson-theme, so it wins)
             foreach (var file in names.data) {
-                if (seen.contains (file)) continue;
-                seen.add (file);
+                if (seen.contains (stem (file))) continue;
+                seen.add (stem (file));
                 try {
                     var p = load (Path.build_filename (folders[i], file));
                     p.system = from == null && i > 0;

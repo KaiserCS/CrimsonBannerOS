@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native Slides uses the existing PascalCase .rsslides JSON format.
+// Slides' own file is .cbslides: PascalCase JSON, the same inside as the .rsslides files it saved before.
 // Retain the original JSON objects so editing does not discard unknown fields.
 namespace Utility {
 public class SlidesDocument : Object {

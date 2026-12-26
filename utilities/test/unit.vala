@@ -1028,7 +1028,8 @@ int main (string[] args) {
         eq (jump_to (typed, "by", 1).to_string (), "4", "two letters");
         eq (jump_to (typed, "é", 0).to_string (), "3", "any case, accents too");
         yes (jump_to (typed, "x", 0) == uint.MAX, "none");
-        yes (kind_of ("Report.cbdoc", false) == FileKind.DOCUMENT && kind_of ("Talk.rsslides", false) == FileKind.PRESENTATION, "Writer's and Slides' own files");
+        yes (kind_of ("Report.cbdoc", false) == FileKind.DOCUMENT && kind_of ("Talk.cbslides", false) == FileKind.PRESENTATION
+             && kind_of ("Talk.rsslides", false) == FileKind.PRESENTATION, "Writer's and Slides' own files");
         string? origin;
         int64 when;
         yes (parse_trashinfo ("[Trash Info]\nPath=/home/ana/My%20Notes.txt\nDeletionDate=2026-12-03T10:41:00\n", out origin, out when), "a .trashinfo");
@@ -1133,7 +1134,8 @@ int main (string[] args) {
         yes (office_file ("/d/Budget 2027.XLSX") && !office_file ("/d/photo.png"), "the office suite's files, in any case");
         yes (office_file ("deck.ODP") && office_app ("deck.ODP") == "slides", "OpenDocument presentation routing");
         yes (office_file ("deck.PPTX") && office_app ("deck.PPTX") == "slides", "PowerPoint presentation routing");
-        eq (office_app ("/d/talk.rsslides") + " " + office_app ("/d/list.csv") + " " + office_app ("/d/notes.md"), "slides sheets writer", "which app opens each");
+        yes (office_file ("/d/old.rsslides") && office_app ("/d/old.rsslides") == "slides", "a presentation from before .cbslides");
+        eq (office_app ("/d/talk.cbslides") + " " + office_app ("/d/list.csv") + " " + office_app ("/d/notes.md"), "slides sheets writer", "which app opens each");
         eq (office_kind ("/d/a.docx"), "Document", "its kind");
         string tmp = "";
         try { tmp = DirUtils.make_tmp ("studio-XXXXXX"); } catch (Error e) { error (e.message); }

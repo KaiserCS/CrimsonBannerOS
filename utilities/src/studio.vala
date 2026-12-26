@@ -153,7 +153,7 @@ class StudioWindow : Gtk.ApplicationWindow {
     private string[] recent_documents () {
         if (sample) return {
             "/home/ana/Documents/Committee/Minutes 26 November.docx", "/home/ana/Documents/Committee/Budget 2027.xlsx",
-            "/home/ana/Documents/Talks/The housing campaign.rsslides", "/home/ana/Documents/Letters/To the council.docx",
+            "/home/ana/Documents/Talks/The housing campaign.cbslides", "/home/ana/Documents/Letters/To the council.docx",
             "/home/ana/Documents/Committee/Members.csv", "/home/ana/Notes/Reading list.md"
         };
         try {

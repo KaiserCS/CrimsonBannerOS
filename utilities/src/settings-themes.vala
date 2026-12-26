@@ -44,7 +44,7 @@ private class ThemePackControls : Gtk.Box {
         actions.append (share);
         append (actions);
         var note = Crimson.muted ("A theme pack sets the accent colour, the glass's tint and opacity and the title bars. "
-                                  + "GTK programs, the icons and Firefox's highlights follow it. Share yours as a .crimson-theme file.");
+                                  + "GTK programs, the icons and Firefox's highlights follow it. Share yours as a .cbtheme file.");
         append (note);
         append (status);
         fill ();
@@ -174,8 +174,9 @@ private class ThemePackControls : Gtk.Box {
         var chooser = new Gtk.FileDialog ();
         chooser.title = "Open a theme pack";
         var types = new Gtk.FileFilter ();
-        types.name = "Theme packs (.crimson-theme)";
+        types.name = "Theme packs (.cbtheme)";
         types.add_pattern ("*" + Crimson.ThemePack.EXTENSION);
+        types.add_pattern ("*" + Crimson.ThemePack.OLD_EXTENSION);
         var filters = new ListStore (typeof (Gtk.FileFilter));
         filters.append (types);
         chooser.filters = filters;
@@ -208,9 +209,8 @@ private class ThemePackControls : Gtk.Box {
             path = file.get_path ();
         } catch (Error e) { return; }      // dismissed
         if (path == null) return;
-        if (!path.has_suffix (Crimson.ThemePack.EXTENSION)) path += Crimson.ThemePack.EXTENSION;
-        var name = Path.get_basename (path);
-        name = name[0:name.length - Crimson.ThemePack.EXTENSION.length].replace ("_", " ").replace ("-", " ").strip ();
+        if (!Crimson.ThemePack.is_name (path)) path += Crimson.ThemePack.EXTENSION;
+        var name = Crimson.ThemePack.stem (Path.get_basename (path)).replace ("_", " ").replace ("-", " ").strip ();
         if (name == "") name = "My look";
         try {
             var pack = Crimson.ThemePack.from_settings (name, values);
