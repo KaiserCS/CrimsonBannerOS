@@ -363,19 +363,19 @@ All in `shell/src/look.vala` unless named.
 
 Two things a taskbar button tells the person, borrowed from the glass desktops of 2009. Both are drawn in `shell/src/tasklight.vala`.
 
-**A glow under the pointer.** The button lights from below in its icon's own colour, so the pointer's place shows at a glance.
+**A glow under the pointer.** The button becomes a glass key lit from below in its icon's own colour, so the pointer's place shows at a glance. A curved reflection lies over its top half, and its edge carries the light up from the foot.
 
 - The colour is the strongest one in the icon's picture, leaving out greys, black and white: amber for Terminal, red for Calculator, a browser's own blue. An icon with no colour of its own glows white. It is worked out once for each picture and kept.
 - The glow stays under the middle of the button and doesn't follow the pointer. It comes and goes at once.
 - It only means "pointed at". Running, in front and keyboard focus keep their lamp, pressed look and ring, which show over it.
 
-**Progress.** While a program does long work the person started, such as a copy, a download or an export, its button fills with it.
+**Progress.** While a program does long work the person started, such as a copy, a download or an export, its button fills with it: lit glass in a channel sunk into the bar, with the glow's reflection over it.
 
 | State | On the button | In words, in its tooltip and preview |
 | --- | --- | --- |
-| Under way | a 42% accent wash from the left edge, as far as the work has got | "Copying 2 of 5, 64%" |
-| Paused or waiting for the person | the wash stops and turns `@warning` at 50%, with a pause sign on the icon's corner | "Paused at 64%" |
-| Failed | the wash stops and turns `@danger` at 50%, with an exclamation mark on the icon's corner | what went wrong |
+| Under way | accent glass from the left edge, as far as the work has got, with a bright line and a little spilled light at its end | "Copying 2 of 5, 64%" |
+| Paused or waiting for the person | the glass turns `@warning` and its end goes dim, with an enamel pause sign on the icon's corner | "Paused at 64%" |
+| Failed | the glass turns `@danger` and its end goes dim, with an enamel exclamation mark on the icon's corner | what went wrong |
 | How long isn't known | no wash and nothing that loops | what is happening |
 
 - It shows once the work has taken 2 seconds and goes when the work ends. Finishing is a notification's job.
