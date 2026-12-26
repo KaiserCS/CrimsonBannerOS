@@ -1,3 +1,30 @@
 {
+  "Parts": [
+    {
+      "Id": "party",
+      "Name": "The Party",
+      "Sites": 0
+    },
+    {
+      "Id": "",
+      "Name": "TBD",
+      "Sites": 0
+    },
+    {
+      "Id": "",
+      "Name": "TBD",
+      "Sites": 0
+    },
+    {
+      "Id": "",
+      "Name": "TBD",
+      "Sites": 0
+    },
+    {
+      "Id": "",
+      "Name": "TBD",
+      "Sites": 0
+    }
+  ],
   "Sites": []
 }

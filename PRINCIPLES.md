@@ -245,7 +245,9 @@ Organise work without measuring workers, as agreed on 29 Nov 2026.
   committee, and the head runs one always-on computer that keeps copies. One host for everything was simpler, but all pages would have depended
   on it. Pages served live from each computer would have gone whenever that computer was off. Anybody who installs the system can join the network,
   so it's for material that can be public. Reconsider if members-only sites are needed, which takes encryption to chosen readers.
-  See [signed sites](browser/SITES.md) and the [roadmap](ROADMAP.md#later-work-and-dependencies).
+  See [signed sites](browser/SITES.md) and the [roadmap](ROADMAP.md#later-work-and-dependencies). *Later that day the head decided that
+  fetching sites over the network isn't needed. The hub comes with Crimson Online in place of a front page signed by the committee, and the
+  always-on computer is dropped with the fetching it was for.*
 
 ## Layer scores
 

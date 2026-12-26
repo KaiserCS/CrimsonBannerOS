@@ -19,6 +19,7 @@ import html
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -29,11 +30,14 @@ from urllib.parse import unquote
 
 # As in browser/src/site-model.vala
 SEAL = "Crimson Banner site 1\n"
-MOST_BYTES = 100 << 20
+MOST_BYTES = 2000 << 20
+MOST_PACKED = 100 << 20
 MOST_FILES = 2000
 
-SECTIONS = {"party": "The Party", "unions": "Unions", "cooperatives": "Cooperatives", "tenants": "Tenants and community",
-            "schools": "Schools and libraries"}
+# Name a section here and it takes a placeholder's banner. Placeholders are plain, open nothing, and no site can be listed in one.
+SECTIONS = {"party": "The Party"}
+BANNERS = 5
+PLACEHOLDERS = max(0, BANNERS - len(SECTIONS))
 LATEST = 5
 
 
@@ -86,8 +90,12 @@ def read_site(file):
             if len(files) > MOST_FILES or {"site.json"} | {"pages/" + f["Path"] for f in files} != set(held) or len(files) + 1 != len(held):
                 raise Trouble("what's in it isn't what was signed")
             for f in files:
-                page = z.read("pages/" + f["Path"])
-                if not safe(f["Path"]) or len(page) != f["Size"] or hashlib.sha256(page).hexdigest() != f["Sha256"]:
+                info = held["pages/" + f["Path"]]
+                if info.compress_type != zipfile.ZIP_STORED and info.file_size > MOST_PACKED:
+                    raise Trouble("%s in it is packed, and too big for that" % f["Path"])
+                with z.open(info) as page:
+                    seen = hashlib.file_digest(page, "sha256").hexdigest()
+                if not safe(f["Path"]) or info.file_size != f["Size"] or seen != f["Sha256"]:
                     raise Trouble("%s in it was changed after it was signed, or isn't allowed" % f["Path"])
     except (OSError, zipfile.BadZipFile, KeyError, ValueError, TypeError, AttributeError, OverflowError, RuntimeError,
             NotImplementedError, binascii.Error) as e:
@@ -107,7 +115,7 @@ def day(made):
 
 
 def size(n):
-    return "%d KB" % max(1, round(n / 1000)) if n < 1000000 else "%.1f MB" % (n / 1000000)
+    return "%d KB" % max(1, round(n / 1000)) if n < 1000000 else "%.1f MB" % (n / 1000000) if n < 1000000000 else "%.1f GB" % (n / 1000000000)
 
 
 def entry(folder, s, whole=True):
@@ -130,7 +138,7 @@ def banners(sites):
         n = sum(s["In"] == key for s in sites)
         out.append('    <a%s href="sites.html#%s"><b>%s</b> <span>%s</span></a>'
                    % (' class="dyed"' if n else "", key, title, "None yet" if n == 0 else "1 site" if n == 1 else "%d sites" % n))
-    return out
+    return out + ["    <div><b>TBD</b> <span>To be decided</span></div>"] * PLACEHOLDERS
 
 
 def latest(folder, sites):
@@ -147,6 +155,8 @@ def everything(folder, sites):
         here = sorted((s for s in sites if s["In"] == key), key=lambda s: (s["Name"].casefold(), s["Address"]))
         out += [line for s in here for line in entry(folder, s)] or ['<p class="none quiet">None listed yet.</p>']
         out.append("</section>")
+    if PLACEHOLDERS:
+        out += ['<section id="tbd">', "<h2>TBD</h2>", '<p class="none quiet">The other sections are still to be decided.</p>', "</section>"]
     return out
 
 
@@ -164,13 +174,21 @@ def written(folder, sites):
     with tempfile.TemporaryDirectory() as d:        # (two marks in one page)
         Path(d, "index.html").write_text(index, encoding="utf-8")
         index = between(Path(d), "index.html", "latest", latest(folder, sites))
+    parts = [{"Id": k, "Name": t, "Sites": sum(s["In"] == k for s in sites)} for k, t in SECTIONS.items()]
+    parts += [{"Id": "", "Name": "TBD", "Sites": 0}] * PLACEHOLDERS
     return {"index.html": index, "sites.html": between(folder, "sites.html", "sites", everything(folder, sites)),
-            "listing.json": json.dumps({"Sites": sites}, indent=2, ensure_ascii=False) + "\n"}
+            "listing.json": json.dumps({"Parts": parts, "Sites": sites}, indent=2, ensure_ascii=False) + "\n"}
 
 
 def replace(path, data):
     temp = path.with_name("." + path.name + ".new")
     temp.write_bytes(data)
+    os.replace(temp, path)
+
+
+def put_copy(file, path):
+    temp = path.with_name("." + path.name + ".new")
+    shutil.copyfile(file, temp)
     os.replace(temp, path)
 
 
@@ -212,7 +230,7 @@ def add(folder, a):
         name = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:40].strip("-") or "site"
         s["Copy"] = "copies/%s-%s.crimsonsite" % (name, s["Address"][:8])
         (folder / "copies").mkdir(exist_ok=True)
-        replace(folder / s["Copy"], Path(a.file).read_bytes())
+        put_copy(a.file, folder / s["Copy"])
     save(folder, [x for x in sites if x is not old] + [s])
     if old and old.get("Copy") and old["Copy"] != s.get("Copy"):
         (folder / old["Copy"]).unlink(missing_ok=True)
@@ -247,7 +265,7 @@ def check(folder, a):
             wrong.append("%s isn't the edition listed" % s["Copy"])
     files = [p for p in folder.rglob("*") if p.is_file() and not any(x.startswith(".") for x in p.relative_to(folder).parts)]
     if len(files) > MOST_FILES or sum(p.stat().st_size for p in files) > MOST_BYTES:
-        wrong.append("the hub is bigger than a site can be (%d files, 100 MB): list some sites with --no-copy" % MOST_FILES)
+        wrong.append("the hub is bigger than a site can be (%d files, 2 GB): list some sites with --no-copy" % MOST_FILES)
     pages = {p.relative_to(folder).as_posix(): p.read_text(encoding="utf-8") for p in files if p.suffix == ".html"}
     for name, words in sorted(pages.items()):
         for w in re.findall(r'<mark class="fill">(.*?)</mark>', words, re.S):

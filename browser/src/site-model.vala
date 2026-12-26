@@ -73,7 +73,12 @@ public class Members : Object {
 }
 
 public class SignedSite : Object {
-    public const int64 MOST_BYTES = 100 << 20;
+    /// 2 GB, for video and sound. (A zip that's read as one array can't be bigger.)
+    public const int64 MOST_BYTES = 2000 << 20;
+    /// A part that's packed has to be unpacked in memory. Those we make never are.
+    private const int64 MOST_PACKED = 100 << 20;
+    /// Bigger parts are looked through once, not each time they're shown.
+    public const int64 BIG = 8 << 20;
     public const int MOST_FILES = 2000;
     private const string SEAL = "Crimson Banner site 1\n";
 
@@ -87,6 +92,7 @@ public class SignedSite : Object {
     public GenericArray<SitePart> parts = new GenericArray<SitePart> ();
     public string key = "";
     private Ext.ZipRead? zip;
+    private GenericSet<string> looked = new GenericSet<string> (str_hash, str_equal);
 
     /// What it's called by: made of its publisher's key and its own number, so nobody else can have it.
     public string address { owned get { return Checksum.compute_for_string (ChecksumType.SHA256, SEAL + id + "\n" + key).substring (0, 40); } }
@@ -117,7 +123,7 @@ public class SignedSite : Object {
         var t = n.get_string ().make_valid ().strip ();
         return t.char_count () > most ? t.substring (0, t.index_of_nth_char (most)) : t;
     }
-    private static int64 number (Json.Object o, string name) {
+    internal static int64 number (Json.Object o, string name) {
         var n = o.get_member (name);
         return n != null && n.get_value_type () == typeof (int64) ? n.get_int () : -1;
     }
@@ -194,13 +200,29 @@ public class SignedSite : Object {
         return part (name);
     }
 
-    public uint8[] read (SitePart p) throws Error {
-        uint8[] got;
-        try { got = zip.read ("pages/" + p.path); }
-        catch (Ext.PackageError e) { throw new SiteTrouble.UNREADABLE ("It's damaged."); }
-        if (got.length != p.size || Checksum.compute_for_data (ChecksumType.SHA256, got) != p.sum) throw new SiteTrouble.FORGED ("It was changed after it was signed.");
+    /// A part as it was signed. Not a copy of it, but the place in the file, however big it is.
+    public Bytes read (SitePart p) throws Error {
+        Bytes? got;
+        try {
+            got = zip.stored ("pages/" + p.path);
+            if (got == null) {
+                if (p.size > MOST_PACKED) throw new SiteTrouble.TOO_BIG ("It has a packed file that's too big.");
+                got = new Bytes.take (zip.read ("pages/" + p.path));
+            }
+        } catch (Ext.PackageError e) { throw new SiteTrouble.UNREADABLE ("It's damaged."); }
+        if (got.length != p.size) throw new SiteTrouble.FORGED ("It was changed after it was signed.");
+        lock (looked) { if (p.size > BIG && looked.contains (p.path)) return got; }
+        var sum = new Checksum (ChecksumType.SHA256);
+        for (size_t at = 0; at < got.length; at += 1 << 20) {
+            var some = got.slice (at, size_t.min (at + (1 << 20), got.length));
+            sum.update (some.get_data (), some.length);
+        }
+        if (sum.get_string () != p.sum) throw new SiteTrouble.FORGED ("It was changed after it was signed.");
+        lock (looked) { looked.add (p.path); }
         return got;
     }
+    /// It would take a while to read: it's big, and hasn't been looked through yet.
+    public bool slow (SitePart p) { lock (looked) { return p.size > BIG && !looked.contains (p.path); } }
     public void check () throws Error { foreach (var p in parts) read (p); }
 
     // ── making ──
@@ -235,25 +257,24 @@ public class SignedSite : Object {
         }
     }
 
-    /// The site as a file, signed. `folder` null: an edition with nothing in it, which takes the site down.
-    public Bytes pack (string? folder, Members me) throws Error {
+    /// The site as a file at `to`, signed. `folder` null: an edition with nothing in it, which takes the site down. The files are read
+    /// twice, for what's signed goes before them, and never all at once.
+    public void pack (string? folder, Members me, string to) throws Error {
         key = me.key;
         by = me.name;
         parts = new GenericArray<SitePart> ();
-        var pages = new ZipStore ();
         var list = new Json.Array ();
-        var data = new GenericArray<Bytes> ();
+        uint32[] sums = {};
         if (folder != null) {
             int left_out;
             int64 size, all = 0;
             foreach (var path in gather (folder, out left_out, out size)) {
-                uint8[] bytes;
-                FileUtils.get_data (Path.build_filename (folder, path), out bytes);
-                all += bytes.length;
+                uint32 crc;
+                var p = measure (folder, path, out crc);
+                all += p.size;
                 if (all > MOST_BYTES) throw new SiteTrouble.TOO_BIG ("There's too much in that folder.");
-                var p = new SitePart (path, bytes.length, Checksum.compute_for_data (ChecksumType.SHA256, bytes));
                 parts.add (p);
-                data.add (new Bytes.take ((owned) bytes));
+                sums += crc;
                 var f = new Json.Object ();
                 f.set_string_member ("Path", p.path);
                 f.set_int_member ("Size", p.size);
@@ -276,14 +297,85 @@ public class SignedSite : Object {
         o.set_string_member ("Site", inside);
         o.set_string_member ("Key", key);
         o.set_string_member ("Signature", Base64.encode (signature.get_data ()));
+        var file = File.new_for_path (to).replace (null, false, FileCreateFlags.PRIVATE);
+        var pages = new ZipStore.into (file);
         pages.add ("site.json", written (o).data);
-        for (int i = 0; i < data.length; i++) pages.add ("pages/" + parts[i].path, data[i].get_data ());
-        return pages.finish ();
+        for (int i = 0; i < parts.length; i++) {
+            var again = new Checksum (ChecksumType.SHA256);
+            pages.copy ("pages/" + parts[i].path, sums[i], parts[i].size, File.new_for_path (Path.build_filename (folder, parts[i].path)).read (), again);
+            if (again.get_string () != parts[i].sum) throw new SiteTrouble.UNREADABLE ("“%s” changed while the site was being made.".printf (parts[i].path));
+        }
+        file.write_all (pages.finish ().get_data (), null);
+        file.close ();
+    }
+
+    private static SitePart measure (string folder, string path, out uint32 crc) throws Error {
+        var from = File.new_for_path (Path.build_filename (folder, path)).read ();
+        var sum = new Checksum (ChecksumType.SHA256);
+        var some = new uint8[1 << 18];
+        int64 size = 0;
+        crc = 0;
+        ssize_t n;
+        while ((n = from.read (some)) > 0) {
+            sum.update (some, n);
+            crc = ZipStore.crc (some[0:n], crc);
+            size += n;
+            if (size > MOST_BYTES) throw new SiteTrouble.TOO_BIG ("There's too much in that folder.");
+        }
+        return new SitePart (path, size, sum.get_string ());
     }
     private static string written (Json.Object o) {
         var n = new Json.Node (Json.NodeType.OBJECT);
         n.set_object (o);
         return Json.to_string (n, true);
+    }
+}
+
+/// One part of the hub's listing, by who publishes the sites in it. Without an id it's a placeholder, for a part still to be decided.
+public class HubPart : Object {
+    public string id;
+    public string name;
+    public int64 sites;
+}
+
+/// The intranet's hub as it comes with the browser: a folder of pages, which the system's own packages vouch for in place of a signature.
+/// It's at an address no signed site can have (those are 40 figures).
+public class HubFolder : Object {
+    public const string URI = SITE_SCHEME + "://hub/";
+    public string dir { get; construct; }
+    public HubFolder (string dir) { Object (dir: dir); }
+
+    public static bool has (string? url) { return url != null && url.has_prefix (URI); }
+    public bool here { get { return at ("") != null; } }
+
+    /// The file a path in an address asks for; null when there's none.
+    public string? at (string path) {
+        var name = Uri.unescape_string (path);
+        if (name == null) return null;
+        while (name.has_prefix ("/")) name = name.substring (1);
+        if (name == "") name = "index.html";
+        if (!Ext.ZipRead.safe (name, name.length)) return null;
+        var full = Path.build_filename (dir, name);
+        return FileUtils.test (full, FileTest.IS_REGULAR) ? full : null;
+    }
+
+    /// What its listing has in each part, as tools/intranet-hub.py counted it.
+    public GenericArray<HubPart> parts () {
+        var all = new GenericArray<HubPart> ();
+        string words;
+        try { FileUtils.get_contents (Path.build_filename (dir, "listing.json"), out words); } catch (Error e) { return all; }
+        var o = SignedSite.object (words);
+        var list = o != null ? o.get_member ("Parts") : null;
+        if (list == null || list.get_node_type () != Json.NodeType.ARRAY) return all;
+        foreach (var n in list.get_array ().get_elements ()) {
+            if (n.get_node_type () != Json.NodeType.OBJECT) continue;
+            var p = new HubPart ();
+            p.id = SignedSite.text (n.get_object (), "Id", 40);
+            p.name = SignedSite.text (n.get_object (), "Name", 60);
+            p.sites = int64.max (0, SignedSite.number (n.get_object (), "Sites"));
+            if (p.name != "") all.add (p);
+        }
+        return all;
     }
 }
 
@@ -330,36 +422,50 @@ public class SiteStand : Object {
     public string? folder_of (SignedSite s) { all (); return folders[s.address]; }
 
     /// One somebody gave. All of it is checked, on a copy of ours that can't change meanwhile. An older edition than the one here is refused.
-    public SignedSite take (string path) throws Error {
+    public async SignedSite take (string path) throws Error {
         make_room ();
         var temp = Path.build_filename (dir, ".coming-" + Uuid.string_random ());
-        try {
+        return yield bring (temp, () => {
             var from = File.new_for_path (path).read ();
             if (from.query_info (FileAttribute.STANDARD_SIZE).get_size () > SignedSite.MOST_BYTES + (4 << 20)) throw new SiteTrouble.TOO_BIG ("It's too big to be a site.");
             var to = File.new_for_path (temp).create (FileCreateFlags.PRIVATE);
             to.splice (from, OutputStreamSpliceFlags.CLOSE_SOURCE | OutputStreamSpliceFlags.CLOSE_TARGET);
-            return settle (temp);
-        } catch (Error e) {
-            FileUtils.unlink (temp);
-            throw e;
-        }
+        });
     }
 
     /// The person's own, new or changed, from `folder`.
-    public SignedSite publish (SignedSite s, string folder, Members me) throws Error {
+    public async SignedSite publish (SignedSite s, string folder, Members me) throws Error {
+        s.key = me.key;
         var before = find (s.address);
         s.made = int64.max (get_real_time () / 1000000, before != null ? before.made + 1 : 0);      // (whatever the clock says, it's a later one)
-        var bytes = s.pack (folder, me);
         make_room ();
         var temp = Path.build_filename (dir, ".coming-" + Uuid.string_random ());
+        var done = yield bring (temp, () => s.pack (folder, me, temp));
+        folders[done.address] = folder;
+        save_folders ();
+        return done;
+    }
+
+    private delegate void Work () throws Error;
+
+    /// Has `make` put a site's file at `temp`, looks through all of it, and takes it in. A big one takes a while, so that's beside the window.
+    private async SignedSite bring (string temp, owned Work make) throws Error {
+        SignedSite? s = null;
+        Error? wrong = null;
+        SourceFunc back = bring.callback;
+        new Thread<void> ("site", () => {
+            try {
+                make ();
+                s = SignedSite.open (temp);
+                s.check ();
+            } catch (Error e) { wrong = e; }
+            Idle.add ((owned) back);
+        });
+        yield;
         try {
-            FileUtils.set_contents_full (temp, "", 0, FileSetContentsFlags.NONE, 0600);
-            FileUtils.set_data (temp, bytes.get_data ());
-            FileUtils.chmod (temp, 0600);
-            var done = settle (temp);
-            folders[done.address] = folder;
-            save_folders ();
-            return done;
+            if (wrong != null) throw wrong;
+            settle (s, temp);
+            return s;
         } catch (Error e) {
             FileUtils.unlink (temp);
             throw e;
@@ -371,16 +477,13 @@ public class SiteStand : Object {
         if (DirUtils.create_with_parents (dir, 0700) != 0) throw new FileError.FAILED ("%s", strerror (errno));
     }
 
-    private SignedSite settle (string temp) throws Error {
-        var s = SignedSite.open (temp);
-        s.check ();
+    private void settle (SignedSite s, string temp) throws Error {
         var before = find (s.address);
         if (before != null && before.made > s.made) throw new SiteTrouble.OLDER ("You have a newer edition of “%s”, of %s.".printf (before.name, before.day));
         if (FileUtils.rename (temp, file_of (s)) != 0) throw new FileError.FAILED ("%s", strerror (errno));
         if (before != null) known.remove (before);
         known.add (s);
         sort ();
-        return s;
     }
 
     private void save_folders () throws Error {

@@ -62,12 +62,12 @@ main { padding-top: 46px; min-width: 0; }
 .front::before { content: ""; position: absolute; z-index: 1; left: 28px; right: 28px; top: 14px; height: 17px; pointer-events: none;
   background: var(--knob) 0 0 / 17px 17px no-repeat, var(--knob) 100% 0 / 17px 17px no-repeat, var(--rod) 0 3px / 100% 11px no-repeat; }
 .march { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; padding-top: 8px; margin-bottom: 40px; }
-.march a { --tail: 24px; --dye: var(--plain); position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 196px; padding: 38px 12px calc(var(--tail) + 20px);
+.march :is(a, div) { --tail: 24px; --dye: var(--plain); position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 196px; padding: 38px 12px calc(var(--tail) + 20px);
   text-align: center; text-decoration: none; color: var(--plain-fg); text-shadow: var(--plain-lit); filter: drop-shadow(0 5px 5px #0004); }
 .march a.dyed { --dye: var(--cloth); --thread: #ffdca099; color: #fff; text-shadow: 0 1px 2px #0008; }
-.march a::before { content: ""; position: absolute; z-index: -1; inset: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - var(--tail)), 0 100%); background: var(--folds), var(--dye); }
-.march a:not(.dyed)::before { opacity: .92; background: linear-gradient(#0000004d, #0000 24px), linear-gradient(90deg, #0000001f, #ffffff14 12%, #0000000d 28%, #ffffff1f 45%, #0000 62%, #0000001a 78%, #0000002e), var(--dye); }
-.march a::after { content: ""; position: absolute; z-index: -1; inset: 8px 7px calc(var(--tail) + 4px); border: dashed var(--thread); border-width: 0 1.5px; }
+.march :is(a, div)::before { content: ""; position: absolute; z-index: -1; inset: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - var(--tail)), 0 100%); background: var(--folds), var(--dye); }
+.march :is(a, div):not(.dyed)::before { opacity: .92; background: linear-gradient(#0000004d, #0000 24px), linear-gradient(90deg, #0000001f, #ffffff14 12%, #0000000d 28%, #ffffff1f 45%, #0000 62%, #0000001a 78%, #0000002e), var(--dye); }
+.march :is(a, div)::after { content: ""; position: absolute; z-index: -1; inset: 8px 7px calc(var(--tail) + 4px); border: dashed var(--thread); border-width: 0 1.5px; }
 .march b { font: 700 18px/1.25 var(--serif); text-wrap: balance; }
 .march span { margin-top: auto; font-size: 14px; }
 .march a:hover b { text-decoration: underline; text-underline-offset: 3px; }
@@ -119,9 +119,11 @@ code { font: .92em "DejaVu Sans Mono", monospace; }
 .reading p { max-width: 68ch; }
 .reading p + p { margin-top: 10px; }
 .reading h2 { margin-top: 34px; }
+.address { user-select: all; -webkit-user-select: all; }
+/* words still to be filled in, which tools/intranet-hub.py looks for */
 .fill { padding: 2px 8px; border-radius: 6px; color: #1a1a1e; background: #ffd97a; }
 
-@media (max-width: 1000px) { body { gap: 0 30px; padding-right: 28px; } .march { gap: 10px; } .march b { font-size: 15px; } .march a { padding-inline: 7px; } }
+@media (max-width: 1000px) { body { gap: 0 30px; padding-right: 28px; } .march { gap: 10px; } .march b { font-size: 15px; } .march :is(a, div) { padding-inline: 7px; } }
 @media (max-width: 800px) { .columns { grid-template-columns: minmax(0, 1fr); } }
 /* a small window: the hub's banner lies across the top, and the others hang in rows under it */
 @media (max-width: 940px) {
@@ -138,7 +140,7 @@ code { font: .92em "DejaVu Sans Mono", monospace; }
   .front main { padding-top: 20px; }
   .front .banner::after { background-size: auto; }
   .march { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; margin-bottom: 30px; }
-  .march a { min-height: 138px; padding-top: 22px; }
+  .march :is(a, div) { min-height: 138px; padding-top: 22px; }
   [id] { scroll-margin-top: 16px; }
 }
 @media (max-width: 520px) {
@@ -148,8 +150,8 @@ code { font: .92em "DejaVu Sans Mono", monospace; }
 
 @media (prefers-contrast: more) {
   :root { --cloth: #000; --fg: #000; --muted: #000; --link: #000; --top: #fff; --bottom: #fff; --rule: #000; --plain: #fff; --plain-fg: #000; --key: #fff; --key-edge: 0 0 0 1px #000; }
-  .banner, .march a { filter: none; text-shadow: none !important; } .banner::before { background: #000; } .banner::after, .march a::after { display: none; }
-  .march a { border: 2px solid var(--fg); min-height: 0; padding-bottom: 14px; gap: 10px; } .march a::before { clip-path: none; background: var(--dye) !important; opacity: 1 !important; }
+  .banner, .march :is(a, div) { filter: none; text-shadow: none !important; } .banner::before { background: #000; } .banner::after, .march :is(a, div)::after { display: none; }
+  .march :is(a, div) { border: 2px solid var(--fg); min-height: 0; padding-bottom: 14px; gap: 10px; } .march :is(a, div)::before { clip-path: none; background: var(--dye) !important; opacity: 1 !important; }
   .banner nav a[aria-current] { text-decoration: underline; box-shadow: none; }
   :focus-visible { outline-width: 3px; }
 }
