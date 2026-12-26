@@ -72,25 +72,40 @@ public class Sites : Object {
         string path = "";
         try { path = Uri.parse (req.get_uri (), UriFlags.ENCODED).get_path (); } catch (Error e) { }
         if (HubFolder.has (req.get_uri ())) { serve_hub (req, path); return; }
-        if (s == null) { answer (req, 404, "text/html", Pages.error (null, "This site isn't on this computer", "Open its file again, or ask whoever gave it to you.").data); return; }
-        if (s.withdrawn) { answer (req, 410, "text/html", Pages.error (null, "“%s” was taken down".printf (s.name), "Its publisher withdrew it on %s.".printf (s.day)).data); return; }
+        if (s == null) { answer (req, 404, "text/html", new Bytes (Pages.error (null, "This site isn't on this computer", "Open its file again, or ask whoever gave it to you.").data)); return; }
+        if (s.withdrawn) { answer (req, 410, "text/html", new Bytes (Pages.error (null, "“%s” was taken down".printf (s.name), "Its publisher withdrew it on %s.".printf (s.day)).data)); return; }
         var p = s.at (path);
-        if (p == null) { answer (req, 404, "text/html", Pages.error (null, "There's no such page in “%s”".printf (s.name), "The link to it may be wrong.").data); return; }
+        if (p == null) { answer (req, 404, "text/html", new Bytes (Pages.error (null, "There's no such page in “%s”".printf (s.name), "The link to it may be wrong.").data)); return; }
+        if (s.slow (p)) { show_big.begin (req, s, p); return; }
         try { answer (req, 200, type_of (p.path), s.read (p)); }
-        catch (Error e) { answer (req, 500, "text/html", Pages.error (null, "This page can't be shown", e.message).data); }
+        catch (Error e) { answer (req, 500, "text/html", new Bytes (Pages.error (null, "This page can't be shown", e.message).data)); }
+    }
+
+    /// A film that's shown for the first time: it's looked through beside the window, which can take some seconds.
+    private async void show_big (WebKit.URISchemeRequest req, SignedSite s, SitePart p) {
+        Bytes? got = null;
+        var wrong = "";
+        SourceFunc back = show_big.callback;
+        new Thread<void> ("site", () => {
+            try { got = s.read (p); } catch (Error e) { wrong = e.message; }
+            Idle.add ((owned) back);
+        });
+        yield;
+        if (got != null) answer (req, 200, type_of (p.path), got);
+        else answer (req, 500, "text/html", new Bytes (Pages.error (null, "This page can't be shown", wrong).data));
     }
 
     private void serve_hub (WebKit.URISchemeRequest req, string path) {
         var file = hub.at (path);
-        if (file == null) { answer (req, 404, "text/html", Pages.error (null, "There's no such page in the hub", "The link to it may be wrong.").data); return; }
-        uint8[] data;
-        try { FileUtils.get_data (file, out data); }
-        catch (Error e) { answer (req, 500, "text/html", Pages.error (null, "This page can't be shown", e.message).data); return; }
+        if (file == null) { answer (req, 404, "text/html", new Bytes (Pages.error (null, "There's no such page in the hub", "The link to it may be wrong.").data)); return; }
+        Bytes data;
+        try { data = new MappedFile (file, false).get_bytes (); }
+        catch (Error e) { answer (req, 500, "text/html", new Bytes (Pages.error (null, "This page can't be shown", e.message).data)); return; }
         answer (req, 200, type_of (file), data);
     }
 
-    private static void answer (WebKit.URISchemeRequest req, int status, string type, uint8[] data) {
-        var reply = new WebKit.URISchemeResponse (new MemoryInputStream.from_data (data), data.length);
+    private static void answer (WebKit.URISchemeRequest req, int status, string type, Bytes data) {
+        var reply = new WebKit.URISchemeResponse (new MemoryInputStream.from_bytes (data), (int64) data.length);
         reply.set_status (status, null);
         reply.set_content_type (type);
         var h = new Soup.MessageHeaders (Soup.MessageHeadersType.RESPONSE);
@@ -134,9 +149,8 @@ public class Sites : Object {
         File f;
         try { f = yield d.save (w, null); } catch (Error e) { return; }     // cancelled
         try {
-            uint8[] data;
-            if (p != null) data = s.read (p); else FileUtils.get_data (file, out data);
-            yield f.replace_contents_async (data, null, false, FileCreateFlags.REPLACE_DESTINATION, null, null);
+            var data = p != null ? s.read (p) : new MappedFile (file, false).get_bytes ();
+            yield f.replace_contents_bytes_async (data, null, false, FileCreateFlags.REPLACE_DESTINATION, null, null);
         } catch (Error e) { yield Crimson.tell (w, "The file wasn't saved", e.message); }
     }
 
@@ -188,8 +202,8 @@ public class Sites : Object {
         new SiteMaker (app, w, old, me).present ();
     }
 
-    internal SignedSite publish (SignedSite s, string folder, Members me) throws Error {
-        var done = stand.publish (s, folder, me);
+    internal async SignedSite publish (SignedSite s, string folder, Members me) throws Error {
+        var done = yield stand.publish (s, folder, me);
         app.rebuild_menus ();
         return done;
     }
@@ -232,7 +246,8 @@ public class Sites : Object {
             }
             // (what's kept is read again, in case the file changed while the question was up)
             var sign = s.address;
-            s = stand.take (path);
+            w.set_cursor_from_name ("progress");
+            try { s = yield stand.take (path); } finally { w.set_cursor (null); }
             if (s.address != sign) { stand.remove (s); throw new SiteTrouble.FORGED ("The file changed while it was being opened."); }
             app.rebuild_menus ();
             w.add_tab (s.uri, true);
@@ -260,6 +275,7 @@ public class SiteMaker : Gtk.Window {
     private SignedSite site;
     private Members me;
     private string? folder;
+    private bool busy;
     private Gtk.Entry name_box = new Gtk.Entry ();
     private Gtk.Entry about_box = new Gtk.Entry ();
     private Gtk.Label found = Crimson.muted ("");
@@ -298,7 +314,7 @@ public class SiteMaker : Gtk.Window {
         scroll.child = page;
         var cancel = Crimson.pill ("Cancel");
         cancel.clicked.connect (close);
-        done.clicked.connect (() => keep ());
+        done.clicked.connect (() => keep.begin ());
         name_box.changed.connect (check);
         var foot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         foot.halign = Gtk.Align.END;
@@ -318,6 +334,7 @@ public class SiteMaker : Gtk.Window {
             return true;
         });
         ((Gtk.Widget) this).add_controller (keys);
+        close_request.connect (() => busy);
         look_in (old != null ? app.sites.stand.folder_of (old) : null);
     }
 
@@ -356,15 +373,25 @@ public class SiteMaker : Gtk.Window {
 
     private void check () { done.sensitive = folder != null && name_box.text.strip () != ""; }
 
-    public void keep () {
+    /// Signs it and takes it in. That's a while for a folder of films, and the window stays until it's done.
+    public async void keep () {
         site.name = name_box.text.strip ();
         site.about = about_box.text.strip ();
-        try {
-            var s = app.sites.publish (site, folder, me);
+        var before = found.label;
+        found.label = "Signing and saving…";
+        busy = true;
+        child.sensitive = false;
+        SignedSite? s = null;
+        Error? wrong = null;
+        try { s = yield app.sites.publish (site, folder, me); } catch (Error e) { wrong = e; }
+        busy = false;
+        child.sensitive = true;
+        found.label = before;
+        if (s != null) {
             var w = transient_for as BrowserWindow;
             close ();
             if (w != null) w.show_own (s.uri);
-        } catch (Error e) { Crimson.tell.begin (this, "The site wasn't made", e.message); }
+        } else Crimson.tell.begin (this, "The site wasn't made", wrong.message);
     }
 
     /// For the self-test.

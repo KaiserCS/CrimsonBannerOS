@@ -1074,7 +1074,7 @@ private class SelfTest : Object {
         check ("5 files" in m.says && "Left out: 1" in m.says, "it says what's in the folder, and that scripts are left out (%s)".printf (m.says));
         m.write ("Bulletin", "News");
         expect ("loaded");
-        m.keep ();
+        m.keep.begin ();
         yield arrived ();
         yield pause (700);
         var t = w.current;

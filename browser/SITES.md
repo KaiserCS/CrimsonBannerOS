@@ -1,8 +1,8 @@
 # Signed sites in Crimson Online
 
 A signed site is a folder of web pages in one file that says whose it is. Whoever has the file can read it without a network and pass it on.
-It's the first step of the [intranet](../ROADMAP.md#later-work-and-dependencies). For now the files are given by hand, and nothing about
-them goes over a network.
+It's how the [intranet](../ROADMAP.md#later-work-and-dependencies) works. The files are given by hand or come with the [hub](#the-hub), and nothing
+about them goes over a network. Fetching them between computers isn't planned.
 
 ## Using them
 
@@ -80,7 +80,8 @@ Pages, styles, pictures, fonts, sound and video from its own file. Other files, 
 - load anything from the web, or call a server ahead of time. Links to the web are followed only when they're pressed;
 - be looked for by pages of the web, which can't tell what sites are on the computer.
 
-A site can have up to 2,000 files and 100 MB.
+A site can have up to 2,000 files and 2 GB, so video and sound fit. A big site takes a while to sign and to take in, as every byte is checked, and
+needs its size free on the disk. A USB stick formatted as FAT32 holds one too.
 
 ## What's in the file
 
@@ -92,7 +93,7 @@ A zip that stores its files as they are, so any program that opens zips can read
 
 A site's address, `crimson-site://` and 40 figures, is made of its publisher's key and its number (SHA-256, its first 160 bits). So whoever hands a site on,
 its address proves which publisher it's from. An edition with no files is one its publisher took down. The format has it and Crimson Online
-honours it. The button to make one comes with fetching between computers, as by hand it would reach few.
+honours it. There's no button to make one, as by hand it would reach few.
 
 **A new Messenger key means new addresses.** Readers have to be given the site again.
 
