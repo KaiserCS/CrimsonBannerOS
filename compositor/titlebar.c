@@ -5,7 +5,7 @@
  * light with the theme.
  * Or glass chrome (glass_paint below): a sheet of frosted, see-through glass in the shell's glass tint, as thick round
  * the window as it is along the top, with long leaning reflections across it, a dark title on a white glow, and the
- * buttons as one strip of dark glass in a chrome rim hanging from the top edge, Close the wider. */
+ * buttons as one strip of the same tint in a chrome rim hanging from the top edge, Close the wider. */
 #include "titlebar.h"
 
 #include <math.h>
@@ -152,15 +152,25 @@ static cairo_pattern_t *chrome(double y, double h, bool active)
 	return g;
 }
 
-/* The face of dark glass: graphite and the reflection over its top, which is a wide arc's. The caller clips it. */
-static void key_glass(cairo_t *cr, double x, double y, double w, double h)
+/* The face of dark glass: graphite, or see-through in `tint`, and the reflection over its top, which is a wide arc's. The
+ * caller clips it. */
+static void key_glass(cairo_t *cr, const double *tint, double x, double y, double w, double h)
 {
+	double hi[3] = { 0.25, 0.25, 0.25 }, lo[3] = { 0.06, 0.06, 0.06 };
+	for (int i = 0; tint && i < 3; i++) {
+		hi[i] = tint[i] + (1 - tint[i]) * 0.18;
+		lo[i] = tint[i] * 0.55;
+	}
 	cairo_pattern_t *g = cairo_pattern_create_linear(0, y, 0, y + h);
-	cairo_pattern_add_color_stop_rgba(g, 0, 0.25, 0.25, 0.25, 1);
-	cairo_pattern_add_color_stop_rgba(g, 1, 0.06, 0.06, 0.06, 1);
+	stop(g, 0, hi, tint ? 0.85 : 1);
+	stop(g, 1, lo, tint ? 0.85 : 1);
+	cairo_save(cr);
+	/* in place of what's there, so tinted glass shows what's behind the window and not the chrome under it */
+	cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
 	cairo_rectangle(cr, x, y, w, h);
 	cairo_set_source(cr, g);
 	cairo_fill(cr);
+	cairo_restore(cr);
 	cairo_pattern_destroy(g);
 	g = cairo_pattern_create_linear(0, y, 0, y + h * 0.5);
 	cairo_pattern_add_color_stop_rgba(g, 0, 1, 1, 1, 0.36);
@@ -200,7 +210,7 @@ static void keycap(cairo_t *cr, const struct title_look *l, int part, int x)
 	cairo_save(cr);
 	round_rect(cr, kx + rim, ky + rim, kw - 2 * rim, kh - 2 * rim, r - rim);
 	cairo_clip(cr);
-	key_glass(cr, kx + rim, ky + rim, kw - 2 * rim, kh - 2 * rim);
+	key_glass(cr, NULL, kx + rim, ky + rim, kw - 2 * rim, kh - 2 * rim);
 	if (hot) {
 		double c[3], core[3];
 		key_light(l, part, c, core);
@@ -413,10 +423,14 @@ static void glass_glyph(cairo_t *cr, const struct title_look *l, int part, doubl
 	}
 }
 
-/* The caption buttons: one strip of dark glass in a chrome rim hanging from the bar's top edge, its lower corners rounded,
- * the buttons parted by fine grooves, Close the wider one. Under the pointer a button lights from its foot, the accent
- * for Minimise and Maximise and the danger red for Close, and the light spills out under the strip onto the glass
- * round it. */
+/* The light under the pointer on glass, as Windows 7 had it: ice blue for Minimise and Maximise and a hot orange-red for
+ * Close, each with a nearly white heart, and the colour the whole button takes on with it. */
+static const double GLOW_COOL[3] = { 0.40, 0.78, 1.0 }, GLOW_COOL_CORE[3] = { 0.90, 0.98, 1.0 }, WASH_COOL[3] = { 0.30, 0.62, 0.88 };
+static const double GLOW_HOT[3] = { 1.0, 0.42, 0.18 }, GLOW_HOT_CORE[3] = { 1.0, 0.90, 0.68 }, WASH_HOT[3] = { 0.86, 0.13, 0.10 };
+
+/* The caption buttons: one strip of glass, in the window's own tint, in a chrome rim hanging from the bar's top edge, its
+ * lower corners rounded, the buttons parted by fine grooves, Close the wider one. Under the pointer a whole button takes
+ * on the light's colour, brightest along its foot, and the light spills out under the strip onto the glass round it. */
 static void glass_buttons(cairo_t *cr, const struct title_look *l)
 {
 	/* it hangs from just inside the frame's dark outer edge, which runs on over its top (glass_edges) */
@@ -445,9 +459,7 @@ static void glass_buttons(cairo_t *cr, const struct title_look *l)
 	for (int i = 0; i < 3; i++) {
 		if (starts[i] < 0 || l->hover != parts[i]) continue;
 		double bx = starts[i], bw = ends[i] - bx;
-		double c[3], core[3];
-		key_light(l, parts[i], c, core);
-		under_glow(cr, bx + bw / 2, top + bh, bw * 0.95, 15 * s, c, 0.65);
+		under_glow(cr, bx + bw / 2, top + bh, bw * 0.5 + 16 * s, 16 * s, parts[i] == TITLE_CLOSE ? GLOW_HOT : GLOW_COOL, 0.85);
 	}
 
 	/* the dark rim round it, and the shadow it casts on the glass below */
@@ -470,19 +482,29 @@ static void glass_buttons(cairo_t *cr, const struct title_look *l)
 	cairo_save(cr);
 	round_rect(cr, x0 + rim, top - r, x1 - x0 - 2 * rim, bh + r - rim, r - rim);
 	cairo_clip(cr);
-	key_glass(cr, x0, top, x1 - x0, bh);
+	key_glass(cr, l->tint, x0, top, x1 - x0, bh);
 	for (int i = 0; i < 3; i++) {
 		if (starts[i] < 0) continue;
 		double bx = starts[i], bw = ends[i] - bx;
 		bool hot = l->hover == parts[i];
 		if (hot) {
-			double c[3], core[3];
-			key_light(l, parts[i], c, core);
+			bool close = parts[i] == TITLE_CLOSE;
+			const double *wash = close ? WASH_HOT : WASH_COOL;
 			cairo_save(cr);
 			cairo_rectangle(cr, bx, top, bw, bh);
 			cairo_clip(cr);
-			under_glow(cr, bx + bw / 2, top + bh - rim, bw * 0.75, bh * 0.95, c, 1);
-			under_glow(cr, bx + bw / 2, top + bh - rim, bw * 0.40, bh * 0.35, core, 0.85);
+			cairo_set_source_rgba(cr, wash[0], wash[1], wash[2], close ? 0.80 : 0.55);
+			cairo_paint(cr);
+			under_glow(cr, bx + bw / 2, top + bh - rim, bw * 0.80, bh * 0.95, close ? GLOW_HOT : GLOW_COOL, 1);
+			under_glow(cr, bx + bw / 2, top + bh - rim, bw * 0.55, bh * 0.50, close ? GLOW_HOT_CORE : GLOW_COOL_CORE, 1);
+			/* the gloss again, over the colour, with the hard edge glass has */
+			cairo_pattern_t *gloss = cairo_pattern_create_linear(0, top, 0, top + bh * 0.46);
+			cairo_pattern_add_color_stop_rgba(gloss, 0, 1, 1, 1, 0.45);
+			cairo_pattern_add_color_stop_rgba(gloss, 1, 1, 1, 1, 0.16);
+			cairo_rectangle(cr, bx, top, bw, bh * 0.46);
+			cairo_set_source(cr, gloss);
+			cairo_fill(cr);
+			cairo_pattern_destroy(gloss);
 			cairo_restore(cr);
 		}
 		/* the groove between it and the next */
