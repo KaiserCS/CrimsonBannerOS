@@ -48,12 +48,14 @@ public class PrintDrawing : PrintSource {
         this.drawing = (owned) drawing;
     }
 
-    /// The pages stay as they were laid out for this paper: on another, they're made smaller or larger to fit.
-    public void keep_size (Paper paper) {
+    /// The pages stay as they were laid out for this paper, upright or on its side: on another, they're made smaller or
+    /// larger to fit.
+    public void keep_size (Paper paper, bool landscape = false) {
         this.paper = paper;
+        this.landscape = landscape;
         turns = false;
-        own_width = paper.points_wide;
-        own_height = paper.points_high;
+        own_width = landscape ? paper.points_high : paper.points_wide;
+        own_height = landscape ? paper.points_wide : paper.points_high;
     }
 
     public override async int lay (double width, double height, Cancellable? stop) throws Error {

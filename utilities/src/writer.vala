@@ -3,7 +3,7 @@
 // row of tools; an outline of the headings beside real pages; find and replace; a strip of a table's or a
 // picture's tools while one is in hand; a start page of templates and recent documents. Its own format is .cbdoc;
 // OpenDocument and Word open and save too, Markdown, web pages and text as words. Spelling through libspelling.
-//   crimson-writer [FILE…] [--sample [doc|letter|start|find|save|revise]] [--screenshot FILE] [--light]
+//   crimson-writer [FILE…] [--sample [doc|letter|layout|start|find|save|revise]] [--screenshot FILE] [--light]
 using Utility;
 
 int main (string[] args) {
@@ -52,6 +52,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
     private Gtk.ToggleButton numbers_btn;
     private Gtk.Button undo_btn;
     private Gtk.Button redo_btn;
+    private Gtk.MenuButton layout_btn;
     private Gtk.Revealer find_bar = new Gtk.Revealer ();
     private Gtk.SearchEntry find_entry = new Gtk.SearchEntry ();
     private Gtk.Entry replace_entry = new Gtk.Entry ();
@@ -148,6 +149,8 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
             .writer-strip { background-color: alpha(@fg, 0.02); border-bottom: 1px solid @rule; padding: 4px 14px; }
             .writer-tools button.tool, .writer-strip button.tool, .writer-tools menubutton.tool > button { min-width: 30px; min-height: 30px; padding: 0 4px; border-radius: 7px; }
             .writer-sep { min-width: 1px; min-height: 20px; background-color: @rule; margin: 0 6px; }
+            /* Page layout beside Print and Save as: a menu's key in the pills' own shape */
+            .writer-window menubutton.pill > button { border-radius: 999px; padding: 6px 14px; min-height: 16px; font-size: 11.5px; font-weight: bold; }
             .writer-outline { border-right: 1px solid @rule; }
             .writer-outline row { border-radius: 6px; padding: 5px 8px; margin: 0 6px; }
             .writer-outline row:selected { background-color: alpha(@fg, 0.08); box-shadow: inset 3px 0 @accent; color: @fg; }
@@ -280,6 +283,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         docs.tooltip_text = "New documents and recent ones";
         docs.clicked.connect (show_start);
         head.append (docs);
+        head.append (layout_menu ());
         var print = Crimson.pill ("Print");
         print.tooltip_text = "Print (Ctrl+P)";
         print.clicked.connect (do_print);
@@ -291,7 +295,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         var more = new Gtk.MenuButton ();
         more.icon_name = "view-more-symbolic";
         more.add_css_class ("flat");
-        more.tooltip_text = "Open, export as PDF, page setup, spelling";
+        more.tooltip_text = "Open, export as PDF, spelling";
         var mb = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
         mb.margin_start = 6; mb.margin_end = 6; mb.margin_top = 6; mb.margin_bottom = 6;
         menu_pop.child = mb;
@@ -302,25 +306,16 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         mb.append (menu_item ("Export as PDF…", () => export_pdf.begin (), menu_pop));
         mb.append (menu_item ("Revise with a local model…", () => revise (), menu_pop));
         mb.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
-        var a4 = new Gtk.CheckButton.with_label ("A4 paper");
-        var letter = new Gtk.CheckButton.with_label ("US Letter paper");
-        letter.group = a4;
-        var numbers = new Gtk.CheckButton.with_label ("Page numbers");
         var spell = new Gtk.CheckButton.with_label ("Check spelling as I type");
         spell.active = true;
         menu_pop.show.connect (() => {
             syncing = true;
-            a4.active = !view.doc.letter;
-            letter.active = view.doc.letter;
-            numbers.active = view.doc.page_numbers;
             spell.active = spelling_on;
             syncing = false;
         });
-        a4.toggled.connect (() => { if (!syncing && a4.active) view.set_paper (false, view.doc.page_numbers); });
-        letter.toggled.connect (() => { if (!syncing && letter.active) view.set_paper (true, view.doc.page_numbers); });
-        numbers.toggled.connect (() => { if (!syncing) view.set_paper (view.doc.letter, numbers.active); });
         spell.toggled.connect (() => { if (!syncing) { spelling_on = spell.active; view.respell (); update_counts (); } });
-        foreach (var w in new Gtk.Widget[] { a4, letter, numbers, spell }) { w.margin_start = 6; mb.append (w); }
+        spell.margin_start = 6;
+        mb.append (spell);
         mb.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
         mb.append (menu_item ("Close document", () => close (), menu_pop));
         head.append (more);
@@ -569,6 +564,51 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         });
         box.append (go);
         return box;
+    }
+
+    /// The page's own settings: its paper, which way it lies, its numbers. Each is one step of Undo.
+    private Gtk.Widget layout_menu () {
+        Gtk.Box box;
+        layout_btn = menu_tool (null, "Page layout", "Paper size, orientation, page numbers", out box);
+        layout_btn.remove_css_class ("flat");
+        layout_btn.remove_css_class ("tool");
+        layout_btn.add_css_class ("pill");
+        var letter = new Gtk.CheckButton.with_label ("US Letter (8.5 × 11 in)");
+        var a4 = new Gtk.CheckButton.with_label ("A4 (210 × 297 mm)");
+        a4.group = letter;
+        var portrait = new Gtk.CheckButton.with_label ("Portrait");
+        var landscape = new Gtk.CheckButton.with_label ("Landscape");
+        landscape.group = portrait;
+        var numbers = new Gtk.CheckButton.with_label ("Page numbers");
+        box.append (text ("PAPER SIZE", "caption-heading dim-label"));
+        box.append (letter);
+        box.append (a4);
+        var turn = text ("ORIENTATION", "caption-heading dim-label");
+        turn.margin_top = 8;
+        box.append (turn);
+        box.append (portrait);
+        box.append (landscape);
+        box.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
+        box.append (numbers);
+        layout_btn.popover.show.connect (() => {
+            syncing = true;
+            letter.active = view.doc.letter;
+            a4.active = !view.doc.letter;
+            portrait.active = !view.doc.landscape;
+            landscape.active = view.doc.landscape;
+            numbers.active = view.doc.page_numbers;
+            syncing = false;
+        });
+        // back to the text, so that Ctrl+Z takes the change back (after GTK has given the focus to the key)
+        layout_btn.popover.closed.connect (() => Idle.add (() => { view.grab_focus (); return GLib.Source.REMOVE; }));
+        foreach (var c in new Gtk.CheckButton[] { letter, a4, portrait, landscape, numbers })
+            c.toggled.connect (() => {
+                // (of a pair, only the one that's chosen speaks)
+                if (syncing || (c != numbers && !c.active)) return;
+                view.set_page (letter.active, landscape.active, numbers.active);
+                update_counts ();
+            });
+        return layout_btn;
     }
 
     private Gtk.Widget build_find () {
@@ -891,6 +931,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         path = p;
         import_loss = d.import_loss;
         view.show_doc (d);
+        if (d.landscape) view.fit_width ();
         saved_note = p != null ? "Opened" : "Not saved yet";
         stack.visible_child_name = "doc";
         update_names ();
@@ -1111,7 +1152,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
 
     private void do_print () {
         var source = new Crimson.PrintDrawing (doc_name.label, () => view.pages, (cr, n, w, h) => view.print_page (cr, n, w));
-        source.keep_size (Crimson.Paper.named (view.doc.letter ? "na_letter" : "iso_a4"));
+        source.keep_size (Crimson.Paper.named (view.doc.letter ? "na_letter" : "iso_a4"), view.doc.landscape);
         Crimson.print_pages.begin (this, source);
     }
 
@@ -1266,7 +1307,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         else if (bad == 0) st_spell.label = lang;
         else if (bad == 1) st_spell.label = lang + " · 1 spelling";
         else st_spell.label = "%s · %d spellings".printf (lang, bad);
-        st_paper.label = view.doc.letter ? "US Letter" : "A4";
+        st_paper.label = view.doc.paper_label ();
     }
 
     private static string lang_name (string code) {
@@ -1631,6 +1672,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         d.blocks.add (new WBlock.of (new WPara.of_text ("No money will be spent from the fund without a vote of the general meeting.", WStyle.QUOTE)));
         d.blocks.add (new WBlock.of (new WPara.of_text ("3. Next meeting", WStyle.H2)));
         d.blocks.add (new WBlock.of (new WPara.of_text ("Thursday 12 December, 19:00, the same room. Everyone in the nine buildings is welcome.")));
+        d.landscape = page == "layout";
         path = Path.build_filename (Environment.get_home_dir (), "Documents", "Association", "Minutes, 14 November.cbdoc");
         load_doc (d, path);
         saved_note = "Saved a moment ago";
@@ -1638,6 +1680,11 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         fill_recent ({ path, "/home/ana/Documents/Association/Letter to the landlord, repairs.cbdoc", "/home/ana/Downloads/Treasurer’s report, autumn.docx",
                        "/home/ana/Documents/Association/Notice: general meeting.odt", "/home/ana/Notes/Reading list.md" });
         if (page == "start") { show_start (); return; }
+        if (page == "layout") {
+            // the page on its side, and the menu that turned it
+            Timeout.add (600, () => { layout_btn.popup (); return GLib.Source.REMOVE; });
+            return;
+        }
         if (page == "find") {
             // in the table, with "landlord" found (once the window has its size, so the page can scroll to it)
             find_entry.text = "landlord";

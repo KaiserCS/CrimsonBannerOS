@@ -129,8 +129,8 @@ public class WriterView : Gtk.Widget {
         set { _zoom = wclamp (value, 0.5, 3.0); queue_resize (); zoom_changed (); }
     }
 
-    public double page_w { get { return doc.letter ? 816 : 794; } }
-    public double page_h { get { return doc.letter ? 1056 : 1123; } }
+    public double page_w { get { return Math.round (doc.page_width * WPT); } }
+    public double page_h { get { return Math.round (doc.page_height * WPT); } }
     private double content_w { get { return page_w - 2 * MARGIN_X; } }
 
     construct {
@@ -181,6 +181,26 @@ public class WriterView : Gtk.Widget {
         _h = sw.hadjustment;
         _v = sw.vadjustment;
         _v.value_changed.connect (() => queue_draw ());
+        _h.value_changed.connect (() => queue_draw ());
+        _h.changed.connect (() => {
+            if (!fit_later || _h.page_size <= 1) return;
+            fit_later = false;
+            Idle.add (() => { fit_width (); return GLib.Source.REMOVE; });
+        });
+    }
+
+    private bool fit_later;
+    private double fitted;                 // the zoom fit_width () chose, and the one before it
+    private double before_fit;
+
+    /// Zooms out until the page's whole width is in view; one that is already stays as it is.
+    public void fit_width () {
+        if (_h == null || _h.page_size <= 1) { fit_later = true; return; }      // not on the screen yet
+        double z = _h.page_size / (page_w + 2 * PAGE_PAD);
+        if (z >= _zoom) return;
+        if (_zoom != fitted) before_fit = _zoom;
+        zoom = z;
+        fitted = _zoom;
     }
 
     public void set_spelling (owned WordCheck? c) {
@@ -1631,13 +1651,17 @@ public class WriterView : Gtk.Widget {
         selection_changed ();
     }
 
-    public void set_paper (bool letter, bool numbers) {
-        if (doc.letter == letter && doc.page_numbers == numbers) return;
+    public void set_page (bool letter, bool landscape, bool numbers) {
+        if (doc.letter == letter && doc.landscape == landscape && doc.page_numbers == numbers) return;
+        double was = page_w;
         push ("page");
         doc.letter = letter;
+        doc.landscape = landscape;
         doc.page_numbers = numbers;
         pl.remove_all ();
         after_change ();
+        if (landscape && page_w != was) fit_width ();
+        else if (!landscape && fitted > 0 && _zoom == fitted) { zoom = before_fit; fitted = 0; }     // upright again, as it was
     }
 
     // ── the clipboard ──

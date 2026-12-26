@@ -325,9 +325,20 @@ public class WBlock : Object {
 public class WDoc : Object {
     public string import_loss = "";
     public GenericArray<WBlock> blocks = new GenericArray<WBlock> ();
-    public bool letter;                 // paper: US Letter, else A4
+    public bool letter = true;          // paper: US Letter, else A4
+    public bool landscape;              // the paper on its side
     public bool page_numbers = true;
     public string title = "";           // the document's own title (its metadata), when it has one
+
+    // the page as it's turned, in points, and the width between its margins of 2 cm
+    public double page_width { get { return landscape ? paper_long : paper_short; } }
+    public double page_height { get { return landscape ? paper_short : paper_long; } }
+    public double body_width { get { return page_width - 4 * 72 / 2.54; } }
+    private double paper_short { get { return letter ? 612 : 210 * 72 / 25.4; } }
+    private double paper_long { get { return letter ? 792 : 297 * 72 / 25.4; } }
+
+    /// What people call the paper, for the status line.
+    public string paper_label () { return (letter ? "US Letter" : "A4") + (landscape ? ", landscape" : ""); }
 
     public static WDoc empty () {
         var d = new WDoc ();
@@ -348,7 +359,7 @@ public class WDoc : Object {
     public WDoc copy () {
         var d = new WDoc ();
         d.import_loss = import_loss;
-        d.letter = letter; d.page_numbers = page_numbers; d.title = title;
+        d.letter = letter; d.landscape = landscape; d.page_numbers = page_numbers; d.title = title;
         foreach (var b in blocks) d.blocks.add (b.copy ());
         return d;
     }
@@ -511,6 +522,7 @@ public string cbdoc_text (WDoc d) {
     b.set_member_name ("version"); b.add_int_value (1);
     if (d.title != "") { b.set_member_name ("title"); b.add_string_value (d.title); }
     b.set_member_name ("paper"); b.add_string_value (d.letter ? "letter" : "a4");
+    if (d.landscape) { b.set_member_name ("orientation"); b.add_string_value ("landscape"); }
     b.set_member_name ("pageNumbers"); b.add_boolean_value (d.page_numbers);
     b.set_member_name ("blocks");
     b.begin_array ();
@@ -560,6 +572,7 @@ public WDoc? cbdoc_parse (string text) {
     var d = new WDoc ();
     d.title = jtext (o, "title") ?? "";
     d.letter = jtext (o, "paper") == "letter";
+    d.landscape = jtext (o, "orientation") == "landscape";
     d.page_numbers = !o.has_member ("pageNumbers") || o.get_boolean_member ("pageNumbers");
     foreach (var n in o.get_array_member ("blocks").get_elements ()) {
         if (n.get_node_type () != Json.NodeType.OBJECT) continue;
