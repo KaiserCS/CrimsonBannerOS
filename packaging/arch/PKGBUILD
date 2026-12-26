@@ -132,7 +132,7 @@ package_crimson-banner-shell() {
   optdepends=("timeshift: optional pre-upgrade recovery points on ext4"
               'cups: printing'
               'fish: a friendlier command line in Terminal, with settings of ours'
-              'eza: lists of files with icons, in Fish'
+              'eza: coloured lists of files, in Fish'
               'bat: manuals in colour, in Fish'
               'fastfetch: the computer at a glance when Fish opens'
               'poppler: seeing other programs'"'"' pages before they are printed'
@@ -150,7 +150,8 @@ package_crimson-banner-shell() {
   # crimson-hello, repairs and settings in one command, and the settings for the Fish shell, given to accounts made from
   # now on (both forked from CachyOS: packaging/fish/README.md)
   install -Dm755 packaging/crimson-hello "$pkgdir/usr/bin/crimson-hello"
-  install -Dm644 -t "$pkgdir/usr/share/crimson-banner/fish" packaging/fish/crimson-banner.fish packaging/fish/done.fish
+  install -Dm644 -t "$pkgdir/usr/share/crimson-banner/fish" packaging/fish/{crimson-banner,style,done}.fish \
+    packaging/fish/{banner.txt,fastfetch.jsonc}
   install -Dm644 packaging/fish/config.fish "$pkgdir/etc/skel/.config/fish/config.fish"
   install -Dm644 packaging/fish/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE.fish"
   install -Dm644 HARDWARE.md "$pkgdir/usr/share/crimson-banner/HARDWARE.md"

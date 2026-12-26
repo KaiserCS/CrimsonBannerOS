@@ -29,6 +29,31 @@ run "cd $t/work; copy from/ to; backup from/in/a" >/dev/null
 test "$(cat $t/work/to/in/a $t/work/from/in/a.bak | string collect)" = hi\nhi; or fail "copy or backup"
 test "$(run 'functions update | string match -q "*crimson-hello fix update-system*"; and echo yes')" = yes; or fail "update"
 
+function plain
+    string replace -ra '\e\[[0-9;]*m|\e\(B|\x0f' '' -- $argv | string join '/'
+end
+
+# the prompt: the folder, a failure once, how long, the branch; who and where over SSH; and one chosen is left alone
+mkdir -p $t/home/repo
+git -C $t/home/repo init -q -b hoist; or fail "git"
+set -l me -c user.name=t -c user.email=t@example.invalid
+git -C $t/home/repo $me commit -q --allow-empty -m one
+git clone -q $t/home/repo $t/home/clone
+git -C $t/home/clone $me commit -q --allow-empty -m two
+string match -q '*hoist*1*' -- (plain (run 'cd ~/clone; fish_prompt') | string replace -r '.*~/clone' ''); or fail "a commit to push isn't counted"
+set -l p (plain (run 'cd ~/repo; false; set CMD_DURATION 125000; fish_prompt'))
+string match -q '*~/repo*hoist*took 2m 5s*' -- $p; or fail "the prompt: $p"
+string match -q '*1*' -- (plain (run 'false; fish_prompt') | string replace -r '.*~' ''); or fail "a failure isn't shown"
+set extra SSH_TTY=x
+string match -q '*@*~*' -- (plain (run 'cd; fish_prompt')); or fail "over SSH the prompt doesn't say where"
+set extra LANG=C LC_ALL=C
+string match -q '* \* *~*> *' -- (plain (run 'cd; fish_prompt')); or fail "the prompt without UTF-8"
+set extra
+test "$(run '__crimson_time 3000; __crimson_time 60000; __crimson_time 7322000' | string join ,)" = '3s,1m 0s,2h 2m 2s'; or fail "times"
+mkdir -p $t/home/.config/fish/functions
+echo 'function fish_prompt; echo mine; end' >$t/home/.config/fish/functions/fish_prompt.fish
+test "$(run fish_prompt)" = mine; or fail "a person's own prompt was replaced"
+
 # the window in front, from redstar-comp
 python3 -c '
 import socket, sys

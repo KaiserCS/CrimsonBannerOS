@@ -33,10 +33,9 @@ else
     source (status dirname)/done.fish
 end
 
-# The computer at a glance, when a terminal opens
-function fish_greeting
-    command -q fastfetch; and fastfetch
-end
+# The prompt, the colours and the greeting
+set -g __crimson_dir (status dirname)
+source $__crimson_dir/style.fish
 
 # Manuals in colour
 if command -q bat
@@ -97,10 +96,10 @@ end
 
 # Lists of files
 if command -q eza
-    alias ls='eza -al --color=always --group-directories-first --icons=auto'
-    alias la='eza -a --color=always --group-directories-first --icons=auto'
-    alias ll='eza -l --color=always --group-directories-first --icons=auto'
-    alias lt='eza -aT --color=always --group-directories-first --icons=auto'
+    alias ls='eza -al --color=always --group-directories-first'
+    alias la='eza -a --color=always --group-directories-first'
+    alias ll='eza -l --color=always --group-directories-first'
+    alias lt='eza -aT --color=always --group-directories-first'
     alias l.='eza -d --color=always .*'
 end
 

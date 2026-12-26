@@ -6,6 +6,7 @@ Two things forked from [CachyOS](https://cachyos.org) on 26 Dec 2026:
 |---|---|---|
 | `../crimson-hello` | repairs, tweaks and DNS in one command | [CachyOS Hello](https://github.com/CachyOS/CachyOS-Welcome) 0.28.2, commit `cd6748b`, GPL-3.0-or-later |
 | `crimson-banner.fish` | the settings for the Fish shell | [cachyos-fish-config](https://github.com/CachyOS/cachyos-fish-config), commit `cc78c7f`, MIT (see [LICENSE](LICENSE)) |
+| `style.fish`, `banner.txt`, `fastfetch.jsonc` | [the look](#the-look) | our own |
 | `done.fish` | a notice when a long command ends out of sight | [done](https://github.com/franciscolourenco/done) 1.19.1, unchanged, MIT |
 | `config.fish` | given to new accounts, reads the settings above | cachyos-fish-config |
 
@@ -13,16 +14,31 @@ Two things forked from [CachyOS](https://cachyos.org) on 26 Dec 2026:
 
 ## Using Fish
 
-Bash stays the shell of new accounts. To change yours, run `chsh -s /usr/bin/fish` and sign in again. To try Fish
-first, type `fish`. The ISO has it with `eza`, `bat` and `fastfetch`; elsewhere `sudo pacman -S fish eza bat fastfetch`.
-Without the last three, Fish's own lists and manuals are used.
-
-An account made before this has no `~/.config/fish/config.fish` of ours. To use the settings there:
+Fish is the shell of accounts made by the installer, in Settings → Users afterwards, and in the live session. Root keeps
+Bash. An update changes nobody's shell. To switch an account you already have:
 
 ```bash
+sudo pacman -S --needed fish eza bat fastfetch
 mkdir -p ~/.config/fish
 echo 'source /usr/share/crimson-banner/fish/crimson-banner.fish' >> ~/.config/fish/config.fish
+chsh -s /usr/bin/fish
 ```
+
+Then sign in again. `chsh -s /bin/bash` goes back. Fish's language isn't Bash's: a line copied from a guide that Fish
+doesn't take runs with `bash -c '…'`. Scripts name their own shell and aren't affected.
+
+## The look
+
+`style.fish` has the prompt, the colours and the greeting:
+
+- **The prompt** starts with a small banner and its star. After it come the folder, the git branch (`*` changed, `+`
+  staged, `↑1` commits to push), a failed command's code, and how long it took from 3 seconds up. The name and computer
+  show only over SSH, and `root` for root.
+- **The greeting** is the banner from our mark (`banner.txt`) beside the computer's details (`fastfetch.jsonc`). A small
+  window and the text console get one line.
+- **The colours** are the terminal's own sixteen, so they follow Terminal's scheme: phosphor, light or dark.
+
+A prompt or greeting saved in `~/.config/fish/functions` is used in place of ours. `config.fish` shows how to choose others.
 
 ## crimson-hello
 

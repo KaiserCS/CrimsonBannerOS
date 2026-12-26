@@ -62,6 +62,9 @@ if [ -f /usr/share/crimson-banner/software/os-repo ]; then
   }
 fi
 
+# accounts made later, in Settings → Users, get Fish too, as the first one does
+if [ -x /usr/bin/fish ]; then useradd -D -s /usr/bin/fish; fi
+
 # Crimson Banner OS's login screen instead of the live session's automatic sign-in
 install -Dm644 /usr/share/crimson-banner/greetd-config.toml /etc/greetd/config.toml
 systemctl enable greetd.service >/dev/null 2>&1 || ln -sf /usr/lib/systemd/system/greetd.service /etc/systemd/system/display-manager.service

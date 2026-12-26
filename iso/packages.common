@@ -13,7 +13,7 @@ man-db
 less
 nano
 bash-completion
-# the Fish shell, for who chooses it (chsh -s /usr/bin/fish), and what our settings for it use (packaging/fish)
+# the Fish shell, which accounts start with (root keeps Bash), and what our settings for it use (packaging/fish)
 fish
 eza
 bat
