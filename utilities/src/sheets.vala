@@ -196,7 +196,7 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
         action(panes,"Unfreeze panes","unfreeze","",()=>freeze("none"));
         data.append_section(null,panes);
         action(insert,"Chart from selection…","chart","office-chart-bar-symbolic",()=>make_chart());
-        action(help,"About Sheets","about","help-about-symbolic",()=>Crimson.tell.begin(this,"Sheets","Create spreadsheets with formulas, formatting, sorting, filters, frozen panes and charts. Open and save XLSX, CSV and TSV files. XLSX support is limited to one worksheet per workbook."));
+        action(help,"About Sheets","about","help-about-symbolic",()=>Crimson.tell.begin(this,"Sheets","Create spreadsheets with formulas, formatting, sorting, filters, frozen panes and charts. Open and save XLSX, CSV and TSV files, and open ODS files. XLSX support is limited to one worksheet per workbook."));
         var parts=new GLib.Menu(); parts.append_submenu("Edit",edit); parts.append_submenu("Format",fmt); parts.append_submenu("Data",data); parts.append_submenu("Insert",insert);
         menu.append_section(null,file); menu.append_section(null,parts); menu.append_section(null,help); menu.append_section(null,shut);
         var open_pill=Crimson.pill("Open");open_pill.tooltip_text="Open a spreadsheet (Ctrl+O)";open_pill.clicked.connect(()=>choose_open.begin());
@@ -634,7 +634,7 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
         try{
             var d=new Gtk.FileDialog();d.title="Open spreadsheet";
             var filters=new GLib.ListStore(typeof(Gtk.FileFilter));
-            filters.append(format_filter("Spreadsheets",{"*.xlsx","*.csv","*.tsv","*.txt","*.XLSX","*.CSV","*.TSV"}));d.filters=filters;
+            filters.append(format_filter("Spreadsheets",{"*.xlsx","*.ods","*.csv","*.tsv","*.txt","*.XLSX","*.ODS","*.CSV","*.TSV"}));d.filters=filters;
             var file=yield d.open(this,null);string? p=file.get_path();if(p!=null)yield load_file(p);
         }catch(Error e){if(!(e is Gtk.DialogError.DISMISSED))Crimson.tell.begin(this,"Couldn't open spreadsheet",e.message);}
         finish_busy();
@@ -665,8 +665,9 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
             for(int i=0;i<documents.length;i++)if(documents[i].path==p){switch_tab(i);return;}
             string ext=p.down();SheetDocument loaded;
             if(ext.has_suffix(".xlsx"))loaded=SheetsXlsx.open(p);
+            else if(ext.has_suffix(".ods"))loaded=SheetsOds.open(p);
             else if(ext.has_suffix(".csv")||ext.has_suffix(".tsv")||ext.has_suffix(".txt"))loaded=SheetsDelimited.open(p);
-            else throw new SheetsFileError.UNSUPPORTED("Choose an XLSX, CSV or TSV spreadsheet.");
+            else throw new SheetsFileError.UNSUPPORTED("Choose an XLSX, ODS, CSV or TSV spreadsheet.");
             var t=new SheetsTab();t.document=loaded;t.path=p;
             if(documents.length==1&&path==null&&!dirty&&!doc.can_undo&&doc.used_rows==0){documents.remove_index(0);documents.add(t);load_tab(0);}
             else{documents.add(t);load_tab((int)documents.length-1);}
@@ -677,11 +678,16 @@ class SheetsWindow : Gtk.ApplicationWindow, Opener, ManyOpener {
     private async void save_active(bool as_new){
         if(tab_busy)return;tab_busy=true;stash_tab();yield save_document(as_new);finish_busy();
     }
+    private string save_name(){
+        if(path==null)return "Spreadsheet.xlsx";
+        string name=Path.get_basename(path);
+        return name.down().has_suffix(".ods")?name.substring(0,name.length-4)+".xlsx":name;   // opened here, saved as a workbook
+    }
     private async bool save_document(bool as_new){
         try{
             string? dest=as_new||doc.requires_save_as?null:path;
             if(dest==null){
-                var d=new Gtk.FileDialog();d.title="Save spreadsheet";d.initial_name=path==null?"Spreadsheet.xlsx":Path.get_basename(path);
+                var d=new Gtk.FileDialog();d.title="Save spreadsheet";d.initial_name=save_name();
                 var filters=new GLib.ListStore(typeof(Gtk.FileFilter));
                 filters.append(format_filter("Excel workbook",{"*.xlsx"}));filters.append(format_filter("Comma-separated values",{"*.csv"}));filters.append(format_filter("Tab-separated values",{"*.tsv"}));d.filters=filters;
                 var file=yield d.save(this,null);dest=file.get_path();

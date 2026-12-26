@@ -354,7 +354,12 @@ public class InstallerWindow : Gtk.ApplicationWindow {
     public void show_sample (string page) {
         account.fill ("Alex Rivera", null, "correct horse", null, false, null);
         finished_in = 9 * 60;
+        if (page != "disk" && page != "keep-windows") disk.sample_erase ();     // the sample disk has Windows, so nothing is chosen
         switch (page) {
+            case "keep-windows":
+                show_page ("disk");
+                disk.explain_keeping ();
+                break;
             case "alongside":
                 show_page ("disk");
                 disk.sample_beside ();

@@ -123,7 +123,7 @@ done
 
 echo "== share a GPT disk and preserve its EFI and data partitions"
 newdisk 6G
-sgdisk -o -n 1:0:+512M -t 1:ef00 -n 2:0:+512M -t 2:0700 "$LOOP" || exit 1
+sgdisk -o -n 1:0:+100M -t 1:ef00 -n 2:0:+512M -t 2:0700 "$LOOP" || exit 1
 partx -u "$LOOP"
 command -v udevadm >/dev/null && udevadm settle
 mkfs.fat -F32 "$(p 1)" || exit 1
@@ -142,6 +142,12 @@ for wrong in "$espid" "$dataid" "" 11111111-1111-1111-1111-111111111111; do
   fi
 done
 check "refused EFI, non-Linux, missing and stale replacement IDs" test ! -b "$(p 3)"
+if [ "$NO_ESP" = 0 ]; then
+  mount "$(p 1)" "$W/m" && head -c 90M /dev/zero > "$W/m/full" && umount "$W/m" || exit 1
+  if shared ext4 free "$espid" "" | install_ fstab || grep -q '^step 1' "$W/out"; then bad "accepted a full EFI partition"; exit 1; fi
+  check "refused a full EFI partition" grep -q "^error the EFI partition is full" "$W/out"
+  mount "$(p 1)" "$W/m" && rm "$W/m/full" && umount "$W/m" || exit 1
+fi
 shared ext4 free "$espid" "" | install_ fstab || { tail "$W/log"; exit 1; }
 check "new partition in free space" [ "$(blkid -p -s TYPE -o value "$(p 3)")" = ext4 ]
 rootid=$(sfdisk --part-uuid "$LOOP" 3) || exit 1

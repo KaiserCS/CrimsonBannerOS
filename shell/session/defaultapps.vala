@@ -11,7 +11,7 @@ public class DefaultApps : Object {
         { "documents", "Documents", "Writer", "writer", ".docx;.txt;.md;.html;.htm;.rtf;.odt",
           "application/vnd.openxmlformats-officedocument.wordprocessingml.document;text/plain;text/markdown" },
         { "sheets", "Spreadsheets", "Sheets", "sheets", ".xlsx;.csv;.tsv;.ods",
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;text/csv;text/tab-separated-values" },
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.oasis.opendocument.spreadsheet;text/csv;text/tab-separated-values" },
         { "pdf", "PDF documents", "Crimson Online", "online", ".pdf", "application/pdf" },
         { "images", "Pictures", "Image Viewer", "imageviewer", ".png;.jpg;.jpeg;.gif;.webp;.bmp;.svg;.tif;.tiff",
           "image/png;image/jpeg;image/gif;image/webp" },

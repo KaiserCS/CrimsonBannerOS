@@ -122,7 +122,11 @@ package_crimson-banner() {
               'ffmpeg: Camera'
               'flatpak: the Flatpak tab in Software'
               'yay: building programs from the AUR in Software (Software sets it up when it is missing)'
-              'gvfs: network folders in Files (gvfs-smb for Windows shares)'
+              'gvfs: network folders in Files'
+              'gvfs-smb: Windows and Samba shares in Files'
+              'ttf-liberation: the widths of Arial, Times New Roman and Courier New in documents'
+              'ttf-carlito: the widths of Calibri in documents'
+              'ttf-caladea: the widths of Cambria in documents'
               'rclone: cloud drives in Files')
 }
 

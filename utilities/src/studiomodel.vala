@@ -3,7 +3,7 @@
 // presentations), and the recent ones from the shell's settings when the shell can't be asked.
 namespace Utility {
 
-public const string[] OFFICE_EXTENSIONS = { ".cbdoc", ".odt", ".docx", ".txt", ".md", ".html", ".htm", ".xlsx", ".csv", ".tsv", ".cbslides", ".rsslides", ".odp", ".pptx" };
+public const string[] OFFICE_EXTENSIONS = { ".cbdoc", ".odt", ".docx", ".txt", ".md", ".html", ".htm", ".xlsx", ".ods", ".csv", ".tsv", ".cbslides", ".rsslides", ".odp", ".pptx" };
 
 private string office_ext (string path) {
     var name = Path.get_basename (path);
@@ -20,7 +20,7 @@ public bool office_file (string path) {
 /// The office app a file opens in: "writer", "sheets" or "slides".
 public string office_app (string path) {
     switch (office_ext (path)) {
-    case ".xlsx": case ".csv": case ".tsv": return "sheets";
+    case ".xlsx": case ".ods": case ".csv": case ".tsv": return "sheets";
     case ".cbslides": case ".rsslides": case ".odp": case ".pptx": return "slides";
     default: return "writer";
     }

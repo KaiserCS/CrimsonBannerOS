@@ -363,8 +363,25 @@ public class Desk : Gtk.Application {
                 if (app != null && Session.Apps.launch (app, { path })) return;
             }
         }
+        if (Session.WindowsProgram.matches (path)) {
+            if (!Session.WindowsProgram.open (apps, path)) explain_windows_program.begin (path);
+            return;
+        }
         try { AppInfo.launch_default_for_uri (File.new_for_path (path).get_uri (), null); }
         catch (Error e) { start_program ({ "xdg-open", path }); }
+    }
+
+    /// Nothing here opens Windows programs: why, and what to do instead. Bottles is only suggested, never installed
+    /// without a person asking for it in Software.
+    private async void explain_windows_program (string path) {
+        var what = Session.WindowsProgram.is_installer (path) ? "installer" : "program";
+        var answer = yield Crimson.ask (null, "“%s” is a Windows %s".printf (Path.get_basename (path), what),
+            "It wasn't made for this system. Software may have the same program for Crimson Banner OS, or a free one that does " +
+            "the same job.\n\nBottles is a free program that runs many Windows programs, though not all of them. Once it's " +
+            "installed, open this file again.",
+            { "Cancel", "Open Software", "Find Bottles" });
+        if (answer == 1) start_program ({ "crimson-software" });
+        else if (answer == 2) start_program ({ "crimson-software", "--search", "Bottles" });
     }
 
     /// Opens a link: a web page in the browser chosen in Settings → Apps → Default apps (Crimson Online unless

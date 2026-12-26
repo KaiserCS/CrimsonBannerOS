@@ -21,6 +21,7 @@ public class DiskPage : Gtk.Box {
     private Gtk.Label erase_text;
     private Gtk.Label beside_text;
     private Gtk.Label manual_text;
+    private Gtk.Widget keeping;                   // how to keep Windows, when it's on the chosen drive
     private Gtk.Widget editor;
     private Gtk.Grid part_table;
     private string[] roles = {};   // per chosen_disk ().parts: "", "/boot/efi", "/", "/home", "/srv", "/data" or "/mnt/name"
@@ -59,6 +60,8 @@ public class DiskPage : Gtk.Box {
         p.append (Parts.heading ("Where should it go?"));
         p.append (drives ());
         p.append (ways ());
+        keeping = keep_windows ();
+        p.append (keeping);
 
         editor = partitions ();
         p.append (editor);
@@ -156,6 +159,68 @@ public class DiskPage : Gtk.Box {
             g.attach (all[i], i % 2, i / 2);
         }
         return g;
+    }
+
+    private bool none_chosen () {
+        return !erase_choice.active && !beside_choice.active && !manual_choice.active && !advanced;
+    }
+
+    // ── keeping Windows ──
+
+    private Gtk.Widget keep_windows () {
+        var b = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
+        b.add_css_class ("editor");
+        var words = Parts.text ("Windows is on this disk. To keep it, make room in Windows first.", "note");
+        words.hexpand = true;
+        b.append (words);
+        var how = new Gtk.Button.with_label ("How to keep Windows");
+        how.add_css_class ("link-like");
+        how.clicked.connect (() => explain_keeping ());
+        b.append (how);
+        return b;
+    }
+
+    /// What to do in Windows before coming back here (INSTALLATION.md, "Keep Windows", has it in full).
+    public void explain_keeping () {
+        var dialog = new Gtk.Window ();
+        dialog.title = "Keep Windows";
+        dialog.modal = true;
+        dialog.transient_for = root as Gtk.Window;
+        dialog.resizable = false;
+        dialog.add_css_class ("installer");
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
+        box.margin_top = box.margin_bottom = 24;
+        box.margin_start = box.margin_end = 28;
+        box.append (Parts.text ("Keep Windows beside Crimson Banner OS", "h2"));
+        string[] steps = {
+            "Restart into Windows and back up your files to another drive.",
+            "If Windows uses BitLocker or device encryption, save its recovery key somewhere else. Windows may ask for it after this.",
+            "Turn off fast startup: Control Panel, Power Options, Choose what the power buttons do.",
+            "Open Disk Management, right-click C: and choose Shrink Volume. Free at least 20 GiB (20480 MB), or 60 GiB to be comfortable. Leave that space unallocated.",
+            "Choose Restart, not Shut down, and start from this USB stick again. Then choose Install alongside."
+        };
+        for (int i = 0; i < steps.length; i++) {
+            var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
+            var number = Parts.text ("%d.".printf (i + 1), "choice-title");
+            number.valign = Gtk.Align.START;
+            row.append (number);
+            row.append (Parts.text (steps[i], "choice-text", 62));
+            box.append (row);
+        }
+        var d = chosen_disk ();
+        if (d != null && d.esp.length == 0 && d.small_esp > 0)
+            box.append (Parts.text (("This disk's EFI partition is %s, and Install alongside needs 96 MiB. After making room, use " +
+                                     "Advanced partitioning, and make a new EFI partition of 512 MiB in it.").printf (Disk.human_size (d.small_esp)), "note", 66));
+        var close = new Gtk.Button.with_label ("Close");
+        close.add_css_class ("pill");
+        close.add_css_class ("accent");
+        close.halign = Gtk.Align.END;
+        close.clicked.connect (() => dialog.close ());
+        box.append (close);
+        dialog.child = Crimson.glass_page (dialog, box, null, close);
+        dialog.default_widget = close;
+        last_dialog = dialog;
+        dialog.present ();
     }
 
     private Gtk.Widget partitions () {
@@ -410,6 +475,7 @@ public class DiskPage : Gtk.Box {
 
     /// The choices a test plan makes, as a person would make them.
     public void pick_options (string fs, string swap, string? passphrase) {
+        if (none_chosen ()) erase_choice.active = true;
         fs_buttons[fs == "ext4" ? 1 : fs == "xfs" ? 2 : 0].active = true;
         for (int i = 0; i < Plan.SWAP.length; i++) if (Plan.SWAP[i] == swap) swap_drop.selected = i;
         if (passphrase == null) return;
@@ -437,12 +503,12 @@ public class DiskPage : Gtk.Box {
         erase_text.label = "Everything on it is deleted.";
         bool room = !d.measured || d.largest_free >= ROOM;
         beside_choice.sensitive = uefi && d.esp.length == 1 && room;
-        string beside = !uefi ? "Needs the USB stick started in UEFI mode."
-                          : d.esp.length != 1 ? "Needs exactly one EFI partition on this disk."
-                          : room ? "Uses the largest space no partition has."
-                          : "Needs 20 GiB that no partition has.";
-        if (beside_choice.sensitive && d.measured)
-            beside = "Uses the %s that no partition has.".printf (Disk.human_size (d.largest_free));
+        string beside = "Uses the largest space no partition has.";
+        if (!uefi) beside = "Needs the USB stick started in UEFI mode.";
+        else if (d.esp.length == 0 && d.small_esp > 0) beside = "Needs a 96 MiB EFI partition. This disk's is %s.".printf (Disk.human_size (d.small_esp));
+        else if (d.esp.length != 1) beside = "Needs exactly one EFI partition on this disk.";
+        else if (!room) beside = "Needs 20 GiB that no partition has.";
+        else if (d.measured) beside = "Uses the %s that no partition has.".printf (Disk.human_size (d.largest_free));
         beside_text.label = beside;
         manual_choice.sensitive = uefi && d.esp.length > 0 && d.roots.length > 0;
         manual_text.label = manual_choice.sensitive ? "Uses those there. The system's is erased."
@@ -451,6 +517,9 @@ public class DiskPage : Gtk.Box {
         // never fall back to erasing: a choice this drive can't have goes to the one that asks again
         if ((!beside_choice.sensitive && beside_choice.active) || (!manual_choice.sensitive && manual_choice.active))
             advanced_choice.active = true;
+        // Windows is never erased by a choice nobody made
+        if (d.windows && erase_choice.active) erase_choice.active = false;
+        else if (!d.windows && none_chosen ()) erase_choice.active = true;
         update ();
     }
 
@@ -459,7 +528,7 @@ public class DiskPage : Gtk.Box {
         if (!ready_built) return;
         var d = chosen_disk ();
         plan.encrypt = encrypt_check.active && erase_choice.active;
-        plan.layout = beside_choice.active ? "free" : manual_choice.active ? "manual" : "erase";
+        plan.layout = beside_choice.active ? "free" : manual_choice.active ? "manual" : none_chosen () ? "" : "erase";
         plan.esp_id = plan.root_id = plan.mounts = plan.mount_review = "";
         manual_review = "";
 
@@ -478,11 +547,12 @@ public class DiskPage : Gtk.Box {
         editor.visible = manual_choice.active && d != null;
         if (editor.visible) fill_part_table (d);
         picture.visible = d != null;
-        after_bar.visible = !advanced;
+        after_bar.visible = !advanced && !none_chosen ();
+        keeping.visible = d != null && d.windows;
         if (d != null) {
             now_bar.show_pieces (Layout.now (d));
             if (plan.layout == "erase") after_bar.show_pieces (Layout.erased (d.size, plan.swap, plan.encrypt, memory));
-            else after_bar.show_pieces (after_shared (d));
+            else if (plan.layout != "") after_bar.show_pieces (after_shared (d));
         }
         string said;
         ready = work_out (d, out said);
@@ -508,6 +578,7 @@ public class DiskPage : Gtk.Box {
     private bool work_out (Disk? d, out string said) {
         if (advanced) { said = "Calamares takes it from here, with the choices it offers."; return true; }
         if (d == null) { said = "Connect a drive of at least 20 GiB, then start the installer again."; return false; }
+        if (plan.layout == "") { said = "Windows is on this disk: choose what happens to it."; return false; }
         if (plan.layout == "erase") {
             said = "Nothing is erased yet: that happens when you press Erase and install.";
             if (plan.encryption_ready ()) return true;
@@ -542,6 +613,7 @@ public class DiskPage : Gtk.Box {
 
     // ── the samples ──
 
+    public void sample_erase () { pick_options ("btrfs", "auto", null); }
     public void sample_beside () { beside_choice.active = true; }
     public void sample_encrypted () { pick_options ("btrfs", "auto", "correct horse battery"); }
 

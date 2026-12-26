@@ -1,7 +1,8 @@
 # Installing and maintaining Crimson Banner OS
 
 Choose an [installation method](README.md#installing) before starting. Back up personal files
-and other operating systems. The [native installer](installer/README.md) defaults to **Erase the disk**.
+and other operating systems. The [native installer](installer/README.md) defaults to **Erase the disk**,
+except on a disk with Windows, where it waits for you to choose. To have both, read [Keep Windows](#keep-windows) first.
 
 ## Prepare an installer USB
 
@@ -15,10 +16,41 @@ For an image distributed in parts, download every
 part, joins them and checks the ISO (`tools/split-iso.sh` makes the parts).
 
 [Verify the complete ISO](README.md#verify-an-installer-iso) before using an image writer.
-Confirm the USB device by name and capacity. Boot from it and choose **Install Crimson Banner OS**.
+On Windows, [Rufus](https://rufus.ie/) is a free image writer. If it asks how to write the image, choose
+**DD Image mode**. Confirm the USB device by name and capacity. Turn off Secure Boot in the computer's firmware
+settings, as the installer doesn't support it. If Windows is encrypted, save its recovery key before you do. Boot from it and choose **Install Crimson Banner OS**.
 Review every partition operation. Creating, deleting or resizing partitions and encrypting
 a shared disk require **Advanced partitioning** (Calamares). See the
 [layout and recovery limits](installer/README.md#choices-and-recovery) before enabling encryption.
+
+## Keep Windows
+
+Do this in Windows before installing beside it on the same disk.
+
+1. Back up your files to another drive.
+2. Save the BitLocker recovery key somewhere other than this computer. Windows may ask for it after the firmware
+   settings or the disk change. Device encryption, found on many laptops, uses the same key.
+3. Turn off fast startup in **Control Panel → Power Options → Choose what the power buttons do**. With it on,
+   Windows doesn't fully close its drives, and they can't be opened safely from another system.
+4. Open **Disk Management**, right-click `C:` and choose **Shrink Volume**. Free at least 20 GiB (20480 MB), or
+   60 GiB to be comfortable. Leave the space unallocated.
+5. Check the size of the **EFI System Partition** there. **Install alongside** needs 96 MiB with 16 MiB free, and
+   the 100 MB one that Windows makes is enough. If yours is smaller, choose **Advanced partitioning** in the
+   installer, and make a new 512 MiB EFI partition and a system partition in the free space. Leave the Windows
+   partitions as they are.
+6. Choose **Restart**, not Shut down, start from the USB drive, and choose **Install alongside**.
+
+To start Windows afterwards, pick it in the start menu, or in the firmware's own boot menu if it isn't listed.
+
+**If the clock is wrong in Windows** after using both, Windows is reading the computer's clock as local time while
+Crimson Banner OS keeps it in UTC. Run this once in a Command Prompt opened as administrator, then restart:
+
+```bat
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation" /v RealTimeIsUniversal /t REG_DWORD /d 1 /f
+```
+
+**To bring files over**, open Welcome and go to **Bring your files and bookmarks**. It copies from the Windows drive
+and changes nothing on it. If the drive is locked with BitLocker, turn BitLocker off in Windows first.
 
 ## Install on an existing system
 

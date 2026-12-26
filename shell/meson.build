@@ -21,10 +21,12 @@ quotes = configure_file(input: '../apps/quotes/src/quotes.vala', output: 'daily-
 themepack = configure_file(input: '../crimson-gtk/themepack.vala', output: 'themepack.vala', copy: true)
 # Settings' pages and settings, for Start's search
 settingsindex = configure_file(input: '../crimson-gtk/settingsindex.vala', output: 'settingsindex.vala', copy: true)
-session = [holidays, forecast, quotes, themepack, settingsindex] + files('session/paths.vala', 'session/settings.vala', 'session/apps.vala', 'session/search.vala',
+# the people and folders on a Windows drive, for importing their browsers' bookmarks (Welcome copies their files)
+windowsdrive = configure_file(input: '../utilities/src/windowsdrive.vala', output: 'windowsdrive.vala', copy: true)
+session = [holidays, forecast, quotes, themepack, settingsindex, windowsdrive] + files('session/paths.vala', 'session/settings.vala', 'session/apps.vala', 'session/search.vala',
                 'session/windows.vala', 'session/shellsettings.vala', 'session/desktops.vala', 'session/comp.vala', 'session/layout.vala',
                 'session/status.vala', 'session/tasks.vala', 'session/taskprogress.vala', 'session/switching.vala', 'session/autostart.vala',
-                'session/defaultapps.vala', 'session/nightlight.vala', 'session/idle.vala', 'session/notifications.vala',
+                'session/defaultapps.vala', 'session/windowsprogram.vala', 'session/nightlight.vala', 'session/idle.vala', 'session/notifications.vala',
                 'session/recent.vala', 'session/jumplist.vala', 'session/tiles.vala', 'session/live.vala', 'session/tray.vala', 'session/lockpassword.vala',
                 'session/cliphistory.vala', 'session/sessionenv.vala', 'session/drives.vala', 'session/background.vala', 'session/fileops.vala',
                 'session/lookandfeel.vala', 'session/sounds.vala', 'session/soundvolume.vala', 'session/net.vala', 'session/vpn.vala', 'session/netaddr.c',

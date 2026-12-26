@@ -224,9 +224,11 @@ public async GenericArray<Disk> list_disks () throws Error {
 
 private Variant no_options () { return new Variant.array (new VariantType ("{sv}"), null); }
 
-/// Opens a filesystem; where it's open.
-public async string mount (DiskPart p) throws Error {
-    var r = yield udisks_call (p.fs_block, FS_I, "Mount", new Variant.tuple ({ no_options () }));
+/// Opens a filesystem; where it's open. `reading`: so that nothing on it can be changed.
+public async string mount (DiskPart p, bool reading = false) throws Error {
+    var options = new VariantBuilder (new VariantType ("a{sv}"));
+    if (reading) options.add ("{sv}", "options", new Variant.string ("ro"));
+    var r = yield udisks_call (p.fs_block, FS_I, "Mount", new Variant.tuple ({ options.end () }));
     return r.get_child_value (0).get_string ();
 }
 
