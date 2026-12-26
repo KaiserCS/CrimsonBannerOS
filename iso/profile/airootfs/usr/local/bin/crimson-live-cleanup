@@ -3,7 +3,7 @@
 # Run by the installer inside the newly installed system (crimson-install-system's cleanup step, or Calamares'
 # shellprocess@cleanup in the advanced installer): turns the copy of the
 # live system into an ordinary installed one. Then it deletes itself.
-#   crimson-live-cleanup KERNEL      (linux, linux-libre or linux-t2)
+#   crimson-live-cleanup KERNEL      (linux or linux-t2)
 set -eu
 KERNEL="${1:?which kernel}"
 

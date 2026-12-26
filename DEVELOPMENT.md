@@ -81,7 +81,7 @@ and [ISO builds](iso/README.md). `tools/iso.sh all linux` targets the Linux reci
 | `assets/` | the wallpapers, sounds, app pictures and the login screen's background |
 | `packaging/` | the Arch packages (`arch/PKGBUILD`), sessions, login screen, PAM, the Firefox theme (`firefox/`) |
 | `installer/` | the installer: crimson-installer (GTK 4) and crimson-install-system, the part that runs as root, with their tests |
-| `iso/` | the installer ISOs: archiso profile, Calamares settings, the three variants, kernel recipes |
+| `iso/` | the installer ISOs: archiso profile, Calamares settings, the two variants, kernel recipes |
 | `apps/`, `software/` | our own apps for Software, and its catalogue and key |
 | `tools/` | releases, versions, the package repository, publishing apps |
 

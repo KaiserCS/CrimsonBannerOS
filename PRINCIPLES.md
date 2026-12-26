@@ -124,16 +124,15 @@ continuing it, the next action and a new review date. An overdue warning from
 | Exception | Decided | Review by | Ends when |
 |---|---|---|---|
 | Non-free firmware, drivers and microcode on the Linux and Mac ISOs | 22 Nov 2026 | 2027-05-27 | free replacements for firmware, microcode and drivers on supported hardware |
-| Mainline Linux in the main edition, not Linux-libre | 20 Nov 2026 | 2027-05-27 | free firmware for that hardware |
-| Arch Linux as the base, and the libre ISO updating from Arch's repositories | 20 Nov 2026 | 2027-05-27 | a Parabola-based edition, or a `your-freedom` style blacklist |
+| Mainline Linux, not Linux-libre | 20 Nov 2026 | 2027-05-27 | free firmware for that hardware |
+| Arch Linux and its repositories as the base | 20 Nov 2026 | 2027-05-27 | a Parabola-based edition, or a `your-freedom` style blacklist |
 | GitHub hosting, CI, release evidence and distribution | 19 Nov 2026 | 2027-05-27 | Independent hosting, verification and delivery pass the same release checks with sustainable upkeep |
 | AI-assisted development with a company's tool | from the start | 2027-05-27 | maintainers demonstrate equivalent work locally or without an assistant |
 | Software lists labelled non-free or unknown third-party options | 3 Dec 2026 | 2027-06-03 | Review unmet user needs, free alternatives and labelling errors. End when the head adopts a free-only listing policy after review. |
 
 The main image includes non-free firmware. Arch and the AUR offer non-free
 packages, and Software uses packagers' licence claims, which can be wrong.
-Its **Free software only** filter cannot certify compliance. The deferred libre
-recipe excludes the listed proprietary components but retains Arch repositories.
+Its **Free software only** filter cannot certify compliance.
 We make no claim of FSDG compliance. See [image availability](README.md#installing).
 
 ## 8. Who decides, and who holds the keys
@@ -228,7 +227,7 @@ Organise work without measuring workers, as agreed on 29 Nov 2026.
 
 - **20–22 Nov 2026.** Arch was chosen for hardware and package support. Its
   repositories and the main image diverge from GNU distribution guidance.
-  The libre recipe alone cannot resolve repository policy.
+  A libre kernel alone could not resolve repository policy.
 - **3 Dec 2026.** The committee head retained access to external software sources
   to preserve user choice. Free programs come first. Keep unknown licences visible
   as unknown and identify unreviewed AUR recipes.
@@ -251,6 +250,9 @@ Organise work without measuring workers, as agreed on 29 Nov 2026.
 - **26 Dec 2026.** The head decided that the intranet's hub checks the repository for its listing, kept there as a [tree](intranet/README.md) with a folder
   for each section. Crimson Online shows only what the project's key signed, so writing to the repository isn't enough to change the hub. It checks once a
   day unless a person turns that off. This adds to what depends on GitHub: without it the hub that's installed still works, and can be given by hand.
+- **26 Dec 2026.** The head retired the libre ISO and its Linux-libre kernel. The edition had been put aside since
+  26.11.3 and was never published, so no installed system depends on it. Every image we plan now carries non-free
+  firmware, and the exceptions in §7 stand with their review dates. The recipe remains in the Git history.
 
 ## Layer scores
 
@@ -293,8 +295,8 @@ whether the project can continue operating.
 
 The table groups related tools. The control column names upstream stewards or
 service operators. Where funding or replacement effort is unspecified it remains
-unverified. Record it as each entry is reviewed. References to the libre and
-Mac images describe recipes awaiting further testing and publication.
+unverified. Record it as each entry is reviewed. References to the
+Mac image describe a recipe awaiting further testing and publication.
 
 | Dependency | Used for | Controlled by | Licence | Status and way out |
 |---|---|---|---|---|
@@ -307,9 +309,8 @@ Mac images describe recipes awaiting further testing and publication.
 | GRUB, gptfdisk, dosfstools, e2fsprogs, btrfs-progs, xfsprogs, efibootmgr, util-linux | `installer/crimson-install-system`: dividing the disk (sgdisk), making its file systems, and the boot menu (GRUB, for BIOS and UEFI). Calamares ran the same tools through KPMcore | GNU project (GRUB); Linux and freedesktop.org community maintainers (gptfdisk is one maintainer's, Rod Smith's) | GPL-3.0-or-later (GRUB, dosfstools), GPL-2.0 (the rest) | accepted (commons), 14 Dec 2026. All free software in Arch and in the FSF's free distributions (Parabola, Trisquel). Way out: sfdisk (util-linux) instead of sgdisk; systemd-boot or Limine instead of GRUB on UEFI |
 | Python 3 | recovery settings, build and test scripts, the optional Models app's helper (its window is Vala since 17 Dec 2026, so PyGObject is no longer needed) | Python Software Foundation | PSF-2.0 | accepted (commons). The recovery helper can move to Vala with JSON-GLib. |
 | pyalpm | Installed sizes for update space checks | Arch Linux community | GPL-3.0-or-later | accepted (commons). The helper can move to the native libalpm API. |
-| Linux-libre | the kernel of the libre ISO | FSFLA (Free Software Foundation Latin America) | GPL-2.0-only | **commons** (22 Nov 2026), built by us from the FSFLA's signed release with Arch's patch and configuration (`iso/pkgs/linux-libre`), so all three ISOs run the same kernel version. Way out: Parabola's build |
 | t2linux: linux-t2 and its patches, t2fanrd, apple-t2-audio-config, apple-bcm-firmware-fetcher; tiny-dfr (Asahi Linux) | the Mac ISO: keyboard, trackpad, audio, fans and Touch Bar on T2 Macs, and copying their Wi-Fi/Bluetooth firmware from macOS | the t2linux community; the Asahi Linux community | GPL-2.0, GPL-3.0, MIT | **commons** (22 Nov 2026), built by us from their recipes kept in `iso/pkgs`, with every git source pinned to a commit. Their own package repository is unsigned, so we don't use it. Way out: mainline Linux, as more of the T2 patches go upstream |
-| Non-free firmware and drivers: linux-firmware, AMD and Intel microcode, sof-firmware, Broadcom wl | the Linux and Mac ISOs only: Wi-Fi, graphics, sound and CPU fixes on most hardware; wl for the Wi-Fi of older Macs | the hardware makers, packaged by Arch | proprietary (redistributable) | **an exception, by decision (22 Nov 2026).** The committee head chose it so the hardware works; it is the one place Crimson Banner ships non-free code. The libre ISO carries none of it (`tools/iso.sh` checks every build), and T2 Macs' Wi-Fi firmware is copied from the Mac's own macOS, never shipped. Way out: free firmware as it appears, and the deferred libre recipe |
+| Non-free firmware and drivers: linux-firmware, AMD and Intel microcode, sof-firmware, Broadcom wl | the Linux and Mac ISOs only: Wi-Fi, graphics, sound and CPU fixes on most hardware; wl for the Wi-Fi of older Macs | the hardware makers, packaged by Arch | proprietary (redistributable) | **an exception, by decision (22 Nov 2026).** The committee head chose it so the hardware works; it is the one place Crimson Banner ships non-free code. T2 Macs' Wi-Fi firmware is copied from the Mac's own macOS, never shipped. Way out: free firmware as it appears |
 | greetd (and agreety) | the login screen's base: it starts on the console, signs people in through PAM and starts their desktop; Crimson Banner's own login screen runs on it, and agreety is its text fallback | community project (kennylevinsen and contributors) | GPL-3.0-or-later | **commons** (21 Nov 2026), replacing SDDM (KDE community, GPL-2.0). Way out: any display manager; `crimson-greeter-setup disable` returns to the previous one |
 | Flatpak | Software's Flatpak tab: installing, updating and running Flatpaks (its own `flatpak` command) | freedesktop.org community | LGPL-2.1-or-later | **commons, optional** (21 Nov 2026): nothing needs it to build, test or run; Software offers to install it. Way out: the AppImage tab and our own catalogue don't use it |
 | Flathub | where most Flatpaks come from; Software reads its AppStream catalogue from disk, not a web API | the Flathub team, a GNOME Foundation program (non-profit) with KDE e.V. | the catalogue is CC0; each program has its own licence | **accepted, optional, marked** (21 Nov 2026): Flathub also carries non-free programs; Software lists free software first and marks the rest (committee head's decision, 3 Dec 2026; until then, free software only). Hosted, but nothing needs it to build, test or run. Way out: any other Flatpak remote, or our own |

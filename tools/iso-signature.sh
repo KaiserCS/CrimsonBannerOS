@@ -38,7 +38,7 @@ fi
 
 "$root/tools/verify-release.sh" "$tag" >/dev/null
 case $name in
-  crimson-banner-"${tag#v}"-x86_64.iso|crimson-banner-libre-"${tag#v}"-x86_64.iso|crimson-banner-mac-"${tag#v}"-x86_64.iso) ;;
+  crimson-banner-"${tag#v}"-x86_64.iso|crimson-banner-mac-"${tag#v}"-x86_64.iso) ;;
   *) die "unexpected ISO name for $tag" ;;
 esac
 (cd "$(dirname "$iso")" && sha256sum "$name") > "$tmp/checksum"
