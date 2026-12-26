@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     The front page of the intranet's hub (browser/SITES.md). tools/intranet-hub.py writes what's between the hub: marks. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Crimson Banner Intranet</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="front">
+<a class="skip" href="#main">Skip to the page</a>
+<header class="banner">
+  <svg class="star" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2l5.2 15.9H46L32.4 27.7l5.2 15.9L24 33.8l-13.6 9.8 5.2-15.9L2 17.9h16.8z"/></svg>
+  <h1 class="name">Crimson Banner Intranet</h1>
+  <nav aria-label="Intranet">
+    <a href="index.html" aria-current="page">Front page</a>
+    <a href="sites.html">All sites</a>
+    <a href="reading.html">Reading a site</a>
+    <a href="publishing.html">Making a site</a>
+    <a href="about.html">About</a>
+  </nav>
+  <p class="sponsor">Sponsored by the Workers Party of America</p>
+</header>
+
+<main id="main">
+  <nav class="march" aria-label="Sites by who publishes them">
+<!-- hub:banners -->
+    <a href="sites.html#party"><b>The Party</b> <span>None yet</span></a>
+    <a href="sites.html#unions"><b>Unions</b> <span>None yet</span></a>
+    <a href="sites.html#cooperatives"><b>Cooperatives</b> <span>None yet</span></a>
+    <a href="sites.html#tenants"><b>Tenants and community</b> <span>None yet</span></a>
+    <a href="sites.html#schools"><b>Schools and libraries</b> <span>None yet</span></a>
+<!-- /hub:banners -->
+  </nav>
+
+  <p class="lead">Each site here is one signed file. Save it once, read it without a network, and pass it on.</p>
+
+  <div class="columns">
+    <div>
+      <section aria-labelledby="latest">
+        <h2 id="latest">Latest editions</h2>
+<!-- hub:latest -->
+<p class="none">No sites are listed yet. <a href="publishing.html">Make the first one</a>.</p>
+<!-- /hub:latest -->
+      </section>
+
+      <!-- Notices, newest first. "open" is on the ones that should show all their words at once. -->
+      <section aria-labelledby="notices">
+        <h2 id="notices">Notices</h2>
+        <details open>
+          <summary>The listing is open <time datetime="2026-12-26">26 December 2026</time></summary>
+          <p>Branches, unions, cooperatives, tenants' groups, schools and libraries can have a site listed. <a href="publishing.html">Make one</a>, then send it to the committee.</p>
+        </details>
+        <details>
+          <summary>Sites go from hand to hand for now <time datetime="2026-12-26">26 December 2026</time></summary>
+          <p>Computers don't fetch sites from each other yet. This hub carries copies, so whoever has the hub can read what's listed. When a newer hub comes out, somebody has to give it to you.</p>
+        </details>
+      </section>
+    </div>
+
+    <section aria-labelledby="start">
+      <h2 id="start">Start here</h2>
+      <ul class="keys">
+        <li><a href="reading.html">Read a site <small>Save it, open it, pass it on</small></a></li>
+        <li><a href="reading.html#signed">Check who signed it <small>Names, keys and fingerprints</small></a></li>
+        <li><a href="publishing.html">Make a site <small>From a folder of pages</small></a></li>
+        <li><a href="publishing.html#listed">Get it listed <small>What the committee needs from you</small></a></li>
+      </ul>
+    </section>
+  </div>
+</main>
+</body>
+</html>

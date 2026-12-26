@@ -29,6 +29,30 @@ to ask and other sites. It isn't installed with Crimson Online, so take the fold
 It follows light and dark, narrow windows and printing. It asks for high contrast through `prefers-contrast`, which Crimson Online doesn't yet
 pass on to pages.
 
+## The hub
+
+[`hub/`](hub/index.html) is the intranet's central site, sponsored by the Workers Party of America: the sites that are listed, by who publishes them, and
+how to read, check, make and list one. A banner on its front page is dyed when it has sites, and plain when it has none. The hub is a signed site like
+any other, given by hand. It carries a copy of each site it lists, so whoever has the hub can read them all.
+
+To put it out, on the computer whose Messenger key signs it:
+
+1. Copy the folder out of the source, for example to `~/Documents/Hub`, and keep that copy.
+2. Put the committee's contact in `publishing.html`, in place of the marked words. Write notices in `index.html`.
+3. List each site that's sent in. The fingerprint is the one its publisher told you, by some other way than the file came. The tool refuses a file
+   signed with another key, or changed after it was signed.
+
+   ```sh
+   tools/intranet-hub.py ~/Documents/Hub add hall.crimsonsite --from "Mill Street Tenants" --in tenants --fingerprint "1A2B 3C4D 5E6F 7A8B"
+   ```
+
+   The parts are `party`, `unions`, `cooperatives`, `tenants` and `schools`. A newer edition needs only `add` and its file. `remove` takes a site off, by
+   its address, and `--no-copy` lists one too big to carry.
+4. Run `tools/intranet-hub.py ~/Documents/Hub check`. It says what's missing or doesn't match.
+5. Make a site from the folder, and a **New Edition…** after each change.
+
+The listing names the organisation, not the person whose key signed. That person's Messenger name is still in the site's file, for whoever opens it.
+
 ## Whose it is
 
 | What it says | What's known |
@@ -78,8 +102,11 @@ are made from.
 | `src/zip-read.vala` | reading a zip nobody has checked, shared with [extensions](EXTENSIONS.md) |
 | `src/softkey.c` | the signing, through OpenSSL |
 | `templates/homepage/` | the homepage template |
+| `hub/` | the hub's pages, with its listing in `listing.json` |
+| `../tools/intranet-hub.py` | checking a site and listing it in the hub |
 
 A site's pages are shown under a content policy that allows only its own parts. WebKit calls a server named by `<link rel=preconnect>` in spite
 of such a policy, so a tab that shows a site also has that turned off, and scripts in pages with it.
 
 `test/site-test.vala` checks the file, which edition stays, and that the template makes a whole site. `test/run-selftest.sh` makes a site full of ways to reach the web, and checks that none does.
+`tools/test-intranet-hub.py` checks the hub's listing.
