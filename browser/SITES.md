@@ -16,6 +16,13 @@ about them goes over a network. Fetching them between computers isn't planned.
 **Anybody who gets the file can read all of it**, and there's no taking it back. Look through the folder first. Photos can say where and when they
 were taken, and documents who wrote them.
 
+## Without writing HTML
+
+[Site Builder](../apps/sitebuilder/README.md), an optional app in Software, makes the folder: you type on the pages and add ready-made
+parts. Its **Publish…** opens **Make a Site…** here with the folder and name filled in, or **New Edition…** if the site was made from
+that folder before. Another program can do the same with `redstar-online --make-site=FOLDER --site-name=NAME --site-about=WORDS`.
+Nothing is signed until you press **Sign and Save**.
+
 ## Starting from the homepage template
 
 [`templates/homepage/`](templates/homepage/index.html) is a homepage for a branch or committee: the next meeting, notices, dates, decisions, papers, who
@@ -75,7 +82,14 @@ A signature says who published a site. It doesn't say that what's in it is true,
 
 ## What a site can do
 
-Pages, styles, pictures, fonts, sound and video from its own file. Other files, such as documents, can be saved. It can't:
+Pages, styles, pictures, fonts, sound and video from its own file. Other files, such as documents, can be saved.
+
+Sound and video can be `.webm`, `.ogv`, `.mp4`, `.m4v`, `.ogg`, `.oga`, `.opus`, `.mp3`, `.m4a`, `.flac` or `.wav`. Captions are a `.vtt` file in a
+`<track>`, and show from the start when it says `default`. WebKit's player can't read a site's file itself, so Crimson Online hands it out piece by piece on `127.0.0.1`,
+which only this computer reaches, under a secret address that's new each time the browser runs (`src/media-door.vala`, `data/site-media.js`). It opens
+when a site with sound or video is first shown.
+
+It can't:
 
 - run scripts, send forms or hold frames. Script files are left out when a site is made;
 - load anything from the web, or call a server ahead of time. Links to the web are followed only when they're pressed;

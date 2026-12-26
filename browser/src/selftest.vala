@@ -223,10 +223,11 @@ private class SelfTest : Object {
         yield titled (w, "Page A");
         check (w.rack.names () == "Page A|Page A|Page B" && w.tabs.get_current_page () == 1, "duplicated, it's the next one down (%s)".printf (w.rack.names ()));
         w.tab_menu.choose (w.current, "close");
-        yield pause (100);
+        // (a page is asked first whether it may go, and answers in its own time)
+        for (int i = 0; i < 50 && w.rack.names () != "Page A|Page B"; i++) yield pause (100);
         check (w.rack.names () == "Page A|Page B", "and closed");
         w.tab_menu.choose (under, "after");
-        yield pause (100);
+        for (int i = 0; i < 50 && w.rack.names () != "Page A"; i++) yield pause (100);
         check (w.rack.names () == "Page A" && w.current == under, "those below it can be closed together");
         expect ("loaded");
         w.activate_action ("reopen-tab", null);
@@ -618,6 +619,8 @@ private class SelfTest : Object {
     private string picture_cookies = "";
     private string film_from = "";
 
+    /// A second of red, 32 by 24 (WebM, VP8).
+    private const string SITE_FILM = "GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAJaEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHYTbuMU6uEElTDZ1OsggEeTbuMU6uEHFO7a1OsggJE7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsirXsYMPQkBNgI1MYXZmNjAuMTYuMTAxV0GNTGF2ZjYwLjE2LjEwMUSJiECPQAAAAAAAFlSua8GuAQAAAAAAADjXgQFzxYhour3o6A9fPpyBACK1nIN1bmSIgQCGhVZfVlA4g4EBI+ODhAvrwgDgibCBILqBGJqBAhJUw2f8c3OgY8CAZ8iaRaOHRU5DT0RFUkSHjUxhdmY2MC4xNi4xMDFzc9ZjwItjxYhour3o6A9fPmfIoUWjh0VOQ09ERVJEh5RMYXZjNjAuMzEuMTAyIGxpYnZweGfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDEuMDAwMDAwMDAwAB9DtnVAn+eBAKO+gQAAgBADAJ0BKiAAGAAARwiFhYiFhIgCAgJ1qgP4A/oCCFkMvQD+/W7z/+OZNzDE/45t//FhPA4oyP/xUQCjlYEAyACxAQAHEOwAGAAYWC/0AAhwAKOVgQGQALEBAAcQ7AAYABhYL/QACHAAo5WBAlgAsQEABxDsABgAGFgv9AAIcACjlYEDIACxAQAHEOwAGAAYWC/0AAhwABxTu2uRu4+zgQC3iveBAfGCAZ/wgQM=";
     private const string COVER_PAGE = "<!doctype html><title>Cover page</title><meta name=theme-color content='rgb(250, 240, 0)'><meta property=og:site_name content='The \"Site\" <b>'>"
         + "<meta name=description content='A line about it'><meta property=og:image content=/picture.svg><link rel=apple-touch-icon href=/touch.svg>";
 
@@ -1058,10 +1061,12 @@ private class SelfTest : Object {
         FileUtils.set_contents (Path.build_filename (folder, "index.html"), "<!doctype html><title>Bulletin</title><link rel=stylesheet href=look.css><link rel=preconnect href='" + web + "'><link rel=dns-prefetch href='" + web + "'><link rel=prefetch href='" + web + "/a'>"
             + "<link rel=preload as=image href='" + web + "/b'><style>@import url(" + web + "/c); @font-face { font-family: x; src: url(" + web + "/d) } p { font-family: x }</style>"
             + "<p id=words>One</p><img id=own src=dot.svg><img src='" + web + "/e'><iframe src='" + web + "/f'></iframe><iframe src='more/'></iframe><video src='" + web + "/g'></video><object data='" + web + "/h'></object>"
-            + "<script>document.title = 'ran'</script><img src=x onerror=\"document.title='ran'\"><form action='" + web + "/i'><button id=send>Send</button></form><a id=more href=more/>More</a> <a id=out href='" + here + "/page'>Out</a> <a id=away ping='" + web + "/j' href='#x'>Ping</a> <a id=file href=minutes.odt>Minutes</a>");
+            + "<script>document.title = 'ran'</script><img src=x onerror=\"document.title='ran'\"><form action='" + web + "/i'><button id=send>Send</button></form><a id=more href=more/>More</a> <a id=out href='" + here + "/page'>Out</a> <a id=away ping='" + web + "/j' href='#x'>Ping</a> <a id=file href=minutes.odt>Minutes</a><video id=film controls src=film.webm><track kind=captions src=film.vtt default></video>");
         FileUtils.set_contents (Path.build_filename (folder, "look.css"), "#words { color: rgb(1, 2, 3) }");
         FileUtils.set_contents (Path.build_filename (folder, "dot.svg"), "<svg xmlns='http://www.w3.org/2000/svg' width='7' height='7'><rect width='7' height='7'/></svg>");
         FileUtils.set_contents (Path.build_filename (folder, "minutes.odt"), "minutes");
+        FileUtils.set_data (Path.build_filename (folder, "film.webm"), Base64.decode (SITE_FILM));
+        FileUtils.set_contents (Path.build_filename (folder, "film.vtt"), "WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n");
         FileUtils.set_contents (Path.build_filename (folder, "more", "index.html"), "<!doctype html><title>More</title><meta http-equiv=refresh content='0;url=" + web + "/k'><p>More");
         FileUtils.set_contents (Path.build_filename (folder, "run.js"), "1");
 
@@ -1071,7 +1076,7 @@ private class SelfTest : Object {
         var m = app.sites.maker;
         check (m != null, "Make a Site opens its window");
         m.look_in (folder);
-        check ("5 files" in m.says && "Left out: 1" in m.says, "it says what's in the folder, and that scripts are left out (%s)".printf (m.says));
+        check ("7 files" in m.says && "Left out: 1" in m.says, "it says what's in the folder, and that scripts are left out (%s)".printf (m.says));
         m.write ("Bulletin", "News");
         expect ("loaded");
         m.keep.begin ();
@@ -1084,6 +1089,9 @@ private class SelfTest : Object {
         const string LOOKS = "getComputedStyle(document.getElementById('words')).color + '|' + document.getElementById('own').naturalWidth + '|' + location.protocol";
         var seen = yield ask (t, LOOKS);
         check (seen == "rgb(1, 2, 3)|7|crimson-site:", "with its own styles and pictures (%s)".printf (seen));
+        const string PLAYS = "(() => { const m = document.getElementById('film'), t = m.textTracks[0]; return [m.videoWidth, Math.round(m.duration), m.paused, t?.mode, t?.cues?.length].join('|'); })()";
+        for (int i = 0; i < 40; i++) { seen = yield ask (t, PLAYS); if (seen == "32|1|true|showing|1") break; yield pause (100); }
+        check (seen == "32|1|true|showing|1", "and its own video, with captions, which waits to be started (%s)".printf (seen));
         yield ask (t, "document.getElementById('send').click(); document.getElementById('away').click(); 1");
         yield pause (500);
         check (calls == 0 && t.view.title == "Bulletin" && t.site == s, "nothing in it runs or tells the web it's being read (%d)".printf (calls));
@@ -1102,6 +1110,15 @@ private class SelfTest : Object {
         yield pause (500);
         seen = yield ask (t, "got + frames.length");
         check (!("seen" in seen) && !("read" in seen), "and no page of the web can tell what sites are here (%s)".printf (seen));
+
+        // a folder that comes from Site Builder: the same site when it was made from there, and a new one otherwise
+        app.sites.make_from (w, folder, "Bulletin 2", "");
+        yield pause (100);
+        check (app.sites.maker != null && app.sites.maker.title == "A New Edition" && app.sites.maker.named == "Bulletin 2|News" && app.sites.stand.all ().length == 1, "a folder from Site Builder opens as a new edition of its site, and nothing is signed yet");
+        app.sites.make_from (w, Path.build_filename (folder, "more"), "More", "Else");
+        yield pause (100);
+        check (app.sites.maker != null && app.sites.maker.title == "Make a Site" && app.sites.maker.named == "More|Else" && "1 file" in app.sites.maker.says, "and another folder as a new site");
+        app.sites.maker.close ();
 
         // given to somebody, whose directory doesn't have her
         var file = File.new_for_path (Path.build_filename (dir, "bulletin.crimsonsite"));

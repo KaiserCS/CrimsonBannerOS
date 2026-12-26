@@ -349,6 +349,10 @@ APPS = {
         lines(76, [92, 118, 144], [44, 82, 82], 11, SOFT),
         path("M 126 164 L 156 164 L 156 226 L 141 212 L 126 226 Z", "url(#red)", RED_EDGE, 1.5))),
 
+    "app-sitebuilder": ("a web page, a crimson banner hung down its side and its parts beside it", lift(
+        white(rect, 44, 52, 168, 156, 14),
+        path("M 62 68 L 112 68 L 112 194 L 87 172 L 62 194 Z", "url(#red)", RED_EDGE, 1.5),
+        rect(128, 72, 66, 42, 8, SOFT), rect(128, 126, 66, 14, 7, SOFT), rect(128, 152, 66, 14, 7, SOFT), rect(128, 178, 40, 14, 7, SOFT))),
     "app-encyclopedia": ("three volumes standing together, the middle one crimson", lift(
         white(rect, 44, 60, 54, 152, 8),
         rect(44, 82, 54, 8, 0, SOFT), rect(44, 182, 54, 8, 0, SOFT), rect(62, 108, 18, 52, 5, SOFT),

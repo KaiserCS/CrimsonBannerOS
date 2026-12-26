@@ -5,11 +5,11 @@
 # is a check.sh section; .github/scripts/changes.sh picks the parts a push touched, and they run side by side.
 #   tools/ci-part.sh PART [FOLDER]     FOLDER defaults to screens/PART
 # Parts: gtk (the theme, the login screen, the gallery, redstar-comp's window frames), installer, utilities, shell,
-# software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, whiteboard, folio, encyclopedia, quotes, theater, models. Needs what CI's Arch container installs, and builds
+# software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, whiteboard, folio, sitebuilder, encyclopedia, quotes, theater, models. Needs what CI's Arch container installs, and builds
 # redstar-comp first if it isn't built.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PART="${1:?which part (gtk, installer, utilities, shell, software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, whiteboard, folio, encyclopedia, quotes, theater, models)}"
+PART="${1:?which part (gtk, installer, utilities, shell, software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, whiteboard, folio, sitebuilder, encyclopedia, quotes, theater, models)}"
 OUT="${2:-screens/$PART}"
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
@@ -41,7 +41,7 @@ key_presser() {
 }
 
 case "$PART" in
-  gtk|installer|utilities|shell|software|council|resources|planner|exchange|archive|atlas|news|weather|quizzes|lessons|whiteboard|folio|encyclopedia|quotes|theater|models) ;;
+  gtk|installer|utilities|shell|software|council|resources|planner|exchange|archive|atlas|news|weather|quizzes|lessons|whiteboard|folio|sitebuilder|encyclopedia|quotes|theater|models) ;;
   *) echo "ci-part.sh: no part $PART" >&2; exit 2 ;;
 esac
 # every part but the signed exchange is drawn inside redstar-comp
@@ -312,6 +312,19 @@ folio)
   draw folio-light $F --example --page comments --light
   draw folio-narrow $F --example --page sign --size 420x760
   draw folio-pages-narrow $F --example --page pages --light --size 420x760
+  ;;
+
+sitebuilder)
+  model apps/sitebuilder
+  apps/sitebuilder/build.sh
+  # (CI's container allows no user namespaces for WebKit's sandbox, and its virtual screen has no graphics card)
+  B="/usr/bin/env WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 apps/sitebuilder/build/crimson-sitebuilder"
+  # the page typed on in the real window
+  apps/sitebuilder/test/run.sh
+  draw sitebuilder-list $B
+  for page in part site page2 new try publish; do draw sitebuilder-$page $B --example --page $page; done
+  draw sitebuilder-light $B --example --page part --light
+  draw sitebuilder-narrow $B --example --page part --size 420x760
   ;;
 
 encyclopedia)

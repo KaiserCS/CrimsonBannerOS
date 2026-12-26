@@ -1,0 +1,29 @@
+/* The page while it's being typed on. None of this goes into the site. */
+html { scroll-behavior: auto !important; }
+body { padding-bottom: 160px; }
+[data-part] { position: relative; border-radius: 8px; outline: 1.5px dashed #0000; outline-offset: 10px; }
+[data-part]:hover { outline-color: var(--muted); }
+[data-part].picked { outline: 2px solid var(--link); }
+[data-key] { cursor: text; border-radius: 4px; min-width: 1em; }
+[data-key]:hover { background: color-mix(in srgb, var(--link) 12%, #0000); }
+[data-key]:focus { outline: 2px solid var(--link); outline-offset: 3px; background: none; }
+.key [data-key]:hover, .key [data-key]:focus { background: #0000; outline-color: #fff; }
+[data-key].empty::before { content: attr(data-hint); color: var(--muted); font-style: italic; font-weight: 400; pointer-events: none; }
+.key [data-key].empty::before { color: #fff; }
+[data-key].typing { white-space: pre-wrap; }
+span[data-key], small[data-key] { display: inline-block; }
+small[data-key] { display: block; }
+.steps li > div[data-key] { display: block; }
+.steps li > div[data-key] > p:first-child { display: block; }
+summary, details, a { cursor: default; }
+.no-day, .no-picture { color: var(--muted); font-style: italic; }
+.no-picture { display: grid; place-items: center; min-height: 180px; border-radius: 6px; background: var(--well); box-shadow: var(--well-edge); }
+.no-link.key { opacity: .7; }
+.nothing { padding: 60px 20px; text-align: center; color: var(--muted); font-size: 18px; }
+.tools { position: absolute; width: max-content; z-index: 5; display: flex; gap: 6px; padding: 5px; border-radius: 99px; background: #1c1c1f; box-shadow: 0 0 0 1px #000, inset 0 1px #ffffff2e, 0 4px 12px #0008; }
+.tools button { font: 600 13px "Noto Sans", system-ui, sans-serif; padding: 5px 13px; white-space: nowrap; border: 0; border-radius: 99px; color: #fff; background: linear-gradient(#4a4a51, #2c2c31); box-shadow: inset 0 1px #ffffff2e, 0 0 0 1px #000; }
+.tools button:hover { background: linear-gradient(#5a5a62, #38383e); }
+.tools button:active { transform: translateY(1px); }
+.tools button:disabled { opacity: .45; }
+.tools button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+@media (prefers-contrast: more) { .tools, .tools button { background: #000; box-shadow: 0 0 0 1px #fff; } }
