@@ -112,6 +112,7 @@
 #include <wlr/types/wlr_linux_dmabuf_v1.h>
 #include <wlr/types/wlr_data_control_v1.h>
 #include <wlr/types/wlr_xdg_activation_v1.h>
+#include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/types/wlr_virtual_keyboard_v1.h>
 #include <wlr/types/wlr_session_lock_v1.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
@@ -289,6 +290,7 @@ struct server {
 	struct clip_read *clip_read;
 	char *clip_in;                          /* a text the shell is sending in parts */
 	size_t clip_in_len;
+	struct typing *typing;                  /* emoji on their way into the window with the keyboard (type_begin) */
 
 	struct wlr_xdg_shell *xdg_shell;
 	struct wlr_xdg_decoration_manager_v1 *deco_mgr;
@@ -441,6 +443,8 @@ static void clip_read_end(struct server *s);
 static void clip_selection_read(struct server *s);
 static void clip_in_part(struct server *s, const char *b64);
 static void clip_in_end(struct server *s);
+static void type_begin(struct server *s, const char *b64);
+static void type_end(struct server *s);
 static void outputs_describe(struct server *s, struct ipc_client *c);
 static void output_set_from_ipc(struct server *s, struct ipc_client *c, char *args);
 static void outputs_save(struct server *s);
@@ -2598,7 +2602,7 @@ static void xwayland_ready(struct wl_listener *l, void *data)
  *     stack <id> <id> …                              taskbar windows, most recently used first (native and X11)
  *     key <name>                                     a global shortcut: start, switcher-open, switcher-open-prev,
  *                                                    switcher-next, switcher-prev, switcher-commit, switcher-cancel,
- *                                                    snap-left, snap-right, maximize, minimize, clipboard, desktop,
+ *                                                    snap-left, snap-right, maximize, minimize, clipboard, emoji, desktop,
  *                                                    files, lock, terminal, search, task-view, desktop-next,
  *                                                    desktop-prev, desktop-move-next, desktop-move-prev,
  *                                                    desktop-new, desktop-close, and in tablet mode
@@ -2648,6 +2652,8 @@ static void xwayland_ready(struct wl_listener *l, void *data)
  *     unlock                                         after the lock screen checked the password
  *     clip-watch on|off                              hand the shell what's copied (clip lines) or stop
  *     clip <base64>, clip-end                        make this text the clipboard (sent in parts, up to 64 KiB)
+ *     type <base64>                                  type this text (an emoji) into the window that has the keyboard
+ *                                                    once the panel it was picked in has closed; only from the shell
  *     thumb <id> <width> <height> [<drawn>]          a picture of a window, fitting in width × height: answered
  *                                                    "thumb <id> <w> <h> <file> <drawn>" (premultiplied BGRA after
  *                                                    a 16-byte header; the shell removes it), "thumb <id> =" when it
@@ -3202,6 +3208,8 @@ static void ipc_command(struct ipc_client *c, char *line)
 	}
 	if (strcmp(line, "clip") == 0) { clip_in_part(s, arg ? arg : ""); return; }
 	if (strcmp(line, "clip-end") == 0) { clip_in_end(s); return; }
+	/* as with virtual keyboards, no other program may type into a window */
+	if (strcmp(line, "type") == 0) { if (c->session_owner && arg) type_begin(s, arg); return; }
 	if (strcmp(line, "keymap") == 0) {               /* "keymap\tLAYOUTS\tVARIANTS\tOPTIONS" */
 		char *layout = arg ? arg : (char *)"", *variant = strchr(layout, '\t'), *options = NULL;
 		if (variant) { *variant++ = 0; options = strchr(variant, '\t'); if (options) *options++ = 0; }
@@ -3987,6 +3995,7 @@ static bool shell_shortcut(struct server *s, xkb_keysym_t sym, bool pressed, uin
 		case XKB_KEY_r: name = "search"; break;            /* Run: Start's search starts programs by name */
 		case XKB_KEY_m: name = "minimize-all"; break;
 		case XKB_KEY_p: name = "displays"; break;
+		case XKB_KEY_period: case XKB_KEY_semicolon: name = "emoji"; break;      /* both, as on Windows */
 		default: break;
 		}
 		if (name) shell_key(s, name);
@@ -6004,6 +6013,189 @@ static void new_input_method(struct wl_listener *l, void *data)
 	if (t) { wlr_input_method_v2_send_activate(im); im_send_state(s, t); }
 }
 
+/* ───────────────────────── typing an emoji ─────────────────────────
+ * What was picked in the emoji panel (Super+.) goes into the window that has the keyboard once the panel has closed: to
+ * its text box when it has told us of one (text-input), as an input method's text would go. Other programs (X11's, and
+ * those that don't use text-input) get it as keys, from a keyboard made for the moment whose keys are those characters. */
+
+/* where those keys sit (letters and figures: never Escape, Enter or a modifier, for programs that go by the key alone) */
+static const struct { uint8_t code; char name[5]; } TYPE_KEYS[] = {
+	{ 2, "AE01" }, { 3, "AE02" }, { 4, "AE03" }, { 5, "AE04" }, { 6, "AE05" }, { 7, "AE06" }, { 8, "AE07" }, { 9, "AE08" }, { 10, "AE09" }, { 11, "AE10" },
+	{ 16, "AD01" }, { 17, "AD02" }, { 18, "AD03" }, { 19, "AD04" }, { 20, "AD05" }, { 21, "AD06" }, { 22, "AD07" }, { 23, "AD08" }, { 24, "AD09" }, { 25, "AD10" },
+	{ 30, "AC01" }, { 31, "AC02" }, { 32, "AC03" }, { 33, "AC04" }, { 34, "AC05" }, { 35, "AC06" }, { 36, "AC07" }, { 37, "AC08" }, { 38, "AC09" },
+	{ 44, "AB01" }, { 45, "AB02" }, { 46, "AB03" }, { 47, "AB04" }, { 48, "AB05" }, { 49, "AB06" }, { 50, "AB07" },
+};
+#define N_TYPE_KEYS (sizeof TYPE_KEYS / sizeof TYPE_KEYS[0])
+#define TYPE_MAX 1024                    /* bytes */
+#define TYPE_WAIT 2000                   /* ms for the panel to close, else it's dropped */
+#define TYPE_SETTLE 60                   /* ms after the window got the keyboard, for its text box to say it's there */
+#define TYPE_NO_BOX 200                  /* ms after that with no text box: keys */
+
+struct typing {
+	struct wl_event_source *timer;
+	char text[TYPE_MAX + 1];
+	uint32_t points[TYPE_MAX];
+	int n, at, end;                      /* the characters, the next one, and the end of those on the keyboard now */
+	int64_t since, deadline;             /* when the window got the keyboard; when to give up */
+	struct wlr_surface *into;            /* only compared, never followed */
+	enum { TYPE_WAITING, TYPE_KEYMAP, TYPE_PRESS, TYPE_RESTORE } stage;
+	struct wlr_keyboard keyboard;
+	bool have_keyboard;
+};
+
+static const struct wlr_keyboard_impl type_keyboard_impl = { .name = "emoji" };
+
+/* the person's own keyboard back in the window */
+static void type_restore(struct server *s)
+{
+	struct keyboard *k;
+	wl_list_for_each(k, &s->keyboards, link) {
+		if (k->own_keymap) continue;
+		wlr_seat_set_keyboard(s->seat, k->wlr);
+		wlr_seat_keyboard_notify_modifiers(s->seat, &k->wlr->modifiers);
+		return;
+	}
+}
+
+static void type_end(struct server *s)
+{
+	struct typing *t = s->typing;
+	if (!t) return;
+	s->typing = NULL;
+	if (t->have_keyboard) {
+		if (s->seat->keyboard_state.keyboard == &t->keyboard) type_restore(s);
+		wlr_keyboard_finish(&t->keyboard);
+	}
+	wl_event_source_remove(t->timer);
+	free(t);
+}
+
+/* a keyboard with the next characters on it, as many different ones as it has keys, given to the window */
+static bool type_keymap(struct server *s, struct typing *t)
+{
+	uint32_t on[N_TYPE_KEYS];
+	size_t used = 0;
+	for (t->end = t->at; t->end < t->n; t->end++) {
+		size_t i = 0;
+		while (i < used && on[i] != t->points[t->end]) i++;
+		if (i < used) continue;
+		if (used == N_TYPE_KEYS) break;
+		on[used++] = t->points[t->end];
+	}
+	/* an ordinary keyboard but for those keys: Xwayland won't take one with nothing else on it */
+	char map[4096];
+	int len = snprintf(map, sizeof map, "xkb_keymap { xkb_keycodes { include \"evdev\" }; xkb_types { include \"complete\" }; "
+		"xkb_compatibility { include \"complete\" }; xkb_symbols { include \"pc+us+inet(evdev)\"\n");
+	for (size_t i = 0; i < used; i++)
+		len += snprintf(map + len, sizeof map - len, "replace key <%s> { type = \"ONE_LEVEL\", [ U%04X ] };\n", TYPE_KEYS[i].name, on[i]);
+	snprintf(map + len, sizeof map - len, "}; };\n");
+	struct xkb_context *ctx = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+	struct xkb_keymap *km = ctx ? xkb_keymap_new_from_string(ctx, map, XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS) : NULL;
+	xkb_context_unref(ctx);
+	if (!km) return false;
+	if (!t->have_keyboard) wlr_keyboard_init(&t->keyboard, &type_keyboard_impl, "emoji");
+	t->have_keyboard = true;
+	bool ok = wlr_keyboard_set_keymap(&t->keyboard, km);
+	xkb_keymap_unref(km);
+	if (!ok) return false;
+	wlr_seat_set_keyboard(s->seat, &t->keyboard);
+	wlr_seat_keyboard_notify_modifiers(s->seat, &t->keyboard.modifiers);     /* a Shift still held isn't theirs */
+	return true;
+}
+
+static void type_press(struct server *s, struct typing *t)
+{
+	uint32_t on[N_TYPE_KEYS];
+	size_t used = 0;
+	for (; t->at < t->end; t->at++) {
+		size_t i = 0;
+		while (i < used && on[i] != t->points[t->at]) i++;
+		if (i == used) on[used++] = t->points[t->at];
+		uint32_t now = (uint32_t)mono_ms();
+		wlr_seat_keyboard_notify_key(s->seat, now, TYPE_KEYS[i].code, WL_KEYBOARD_KEY_STATE_PRESSED);
+		wlr_seat_keyboard_notify_key(s->seat, now, TYPE_KEYS[i].code, WL_KEYBOARD_KEY_STATE_RELEASED);
+	}
+}
+
+static int type_tick(void *data)
+{
+	struct server *s = data;
+	struct typing *t = s->typing;
+	if (!t) return 0;
+	int64_t now = (int64_t)mono_ms();
+	struct wlr_surface *surface = s->seat->keyboard_state.focused_surface;
+	struct view *v = s->focused;
+	if (s->locked || s->ext_lock) { type_end(s); return 0; }
+	if (t->stage == TYPE_WAITING) {
+		bool window = surface && v && v->mapped && !v->panel && v->kind != K_DESKTOP && v->kind != K_DOCK && v->kind != K_NOTIFY;
+		if (!window) t->into = NULL;
+		else if (t->into != surface) { t->into = surface; t->since = now; }
+		if (window && now - t->since >= TYPE_SETTLE) {
+			struct text_input *box = text_input_active(s);
+			if (box) {
+				wlr_text_input_v3_send_commit_string(box->ti, t->text);
+				wlr_text_input_v3_send_done(box->ti);
+				type_end(s);
+				return 0;
+			}
+			if (now - t->since >= TYPE_NO_BOX) t->stage = TYPE_KEYMAP;
+		}
+		if (t->stage == TYPE_WAITING) {
+			if (now >= t->deadline) type_end(s);
+			else wl_event_source_timer_update(t->timer, 20);
+			return 0;
+		}
+	}
+	if (surface != t->into) { type_end(s); return 0; }     /* another window came forward: not into that one */
+	/* X11 programs ask for the new keys after they're told of them, so each step waits for that */
+	bool x11 = v && v->x11;
+	while (true) {
+		switch (t->stage) {
+		case TYPE_KEYMAP:
+			if (!type_keymap(s, t)) { type_end(s); return 0; }
+			t->stage = TYPE_PRESS;
+			break;
+		case TYPE_PRESS:
+			/* typed on their own keyboard meanwhile: ours again first */
+			if (s->seat->keyboard_state.keyboard != &t->keyboard) { t->stage = TYPE_KEYMAP; continue; }
+			type_press(s, t);
+			t->stage = TYPE_RESTORE;
+			break;
+		default:
+			if (t->at >= t->n) { type_end(s); return 0; }
+			t->stage = TYPE_KEYMAP;
+			continue;
+		}
+		if (x11) { wl_event_source_timer_update(t->timer, 120); return 0; }
+	}
+}
+
+static void type_begin(struct server *s, const char *b64)
+{
+	if (s->locked || s->ext_lock || strlen(b64) > TYPE_MAX / 3 * 4) return;
+	type_end(s);
+	struct typing *t = calloc(1, sizeof *t);
+	if (!t) return;
+	long len = b64_decode(b64, (unsigned char *)t->text);
+	/* its characters; anything that isn't UTF-8, or is a control character, spoils it */
+	const unsigned char *p = (const unsigned char *)t->text;
+	bool ok = len > 0;
+	for (long i = 0; ok && i < len;) {
+		int more = p[i] < 0x80 ? 0 : (p[i] & 0xe0) == 0xc0 ? 1 : (p[i] & 0xf0) == 0xe0 ? 2 : (p[i] & 0xf8) == 0xf0 ? 3 : -1;
+		uint32_t c = more <= 0 ? p[i] : p[i] & (0x3f >> more);
+		ok = more >= 0 && i + more < len;
+		for (int j = 1; ok && j <= more; j++) { ok = (p[i + j] & 0xc0) == 0x80; c = c << 6 | (p[i + j] & 0x3f); }
+		ok = ok && c >= 0x20 && (c < 0x7f || c >= 0xa0) && c <= 0x10ffff && !(c >= 0xd800 && c < 0xe000);
+		if (ok) t->points[t->n++] = c;
+		i += more + 1;
+	}
+	t->timer = ok ? wl_event_loop_add_timer(s->loop, type_tick, s) : NULL;
+	if (!t->timer) { free(t); return; }
+	t->deadline = (int64_t)mono_ms() + TYPE_WAIT;
+	s->typing = t;
+	wl_event_source_timer_update(t->timer, 20);
+}
+
 static void layout_change(struct wl_listener *l, void *data)
 {
 	(void)data;
@@ -6452,6 +6644,7 @@ int main(int argc, char **argv)
 	wl_list_remove(&s->im_commit.link);
 	wl_list_remove(&s->im_destroy.link);
 	s->output_mgr = NULL;
+	type_end(s);
 	wl_event_source_remove(sigchld);
 	wl_event_source_remove(sigterm);
 	wl_event_source_remove(sigint);

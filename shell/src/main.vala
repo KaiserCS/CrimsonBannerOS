@@ -662,6 +662,7 @@ public class Desk : Gtk.Application {
             case "displays": open_settings ("Displays"); break;
             case "task-manager": open_app ("taskmgr"); break;
             case "clipboard": panel ("clipboard"); break;
+            case "emoji": panel ("emoji"); break;
             case "power-menu": panel ("power"); break;
             case "desktop": show_desktop_toggle (); break;
             case "minimize-all": minimise_all (); break;

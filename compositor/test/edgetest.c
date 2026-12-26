@@ -6,6 +6,7 @@
  *     keep their place when the accent changes;
  *   • a window hidden and shown again is an ordinary one, and full screen is on the screen it asked for;
  *   • a program that gives redstar-comp an order and hangs up at once is heard;
+ *   • an emoji picked in a panel is typed into the window behind it, however that window takes text;
  *   • an unplugged screen with a panel on it, a taskbar of an impossible height, and the accent on open title bars.
  * It has a session of its own (run-tests.sh), as it needs what no other test has together: to be the session's owner
  * (only that may unlock), a virtual keyboard, X11 windows and a layer-shell panel.
@@ -30,6 +31,7 @@
 #include <xkbcommon/xkbcommon.h>
 #include "ext-image-capture-source.h"
 #include "ext-image-copy-capture.h"
+#include "text-input-unstable-v3.h"
 #include "wlr-layer-shell.h"
 #include "xdg-decoration-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
@@ -53,6 +55,7 @@ static struct wl_output *output;
 static struct xdg_wm_base *wm;
 static struct zxdg_decoration_manager_v1 *decorations;
 static struct zwlr_layer_shell_v1 *layers;
+static struct zwp_text_input_manager_v3 *text_inputs;
 static struct wl_proxy *vk_mgr, *vk;
 static Display *x;
 static Window root;
@@ -131,13 +134,29 @@ static bool alive(void)
 
 static struct wl_surface *key_over;     /* the surface with the keyboard */
 static uint32_t last_key;
-static void kb_keymap(void *d, struct wl_keyboard *k, uint32_t f, int32_t fd, uint32_t n) { (void)d; (void)k; (void)f; (void)n; close(fd); }
+static struct xkb_context *xkb;
+static struct xkb_keymap *key_map;      /* what the keys mean, as redstar-comp last said */
+static uint32_t typed[32];              /* the characters typed */
+static int n_typed;
+static void kb_keymap(void *d, struct wl_keyboard *k, uint32_t f, int32_t fd, uint32_t n)
+{
+	(void)d; (void)k; (void)f;
+	char *map = mmap(NULL, n, PROT_READ, MAP_PRIVATE, fd, 0);
+	if (!xkb) xkb = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+	xkb_keymap_unref(key_map);
+	key_map = map == MAP_FAILED ? NULL : xkb_keymap_new_from_string(xkb, map, XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS);
+	if (map != MAP_FAILED) munmap(map, n);
+	close(fd);
+}
 static void kb_enter(void *d, struct wl_keyboard *k, uint32_t s, struct wl_surface *over, struct wl_array *keys) { (void)d; (void)k; (void)s; (void)keys; key_over = over; }
 static void kb_leave(void *d, struct wl_keyboard *k, uint32_t s, struct wl_surface *over) { (void)d; (void)k; (void)s; (void)over; key_over = NULL; }
 static void kb_key(void *d, struct wl_keyboard *k, uint32_t s, uint32_t t, uint32_t key, uint32_t state)
 {
 	(void)d; (void)k; (void)s; (void)t;
-	if (state == WL_KEYBOARD_KEY_STATE_PRESSED) last_key = key;
+	if (state != WL_KEYBOARD_KEY_STATE_PRESSED) return;
+	last_key = key;
+	const xkb_keysym_t *syms;
+	if (key_map && n_typed < 32 && xkb_keymap_key_get_syms_by_level(key_map, key + 8, 0, 0, &syms) > 0) typed[n_typed++] = xkb_keysym_to_utf32(syms[0]);
 }
 static void kb_mods(void *d, struct wl_keyboard *k, uint32_t s, uint32_t a, uint32_t b, uint32_t c, uint32_t g) { (void)d; (void)k; (void)s; (void)a; (void)b; (void)c; (void)g; }
 static const struct wl_keyboard_listener kb_listener = { .keymap = kb_keymap, .enter = kb_enter, .leave = kb_leave, .key = kb_key, .modifiers = kb_mods };
@@ -168,6 +187,7 @@ static void global(void *d, struct wl_registry *r, uint32_t name, const char *if
 	BIND(decorations, zxdg_decoration_manager_v1_interface, 1)
 	BIND(layers, zwlr_layer_shell_v1_interface, 1)
 	BIND(vk_mgr, vk_manager_interface, 1)
+	BIND(text_inputs, zwp_text_input_manager_v3_interface, 1)
 #undef BIND
 }
 static void global_remove(void *d, struct wl_registry *r, uint32_t n) { (void)d; (void)r; (void)n; }
@@ -675,10 +695,88 @@ static void unplugged_under_panel(void)
 	pump(50);
 }
 
+/* a text box, as GTK's */
+static char boxed[64];
+static void ti_enter(void *d, struct zwp_text_input_v3 *t, struct wl_surface *over) { (void)d; (void)over; zwp_text_input_v3_enable(t); zwp_text_input_v3_commit(t); }
+static void ti_leave(void *d, struct zwp_text_input_v3 *t, struct wl_surface *over) { (void)d; (void)over; zwp_text_input_v3_disable(t); zwp_text_input_v3_commit(t); }
+static void ti_preedit(void *d, struct zwp_text_input_v3 *t, const char *text, int32_t a, int32_t b) { (void)d; (void)t; (void)text; (void)a; (void)b; }
+static void ti_text(void *d, struct zwp_text_input_v3 *t, const char *text) { (void)d; (void)t; snprintf(boxed, sizeof boxed, "%s", text ? text : ""); }
+static void ti_delete(void *d, struct zwp_text_input_v3 *t, uint32_t a, uint32_t b) { (void)d; (void)t; (void)a; (void)b; }
+static void ti_done(void *d, struct zwp_text_input_v3 *t, uint32_t serial) { (void)d; (void)t; (void)serial; }
+static const struct zwp_text_input_v3_listener ti_listener = { .enter = ti_enter, .leave = ti_leave, .preedit_string = ti_preedit,
+	.commit_string = ti_text, .delete_surrounding_text = ti_delete, .done = ti_done };
+
+#define ROSE "type\t8J+MuQ==\n"           /* 🌹 */
+#define FIST "type\t4pyK8J+PvQ==\n"       /* ✊🏽, two characters */
+
+/* the emoji panel (Super+.): what's picked goes to the window behind it, once it has closed */
+static void emoji_typed(void)
+{
+	struct win w, p;
+	char line[128];
+	open_window(&w, "Edge letter");
+	pump(300);
+	snprintf(line, sizeof line, "role\tpanel\t%d\tEdge emoji\t0\t0\t0\t0\n", (int)getpid());
+	tell(line);
+	open_window(&p, "Edge emoji");
+	pump(200);
+	n_typed = 0;
+	tell(FIST);
+	pump(500);
+	check(key_over == p.s && n_typed == 0, "nothing is typed while the panel is open");
+	close_window(&p);
+	pump(600);
+	check(key_over == w.s && n_typed == 2 && typed[0] == 0x270a && typed[1] == 0x1f3fd, "then the emoji goes to the window behind it, as keys");
+	n_typed = 0;
+	key(KEY_A, true); key(KEY_A, false);
+	check(n_typed == 1 && typed[0] == 'a', "and its own keyboard is back");
+
+	n_typed = 0;
+	tell("type\tCg==\n");                /* Enter */
+	tell("type\t////\n");                /* not UTF-8 */
+	pump(500);
+	check(alive() && n_typed == 0, "no keys that do something, and no nonsense");
+	if (lost) return;
+
+	check(text_inputs != NULL, "programs can say where their text boxes are");
+	if (text_inputs) {
+		struct zwp_text_input_v3 *t = zwp_text_input_manager_v3_get_text_input(text_inputs, seat);
+		zwp_text_input_v3_add_listener(t, &ti_listener, NULL);
+		pump(200);
+		n_typed = 0;
+		tell(FIST);
+		pump(500);
+		check(strcmp(boxed, "\u270a\U0001f3fd") == 0 && n_typed == 0, "a text box gets it as text, not as keys");
+		zwp_text_input_v3_destroy(t);
+	}
+	close_window(&w);
+
+	Window xw = x_window(200, 200, 300, 200, false);
+	pump(600);
+	while (XPending(x)) { XEvent e; XNextEvent(x, &e); }
+	tell(ROSE);
+	KeySym heard = NoSymbol;
+	for (int i = 0; i < 60 && heard == NoSymbol; i++) {
+		while (XPending(x)) {
+			XEvent e;
+			XNextEvent(x, &e);
+			if (e.type == MappingNotify) XRefreshKeyboardMapping(&e.xmapping);
+			if (e.type == KeyPress && e.xkey.window == xw) heard = XLookupKeysym(&e.xkey, 0);
+		}
+		pump(20);
+	}
+	check(heard == 0x0101f339, "an X11 program gets it too");
+	pump(500);
+	check(x_hears(xw), "and hears its keys after");
+	XDestroyWindow(x, xw);
+	XFlush(x);
+	pump(100);
+}
+
 static const struct { const char *name; void (*run)(void); } checks[] = {
 	{ "menu-parent", menu_without_parent }, { "menu-lock", menu_behind_lock },
 	{ "super-lock", super_after_lock }, { "shell-again", shell_starts_again }, { "shown-again", shown_again }, { "x11-menu-focus", x11_menu_gives_back }, { "x11-hidden", x11_hidden_minimised },
-	{ "x11-menu-place", x11_menu_keeps_place }, { "accent", accent_on_open_bars },
+	{ "x11-menu-place", x11_menu_keeps_place }, { "accent", accent_on_open_bars }, { "emoji", emoji_typed },
 	{ "hang-up", order_and_hang_up }, { "taskbar", impossible_taskbar },
 	{ "full-screen", full_screen_elsewhere }, { "unplug", unplugged_under_panel },     /* last: they change the screens */
 };

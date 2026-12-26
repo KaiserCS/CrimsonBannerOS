@@ -32,6 +32,9 @@ study circles joins the catalogue.
 - **Windows shortcuts.** Super+I opens Settings, Super+X a menu on Start, Super+A Quick Settings, Super+R Start's search,
   Super+P the display settings and Ctrl+Shift+Esc Task Manager. Super+M minimises every window, and Super+Shift+S copies and
   saves an area of the screen. In Files, F5 now reloads the folder, and Shift+F5 copies to the other side.
+- **Emoji.** Super+. opens a panel of every emoji, with search, skin tones and the ones you used lately. The one you pick is
+  typed into the window you were in. Over a hundred are our own drawings: brass faces, enamel hearts, a raised fist, a red
+  flag. They show wherever this desktop shows emoji, and other people see their own.
 - **Theme packs.** Save your accent, glass and title bars in one `.crimson-theme` file, share it, or start from one of four.
 - **Wallpapers.** The Cone Nebula leads a new collection and is on the login screen too. Wallpapers shows each picture's
   credit. Seven of them follow your accent.

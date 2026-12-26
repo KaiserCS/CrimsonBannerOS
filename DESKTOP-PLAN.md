@@ -14,7 +14,7 @@ When behaviour changes, change this page in the same change. Leave the history t
 | --- | --- | --- |
 | `crimson-shell` | `shell/src/` | the wallpaper and icons, taskbar, Start, Alt+Tab, Task View, Snap Assist, notifications, lock screen and `org.redstaros.Shell` |
 | The session library | `shell/session/` | settings, programs, search, windows, virtual desktops, tiles and the other services, without GTK so tests need no display |
-| `crimson-panels` | `utilities/src/panels.vala` | the sidebar, the clipboard history and Ctrl+Alt+Delete's menu |
+| `crimson-panels` | `utilities/src/panels.vala` | the sidebar, the clipboard history, the emoji (`emojipanel.vala`) and Ctrl+Alt+Delete's menu |
 | `redstar-comp` | `compositor/` | windows, outputs, title bars, input, the lock and window pictures |
 | `crimson-greeter` | `packaging/greeter/` | the graphical login screen |
 
@@ -63,6 +63,11 @@ When behaviour changes, change this page in the same change. Leave the history t
   Quiet hours and grouped repeats are still [open work](ROADMAP.md#p3--improve-daily-work).
 - The clipboard history (Super+V) keeps the last 30 texts in memory, pinned first. It leaves out texts over
   64 KiB and those a password manager marks as secret.
+- Super+. (or Super+;) opens the emoji panel: all of Unicode's, with search, skin tones, the ones used lately and a
+  group of our own drawings. The one picked is typed into the window that was in use, as text where the program has said
+  it has a text box (text-input) and as keys otherwise. Shift picks several. The recent ones and the tone are kept in
+  `~/.config/redstaros/emoji`, on this computer only. redstar-comp types only what the session's shell sends, and the
+  shell passes on emoji and nothing else, so no program can use this to press keys in another's window.
 
 ## Windows and virtual desktops
 

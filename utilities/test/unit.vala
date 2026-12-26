@@ -1873,6 +1873,47 @@ int main (string[] args) {
         Posix.system ("rm -rf '%s'".printf (tmp));
     });
 
+    // the emoji panel (Super+.): the list, finding, skin tones, and the ones used lately
+    Test.add_func ("/panels/emoji", () => {
+        string tsv = "";
+        try { FileUtils.get_contents (Environment.get_variable ("EMOJI_TSV"), out tsv); } catch (Error e) { Test.message ("%s", e.message); Test.fail (); return; }
+        var all = Emoji.parse (tsv);
+        yes (all.length > 1800, "the whole of Unicode's list");
+        int ours = 0;
+        foreach (var e in all) {
+            if (e.ours) ours++;
+            yes (e.name != "" && e.group in Emoji.GROUPS, e.text + " has a name and a group that is shown");
+        }
+        yes (ours > 90, "with our own drawings marked");
+        yes (Emoji.search (all, "heart")[0].name.has_suffix (" heart"), "a heart before the faces with hearts for eyes");
+        eq (Emoji.search (all, "Solidarity")[0].text, "✊", "found by what it means");
+        eq (Emoji.search (all, "red fla")[0].text, "🚩", "two words, the last half typed");
+        eq (Emoji.search (all, "norw")[0].text, "🇳🇴", "a country's flag");
+        eq (Emoji.search (all, "🚀")[0].name, "rocket", "one pasted finds itself");
+        yes (Emoji.search (all, "zzqx").length == 0 && Emoji.search (all, " - ").length == 0, "nothing for nonsense");
+        eq (Emoji.toned (Emoji.search (all, "raised fist")[0], 3), "✊🏽", "a skin tone");
+        eq (Emoji.toned (Emoji.search (all, "victory hand")[0], 1), "✌🏻", "in place of the variation selector");
+        eq (Emoji.toned (Emoji.search (all, "woman astronaut")[0], 5), "👩🏿‍🚀", "on the person, not what they do");
+        eq (Emoji.toned (Emoji.search (all, "rocket")[0], 5), "🚀", "and only where there is one");
+
+        var file = Path.build_filename (Environment.get_tmp_dir (), "emoji-%d".printf ((int) Posix.getpid ()));
+        var r = new Emoji.Recent (file);
+        yes (r.texts.length == 0 && r.tone == 0, "nothing at first");
+        r.used ("😀"); r.used ("🚩"); r.used ("😀");
+        r.choose_tone (4);
+        r = new Emoji.Recent (file);
+        eq (string.joinv ("", r.texts), "😀🚩", "kept, the newest first and each once");
+        yes (r.tone == 4, "and the tone");
+        for (int i = 0; i < 60; i++) r.used ("e%d".printf (i));
+        yes (r.texts.length == Emoji.Recent.MAX && r.texts[0] == "e59", "no more than fit");
+        r.clear ();
+        r = new Emoji.Recent (file);
+        yes (r.texts.length == 0 && r.tone == 4, "forgotten when asked, the tone stays");
+        try { FileUtils.set_contents (file, "tone 99\n\xff\xfe"); } catch (Error e) { Test.fail (); }
+        yes (new Emoji.Recent (file).texts.length == 0, "a spoilt file is only an empty list");
+        FileUtils.unlink (file);
+    });
+
     // the shell's panels (crimson-panels): Ctrl+Alt+Delete's choices, the clock's month, times, copies and volume
     Test.add_func ("/panels/model", () => {
         eq (string.joinv (",", Panels.power_labels (true)), "Lock,Log off,Restart,Shut down,Task Manager", "the session's menu");

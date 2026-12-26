@@ -217,6 +217,13 @@ public class Api : Object {
 
     public void clipboard_action (string op, string arg) throws DBusError, IOError { desk.clips.act (op, arg); }
 
+    /// Types emoji picked in the emoji panel into the window that has the keyboard once the panel closes. Emoji only:
+    /// any program can call this, and none may type words or press keys in another's window.
+    public void type_emoji (string text) throws DBusError, IOError {
+        if (!Session.only_emoji (text)) throw new IOError.INVALID_ARGUMENT ("Only emoji can be typed");
+        desk.comp.type_text (text);
+    }
+
     public void open_app (string id, string[] files) throws DBusError, IOError { desk.open_app (id, files); }
 
     public void open_file (string path) throws DBusError, IOError { desk.open_path (path); }

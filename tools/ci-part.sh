@@ -128,8 +128,8 @@ utilities)
   # Wallpapers: found online (sample results, no network) and my own
   for s in online local; do draw wall-$s $U/crimson-wallpaper --sample $s; done
   draw wall-light $U/crimson-wallpaper --sample online --light
-  # the shell's panels (the sidebar, clipboard, power) and the password prompt (sample data)
-  for p in sidebar clipboard power; do draw panels-$p $U/crimson-panels $p --sample; done
+  # the shell's panels (the sidebar, clipboard, emoji, power) and the password prompt (sample data)
+  for p in sidebar clipboard emoji power; do draw panels-$p $U/crimson-panels $p --sample; done
   draw panels-light $U/crimson-panels sidebar --sample --light
   draw panels-outputs $U/crimson-panels sidebar --sample --outputs
   # and what's playing, for real: a stand-in player with a video's wide still leaves the title its room

@@ -1013,6 +1013,12 @@ void clip_tests () {
     comp.handle ("clip\t" + Base64.encode ("a\0b".data[0:3]));
     comp.handle ("clip-end");
     yes (got == null, "a text with a NUL isn't taken");
+
+    // what the emoji panel may type
+    foreach (var e in new string[] { "😀", "✊🏽", "❤️‍🔥", "👩🏿‍🚀", "🇳🇴", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "7️⃣", "©️", "😀😂🚩" })
+        yes (Session.only_emoji (e), e + " is an emoji");
+    foreach (var t in new string[] { "", "a", "7", "😀 ", "😀rm", "\n", "\t😀", "7️", "\xE2\x80\x8D", "é" })
+        yes (!Session.only_emoji (t), "“%s” isn't only emoji".printf (t.escape ()));
 }
 
 void thumb_tests () {

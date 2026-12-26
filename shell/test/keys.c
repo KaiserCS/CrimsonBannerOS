@@ -5,7 +5,7 @@
  * uses the usual US key map, so Alt is Alt to the compositor (wtype makes a map of its own for the keys it types).
  *
  *   keys STEP...      +NAME holds a key, -NAME lets it go, NAME taps it, ~MS waits; a key held at the end is let go
- *                     NAME: alt, super, shift, ctrl, tab, esc, enter, left, right, up, down, f2, f5, delete, a letter
+ *                     NAME: alt, super, shift, ctrl, tab, esc, enter, left, right, up, down, f2, f5, delete, ., a letter
  *                     or a digit
  *                     @X,Y moves the pointer there (a virtual pointer, zwlr_virtual_pointer_v1), in the layout's
  *                     pixels on a screen of @@W,H (default 1280,720, set before the first @X,Y); click and
@@ -89,7 +89,7 @@ static uint32_t code_of(const char *name)
 	static const struct { const char *name; uint32_t code; } keys[] = {
 		{ "alt", KEY_LEFTALT }, { "super", KEY_LEFTMETA }, { "shift", KEY_LEFTSHIFT }, { "ctrl", KEY_LEFTCTRL },
 		{ "tab", KEY_TAB }, { "esc", KEY_ESC }, { "enter", KEY_ENTER }, { "left", KEY_LEFT }, { "right", KEY_RIGHT },
-		{ "up", KEY_UP }, { "down", KEY_DOWN }, { "f10", KEY_F10 }, { "f6", KEY_F6 }, { "space", KEY_SPACE }, { "f2", KEY_F2 }, { "f5", KEY_F5 }, { "delete", KEY_DELETE },
+		{ "up", KEY_UP }, { "down", KEY_DOWN }, { "f10", KEY_F10 }, { "f6", KEY_F6 }, { ".", KEY_DOT }, { "space", KEY_SPACE }, { "f2", KEY_F2 }, { "f5", KEY_F5 }, { "delete", KEY_DELETE },
 	};
 	for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) if (!strcmp(keys[i].name, name)) return keys[i].code;
 	/* one letter or digit: its key on a US keyboard (typing a password into the lock screen) */
