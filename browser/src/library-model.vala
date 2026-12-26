@@ -225,13 +225,17 @@ public class LibraryShelf : Object {
     private string now_stamp () {
         var s = Posix.Stat ();
         if (Posix.stat (dir, out s) != 0) return "none";
+        // files' times move on only every few milliseconds, so two changes can bear the same one: a folder changed just now is
+        // read again the next time too
+        int64 age = GLib.get_real_time () - ((int64) s.st_mtim.tv_sec * 1000000 + s.st_mtim.tv_nsec / 1000);
+        if (age >= 0 && age < 100000) return "none";
         return "%lld.%ld".printf (s.st_mtim.tv_sec, s.st_mtim.tv_nsec);
     }
 
     /// Reads the folder again if something was put in it or taken out: a backup brought back, or another window's.
     private void refresh () {
         var now = now_stamp ();
-        if (now == stamp) return;
+        if (now == stamp && now != "none") return;
         stamp = now;
         all = new GenericArray<Kept> ();
         try {
