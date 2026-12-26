@@ -128,6 +128,7 @@ static void read_settings(OnlineStore *s)
 	s->settings.keep_videos = boolean(set, "KeepVideos", TRUE);
 	s->settings.save_passwords = boolean(set, "SavePasswords", TRUE);
 	s->settings.save_addresses = boolean(set, "SaveAddresses", TRUE);
+	s->settings.check_hub = boolean(set, "CheckHub", TRUE);
 	s->settings.fold_tabs = boolean(set, "FoldTabs", FALSE);
 	s->settings.peek_tabs = boolean(set, "PeekTabs", FALSE);
 	s->settings.tabs_on_top = boolean(set, "TabsOnTop", FALSE);

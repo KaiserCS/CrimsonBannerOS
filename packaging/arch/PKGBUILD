@@ -242,8 +242,10 @@ package_redstar-comp() {
 package_crimson-online() {
   pkgdesc="Crimson Online, Crimson Banner OS's web browser (GTK 4 + WebKitGTK)"
   depends=(webkitgtk-6.0 'gtk4>=4.14' json-glib libsoup3 libfido2 openssl libsecret glib2 gstreamer glibc
+           gnupg              # gpgv, to check who signed the intranet's hub
            yt-dlp ffmpeg)     # run as programs, to keep a page's video with it in the Library
-  optdepends=('cups: printing'
+  optdepends=('crimson-banner-shell: the key that newer editions of the intranet hub are checked with'
+              'cups: printing'
               'poppler: seeing pages before they are printed'
               'bubblewrap: seeing pages before they are printed'
               'gnome-keyring: saving passwords and passkeys for sites'

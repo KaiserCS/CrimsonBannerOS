@@ -61,7 +61,7 @@ section() { SECTIONS+=("$1"); SKINDS[$1]=" $2 "; TITLE[$1]=$3; PATHS[$1]=$4; }
 GTK_SHARED='^(crimson-gtk/|vapi/|assets/)'
 section version     "static"                  "Version (VERSION, tools/version.sh)"            '^(VERSION$|tools/(version|release|test-version)\.sh$|packaging/arch/PKGBUILD$)'
 section greeter-scripts "static unit"         "Login screen scripts (packaging/greeter)"       '^(packaging/greeter/|tools/test-greeter\.sh$)'
-section publishing  "static unit"             "Publishing apps, updates and ISOs"             '^(tools/|browser/hub/|\.github/scripts/iso-|packaging/crimson-(apps-)?repo$|apps/[^/]+/PKGBUILD$)'
+section publishing  "static unit"             "Publishing apps, updates and ISOs"             '^(tools/|browser/hub/|intranet/|\.github/scripts/iso-|packaging/crimson-(apps-)?repo$|apps/[^/]+/PKGBUILD$)'
 section models      "unit screenshot"         "Models (apps/models)"                           "$GTK_SHARED|^apps/models/|^apps/weather/src/(forecast|alerts)\.vala$"
 section principles  "static unit"             "Principles and the network's settings"         '^(PRINCIPLES\.md$|tools/test-principles\.sh$|packaging/network/)'
 section icons       "static"                  "Icon theme (icons/CrimsonBanner)"               '^(icons/|tools/test-icon-theme\.sh$)'
@@ -271,7 +271,7 @@ sec_greeter-scripts() {
 }
 
 sec_publishing() {
-  check static "the publishing, ISO and repository scripts parse" bash -c 'for f in .github/scripts/iso-install-test.sh .github/scripts/iso-snapshot-test.sh .github/scripts/iso-recovery-guest.sh .github/scripts/iso-live-restore.sh tools/publish-app.sh tools/publish-os.sh tools/lib/gh-release.sh tools/lib/portable.sh packaging/crimson-repo tools/split-iso.sh; do bash -n "$f" || exit 1; done; sh -n packaging/crimson-apps-repo && sh -n tools/merge-iso.sh'
+  check static "the publishing, ISO and repository scripts parse" bash -c 'for f in .github/scripts/iso-install-test.sh .github/scripts/iso-snapshot-test.sh .github/scripts/iso-recovery-guest.sh .github/scripts/iso-live-restore.sh tools/publish-app.sh tools/publish-os.sh tools/publish-hub.sh tools/lib/gh-release.sh tools/lib/portable.sh packaging/crimson-repo tools/split-iso.sh; do bash -n "$f" || exit 1; done; sh -n packaging/crimson-apps-repo && sh -n tools/merge-iso.sh'
   check static "every app's PKGBUILD parses" bash -c 'for f in apps/*/PKGBUILD; do bash -n "$f" || exit 1; done'
   check unit "tools/test-install-updates.sh" bash tools/test-install-updates.sh
   check unit "tools/test-signing-key.sh" tools/test-signing-key.sh

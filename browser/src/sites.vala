@@ -4,8 +4,11 @@ namespace Online {
 
 public class Sites : Object {
     public SiteStand stand { get; private set; }
-    /// The hub that's installed with the browser. REDSTAR_ONLINE_HUB is another folder, for writing and testing it.
+    /// The hub that's shown: the one installed with the browser, or a newer one that was fetched. REDSTAR_ONLINE_HUB is another folder, for
+    /// writing and testing it, and with that nothing is fetched.
     public HubFolder hub { get; private set; }
+    private HubFolder installed;
+    private HubNews? news;
     private unowned App app;
     /// How a tab is set while it shows a site: a second wall behind the policy below, which has no say over calling a server ahead of time.
     private WebKit.Settings shut;
@@ -20,7 +23,10 @@ public class Sites : Object {
 
     public Sites (App app, string data) {
         this.app = app;
-        hub = new HubFolder (Environment.get_variable ("REDSTAR_ONLINE_HUB") ?? "/usr/share/crimson-online/hub");
+        var other = Environment.get_variable ("REDSTAR_ONLINE_HUB");
+        hub = installed = new HubFolder (other ?? "/usr/share/crimson-online/hub");
+        if (other == null && installed.here) news = new HubNews (Path.build_filename (data, "redstaros", "online-hub"));
+        choose_hub ();
         stand = new SiteStand (Path.build_filename (data, "redstaros", "online-sites"));
         shut = walled ();
         shut_too = walled ();
@@ -65,13 +71,48 @@ public class Sites : Object {
     /// The site a page is in; null when it isn't here.
     public SignedSite? of (string? url) { return is_site (url) ? stand.find (host (url)) : null; }
 
+    // ── a newer hub ──
+
+    private void choose_hub () {
+        if (news == null) return;
+        var kept = news.kept ();
+        hub = kept.here && kept.made > installed.made ? kept : installed;
+    }
+
+    /// Looks for a newer hub if it's `seconds` since the last time, unless that's turned off in the settings.
+    public async void look_for_hub (int64 seconds) {
+        if (news == null || !app.store.settings ().check_hub || !news.due (seconds)) return;
+        try { yield fetch_hub (); } catch (Error e) { message ("the hub: %s", e.message); }
+    }
+    private async bool fetch_hub () throws Error {
+        if (!yield news.look (hub.made)) return false;
+        choose_hub ();
+        app.each_tab ((t) => { if (HubFolder.has (t.shown_uri) || t.shown_uri == START_URL) t.view.reload (); });
+        return true;
+    }
+
+    /// The same because somebody asked, so it says what came of it.
+    public async void ask_for_hub (Gtk.Window w) {
+        if (news == null) return;
+        try {
+            if (yield fetch_hub ()) yield Crimson.tell (w, "The hub is up to date now", "There was a newer listing, and it's shown.");
+            else yield Crimson.tell (w, "The hub is up to date", "There's no newer listing.");
+        } catch (Error e) { yield Crimson.tell (w, "The hub couldn't be checked", e.message); }
+    }
+    /// Whether there's anything to look for: not with a hub of one's own.
+    public bool hub_changes { get { return news != null; } }
+
     // ── showing ──
 
     private void serve (WebKit.URISchemeRequest req) {
         var s = of (req.get_uri ());
         string path = "";
         try { path = Uri.parse (req.get_uri (), UriFlags.ENCODED).get_path (); } catch (Error e) { }
-        if (HubFolder.has (req.get_uri ())) { serve_hub (req, path); return; }
+        if (HubFolder.has (req.get_uri ())) {
+            serve_hub (req, path);
+            look_for_hub.begin (3600);
+            return;
+        }
         if (s == null) { answer (req, 404, "text/html", new Bytes (Pages.error (null, "This site isn't on this computer", "Open its file again, or ask whoever gave it to you.").data)); return; }
         if (s.withdrawn) { answer (req, 410, "text/html", new Bytes (Pages.error (null, "“%s” was taken down".printf (s.name), "Its publisher withdrew it on %s.".printf (s.day)).data)); return; }
         var p = s.at (path);

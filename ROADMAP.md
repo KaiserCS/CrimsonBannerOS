@@ -398,7 +398,9 @@ is in the archive.
     ([PR 135](https://github.com/KaiserCS/CrimsonBannerOS/pull/135)), so it's part of 27.1.0. Still to try on a real desktop: the light theme, Orca, and
     opening a site from Files.*
   - [x] ~~A hub that lists sites and carries copies of them.~~ *It comes with Crimson Online and is on the new tab page
-    ([the hub](browser/SITES.md#the-hub)). New listings come with updates.*
+    ([the hub](browser/SITES.md#the-hub)).*
+  - [x] ~~The hub checks GitHub for a newer listing, kept there as a [tree](intranet/README.md).~~ *Decided and made on 26 Dec 2026. The first
+    one is still to be signed and published with `tools/publish-hub.sh`.*
   - *Not needed, as decided on 25 Dec 2026: fetching sites from one computer to another over the Crimson Banner network, and with it an always-on
     computer that keeps a copy of every site. Sites are given as files and carried by the hub.*
 - [ ] Revisit the libre and Intel Mac ISO recipes when hardware and testing capacity permit.
