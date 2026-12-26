@@ -55,6 +55,8 @@ apps/lessons/build/
 apps/lessons/build-model/
 apps/whiteboard/build/
 apps/whiteboard/build-model/
+apps/folio/build/
+apps/folio/build-model/
 apps/theater/build-model/
 # tools/ci-part.sh: the pictures a part draws
 /screens/

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Folio
+GenericName=PDF Editor
+Comment=Read, comment on, fill in, sign, redact and arrange PDFs
+Exec=crimson-folio %F
+Icon=crimson-folio
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/pdf;
+Keywords=pdf;reader;viewer;acrobat;annotate;comment;highlight;form;sign;signature;redact;merge;combine;split;
+StartupWMClass=crimson-folio
+X-CrimsonBanner-App=true

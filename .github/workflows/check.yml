@@ -203,7 +203,7 @@ jobs:
     steps:
       - name: Vala, GTK 4 and build tools (and wlroots for the compositor it runs in)
         run: |
-          pacman -Syu --noconfirm --needed git gcc diffutils meson ninja pkgconf vala gtk4 gtk3 vte4 nettle gstreamer gst-plugins-base-libs gst-plugins-base json-glib libsoup3 webkitgtk-6.0 gst-plugins-good libxml2 libarchive libspelling hunspell hunspell-en_us gnupg polkit \
+          pacman -Syu --noconfirm --needed git gcc diffutils meson ninja pkgconf vala gtk4 gtk3 vte4 nettle gstreamer gst-plugins-base-libs gst-plugins-base json-glib libsoup3 webkitgtk-6.0 gst-plugins-good libxml2 libarchive poppler-glib qpdf bubblewrap libspelling hunspell hunspell-en_us gnupg polkit \
             wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland \
             mesa ttf-dejavu noto-fonts grim python-gobject xorg-server-xvfb xorg-xauth xdotool dbus diffutils
 
@@ -347,6 +347,13 @@ jobs:
           pacman -Sy --noconfirm crimson-whiteboard
           test -x /usr/bin/crimson-whiteboard && test -f /usr/share/applications/crimson-whiteboard.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-whiteboard.png
           pacman -Rns --noconfirm crimson-whiteboard
+          # Folio, the same way
+          sudo -u builder -H tools/publish-app.sh --local apps/folio
+          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/folio/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='folio'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-folio'}], a"
+          pacman -Sy --noconfirm crimson-folio
+          test -x /usr/bin/crimson-folio && test -f /usr/share/applications/crimson-folio.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-folio.png
+          test -x /usr/lib/crimson-folio/crimson-folio-reader
+          pacman -Rns --noconfirm crimson-folio
           # Daily Quotes, the same way
           sudo -u builder -H tools/publish-app.sh --local apps/quotes
           python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/quotes/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='quotes'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-quotes'}], a"
