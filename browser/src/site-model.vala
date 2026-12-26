@@ -338,7 +338,8 @@ public class HubPart : Object {
     public int64 sites;
 }
 
-/// The intranet's hub as it comes with the browser: a folder of pages, which the system's own packages vouch for in place of a signature.
+/// The intranet's hub: a folder of pages. It comes with the browser, and the system's own packages vouch for it in place of a signature.
+/// A newer one is fetched when there is one (hub-news.vala).
 /// It's at an address no signed site can have (those are 40 figures).
 public class HubFolder : Object {
     public const string URI = SITE_SCHEME + "://hub/";
@@ -359,12 +360,19 @@ public class HubFolder : Object {
         return FileUtils.test (full, FileTest.IS_REGULAR) ? full : null;
     }
 
+    private Json.Object? listing () {
+        string words;
+        try { FileUtils.get_contents (Path.build_filename (dir, "listing.json"), out words); } catch (Error e) { return null; }
+        return SignedSite.object (words);
+    }
+
+    /// When it was made; 0 when it isn't there, or doesn't say.
+    public int64 made { get { var o = listing (); return o != null ? int64.max (0, SignedSite.number (o, "Made")) : 0; } }
+
     /// What its listing has in each part, as tools/intranet-hub.py counted it.
     public GenericArray<HubPart> parts () {
         var all = new GenericArray<HubPart> ();
-        string words;
-        try { FileUtils.get_contents (Path.build_filename (dir, "listing.json"), out words); } catch (Error e) { return all; }
-        var o = SignedSite.object (words);
+        var o = listing ();
         var list = o != null ? o.get_member ("Parts") : null;
         if (list == null || list.get_node_type () != Json.NodeType.ARRAY) return all;
         foreach (var n in list.get_array ().get_elements ()) {

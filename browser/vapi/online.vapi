@@ -22,6 +22,7 @@ namespace Online {
 		public bool keep_videos;
 		public bool save_passwords;
 		public bool save_addresses;
+		public bool check_hub;
 		public bool fold_tabs;
 		public bool peek_tabs;
 		public bool tabs_on_top;
