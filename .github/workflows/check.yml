@@ -1,6 +1,6 @@
 name: Check
 
-# Every push and pull request gets a green or red mark. These jobs run side by side:
+# Every pull request, and every push to main, gets a green or red mark. These jobs run side by side:
 #   • quick          PRINCIPLES.md, Vala's compile-time mistakes, every script parsing, ISOs split and joined, the
 #                    network's settings, the system sounds and the icon theme
 #   • compositor     redstar-comp (wlroots 0.20, in an Arch Linux container) built with warnings as errors, then its
@@ -15,11 +15,14 @@ name: Check
 #                    repository (tools/repo.sh) and installed from it with pacman
 # The same checks run locally with ./check.sh.
 #
-# Only what a push touches is run (.github/scripts/changes.sh, by check.sh's sections): a change to Planner builds and
+# A branch is checked by its pull request alone, not a second time for the push; before there is one, run it by hand.
+# Only what a change touches is run (.github/scripts/changes.sh, by check.sh's sections): a change to Planner builds and
 # draws Planner, not the utilities or the Arch packages; a change to the roadmap runs only the quick checks. Everything runs for a release
 # tag, a manual run (Actions → Check → Run workflow), the weekly run, and any change to these checks.
 on:
   push:
+    branches: [main]
+    tags: ['v*']   # a release: tools/release-gate.py looks for this run
   pull_request:
   workflow_dispatch:
   schedule:

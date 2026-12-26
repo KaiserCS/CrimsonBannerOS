@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Builds Crimson Banner OS and runs its automated checks. Plain ./check.sh is the authoritative local run: every check
 # whose tools and libraries are installed, each skipped one named with the reason. The same checks run on GitHub for
-# every push (.github/workflows/check.yml).
+# every pull request (.github/workflows/check.yml).
 #   ./check.sh                     everything that can run here
 #   ./check.sh --list              what would run, section by section, and what's missing for the rest
 #   ./check.sh --quick             the static and consistency checks only (seconds)
@@ -58,7 +58,13 @@ SECTIONS=()
 declare -A TITLE SKINDS PATHS
 section() { SECTIONS+=("$1"); SKINDS[$1]=" $2 "; TITLE[$1]=$3; PATHS[$1]=$4; }
 # what every GTK program is built with
-GTK_SHARED='^(crimson-gtk/|vapi/|assets/)'
+GTK_SHARED='^(crimson-gtk/|vapi/)'
+# of those, the files no other program's checks depend on: the style sheets (crimson-gtk's own tests read every rule, and
+# the desktop is drawn with them), the theme packs, the gallery and tools, and their tests. They select only the gtk,
+# shell and packaging sections; any other file in crimson-gtk/, a new one too, selects every program
+GTK_OWN='^crimson-gtk/(data/([^/]+\.css$|squeekboard/|themes/)|(gallery|make-theme|theme-tool)\.vala$|test/[^/]+\.(vala|c)$)'
+# the pictures and sounds in assets/, and the programs built with them
+ASSETS='^assets/'
 section version     "static"                  "Version (VERSION, tools/version.sh)"            '^(VERSION$|tools/(version|release|test-version)\.sh$|packaging/arch/PKGBUILD$)'
 section greeter-scripts "static unit"         "Login screen scripts (packaging/greeter)"       '^(packaging/greeter/|tools/test-greeter\.sh$)'
 section publishing  "static unit"             "Publishing apps, updates and ISOs"             '^(tools/|browser/hub/|intranet/|\.github/scripts/iso-|packaging/crimson-(apps-)?repo$|apps/[^/]+/PKGBUILD$)'
@@ -67,11 +73,11 @@ section principles  "static unit"             "Principles and the network's sett
 section icons       "static"                  "Icon theme (icons/CrimsonBanner)"               '^(icons/|tools/test-icon-theme\.sh$)'
 section compositor  "desktop"                 "Wayland compositor (compositor/)"               '^compositor/'
 section browser     "unit desktop"            "Crimson Online (browser/)"                      "$GTK_SHARED|^(browser/|compositor/|apps/models/(client/|helper\.py$))"
-section gtk         "unit ui screenshot"      "GTK theme and login screen (crimson-gtk/, greeter/)" "$GTK_SHARED|^greeter/"
-section installer   "unit ui screenshot"      "Installer (installer/)"                         "$GTK_SHARED|^installer/(src/|data/|meson\.build$|build\.sh$|test/(ui-flow\.sh|unit\.vala)$)"
+section gtk         "unit ui screenshot"      "GTK theme and login screen (crimson-gtk/, greeter/)" "$GTK_SHARED|$ASSETS|^greeter/"
+section installer   "unit ui screenshot"      "Installer (installer/)"                         "$GTK_SHARED|$ASSETS|^installer/(src/|data/|meson\.build$|build\.sh$|test/(ui-flow\.sh|unit\.vala)$)"
 section installer-disk "disk"                 "Installer's disk work (crimson-install-system)" '^installer/(crimson-install-system|test/backend\.sh)$'
-section utilities   "unit screenshot"         "Utilities (utilities/)"                         "$GTK_SHARED|^(utilities|apps/models/client)/|^shell/test/(office-accessibility\.py|music-pages\.py|keys\.c)$"
-section shell       "unit desktop"            "Desktop (shell/)"                               "$GTK_SHARED|^(shell/|utilities/|apps/quotes/src/quotes\.vala$|apps/weather/src/(forecast|alerts|skyart)\.vala$|apps/models/(client/helper|src/(assistant|desktop|system|speech|microphone))\.vala$)"
+section utilities   "unit screenshot"         "Utilities (utilities/)"                         "$GTK_SHARED|$ASSETS|^(utilities|apps/models/client)/|^shell/test/(office-accessibility\.py|music-pages\.py|keys\.c)$"
+section shell       "unit desktop"            "Desktop (shell/)"                               "$GTK_SHARED|$ASSETS|^(shell/|utilities/|apps/quotes/src/quotes\.vala$|apps/weather/src/(forecast|alerts|skyart)\.vala$|apps/models/(client/helper|src/(assistant|desktop|system|speech|microphone))\.vala$)"
 section council     "unit screenshot"         "Council (apps/council)"                         "$GTK_SHARED|^apps/(council|exchange|models/client)/"
 section resources   "unit screenshot"         "Resources (apps/resources)"                     "$GTK_SHARED|^apps/(resources|exchange)/"
 section planner     "unit screenshot"         "Planner (apps/planner)"                         "$GTK_SHARED|^apps/(planner|exchange|resources|models/client)/"
@@ -88,7 +94,7 @@ section sitebuilder "unit ui screenshot"      "Site Builder (apps/sitebuilder)" 
 section encyclopedia "unit ui screenshot"     "Encyclopedia (apps/encyclopedia)"               "$GTK_SHARED|^apps/encyclopedia/"
 section quotes      "unit screenshot"         "Daily Quotes (apps/quotes)"                     "$GTK_SHARED|^apps/quotes/"
 section theater     "unit ui screenshot"      "Theater Mode (apps/theater)"                    "$GTK_SHARED|^apps/theater/|^utilities/src/(model|videomodel|musicmodel|videoplayer|mpris)\.vala$|^browser/(vapi/|data/|src/(playback\.vala|(store|util|adblock|filters)\.[ch])$)"
-section software    "unit screenshot"         "Software (software/)"                           "$GTK_SHARED|^software/|^utilities/src/settings|^shell/test/(app-accessibility\.py|keys\.c)$"
+section software    "unit screenshot"         "Software (software/)"                           "$GTK_SHARED|$ASSETS|^software/|^utilities/src/settings|^shell/test/(app-accessibility\.py|keys\.c)$"
 section sounds      "unit"                    "System sounds (tools/make-sounds.py)"           '^(assets/sounds/|tools/make-sounds\.py$)'
 section checks      "unit"                    "check.sh's selection of sections"              '^(check\.sh|tools/test-check-selection\.sh)$'
 section packaging   "static packages"         "Arch packaging"                                 '^(packaging/|iso/|install-arch\.sh$|tools/(repo|iso)\.sh$|installer/crimson-install-system$|\.github/scripts/iso-|crimson-gtk/data/themes/)'
@@ -130,8 +136,10 @@ if [ "$CHANGED" = 1 ]; then
     else
       # documentation selects nothing, wherever it is, except the principles, which are checked
       code=$(printf '%s\n' "$files" | grep -vE '\.md$'; printf '%s\n' "$files" | grep -E '^PRINCIPLES\.md$')
+      shared=$(printf '%s\n' "$code" | grep -vE "$GTK_OWN")
       for s in "${SECTIONS[@]}"; do
-        printf '%s\n' "$code" | grep -qE "${PATHS[$s]}" && WANT[$s]=1
+        case "$s" in gtk|shell|packaging) those=$code ;; *) those=$shared ;; esac
+        printf '%s\n' "$those" | grep -qE "${PATHS[$s]}" && WANT[$s]=1
       done
     fi
   fi
