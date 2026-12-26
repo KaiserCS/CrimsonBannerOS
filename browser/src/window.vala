@@ -159,6 +159,16 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         return b;
     }
 
+    private static Gtk.Button nav_key (KeyFace.Sign sign, string name, string key, string action) {
+        var b = new Gtk.Button ();
+        b.child = new KeyFace (b, sign);
+        b.action_name = action;
+        b.add_css_class ("flat");                   // its face draws all of it
+        b.add_css_class ("nav-key");
+        label_tool (b, name, key);
+        return b;
+    }
+
     private static void label_tool (Gtk.Widget b, string name, string? key) {
         b.add_css_class ("online-tool");
         b.valign = Gtk.Align.CENTER;
@@ -169,8 +179,8 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     private void build_toolbar () {
         toolbar.add_css_class ("online-toolbar");
         Crimson.on_glass (toolbar);
-        back = tool ("go-previous-symbolic", "Back", "Alt+Left", "win.back");
-        forward = tool ("go-next-symbolic", "Forward", "Alt+Right", "win.forward");
+        back = nav_key (KeyFace.Sign.BACK, "Back", "Alt+Left", "win.back");
+        forward = nav_key (KeyFace.Sign.FORWARD, "Forward", "Alt+Right", "win.forward");
         reload = new Gtk.Button.from_icon_name ("view-refresh-symbolic");
         label_tool (reload, "Reload", "Ctrl+R");
         reload.clicked.connect (() => {
@@ -178,8 +188,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             if (t == null) return;
             if (t.view.is_loading) t.view.stop_loading (); else t.view.reload ();
         });
-        toolbar.append (back);
-        toolbar.append (forward);
+        toolbar.append (new NavPlate (back, forward));
         toolbar.append (reload);
         toolbar.append (tool ("go-home-symbolic", "Home", "Alt+Home", "win.home"));
         badge.margin_start = 6;                     // in words too: colour alone wouldn't say it
@@ -244,7 +253,9 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         downloads.popover = app.downloads.popover ();
         downloads.visible = app.downloads.count > 0;
         toolbar.append (downloads);
-        menu.icon_name = "open-menu-symbolic";
+        menu.child = new KeyFace (menu.get_first_child (), KeyFace.Sign.MENU);
+        menu.has_frame = false;                     // its face draws all of it
+        menu.add_css_class ("nav-key");
         label_tool (menu, "Menu", null);
         menu.primary = true;                        // F10 opens it
         toolbar.append (menu);
