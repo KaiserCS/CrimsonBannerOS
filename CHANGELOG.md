@@ -23,6 +23,8 @@ study circles joins the catalogue.
 - **Glass.** Every app's window is a pane of glass in a tint and opacity you choose, as are Start, the taskbar, the sidebar,
   notifications, right-click menus and drop-downs. What's behind a pane is softly blurred, as much as you choose, so its words stay easy to read. Title
   bars can be glass or brushed metal. High contrast stays solid.
+- **Running programs** stand on plates of glass on the taskbar, in place of the dot under each icon. The one in front is
+  brighter and lit in your accent, and a second edge shows that a program has several windows.
 - **Taskbar buttons** fill as Files copies and Crimson Online downloads, and show when that's paused or has failed. The button
   under the pointer glows in its icon's own colour.
 - **Theme packs.** Save your accent, glass and title bars in one `.crimson-theme` file, share it, or start from one of four.
@@ -53,7 +55,8 @@ study circles joins the catalogue.
 
 - **A new window.** Tabs sit down the side or across the top, and come back after a crash. The home page has covers of your
   bookmarks and recent pages, with pinned sites below. Right-click a tab for its own menu, and let the folded tabs open when the pointer rests on them:
-  the page draws back and the names appear beside the pictures.
+  the page draws back and the names appear beside the pictures. The keys beside the address are glass and turned metal, and
+  light up in your accent under the pointer.
 - **Search for selected words.** Select text on a page, right-click it, and search for it in a new tab with your search engine.
 - **Staying signed in.** Sites no longer sign you out when the browser closes.
 - **Passwords, addresses and passkeys.** Save them on this computer and choose when each is filled in. Bring bookmarks and

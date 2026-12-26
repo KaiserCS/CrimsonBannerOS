@@ -1,0 +1,126 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     The homepage of a signed site (browser/SITES.md). Change the words here and the colours at the top of style.css.
+     Everything in this folder goes into the site, these notes too. Scripts and forms don't run in one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Millbrook Branch</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+
+<!-- The banner. Its links go to the parts of this page; take out the ones you don't use. -->
+<header class="banner">
+  <svg class="star" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2l5.2 15.9H46L32.4 27.7l5.2 15.9L24 33.8l-13.6 9.8 5.2-15.9L2 17.9h16.8z"/></svg>
+  <h1>Millbrook Branch</h1>
+  <nav aria-label="On this page">
+    <a href="#notices">Notices</a>
+    <a href="#dates">Dates</a>
+    <a href="#decisions">Decisions</a>
+    <a href="#papers">Papers</a>
+    <a href="#ask">Who to ask</a>
+    <a href="#sites">Other sites</a>
+  </nav>
+</header>
+
+<main id="main">
+
+  <!-- The next thing people should come to. A page can't tell what day it is, so make a new edition once it has passed. -->
+  <section class="next" aria-labelledby="next">
+    <time class="leaf" datetime="2027-01-14">
+      <span class="month">January 2027</span>
+      <span class="day">14</span>
+      <span class="weekday">Thursday</span>
+    </time>
+    <div>
+      <h2 id="next">General meeting</h2>
+      <p class="where">7:00&nbsp;PM at the Carpenters' Hall, 40 Mill Street</p>
+      <p>We vote on the budget for the first quarter and choose two delegates to the regional conference. Every member can speak and vote.</p>
+      <p><a class="key" href="agenda.html">Read the agenda</a></p>
+    </div>
+  </section>
+
+  <div class="columns">
+    <div>
+      <!-- Notices, newest first. "open" is on the ones that should show all their words at once. -->
+      <section id="notices">
+        <h2>Notices</h2>
+        <details open>
+          <summary>Make this homepage yours <time datetime="2026-12-26">26 December</time></summary>
+          <p>This is an example. Open <code>index.html</code> in a text editor, put your own words in place of these, then sign the folder in Crimson Online with <b>Menu, Signed Sites, Make a Site</b>.</p>
+          <p>Anybody who gets the file can read all of it, so leave out home addresses, phone numbers and anything said in confidence.</p>
+        </details>
+        <details>
+          <summary>The hall is closed until 4 January <time datetime="2026-12-22">22 December</time></summary>
+          <p>The heating is being replaced. The study circle on 29 December meets at the library instead, at the usual time.</p>
+        </details>
+        <details>
+          <summary>Volunteers wanted for the food table <time datetime="2026-12-18">18 December</time></summary>
+          <p>We need four people each Saturday from 9&nbsp;AM to noon. Tell the branch secretary which weeks suit you.</p>
+        </details>
+      </section>
+
+      <!-- What was decided, by whom and what comes of it. Leave out who voted which way. -->
+      <section id="decisions">
+        <h2>Decisions</h2>
+        <article>
+          <h3>Print the bulletin every month</h3>
+          <p>General meeting, 10 December 2026. Carried, 31 to 4. The first monthly issue is due on 1 February.</p>
+        </article>
+        <article>
+          <h3>Open the hall on Saturday mornings</h3>
+          <p>Branch committee, 3 December 2026. Agreed. It starts on 9 January, for three months, and the April meeting looks at how it went.</p>
+        </article>
+      </section>
+    </div>
+
+    <div>
+      <section id="dates" class="well">
+        <h2>Dates</h2>
+        <dl>
+          <dt><time datetime="2026-12-29">Tue 29 Dec</time></dt> <dd>Study circle, 6:30&nbsp;PM, Mill Street library</dd>
+          <dt><time datetime="2027-01-09">Sat 9 Jan</time></dt> <dd>Food table, 9&nbsp;AM, the hall</dd>
+          <dt><time datetime="2027-01-14">Thu 14 Jan</time></dt> <dd>General meeting, 7&nbsp;PM, the hall</dd>
+          <dt><time datetime="2027-01-30">Sat 30 Jan</time></dt> <dd>Regional conference, 10&nbsp;AM, Ashford</dd>
+        </dl>
+      </section>
+
+      <!-- Pages open here. Other files, such as documents and spreadsheets, are saved. Put them in the files folder. -->
+      <section id="papers">
+        <h2>Papers</h2>
+        <ul class="papers">
+          <li><a href="agenda.html">Agenda <small>General meeting, 14 January</small></a></li>
+          <li><a href="files/budget.csv">Draft budget <small>January to March, saves a spreadsheet</small></a></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <!-- Name the post, or a person only if they agreed to be named to everybody. -->
+  <section id="ask">
+    <h2>Who to ask</h2>
+    <dl class="ask">
+      <div><dt>Joining, moving or leaving</dt> <dd>Membership secretary</dd></div>
+      <div><dt>Meetings, motions and minutes</dt> <dd>Branch secretary</dd></div>
+      <div><dt>Dues and expenses</dt> <dd>Treasurer</dd></div>
+      <div><dt>This site</dt> <dd>Press officer</dd></div>
+    </dl>
+    <p class="quiet">Find them in Messenger's members' directory, or at any meeting.</p>
+  </section>
+
+  <!-- Another signed site: put its address, from Crimson Online's address bar, in place of the example's. -->
+  <section id="sites">
+    <h2>Other sites</h2>
+    <ul class="sites">
+      <li><a href="crimson-site://0000000000000000000000000000000000000000/">The Bulletin</a>, the region's monthly paper</li>
+      <li><a href="crimson-site://1111111111111111111111111111111111111111/">Ashford Tenants' Union</a>, repairs and rent advice</li>
+    </ul>
+    <p class="quiet">A site opens if its file is on your computer. If it isn't, ask a member for a copy.</p>
+  </section>
+</main>
+</body>
+</html>
