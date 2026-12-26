@@ -4,9 +4,14 @@ namespace Online {
 
 public class Sites : Object {
     public SiteStand stand { get; private set; }
+    /// The hub that's installed with the browser. REDSTAR_ONLINE_HUB is another folder, for writing and testing it.
+    public HubFolder hub { get; private set; }
     private unowned App app;
     /// How a tab is set while it shows a site: a second wall behind the policy below, which has no say over calling a server ahead of time.
-    private WebKit.Settings shut = new WebKit.Settings ();
+    private WebKit.Settings shut;
+    /// The same as `shut` and as WebKit's own, to change to for a moment (settle).
+    private WebKit.Settings shut_too;
+    private WebKit.Settings plain = new WebKit.Settings ();
     /// The window that's open to make one, for the self-test.
     public weak SiteMaker? maker;
 
@@ -15,16 +20,24 @@ public class Sites : Object {
 
     public Sites (App app, string data) {
         this.app = app;
+        hub = new HubFolder (Environment.get_variable ("REDSTAR_ONLINE_HUB") ?? "/usr/share/crimson-online/hub");
         stand = new SiteStand (Path.build_filename (data, "redstaros", "online-sites"));
-        shut.enable_developer_extras = app.web_settings.enable_developer_extras;
-        shut.enable_back_forward_navigation_gestures = app.web_settings.enable_back_forward_navigation_gestures;
-        shut.enable_smooth_scrolling = app.web_settings.enable_smooth_scrolling;
-        shut.enable_javascript_markup = false;
-        var all = WebKitMore.FeatureList.all ();
-        for (size_t i = 0; i < all.length; i++) if (all[i].identifier in new string[] { "LinkPreconnect", "LinkPreconnectEarlyHintsEnabled", "LinkDNSPrefetchEnabled", "LinkPrefetchEnabled" }) WebKitMore.set_feature (shut, all[i], false);
+        shut = walled ();
+        shut_too = walled ();
         unowned var context = WebKit.WebContext.get_default ();
         context.get_security_manager ().register_uri_scheme_as_display_isolated (SITE_SCHEME);        // the web can't look for what's here
         context.register_uri_scheme (SITE_SCHEME, serve);
+    }
+
+    private WebKit.Settings walled () {
+        var s = new WebKit.Settings ();
+        s.enable_developer_extras = app.web_settings.enable_developer_extras;
+        s.enable_back_forward_navigation_gestures = app.web_settings.enable_back_forward_navigation_gestures;
+        s.enable_smooth_scrolling = app.web_settings.enable_smooth_scrolling;
+        s.enable_javascript_markup = false;
+        var all = WebKitMore.FeatureList.all ();
+        for (size_t i = 0; i < all.length; i++) if (all[i].identifier in new string[] { "LinkPreconnect", "LinkPreconnectEarlyHintsEnabled", "LinkDNSPrefetchEnabled", "LinkPrefetchEnabled" }) WebKitMore.set_feature (s, all[i], false);
+        return s;
     }
 
     /// Sets a tab for the address it's going to.
@@ -32,6 +45,17 @@ public class Sites : Object {
         var right = is_site (to) ? shut : app.web_settings;
         shut.hardware_acceleration_policy = app.web_settings.hardware_acceleration_policy;       // (turned off after a crash, playback.vala)
         if (view.get_settings () != right) view.set_settings (right);
+    }
+
+    /// Tells WebKit again, once a tab that has shown a site arrives anywhere. Back and Forward can change to a process that was put aside,
+    /// which wasn't told of settings changed meanwhile: without this, pages after a site had no scripts, and a site lost its second wall.
+    public void settle (WebKit.WebView view, string at) {
+        prepare (view, at);
+        var right = view.get_settings ();
+        var other = right == shut ? shut_too : plain;
+        other.hardware_acceleration_policy = right.hardware_acceleration_policy;
+        view.set_settings (other);
+        view.set_settings (right);
     }
 
     /// Who's who, as Messenger has it now.
@@ -47,12 +71,22 @@ public class Sites : Object {
         var s = of (req.get_uri ());
         string path = "";
         try { path = Uri.parse (req.get_uri (), UriFlags.ENCODED).get_path (); } catch (Error e) { }
+        if (HubFolder.has (req.get_uri ())) { serve_hub (req, path); return; }
         if (s == null) { answer (req, 404, "text/html", Pages.error (null, "This site isn't on this computer", "Open its file again, or ask whoever gave it to you.").data); return; }
         if (s.withdrawn) { answer (req, 410, "text/html", Pages.error (null, "“%s” was taken down".printf (s.name), "Its publisher withdrew it on %s.".printf (s.day)).data); return; }
         var p = s.at (path);
         if (p == null) { answer (req, 404, "text/html", Pages.error (null, "There's no such page in “%s”".printf (s.name), "The link to it may be wrong.").data); return; }
         try { answer (req, 200, type_of (p.path), s.read (p)); }
         catch (Error e) { answer (req, 500, "text/html", Pages.error (null, "This page can't be shown", e.message).data); }
+    }
+
+    private void serve_hub (WebKit.URISchemeRequest req, string path) {
+        var file = hub.at (path);
+        if (file == null) { answer (req, 404, "text/html", Pages.error (null, "There's no such page in the hub", "The link to it may be wrong.").data); return; }
+        uint8[] data;
+        try { FileUtils.get_data (file, out data); }
+        catch (Error e) { answer (req, 500, "text/html", Pages.error (null, "This page can't be shown", e.message).data); return; }
+        answer (req, 200, type_of (file), data);
     }
 
     private static void answer (WebKit.URISchemeRequest req, int status, string type, uint8[] data) {
@@ -79,6 +113,10 @@ public class Sites : Object {
 
     /// Whether an address asks for something to save, not to show.
     public bool to_save (string url) {
+        if (HubFolder.has (url)) {
+            var file = hub.at (path_of (url));
+            return file != null && type_of (file) == "application/octet-stream";
+        }
         var s = of (url);
         var p = s != null ? s.at (path_of (url)) : null;
         return p != null && type_of (p.path) == "application/octet-stream";
@@ -88,14 +126,18 @@ public class Sites : Object {
     public async void save_part (Gtk.Window w, string url) {
         var s = of (url);
         var p = s != null ? s.at (path_of (url)) : null;
-        if (p == null) return;
+        var file = HubFolder.has (url) ? hub.at (path_of (url)) : null;
+        if (p == null && file == null) return;
         var d = new Gtk.FileDialog ();
-        d.title = "Save a File from “%s”".printf (s.name);
-        d.initial_name = Path.get_basename (p.path);
+        d.title = "Save a File from “%s”".printf (s != null ? s.name : "Intranet Hub");
+        d.initial_name = Path.get_basename (p != null ? p.path : file);
         File f;
         try { f = yield d.save (w, null); } catch (Error e) { return; }     // cancelled
-        try { yield f.replace_contents_async (s.read (p), null, false, FileCreateFlags.REPLACE_DESTINATION, null, null); }
-        catch (Error e) { yield Crimson.tell (w, "The file wasn't saved", e.message); }
+        try {
+            uint8[] data;
+            if (p != null) data = s.read (p); else FileUtils.get_data (file, out data);
+            yield f.replace_contents_async (data, null, false, FileCreateFlags.REPLACE_DESTINATION, null, null);
+        } catch (Error e) { yield Crimson.tell (w, "The file wasn't saved", e.message); }
     }
 
     // ── whose it is ──

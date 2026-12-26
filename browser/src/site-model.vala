@@ -117,7 +117,7 @@ public class SignedSite : Object {
         var t = n.get_string ().make_valid ().strip ();
         return t.char_count () > most ? t.substring (0, t.index_of_nth_char (most)) : t;
     }
-    private static int64 number (Json.Object o, string name) {
+    internal static int64 number (Json.Object o, string name) {
         var n = o.get_member (name);
         return n != null && n.get_value_type () == typeof (int64) ? n.get_int () : -1;
     }
@@ -284,6 +284,54 @@ public class SignedSite : Object {
         var n = new Json.Node (Json.NodeType.OBJECT);
         n.set_object (o);
         return Json.to_string (n, true);
+    }
+}
+
+/// One part of the hub's listing, by who publishes the sites in it.
+public class HubPart : Object {
+    public string id;
+    public string name;
+    public int64 sites;
+}
+
+/// The intranet's hub as it comes with the browser: a folder of pages, which the system's own packages vouch for in place of a signature.
+/// It's at an address no signed site can have (those are 40 figures).
+public class HubFolder : Object {
+    public const string URI = SITE_SCHEME + "://hub/";
+    public string dir { get; construct; }
+    public HubFolder (string dir) { Object (dir: dir); }
+
+    public static bool has (string? url) { return url != null && url.has_prefix (URI); }
+    public bool here { get { return at ("") != null; } }
+
+    /// The file a path in an address asks for; null when there's none.
+    public string? at (string path) {
+        var name = Uri.unescape_string (path);
+        if (name == null) return null;
+        while (name.has_prefix ("/")) name = name.substring (1);
+        if (name == "") name = "index.html";
+        if (!Ext.ZipRead.safe (name, name.length)) return null;
+        var full = Path.build_filename (dir, name);
+        return FileUtils.test (full, FileTest.IS_REGULAR) ? full : null;
+    }
+
+    /// What its listing has in each part, as tools/intranet-hub.py counted it.
+    public GenericArray<HubPart> parts () {
+        var all = new GenericArray<HubPart> ();
+        string words;
+        try { FileUtils.get_contents (Path.build_filename (dir, "listing.json"), out words); } catch (Error e) { return all; }
+        var o = SignedSite.object (words);
+        var list = o != null ? o.get_member ("Parts") : null;
+        if (list == null || list.get_node_type () != Json.NodeType.ARRAY) return all;
+        foreach (var n in list.get_array ().get_elements ()) {
+            if (n.get_node_type () != Json.NodeType.OBJECT) continue;
+            var p = new HubPart ();
+            p.id = SignedSite.text (n.get_object (), "Id", 40);
+            p.name = SignedSite.text (n.get_object (), "Name", 60);
+            p.sites = int64.max (0, SignedSite.number (n.get_object (), "Sites"));
+            if (p.id != "" && p.name != "") all.add (p);
+        }
+        return all;
     }
 }
 

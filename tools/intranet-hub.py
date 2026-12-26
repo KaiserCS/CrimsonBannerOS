@@ -165,7 +165,7 @@ def written(folder, sites):
         Path(d, "index.html").write_text(index, encoding="utf-8")
         index = between(Path(d), "index.html", "latest", latest(folder, sites))
     return {"index.html": index, "sites.html": between(folder, "sites.html", "sites", everything(folder, sites)),
-            "listing.json": json.dumps({"Sites": sites}, indent=2, ensure_ascii=False) + "\n"}
+            "listing.json": json.dumps({"Parts": [{"Id": k, "Name": t, "Sites": sum(s["In"] == k for s in sites)} for k, t in SECTIONS.items()], "Sites": sites}, indent=2, ensure_ascii=False) + "\n"}
 
 
 def replace(path, data):

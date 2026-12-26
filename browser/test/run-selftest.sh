@@ -31,7 +31,7 @@ else
 fi
 status=0
 # (redstar-comp starts its client with an environment of its own, so what the test needs goes on the command line)
-RUN="env REDSTAR_ONLINE_EXTENSIONS='$HERE/extensions' REDSTAR_ONLINE_MODULES='$(cd "$(dirname "$ONLINE")" && pwd)' $ONLINE --self-test"
+RUN="env REDSTAR_ONLINE_EXTENSIONS='$HERE/extensions' REDSTAR_ONLINE_HUB='$HERE/../hub' REDSTAR_ONLINE_MODULES='$(cd "$(dirname "$ONLINE")" && pwd)' $ONLINE --self-test"
 # REDSTAR_SELFTEST_SHOT=FILE: the window drawn to FILE
 [ -n "${REDSTAR_SELFTEST_SHOT:-}" ] && RUN="env REDSTAR_SELFTEST_SHOT='$REDSTAR_SELFTEST_SHOT' $RUN"
 # REDSTAR_SELFTEST_GDB=1: under gdb, with a backtrace if it crashes. (WebKit's garbage collector pauses threads with SIGUSR1.)

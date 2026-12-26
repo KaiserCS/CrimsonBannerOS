@@ -45,6 +45,7 @@ public class Tab : Gtk.Box {
     public Kept? copy { get; private set; }
     /// The signed site this page is in, when it's in one.
     public SignedSite? site { get; private set; }
+    private bool had_site;
     /// A copy is being made of the page.
     public bool keeping;
     /// The page names a feed (offers.vala).
@@ -419,6 +420,8 @@ public class Tab : Gtk.Box {
             arrived = true;
             leaving = false;
             shown_uri = view.uri ?? "";
+            had_site |= Sites.is_site (shown_uri);
+            if (had_site) app.sites.settle (view, shown_uri);
             show_notice ();
             app.extensions.went (this);
             app.keys.left (this);
@@ -465,7 +468,8 @@ public class Tab : Gtk.Box {
                 return true;
             }
             // a signed site can't send anyone anywhere by itself, nor tell the web it's being read
-            if (site != null && !leaving && !a.is_user_gesture () && !a.is_redirect () && a.get_navigation_type () == WebKit.NavigationType.OTHER && !to.has_prefix (site.uri)) {
+            var held = site != null ? site.uri : HubFolder.has (shown_uri) ? HubFolder.URI : null;
+            if (held != null && !leaving && !a.is_user_gesture () && !a.is_redirect () && a.get_navigation_type () == WebKit.NavigationType.OTHER && !to.has_prefix (held)) {
                 d.ignore ();
                 return true;
             }
@@ -474,7 +478,7 @@ public class Tab : Gtk.Box {
                 if (a.is_user_gesture ()) app.sites.save_part.begin (win, to);
                 return true;
             }
-            if (Sites.is_site (to) || site != null) app.sites.prepare (view, to);
+            if (Sites.is_site (to) || held != null) app.sites.prepare (view, to);
             if (site_blocked (app.store.settings ().blocked_sites, to)) {
                 d.ignore ();
                 show_error (to, "This site is blocked", "It's on the list of blocked sites in Crimson Online's settings.");
