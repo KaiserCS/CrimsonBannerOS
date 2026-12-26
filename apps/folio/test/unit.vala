@@ -125,11 +125,18 @@ async void t_work () throws Error {
     d.tools.clear ();
 }
 
+/// Which letter these words start at. A line may break between any two of them: where depends on this computer's fonts.
+int start_of (PageText t, string phrase) {
+    int at = t.text.replace ("\n", " ").index_of (phrase);
+    assert (at >= 0);
+    return t.text.substring (0, at).char_count ();
+}
+
 async void t_reader () throws Error {
     var d = yield Desk.open ();
     var t = yield d.first.words (1);
     assert (t.text.has_prefix ("Repairs\n") && t.letters.length * 4 == t.at.length);
-    int at = t.text.substring (0, t.text.index_of ("urgent at any hour")).char_count (), a, b;
+    int at = start_of (t, "urgent at any hour"), a, b;
     t.word (at + 2, out a, out b);
     assert (t.between (a, b) == "urgent");
     var box = t.boxes (a, b);
@@ -178,7 +185,7 @@ async void t_saved_marks () throws Error {
     var w = d.work;
     int p = d.page (1);
     var words = yield d.first.words (1);
-    int at = words.text.substring (0, words.text.index_of ("keep a copy")).char_count ();
+    int at = start_of (words, "keep a copy");
     w.add (run (Kind.HIGHLIGHT, p, words.boxes (at, at + 10)));
     var text = mark (Kind.TEXT, p, Rect (300, 60, 200, 30), "Größe ✓ Привет");
     text.who = "Zoë";
@@ -334,7 +341,7 @@ async void t_saved_redacted () throws Error {
     var w = d.work;
     d.work.answer (d.field ("name").key, "Kept");
     var words = yield d.first.words (1);
-    int at = words.text.substring (0, words.text.index_of ("Okafor")).char_count ();
+    int at = start_of (words, "Okafor");
     w.add (run (Kind.REDACT, d.page (1), words.boxes (at, at + 5)));
     var spot = w.now.marks[0].box;
     var before = w.now;
