@@ -12,7 +12,8 @@ COMP="${2:-$HERE/../../compositor/build/redstar-comp}"
 [ -x "$COMP" ] || { echo "build redstar-comp first (compositor/build.sh)" >&2; exit 1; }
 WORK="$(mktemp -d)"
 chmod 700 "$WORK"
-trap 'rm -rf "$WORK"' EXIT
+# (the desktop's document portal has a folder mounted in there, and may take a moment to let go of it)
+trap 'for i in 1 2 3 4 5; do rm -rf "$WORK" 2>/dev/null && break; sleep 1; done' EXIT
 mkdir -p "$WORK/runtime" "$WORK/home"
 chmod 700 "$WORK/runtime"
 unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS

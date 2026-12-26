@@ -7,7 +7,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ONLINE="${1:-$HERE/../build/redstar-online-fake-key}"
 [ -x "$ONLINE" ] || { echo "build Crimson Online first (browser/build.sh)" >&2; exit 1; }
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+# (the desktop's document portal has a folder mounted in there, and may take a moment to let go of it)
+trap 'for i in 1 2 3 4 5; do rm -rf "$WORK" 2>/dev/null && break; sleep 1; done' EXIT
 mkdir -p "$WORK/runtime" "$WORK/home"
 chmod 700 "$WORK" "$WORK/runtime"
 unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS AT_SPI_BUS_ADDRESS NO_AT_BRIDGE
