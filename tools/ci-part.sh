@@ -5,11 +5,11 @@
 # is a check.sh section; .github/scripts/changes.sh picks the parts a push touched, and they run side by side.
 #   tools/ci-part.sh PART [FOLDER]     FOLDER defaults to screens/PART
 # Parts: gtk (the theme, the login screen, the gallery, redstar-comp's window frames), installer, utilities, shell,
-# software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, whiteboard, folio, sitebuilder, encyclopedia, quotes, theater, models. Needs what CI's Arch container installs, and builds
-# redstar-comp first if it isn't built.
+# software, exchange, and each of our own apps by its folder's name, whose steps are ci_part in its checks.sh
+# (apps/README.md, "Its checks"). Needs what CI's Arch container installs, and builds redstar-comp first if it isn't built.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PART="${1:?which part (gtk, installer, utilities, shell, software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, whiteboard, folio, sitebuilder, encyclopedia, quotes, theater, models)}"
+PART="${1:?which part (gtk, installer, utilities, shell, software, exchange, or an app in apps/)}"
 OUT="${2:-screens/$PART}"
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
@@ -41,8 +41,8 @@ key_presser() {
 }
 
 case "$PART" in
-  gtk|installer|utilities|shell|software|council|resources|planner|exchange|archive|atlas|news|weather|quizzes|lessons|whiteboard|folio|sitebuilder|encyclopedia|quotes|theater|models) ;;
-  *) echo "ci-part.sh: no part $PART" >&2; exit 2 ;;
+  gtk|installer|utilities|shell|software|exchange) ;;
+  *) [[ $PART =~ ^[a-z0-9-]+$ && -f apps/$PART/checks.sh ]] || { echo "ci-part.sh: no part $PART" >&2; exit 2; } ;;
 esac
 # every part but the signed exchange is drawn inside redstar-comp
 [ "$PART" = exchange ] || [ -x compositor/build/redstar-comp ] || compositor/build.sh
@@ -192,203 +192,15 @@ software)
   for p in detail explore updates; do draw sw-$p-light software/build/crimson-software --sample $p --light; done
   ;;
 
-council)
-  model apps/council
-  apps/council/build.sh
-  C=apps/council/build/crimson-council
-  for page in overview meeting proposal rules members history; do draw council-$page $C --example --page $page; done
-  draw council-meeting-light $C --example --page meeting --light
-  draw council-agenda $C --example --page meeting --scroll 0.5
-  draw council-agenda-end $C --example --page meeting --scroll 1
-  draw council-minutes $C --example --page minutes --scroll 0.6
-  CRIMSON_MODELS_HELPER=$PWD/apps/models/test/fake-helper.py draw council-explain-motion $C --example --page proposal --local --scroll 0.4
-  CRIMSON_MODELS_HELPER=$PWD/apps/models/test/fake-helper.py draw council-draft-agenda $C --example --page meeting --local --scroll 0.8
-  ;;
-
-resources)
-  model apps/resources
-  apps/resources/build.sh
-  for page in overview stock item record count count-sheet count-check equipment equipment-upkeep equipment-capacity periods periods-close periods-closed requests record-request history setup councils; do
-    draw resources-$page apps/resources/build/crimson-resources --example --page $page
-  done
-  draw resources-stock-light apps/resources/build/crimson-resources --example --page stock --light
-  ;;
-
-planner)
-  model apps/planner
-  apps/planner/build.sh
-  P=apps/planner/build/crimson-planner
-  for page in simple howto overview economy councils reports needs plan quotas results ledger; do draw planner-$page $P --example --page $page; done
-  draw planner-results-closed $P --example --page results --period 3 --scroll 1
-  draw planner-simple-closing $P --example --page simple --scroll 1
-  draw planner-simple-light $P --example --page simple --light
-  draw planner-plan-3 $P --example --page plan --period 3
-  draw planner-explain $P --example --page plan --period 4 --explain clothing
-  CRIMSON_MODELS_HELPER=$PWD/apps/planner/test/fake-helper.py draw planner-explain-locally $P --example --page plan --period 4 \
-    --explain clothing --explain-locally
-  CRIMSON_MODELS_HELPER=$PWD/apps/planner/test/fake-helper.py draw planner-copilot $P --example --page copilot --copilot
-  CRIMSON_MODELS_HELPER=$PWD/apps/planner/test/fake-helper.py draw planner-copilot-note $P --example --page copilot --copilot --scroll 0.5
-  CRIMSON_MODELS_HELPER=$PWD/apps/planner/test/fake-helper.py draw planner-copilot-drafts $P --example --page copilot \
-    --copilot --scroll 1
-  ;;
-
 exchange)
   # Planner's quotas to Council, Council's decisions back, Resources' requests and periods, signed with a throwaway key
   sh apps/exchange/test.sh
   ;;
 
-archive)
-  model apps/archive
-  apps/archive/build.sh
-  for page in shelf find sources reader; do draw archive-$page apps/archive/build/crimson-archive --sample $page; done
-  CRIMSON_MODELS_HELPER=$PWD/apps/models/test/fake-helper.py draw archive-summary apps/archive/build/crimson-archive --sample summary
-  draw archive-shelf-light apps/archive/build/crimson-archive --sample shelf --light
+*)
+  # shellcheck source=/dev/null
+  . "apps/$PART/checks.sh"
+  ci_part
   ;;
-
-atlas)
-  model apps/atlas
-  apps/atlas/build.sh
-  for page in map map-search map-street map-route map-measure maps about; do draw atlas-$page apps/atlas/build/crimson-atlas --sample $page; done
-  draw atlas-map-day apps/atlas/build/crimson-atlas --sample map-street --palette day --light
-  ;;
-
-news)
-  model apps/news
-  apps/news/build.sh
-  for page in front unread all saved feeds empty; do draw news-$page apps/news/build/crimson-news --sample $page; done
-  draw news-unread-light apps/news/build/crimson-news --sample unread --light
-  ;;
-
-weather)
-  model apps/weather
-  apps/weather/build.sh
-  # the example week (made up: nothing fetched), each page, light, metric, and a place whose forecast couldn't come
-  for page in place night alerts add settings about offline; do draw weather-$page apps/weather/build/crimson-weather --sample $page; done
-  draw weather-place-light apps/weather/build/crimson-weather --sample place --light --metric
-  draw weather-narrow apps/weather/build/crimson-weather --sample place --size 460x1200
-  draw weather-alerts-narrow apps/weather/build/crimson-weather --sample alerts --light --size 460x1200
-  ;;
-
-quizzes)
-  model apps/quizzes
-  apps/quizzes/build.sh
-  Q=apps/quizzes/build/crimson-quizzes
-  for page in questions question practise answer present presenting present-answer print; do draw quizzes-$page $Q --example --page $page; done
-  draw quizzes-list $Q
-  draw quizzes-question-light $Q --example --page question --light
-  draw quizzes-narrow $Q --example --page question --size 420x760
-  ;;
-
-lessons)
-  model apps/lessons
-  apps/lessons/build.sh
-  L=apps/lessons/build/crimson-lessons
-  for page in courses course session dates print; do draw lessons-$page $L --example --page $page; done
-  draw lessons-session-end $L --example --page session --scroll 1
-  draw lessons-session-light $L --example --page session --light
-  draw lessons-narrow $L --example --page session --size 420x760
-  ;;
-
-whiteboard)
-  model apps/whiteboard
-  apps/whiteboard/build.sh
-  B=apps/whiteboard/build/crimson-whiteboard
-  draw whiteboard-list $B
-  draw whiteboard-board $B --example
-  for page in timer dark full; do draw whiteboard-$page $B --example --page $page; done
-  draw whiteboard-light $B --example --light
-  draw whiteboard-narrow $B --example --page timer --size 420x760
-  ;;
-
-folio)
-  # CI's container may allow no user namespaces, or none with a /proc of its own; the reader then runs without bubblewrap, as in its tests
-  bwrap --unshare-all --ro-bind / / --proc /proc --dev /dev --tmpfs /tmp true 2>/dev/null || export CRIMSON_FOLIO_SANDBOX=off
-  model apps/folio
-  apps/folio/build.sh
-  F=apps/folio/build/crimson-folio
-  draw folio-home $F
-  draw folio-read $F --example
-  for page in comments sign pages redact find bookmarks signature details; do draw folio-$page $F --example --page $page; done
-  draw folio-light $F --example --page comments --light
-  draw folio-narrow $F --example --page sign --size 420x760
-  draw folio-pages-narrow $F --example --page pages --light --size 420x760
-  ;;
-
-sitebuilder)
-  model apps/sitebuilder
-  apps/sitebuilder/build.sh
-  # (CI's container allows no user namespaces for WebKit's sandbox, and its virtual screen has no graphics card)
-  B="/usr/bin/env WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 apps/sitebuilder/build/crimson-sitebuilder"
-  # the page typed on in the real window
-  apps/sitebuilder/test/run.sh
-  draw sitebuilder-list $B
-  for page in part site page2 new try publish; do draw sitebuilder-$page $B --example --page $page; done
-  draw sitebuilder-light $B --example --page part --light
-  draw sitebuilder-narrow $B --example --page part --size 420x760
-  ;;
-
-encyclopedia)
-  # WebKit's own sandbox needs user namespaces, which CI's container may not allow
-  export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
-  model apps/encyclopedia
-  apps/encyclopedia/build.sh
-  crimson-gtk/test/in-compositor.sh apps/encyclopedia/build/view-test
-  apps/encyclopedia/build/make-example "$OUT/example.zim"
-  E="apps/encyclopedia/build/crimson-encyclopedia --sample $OUT/example.zim"
-  for page in home saved get about none; do draw encyclopedia-$page $E --page $page; done
-  draw encyclopedia-article $E --page article --article Printing_press
-  draw encyclopedia-search $E --page search --search paper
-  draw encyclopedia-light $E --page article --article Printing_press --light
-  draw encyclopedia-narrow $E --page article --article Printing_press --size 420x760
-  rm "$OUT/example.zim"
-  ;;
-
-quotes)
-  model apps/quotes
-  apps/quotes/build.sh
-  Q=apps/quotes/build/crimson-quotes
-  # a short quotation, and a long one where there's little room
-  draw quotes-day $Q --date 2027-01-09
-  draw quotes-light $Q --date 2027-01-09 --light
-  draw quotes-long $Q --date 2027-01-11
-  draw quotes-narrow $Q --date 2027-01-11 --size 400x620
-  ;;
-
-theater)
-  model apps/theater
-  apps/theater/build.sh
-  T=apps/theater/build/crimson-theater
-  # couch.js in a real page, then the walls gone round with the arrows
-  crimson-gtk/test/in-compositor.sh env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 \
-    dbus-run-session -- meson test -C apps/theater/build --print-errorlogs
-  apps/theater/test/navigate.sh
-  # the example library (posters drawn by the program: nothing read or fetched), each page, and other screens' shapes
-  for page in home films shows show music album pictures web directory settings found options keyboard film empty; do
-    draw theater-$page $T --sample $page --size 1280x720
-  done
-  draw theater-home-4-3 $T --sample home --size 800x600
-  ;;
-
-models)
-  model apps/models
-  apps/models/build.sh
-  M=apps/models/build/crimson-models
-  F=$PWD/apps/models/test/fake-helper.py
-  # a stand-in helper describes a library and writes the answers: no model, no network
-  CRIMSON_MODELS_HELPER=$F draw models-library $M --page library
-  CRIMSON_MODELS_HELPER=$F draw models-library-light $M --page library --light
-  CRIMSON_MODELS_HELPER=$F draw models-downloading $M --page library --download Qwen3.5-4B-Q4_K_M
-  CRIMSON_MODELS_HELPER=$F FAKE_HELPER=empty draw models-empty $M --page library
-  CRIMSON_MODELS_HELPER=$F draw models-ask $M --page ask --sample answers
-  CRIMSON_MODELS_HELPER=$F draw models-ask-stopped $M --page ask --sample stopped
-  CRIMSON_MODELS_HELPER=$F draw models-conversation $M --page ask --sample conversation
-  CRIMSON_MODELS_HELPER=$F FAKE_HELPER=no-runtime draw models-ask-missing $M --page ask
-  CRIMSON_MODELS_HELPER=$F draw models-asking $M --page ask --ask "Why does a plan keep a stock buffer?"
-  CRIMSON_MODELS_HELPER=$F draw models-assistant $M --page assistant
-  CRIMSON_MODELS_HELPER=$F FAKE_HELPER=no-runtime draw models-assistant-missing $M --page assistant --light
-  CRIMSON_MODELS_HELPER=$F draw models-how $M --page how
-  ;;
-
-*) echo "ci-part.sh: no part $PART" >&2; exit 2 ;;
 esac
 echo "$PART: passed; $(find "$OUT" -name '*.png' | wc -l) pictures in $OUT"

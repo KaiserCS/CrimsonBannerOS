@@ -5,7 +5,10 @@
 # Run by ./check.sh.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-GTK="gtk browser installer utilities shell council resources planner archive atlas news weather quizzes lessons whiteboard folio sitebuilder encyclopedia quotes theater software models"
+# every program built on crimson-gtk: the desktop's, and each of our own apps by its checks.sh
+OURS=$(for f in apps/*/checks.sh; do f=${f#apps/}; echo "${f%/checks.sh}"; done | tr '
+' ' ')
+GTK="gtk browser installer utilities shell software $OURS"
 fails=0
 
 expect() {  # expect WHAT "FILES..." "SECTIONS..."
@@ -45,9 +48,9 @@ expect "the installer's window, not its disk work" "installer/src/window.vala" "
 expect "the installer's disk work" "installer/crimson-install-system" "installer-disk packaging"
 expect "the loop-disk test" "installer/test/backend.sh" "installer-disk"
 expect "packaging" "packaging/arch/PKGBUILD" "version packaging"
-expect "an app's package" "apps/planner/PKGBUILD" "planner exchange publishing"
-expect "documentation alone, in an app too" "README.md ROADMAP.md apps/planner/README.md apps/models/PLAN.md" "docs"
-expect "documentation outside a component" "README.md ROADMAP.md DESIGN.md" "docs"
+expect "an app's package" "apps/planner/PKGBUILD" "planner exchange publishing apps"
+expect "documentation alone, in an app too" "README.md ROADMAP.md apps/planner/README.md apps/models/PLAN.md" "docs apps"
+expect "documentation outside a component" "INSTALLATION.md ROADMAP.md DESIGN.md" "docs"
 expect "the principles, documentation that is checked" "PRINCIPLES.md" "principles docs"
 expect "the checks themselves" "check.sh" "$ALL"
 expect "the version" "VERSION" "$ALL"
@@ -74,6 +77,8 @@ expect "Theater Mode's web page control" "apps/theater/data/couch.js" "theater"
 expect "Video's player, which Theater Mode plays through too" "utilities/src/videoplayer.vala" "utilities shell theater"
 expect "Crimson Online's ad blocker, which Theater Mode uses too" "browser/src/adblock.c" "browser theater"
 expect "Crimson Online's window alone" "browser/src/window.vala" "browser"
-expect "Weather's package" "apps/weather/PKGBUILD" "weather publishing"
+expect "Weather's package" "apps/weather/PKGBUILD" "weather publishing apps"
+expect "how one app is checked" "apps/news/checks.sh" "news apps checks"
+for app in $OURS; do expect "one app, by its own folder: $app" "apps/$app/src/a-new-file.vala" "$app$(case $app in council|resources|planner) echo " exchange" ;; esac)$([ "$app" = resources ] && echo " planner")"; done
 
 [ "$fails" = 0 ] && echo "check.sh --changed: all passed" || { echo "check.sh --changed: $fails failed"; exit 1; }

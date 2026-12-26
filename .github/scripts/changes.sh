@@ -13,7 +13,8 @@ out="${GITHUB_OUTPUT:-/dev/stdout}"
 event="${EVENT:-push}" ref="${REF:-}" before="${BEFORE:-}" base="${BASE:-}" head="${HEAD_SHA:-HEAD}"
 
 # tools/ci-part.sh's parts, which are check.sh's sections of the same names
-PARTS=(gtk installer utilities shell software council resources planner exchange archive atlas news weather quizzes lessons whiteboard folio sitebuilder encyclopedia quotes theater models)
+PARTS=(gtk installer utilities shell software exchange)
+for f in apps/*/checks.sh; do f=${f#apps/}; PARTS+=("${f%/checks.sh}"); done
 json() { local s="" p; for p in "$@"; do s+="\"$p\","; done; echo "[${s%,}]"; }
 
 everything() {
@@ -46,7 +47,7 @@ echo "check.sh's sections:$sections"
 selects() { case "$sections" in *" $1 "*) echo true ;; *) echo false ;; esac; }
 has() { echo "$files" | grep -qE "$1" && echo true || echo false; }
 
-# the parts whose own steps in tools/ci-part.sh changed: a line in "folio)" is Folio's; one outside every part's steps,
+# the parts whose own steps in tools/ci-part.sh changed: a line in "shell)" is the desktop's; one outside every part's steps,
 # or the clock every picture is drawn on, is everyone's
 steps=" $({ git diff -U0 "$range" -- tools/ci-part.sh; cat tools/ci-part.sh; } | awk '
   /^@@ / && !file { split($3, at, ","); from = substr(at[1], 2) + 0; n = ($3 ~ /,/) ? at[2] + 0 : 1
@@ -76,7 +77,7 @@ done
   # reference, or a meson.build line that adds or drops a dependency (a new source file needs no new package; the
   # build.sh scripts are for working in the tree, and no package runs one). An app's new version number alone, or a
   # picture or sound redrawn under the same name, changes nothing about how a package is made
-  packaging=$(has '^(\.github/scripts/upgrade-test\.sh$|packaging/|install-arch\.sh$|tools/(repo|publish-app|publish-os|version)\.sh$|tools/lib/)|(^|/)meson_options\.txt$')
+  packaging=$(has '^(\.github/scripts/(upgrade-test|apps-install)\.sh$|packaging/|install-arch\.sh$|tools/(repo|publish-app|publish-os|version)\.sh$|tools/lib/)|(^|/)meson_options\.txt$')
   if [ "$packaging" = false ] && git diff -U0 "$range" -- 'apps/*/PKGBUILD' | grep -E '^[+-]' | grep -vE '^(---|\+\+\+) ' \
       | grep -qvE '^[+-](pkgver|pkgrel)='; then
     packaging=true

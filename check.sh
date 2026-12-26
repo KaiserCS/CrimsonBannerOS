@@ -68,9 +68,9 @@ ASSETS='^assets/'
 section version     "static"                  "Version (VERSION, tools/version.sh)"            '^(VERSION$|tools/(version|release|test-version)\.sh$|packaging/arch/PKGBUILD$)'
 section greeter-scripts "static unit"         "Login screen scripts (packaging/greeter)"       '^(packaging/greeter/|tools/test-greeter\.sh$)'
 section publishing  "static unit"             "Publishing apps, updates and ISOs"             '^(tools/|browser/hub/|intranet/|\.github/scripts/iso-|packaging/crimson-(apps-)?repo$|apps/[^/]+/PKGBUILD$)'
-section models      "unit screenshot"         "Models (apps/models)"                           "$GTK_SHARED|^apps/models/|^apps/weather/src/(forecast|alerts)\.vala$"
 section principles  "static unit"             "Principles and the network's settings"         '^(PRINCIPLES\.md$|tools/test-principles\.sh$|packaging/network/)'
 section docs        "static"                  "Guides (every .md file)"                      '(\.md|^tools/test-links\.py)$'
+section apps        "static"                  "Our own apps' records (apps/*/app.json)"       '^(README\.md$|apps/README\.md$|apps/[^/]+/(app\.json|checks\.sh|PKGBUILD|[^/]+\.(desktop|png))$|branding/|tools/test-apps\.py$)'
 section icons       "static"                  "Icon theme (icons/CrimsonBanner)"               '^(icons/|tools/test-icon-theme\.sh$)'
 section compositor  "desktop"                 "Wayland compositor (compositor/)"               '^compositor/'
 section browser     "unit desktop"            "Crimson Online (browser/)"                      "$GTK_SHARED|^(browser/|compositor/|apps/models/(client/|helper\.py$))"
@@ -79,25 +79,18 @@ section installer   "unit ui screenshot"      "Installer (installer/)"          
 section installer-disk "disk"                 "Installer's disk work (crimson-install-system)" '^installer/(crimson-install-system|test/backend\.sh)$'
 section utilities   "unit screenshot"         "Utilities (utilities/)"                         "$GTK_SHARED|$ASSETS|^(utilities|apps/models/client)/|^shell/test/(office-accessibility\.py|music-pages\.py|keys\.c)$"
 section shell       "unit desktop"            "Desktop (shell/)"                               "$GTK_SHARED|$ASSETS|^(shell/|utilities/|apps/quotes/src/quotes\.vala$|apps/weather/src/(forecast|alerts|skyart)\.vala$|apps/models/(client/helper|src/(assistant|desktop|system|speech|microphone))\.vala$)"
-section council     "unit screenshot"         "Council (apps/council)"                         "$GTK_SHARED|^apps/(council|exchange|models/client)/"
-section resources   "unit screenshot"         "Resources (apps/resources)"                     "$GTK_SHARED|^apps/(resources|exchange)/"
-section planner     "unit screenshot"         "Planner (apps/planner)"                         "$GTK_SHARED|^apps/(planner|exchange|resources|models/client)/"
+# our own apps, each by its own record: its name in app.json, its kinds of check and what else it's built from in
+# checks.sh (apps/README.md, "Its checks")
+for f in apps/*/checks.sh; do
+  app=${f#apps/} app=${app%/checks.sh} CHECKS="" ALSO=""
+  # shellcheck source=/dev/null
+  . "$f"
+  section "$app" "$CHECKS" "$(sed -n 's/^  "name": "\(.*\)",$/\1/p' "apps/$app/app.json") (apps/$app)" "$GTK_SHARED|^apps/$app/${ALSO:+|$ALSO}"
+done
 section exchange    "unit"                    "Signed files between the apps (apps/exchange)"  '^apps/(exchange|planner|resources|council)/'
-section archive     "unit screenshot"         "People's Archive (apps/archive)"                "$GTK_SHARED|^apps/(archive|models/client)/"
-section atlas       "unit screenshot"         "Atlas (apps/atlas)"                             "$GTK_SHARED|^apps/atlas/"
-section news        "unit screenshot"         "News (apps/news)"                               "$GTK_SHARED|^apps/news/"
-section weather     "unit screenshot"         "Weather (apps/weather)"                         "$GTK_SHARED|^apps/weather/"
-section quizzes     "unit screenshot"         "Quizzes (apps/quizzes)"                         "$GTK_SHARED|^apps/(quizzes|learning)/"
-section lessons     "unit screenshot"         "Lessons (apps/lessons)"                         "$GTK_SHARED|^apps/(lessons|learning)/"
-section whiteboard  "unit screenshot"         "Whiteboard (apps/whiteboard)"                   "$GTK_SHARED|^apps/whiteboard/"
-section folio       "unit screenshot"         "Folio (apps/folio)"                             "$GTK_SHARED|^apps/folio/"
-section sitebuilder "unit ui screenshot"      "Site Builder (apps/sitebuilder)"                "$GTK_SHARED|^apps/sitebuilder/|^browser/templates/homepage/|^browser/(data/site-media\.js|src/media-door\.vala)$"
-section encyclopedia "unit ui screenshot"     "Encyclopedia (apps/encyclopedia)"               "$GTK_SHARED|^apps/encyclopedia/"
-section quotes      "unit screenshot"         "Daily Quotes (apps/quotes)"                     "$GTK_SHARED|^apps/quotes/"
-section theater     "unit ui screenshot"      "Theater Mode (apps/theater)"                    "$GTK_SHARED|^apps/theater/|^utilities/src/(model|videomodel|musicmodel|videoplayer|mpris)\.vala$|^browser/(vapi/|data/|src/(playback\.vala|(store|util|adblock|filters)\.[ch])$)"
 section software    "unit screenshot"         "Software (software/)"                           "$GTK_SHARED|$ASSETS|^software/|^utilities/src/settings|^shell/test/(app-accessibility\.py|keys\.c)$"
 section sounds      "unit"                    "System sounds (tools/make-sounds.py)"           '^(assets/sounds/|tools/make-sounds\.py$)'
-section checks      "unit"                    "check.sh's selection of sections"              '^(check\.sh|tools/test-check-selection\.sh)$'
+section checks      "unit"                    "check.sh's selection of sections"              '^(check\.sh|apps/[^/]+/checks\.sh|tools/test-check-selection\.sh)$'
 section packaging   "static packages"         "Arch packaging"                                 '^(packaging/|iso/|install-arch\.sh$|tools/(repo|iso)\.sh$|installer/crimson-install-system$|\.github/scripts/iso-|crimson-gtk/data/themes/)'
 
 # ── which sections ──
@@ -135,11 +128,12 @@ if [ "$CHANGED" = 1 ]; then
       echo "check.sh or VERSION changed, so everything is checked"
       for s in "${SECTIONS[@]}"; do WANT[$s]=1; done
     else
-      # documentation selects only the check of its links, wherever it is, except the principles, which have their own
+      # documentation selects only the checks of its links and of the lists of apps in it, except the principles, which
+      # have their own
       code=$(printf '%s\n' "$files" | grep -vE '\.md$'; printf '%s\n' "$files" | grep -E '^PRINCIPLES\.md$')
       shared=$(printf '%s\n' "$code" | grep -vE "$GTK_OWN")
       for s in "${SECTIONS[@]}"; do
-        case "$s" in gtk|shell|packaging) those=$code ;; docs) those=$files ;; *) those=$shared ;; esac
+        case "$s" in gtk|shell|packaging) those=$code ;; docs|apps) those=$files ;; *) those=$shared ;; esac
         printf '%s\n' "$those" | grep -qE "${PATHS[$s]}" && WANT[$s]=1
       done
     fi
@@ -297,20 +291,6 @@ sec_publishing() {
   check unit "ISOs split and joined (tools/test-split-iso.sh)" tools/test-split-iso.sh
 }
 
-sec_models() {
-  # the helper is Python's standard library: its tests run anywhere, before the window's build
-  check unit "downloads, imports and answers (test_models.py)" python3 -B apps/models/test_models.py
-  check unit "the helper against a stand-in llama-server (test_helper.py)" python3 -B apps/models/test_helper.py
-  requires "$GTK_NEEDS" gtk_ok || return 0
-  build_and_test "Models" apps/models || return 0
-  if with_comp screenshot "Models drawn"; then
-    CRIMSON_MODELS_HELPER="$PWD/apps/models/test/fake-helper.py" shot "the library drawn, with a stand-in helper" \
-      apps/models/build/crimson-models --page library
-    CRIMSON_MODELS_HELPER="$PWD/apps/models/test/fake-helper.py" shot "answers drawn, with a stand-in helper" \
-      apps/models/build/crimson-models --page ask --sample answers
-  fi
-}
-
 sec_principles() {
   check static "PRINCIPLES.md's scores, tables and review dates (tools/test-principles.sh)" tools/test-principles.sh
   check unit "the Crimson Banner network's settings (packaging/network/test.sh)" packaging/network/test.sh
@@ -318,6 +298,10 @@ sec_principles() {
 
 sec_docs() {
   check static "the guides' links lead somewhere (tools/test-links.py)" python3 tools/test-links.py
+}
+
+sec_apps() {
+  check static "every app is in the lists that name it, by one name (tools/test-apps.py)" python3 tools/test-apps.py
 }
 
 sec_icons() {
@@ -403,128 +387,9 @@ sec_shell() {
   fi
 }
 
-sec_council() {
-  requires "$GTK_NEEDS" gtk_ok || return 0
-  build_and_test "Council" apps/council || return 0
-  with_comp screenshot "Council drawn" && {
-    shot "the meeting page drawn" apps/council/build/crimson-council --example --page meeting
-    CRIMSON_MODELS_HELPER="$PWD/apps/models/test/fake-helper.py" shot "a motion explained, with a stand-in helper" \
-      apps/council/build/crimson-council --example --page proposal --local --scroll 0.4
-  }
-}
-
-sec_resources() {
-  requires "$GTK_NEEDS" gtk_ok || return 0
-  build_and_test "Resources" apps/resources || return 0
-  if with_comp screenshot "Resources drawn"; then
-    for page in record periods requests; do shot "the $page page drawn" apps/resources/build/crimson-resources --example --page $page; done
-  fi
-}
-
-sec_planner() {
-  requires "$GTK_NEEDS" gtk_ok || return 0
-  build_and_test "Planner" apps/planner || return 0
-  if with_comp screenshot "Planner drawn"; then
-    shot "the plan page drawn" apps/planner/build/crimson-planner --example --page plan
-    shot "How was this calculated? drawn" apps/planner/build/crimson-planner --example --page plan --period 4 --explain clothing
-    CRIMSON_MODELS_HELPER="$PWD/apps/planner/test/fake-helper.py" shot "the copilot drawn, with a stand-in helper" \
-      apps/planner/build/crimson-planner --example --page copilot --copilot --scroll 1
-  fi
-}
-
 sec_exchange() {
   requires "it needs gpg — Arch/CachyOS: pacman -S gnupg" has gpg || return 0
   check unit "Planner, Council and Resources' signed files, with a throwaway key (apps/exchange/test.sh)" sh apps/exchange/test.sh
-}
-
-sec_archive() {
-  requires "$WEB_NEEDS" web_ok || return 0
-  build_and_test "People's Archive" apps/archive || return 0
-  with_comp screenshot "People's Archive drawn" && shot "the shelf drawn" apps/archive/build/crimson-archive --sample shelf
-}
-
-sec_atlas() {
-  requires "$WEB_NEEDS" web_ok || return 0
-  build_and_test "Atlas" apps/atlas || return 0
-  with_comp screenshot "Atlas drawn" && shot "the map drawn" apps/atlas/build/crimson-atlas --sample map
-}
-
-sec_news() {
-  requires "$FEEDS_NEEDS" feeds_ok || return 0
-  build_and_test "News" apps/news || return 0
-  with_comp screenshot "News drawn" && shot "the articles drawn" apps/news/build/crimson-news --sample unread
-}
-
-sec_weather() {
-  requires "$GTK_NEEDS" gtk_ok || return 0
-  needs_pkgs libsoup-3.0 || return 0
-  build_and_test "Weather" apps/weather || return 0
-  with_comp screenshot "Weather drawn" && shot "the example week drawn" apps/weather/build/crimson-weather --sample place
-}
-
-sec_quizzes() {
-  requires "$GTK_NEEDS" gtk_ok || return 0
-  build_and_test "Quizzes" apps/quizzes || return 0
-  with_comp screenshot "Quizzes drawn" && shot "a card drawn" apps/quizzes/build/crimson-quizzes --example --page answer
-}
-
-sec_lessons() {
-  requires "it needs Vala, GTK 4, json-glib, libarchive and meson — Arch/CachyOS: pacman -S vala gtk4 json-glib libarchive meson" \
-    eval 'gtk_ok && has_pkgs json-glib-1.0 libarchive' || return 0
-  build_and_test "Lessons" apps/lessons || return 0
-  with_comp screenshot "Lessons drawn" && shot "a session drawn" apps/lessons/build/crimson-lessons --example --page session
-}
-
-sec_whiteboard() {
-  requires "$GTK_NEEDS" gtk_ok || return 0
-  build_and_test "Whiteboard" apps/whiteboard || return 0
-  with_comp screenshot "Whiteboard drawn" && shot "a board drawn" apps/whiteboard/build/crimson-whiteboard --example
-}
-
-sec_folio() {
-  requires "it needs Vala, GTK 4, json-glib, poppler-glib, qpdf 11, bubblewrap and meson — Arch/CachyOS: pacman -S vala gtk4 json-glib poppler-glib qpdf bubblewrap meson" \
-    eval 'gtk_ok && has_pkgs json-glib-1.0 poppler-glib && command -v qpdf >/dev/null && command -v bwrap >/dev/null' || return 0
-  build_and_test "Folio" apps/folio || return 0
-  with_comp screenshot "Folio drawn" && shot "a commented PDF drawn" apps/folio/build/crimson-folio --example --page comments
-}
-
-sec_sitebuilder() {
-  requires "it needs Vala, GTK 4, WebKitGTK 6.0, json-glib and meson — Arch/CachyOS: pacman -S vala gtk4 webkitgtk-6.0 json-glib meson" \
-    eval 'gtk_ok && has_pkgs webkitgtk-6.0 json-glib-1.0' || return 0
-  build_and_test "Site Builder" apps/sitebuilder || return 0
-  with_comp ui "Site Builder typed on" && check ui "a site made by typing on its pages (apps/sitebuilder/test/run.sh)" apps/sitebuilder/test/run.sh
-  with_comp screenshot "Site Builder drawn" && shot "a site being made drawn" /usr/bin/env WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 apps/sitebuilder/build/crimson-sitebuilder --example --page part
-}
-
-sec_encyclopedia() {
-  requires "it needs Vala, GTK 4, WebKitGTK 6.0, json-glib, libsoup 3, Zstandard, Xapian and meson — Arch/CachyOS: pacman -S vala gtk4 webkitgtk-6.0 json-glib libsoup3 zstd xapian-core meson" \
-    eval 'gtk_ok && has_pkgs webkitgtk-6.0 json-glib-1.0 libsoup-3.0 libzstd xapian-core' || return 0
-  build_and_test "Encyclopedia" apps/encyclopedia || return 0
-  local B=apps/encyclopedia/build
-  with_comp ui "Encyclopedia's articles shown" && check ui "an article shown, and shut in (inside redstar-comp)" \
-    crimson-gtk/test/in-compositor.sh env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 $B/view-test
-  if with_comp screenshot "Encyclopedia drawn"; then
-    check screenshot "an example encyclopedia written" $B/make-example "$LOGS/example.zim"
-    WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 shot "an article drawn" $B/crimson-encyclopedia --sample "$LOGS/example.zim" --page article --article Printing_press
-  fi
-}
-
-sec_quotes() {
-  requires "$GTK_NEEDS" gtk_ok || return 0
-  build_and_test "Daily Quotes" apps/quotes || return 0
-  with_comp screenshot "Daily Quotes drawn" && shot "a day drawn" apps/quotes/build/crimson-quotes --date 2027-01-09
-}
-
-sec_theater() {
-  requires "it needs Vala, GTK 4, WebKitGTK 6.0, GStreamer, json-glib, libsoup 3 and meson — Arch/CachyOS: pacman -S vala gtk4 webkitgtk-6.0 gstreamer gst-plugins-base-libs json-glib libsoup3 meson" \
-    eval 'gtk_ok && has_pkgs webkitgtk-6.0 gstreamer-1.0 gstreamer-app-1.0 gstreamer-video-1.0 json-glib-1.0 libsoup-3.0' || return 0
-  build_and_test "Theater Mode" apps/theater || return 0
-  if with_comp ui "Theater Mode driven"; then
-    check ui "a web page gone round with the arrows (inside redstar-comp)" crimson-gtk/test/in-compositor.sh \
-      env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 dbus-run-session -- meson test -C apps/theater/build --print-errorlogs
-    check ui "its walls gone round with the arrows (apps/theater/test/navigate.sh)" apps/theater/test/navigate.sh
-  fi
-  with_comp screenshot "Theater Mode drawn" && shot "the example library drawn" apps/theater/build/crimson-theater --sample home
 }
 
 sec_software() {
@@ -565,7 +430,11 @@ for s in "${SECTIONS[@]}"; do
   ran=$((ran + 1))
   SEC=$s SEC_FAILED=""
   if [ "$LIST" = 1 ]; then printf '%s  %s%s%s\n' "$s" "$DIM" "${TITLE[$s]}" "$OFF"; else echo "==> ${TITLE[$s]}"; fi
-  "sec_$s"
+  if [ -f "apps/$s/checks.sh" ]; then
+    # shellcheck source=/dev/null
+    . "apps/$s/checks.sh"
+    check_app
+  else "sec_$s"; fi
 done
 
 if [ "$LIST" = 1 ]; then

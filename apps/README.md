@@ -10,6 +10,7 @@ part of its package.
 ```
 apps/planner/
   app.json        what Software shows (below)
+  checks.sh       how it's checked (below)
   PKGBUILD        builds the pacman package (optional: or an AppImage)
   icon.png        its icon (PNG, 128×128 or larger)
   screenshot-1.png …
@@ -47,6 +48,27 @@ apps/planner/
 - `appimage`: an AppImage to offer as well, or instead (a path in the app's folder). It's how people on other
   systems get it.
 - The version is the PKGBUILD's `pkgver` (or `"version"` in app.json for an AppImage-only app).
+
+## Its checks
+
+`app.json` and `checks.sh` are an app's record. `./check.sh`, `tools/ci-part.sh` and GitHub's checks find the app by them,
+so it isn't named in those scripts. `checks.sh` is Bash that they read:
+
+| In it | What it says |
+| --- | --- |
+| `CHECKS` | the kinds of check `check_app` has, of `unit`, `ui` and `screenshot` |
+| `ALSO` | what the app is built from beside its own folder and `crimson-gtk/`, as a regular expression. A change there checks the app too |
+| `PACMAN` | the Arch packages that only this app needs in CI |
+| `check_app` | the local checks, with `requires`, `build_and_test`, `with_comp`, `check` and `shot` from [check.sh](../check.sh) |
+| `ci_part` | what CI builds, tests and draws, with `model` and `draw` from [tools/ci-part.sh](../tools/ci-part.sh) |
+| `check_package` | what the installed package has to show, beyond its program, menu entry and icon, which [every app's](../.github/scripts/apps-install.sh) is checked for |
+| `check_removed` | what has to be left once the package is removed |
+
+`CHECKS`, `check_app` and `ci_part` are needed. [Daily Quotes'](quotes/checks.sh) is a short one to start from.
+
+`tools/test-apps.py` checks that `app.json` agrees with the `PKGBUILD`, the menu entry and the pictures, and that the app is
+in the lists that people read. A new app's first run says what is missing
+([the whole list](../DEVELOPMENT.md#adding-an-optional-app)).
 
 ## Publishing
 
