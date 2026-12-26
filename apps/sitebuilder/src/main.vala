@@ -67,8 +67,13 @@ int main (string[] args) {
         if (shot != null) Timeout.add (start == "try" ? 4500 : 3000, () => {
             Gtk.Window what = win;
             foreach (var t in Gtk.Window.list_toplevels ()) if (t is PublishWindow) what = (Gtk.Window) t;
-            Crimson.save_screenshot (what, shot);
-            app.quit ();
+            // (a window that's about to be laid out again gives no picture at that moment: WebKit's scroll bar fades for some seconds)
+            int tries = 0;
+            Timeout.add (100, () => {
+                if (!Crimson.save_screenshot (what, shot) && ++tries < 30) return Source.CONTINUE;
+                app.quit ();
+                return Source.REMOVE;
+            });
             return Source.REMOVE;
         });
     });
