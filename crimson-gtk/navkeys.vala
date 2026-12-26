@@ -31,7 +31,7 @@ public Gtk.Button icon_key (string icon, string name, string? key = null, float 
     return b;
 }
 
-/// The main one beside such keys, in words: a pill of glass in the accent.
+/// The same pill in words.
 public Gtk.Button word_key (string words) {
     var b = new Gtk.Button ();
     b.child = new KeyFace.with_words (b, words);
@@ -158,11 +158,6 @@ public class KeyFace : Gtk.Widget {
         s.push_rounded_clip (shape);
         if (sign == Sign.MENU) turned (s, face, x, y, down); else {
             Gsk.ColorStop[] glass = { { 0, grey (off ? 0.15f : down ? 0.05f : 0.25f) }, { 1, grey (off ? 0.09f : down ? 0.13f : 0.06f) } };
-            if (words != null && !off) {            // in the accent, darker where it's pressed
-                var c = get_color ();
-                float k = down ? 0.55f : 0.92f;
-                glass = { { 0, { c.red * k, c.green * k, c.blue * k, 1 } }, { 1, { c.red * 0.52f, c.green * 0.52f, c.blue * 0.52f, 1 } } };
-            }
             s.append_linear_gradient (face, { x, y - inside }, { x, y + inside }, glass);
         }
         if (lit) glow (s, face, x, y + inside, inside, wide, get_color ());
@@ -228,10 +223,12 @@ public class KeyFace : Gtk.Widget {
 
     private void draw_sign (Gtk.Snapshot s, float x, float y, float r, Gdk.RGBA above, Gdk.RGBA below) {
         if (words != null) {
-            int w, h;
-            words.get_pixel_size (out w, out h);
+            // its capitals in the middle, as the icons beside it are: the line's own middle is lower
+            Pango.Rectangle capital, line;
+            create_pango_layout ("H").get_extents (out capital, null);
+            words.get_pixel_extents (null, out line);
             s.save ();
-            s.translate ({ Math.roundf (x - w / 2f), Math.roundf (y - h / 2f) - 1 });
+            s.translate ({ Math.roundf (x - line.width / 2f), Math.floorf (y - (capital.y + capital.height / 2f) / Pango.SCALE) - 1 });
             if (above.alpha == 1) s.append_layout (words, grey (0, 0.60f));
             s.translate ({ 0, 1 });
             s.append_layout (words, above);

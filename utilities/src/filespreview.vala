@@ -60,7 +60,10 @@ public class PreviewWindow : Gtk.Window {
         foot.append (steps);
         open_btn = Crimson.word_key ("Open");
         open_btn.clicked.connect (() => open_it ());
-        foot.append (open_btn);
+        var act = new Crimson.KeyTray ();       // a tray of its own, so its rim lines up with the arrows'
+        act.add_css_class ("small");
+        act.append (open_btn);
+        foot.append (act);
         page.append (foot);
         child = Crimson.glass_page (this, page, null, foot);
 
