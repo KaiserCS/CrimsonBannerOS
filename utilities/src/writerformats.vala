@@ -461,7 +461,7 @@ public class OdtWriter {
         return """<?xml version="1.0" encoding="UTF-8"?>
 <office:document-content %s>
 <office:automatic-styles>
-%s%s<style:style style:name="Tbl" style:family="table"><style:table-properties style:width="17cm" table:align="margins"/></style:style>
+%s%s<style:style style:name="Tbl" style:family="table"><style:table-properties style:width="%scm" table:align="margins"/></style:style>
 <style:style style:name="Cell" style:family="table-cell"><style:table-cell-properties fo:padding="0.1cm" fo:border="0.5pt solid #000000"/></style:style>
 <style:style style:name="Head" style:family="paragraph" style:parent-style-name="Table_20_Contents"><style:text-properties fo:font-weight="bold"/></style:style>
 <style:style style:name="Fr" style:family="graphic"><style:graphic-properties style:vertical-pos="top" style:vertical-rel="baseline"/></style:style>
@@ -469,7 +469,7 @@ public class OdtWriter {
 <office:body><office:text>
 %s</office:text></office:body>
 </office:document-content>
-""".printf (ODF_NS, autos.str, lists.printf (lb.str, ln.str), body.str);
+""".printf (ODF_NS, autos.str, lists.printf (lb.str, ln.str), wcm (d.body_width), body.str);
     }
 
     private void list_xml (int from, int to, bool brk) {
@@ -525,7 +525,7 @@ public class OdtWriter {
         pictures.add (b.image);
         picture_names.add (name);
         double w, h;
-        wimage_points (b, 6.7 * 72, out w, out h);
+        wimage_points (b, d.body_width, out w, out h);
         var p = new WPara ();
         p.align = b.img_align;
         body.append ("<text:p text:style-name=\"%s\"><draw:frame draw:style-name=\"Fr\" draw:name=\"Picture%d\" text:anchor-type=\"as-char\" svg:width=\"%gpt\" svg:height=\"%gpt\" draw:z-index=\"0\"><draw:image xlink:href=\"%s\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\" draw:mime-type=\"%s\"/></draw:frame></text:p>\n".printf (
@@ -533,8 +533,12 @@ public class OdtWriter {
     }
 }
 
+/// Points in centimetres, with a point for the decimals in every language.
+string wcm (double points) { return (points * 2.54 / 72).format (new char[double.DTOSTR_BUF_SIZE], "%.2f"); }
+
 public string odt_styles (WDoc d) {
-    string page = d.letter ? "fo:page-width=\"21.59cm\" fo:page-height=\"27.94cm\"" : "fo:page-width=\"21cm\" fo:page-height=\"29.7cm\"";
+    string page = "fo:page-width=\"%scm\" fo:page-height=\"%scm\" style:print-orientation=\"%s\"".printf (
+        wcm (d.page_width), wcm (d.page_height), d.landscape ? "landscape" : "portrait");
     string footer = d.page_numbers ? "<style:footer><text:p text:style-name=\"Footer\"><text:page-number text:select-page=\"current\"/></text:p></style:footer>" : "";
     return """<?xml version="1.0" encoding="UTF-8"?>
 <office:document-styles %s>
@@ -871,8 +875,11 @@ public class OdtReader {
                 read_styles (wchild (root, "automatic-styles"));
                 var layout = wfind (root, "page-layout-properties");
                 if (layout != null) {
-                    var w = OdtReader.length_pt (wattr (layout, "page-width"));
-                    d.letter = w > 605 && w < 620;
+                    double w = OdtReader.length_pt (wattr (layout, "page-width")), h = OdtReader.length_pt (wattr (layout, "page-height"));
+                    // its measures say how it lies; the orientation it names is only for the printer
+                    d.landscape = h > 0 && w > h;
+                    double across = d.landscape ? h : w;
+                    d.letter = across > 605 && across < 620;
                 }
                 d.page_numbers = wfind (wchild (root, "master-styles"), "page-number") != null;
                 delete sd;
@@ -1021,24 +1028,24 @@ public class DocxWriter {
             }
         }
         if (brk) body.append ("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>\n");
-        int pw = d.letter ? 12240 : 11906, ph = d.letter ? 15840 : 16838;
+        int pw = (int) Math.round (d.page_width * 20), ph = (int) Math.round (d.page_height * 20);
         var footer = d.page_numbers ? "<w:footerReference w:type=\"default\" r:id=\"rId3\"/>" : "";
         return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
 <w:body>
-%s<w:sectPr>%s<w:pgSz w:w="%d" w:h="%d"/><w:pgMar w:top="1134" w:right="1134" w:bottom="850" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>
+%s<w:sectPr>%s<w:pgSz w:w="%d" w:h="%d"%s/><w:pgMar w:top="1134" w:right="1134" w:bottom="850" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>
 </w:body>
 </w:document>
-""".printf (body.str, footer, pw, ph);
+""".printf (body.str, footer, pw, ph, d.landscape ? " w:orient=\"landscape\"" : "");
     }
 
     private void table (WBlock b) {
-        int cols = b.columns ();
+        int cols = b.columns (), col = (int) Math.round (d.body_width * 20) / cols;
         body.append ("<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>");
         foreach (var side in new string[] { "top", "left", "bottom", "right", "insideH", "insideV" })
             body.append ("<w:%s w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"000000\"/>".printf (side));
         body.append ("</w:tblBorders><w:tblCellMar><w:left w:w=\"85\" w:type=\"dxa\"/><w:right w:w=\"85\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tblGrid>");
-        for (int c = 0; c < cols; c++) body.append ("<w:gridCol w:w=\"%d\"/>".printf (9638 / cols));
+        for (int c = 0; c < cols; c++) body.append ("<w:gridCol w:w=\"%d\"/>".printf (col));
         body.append ("</w:tblGrid>\n");
         for (int r = 0; r < b.rows.length; r++) {
             body.append ("<w:tr>");
@@ -1046,7 +1053,7 @@ public class DocxWriter {
             foreach (var cell in b.rows[r]) {
                 var p = cell.copy ();
                 if (r == 0 && b.header_row) foreach (var run in p.runs) run.bold = true;
-                body.append ("<w:tc><w:tcPr><w:tcW w:w=\"%d\" w:type=\"dxa\"/></w:tcPr><w:p>%s%s</w:p></w:tc>".printf (9638 / cols, ppr (p, false), runs (p)));
+                body.append ("<w:tc><w:tcPr><w:tcW w:w=\"%d\" w:type=\"dxa\"/></w:tcPr><w:p>%s%s</w:p></w:tc>".printf (col, ppr (p, false), runs (p)));
             }
             body.append ("</w:tr>\n");
         }
@@ -1062,7 +1069,7 @@ public class DocxWriter {
         var id = "rId%d".printf (++rid);
         rels.append ("<Relationship Id=\"%s\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"%s\"/>".printf (id, name));
         double w, h;
-        wimage_points (b, 6.7 * 72, out w, out h);
+        wimage_points (b, d.body_width, out w, out h);
         long cx = (long) (w * 12700), cy = (long) (h * 12700);
         var p = new WPara ();
         p.align = b.img_align;
@@ -1486,7 +1493,11 @@ public class DocxReader {
             body (bd);
             var sect = wchild (bd, "sectPr");
             var sz = sect != null ? wchild (sect, "pgSz") : null;
-            if (sz != null) d.letter = int.parse (wattr (sz, "w") ?? "0") == 12240;
+            if (sz != null) {
+                int w = int.parse (wattr (sz, "w") ?? "0"), h = int.parse (wattr (sz, "h") ?? "0");
+                d.landscape = h > 0 && w > h;
+                d.letter = (d.landscape ? h : w) == 12240;
+            }
             d.page_numbers = sect != null && wchild (sect, "footerReference") != null;
         }
         delete x;

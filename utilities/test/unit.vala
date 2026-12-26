@@ -1611,6 +1611,23 @@ int main (string[] args) {
             if (ext != "html") yes (breaks == 1, ext + ": the page break");
             if (ext != "html") yes (table.header_row, ext + ": the header row");
         }
+        // the page: US Letter unless told otherwise, and each paper either way up in every format with pages
+        yes (WDoc.empty ().letter && !WDoc.empty ().landscape && wdoc_from_text ("a").letter, "a new document is US Letter, upright");
+        foreach (var ext in new string[] { "cbdoc", "odt", "docx" })
+            for (int i = 0; i < 4; i++) {
+                var f = Path.build_filename (dir, "page%d.%s".printf (i, ext));
+                d.letter = i % 2 == 0;
+                d.landscape = i >= 2;
+                eq (d.copy ().paper_label (), d.paper_label (), "a copy (Undo's) keeps the page");
+                yes (d.landscape == (d.page_width > d.page_height), "a page on its side is wider than it's high");
+                try {
+                    wdoc_save (d, f);
+                    eq (wdoc_open (f).paper_label (), d.paper_label (), ext + ": the paper and which way it lies");
+                } catch (Error e) { error ("%s: %s", ext, e.message); }
+            }
+        // documents from before there was an orientation, or a paper
+        yes (cbdoc_parse ("{\"format\":\"crimson-document\",\"paper\":\"letter\",\"blocks\":[]}").paper_label () == "US Letter", "an older document stays upright");
+        eq (cbdoc_parse ("{\"format\":\"crimson-document\",\"blocks\":[]}").paper_label (), "A4", "one that names no paper stays A4");
         // an OpenDocument file starts with its type, uncompressed, as the standard asks
         try {
             uint8[] raw;
