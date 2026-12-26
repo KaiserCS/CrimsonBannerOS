@@ -176,6 +176,7 @@ public class KeyboardSheet : Gtk.Box, Sheet {
             l.ellipsize = Pango.EllipsizeMode.END;
         }
         k.add_css_class ("letter-key");
+        k.add_css_class (word == "done" ? "main" : "quiet");
         if (word.char_count () > 1 && word != "space") k.add_css_class ("named");
         if (word == "done" || word == "space") k.add_css_class (word);
         if ((word == "shift" && capitals > 0) || (word == "show" && bare)) k.add_css_class ("on");

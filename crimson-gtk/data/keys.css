@@ -1,0 +1,79 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Every button as dark glass in a chrome rim (DESIGN.md, "Glass and chrome keys"): the faces navkeys.vala draws, as a style,
+   so a program's ordinary buttons have them without a change. The same in light and dark.
+   KEY stands for each kind of button the look covers, and QUIET for the extras; Theme.key_sheet writes them out, once for
+   keys on a sheet and once for those on glass or in a tray, which stand in no recess (RECESS).
+   PLAIN is what a button that looks different on purpose has, so a rule after them reaches the same ones.
+   GTK draws a list of shadows from first to last, each over the one before, unlike a browser: the widest come first.
+   It is loaded with glass.css, above the programs' own sheets: they give a key its size and corners, never its material.
+   High contrast leaves the whole sheet out. */
+
+/* the rim is the border; the margin gives back half of what it takes */
+KEY { color: #FFFFFF; text-shadow: 0 -1px rgba(0, 0, 0, 0.60); -gtk-icon-shadow: 0 -1px rgba(0, 0, 0, 0.60); transition: none; transform: none;
+    border: 2px solid transparent; margin: -1px; background-color: #0F0F0F;
+    background-image: radial-gradient(ellipse 130% 100% at 50% -50%, rgba(255, 255, 255, 0.40) 50%, rgba(255, 255, 255, 0.10) 99%, rgba(255, 255, 255, 0.0)),
+        radial-gradient(ellipse 40px 80% at 50% 100%, rgba(184, 189, 204, 0.42), rgba(184, 189, 204, 0.0)),
+        linear-gradient(to bottom, #404040, #0F0F0F),
+        linear-gradient(to bottom, #F5F5F5, #9E9E9E 36%, #454545 52%, #707070 74%, #CCCCCC);
+    background-origin: padding-box, padding-box, padding-box, border-box;
+    background-clip: padding-box, padding-box, padding-box, border-box;
+    background-size: auto; background-position: 0 0; background-repeat: no-repeat;
+    box-shadow: inset 0 0 0 1px #050505, RECESS0 1px 0 1px rgba(255, 255, 255, 0.18), 0 0 0 1px #050505; }
+KEY label { color: inherit; }
+
+/* an extra: a dull rim, until it's pointed at */
+QUIET { background-image: radial-gradient(ellipse 130% 100% at 50% -50%, rgba(255, 255, 255, 0.24) 50%, rgba(255, 255, 255, 0.06) 99%, rgba(255, 255, 255, 0.0)),
+        radial-gradient(ellipse 40px 80% at 50% 100%, rgba(184, 189, 204, 0.20), rgba(184, 189, 204, 0.0)),
+        linear-gradient(to bottom, #404040, #0F0F0F),
+        linear-gradient(to bottom, #7A7A7A, #4F4F4F 36%, #232323 52%, #383838 74%, #666666); }
+
+/* the main one has a line of the accent inside its rim, and one that destroys something a line of the danger colour */
+KEY.accent, KEY.primary, KEY.suggested-action, KEY.main {
+    box-shadow: inset 0 0 0 1.25px @accent, RECESS0 1px 0 1px rgba(255, 255, 255, 0.18), 0 0 0 1px #050505; }
+KEY.danger, KEY.destructive-action, KEY.risky {
+    box-shadow: inset 0 0 0 1.25px @danger, RECESS0 1px 0 1px rgba(255, 255, 255, 0.18), 0 0 0 1px #050505; }
+
+/* the light at its foot: under the pointer, and for as long as it's on */
+KEY:hover { background-color: #0F0F0F;
+    background-image: radial-gradient(ellipse 130% 100% at 50% -50%, rgba(255, 255, 255, 0.40) 50%, rgba(255, 255, 255, 0.10) 99%, rgba(255, 255, 255, 0.0)),
+        radial-gradient(ellipse 24px 26% at 50% 100%, alpha(mix(@accent, white, 0.5), 0.80), alpha(mix(@accent, white, 0.5), 0.0)),
+        radial-gradient(ellipse 44px 85% at 50% 100%, @accent, alpha(@accent, 0.45) 55%, alpha(@accent, 0.0)),
+        linear-gradient(to bottom, #404040, #0F0F0F),
+        linear-gradient(to bottom, #F5F5F5, #9E9E9E 36%, #454545 52%, #707070 74%, #CCCCCC);
+    background-origin: padding-box, padding-box, padding-box, padding-box, border-box;
+    background-clip: padding-box, padding-box, padding-box, padding-box, border-box; }
+KEY:active, KEY:checked, KEY.on, KEY.latched { color: #FFFFFF; background-color: #0F0F0F;
+    background-image: radial-gradient(ellipse 130% 100% at 50% -50%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 255, 255, 0.03) 99%, rgba(255, 255, 255, 0.0)),
+        radial-gradient(ellipse 24px 26% at 50% 100%, alpha(mix(@accent, white, 0.5), 0.80), alpha(mix(@accent, white, 0.5), 0.0)),
+        radial-gradient(ellipse 44px 85% at 50% 100%, @accent, alpha(@accent, 0.45) 55%, alpha(@accent, 0.0)),
+        linear-gradient(to bottom, #0D0D0D, #212121),
+        linear-gradient(to bottom, #F5F5F5, #9E9E9E 36%, #454545 52%, #707070 74%, #CCCCCC);
+    background-origin: padding-box, padding-box, padding-box, padding-box, border-box;
+    background-clip: padding-box, padding-box, padding-box, padding-box, border-box; }
+
+/* nothing to do: the light goes out and the chrome dulls */
+KEY:disabled { color: rgba(255, 255, 255, 0.36); opacity: 1; filter: none; text-shadow: none; -gtk-icon-shadow: none;
+    background-image: linear-gradient(to bottom, #262626, #171717), linear-gradient(to bottom, #676767, #424242 36%, #1D1D1D 52%, #2F2F2F 74%, #565656);
+    background-origin: padding-box, border-box; background-clip: padding-box, border-box;
+    box-shadow: inset 0 0 0 1px #050505, RECESS0 0 0 1px #050505; }
+
+/* sizes only for those that are small wherever they stand: a toolbar's row, and a calendar's arrows */
+window button.tool, window menubutton.tool > buttonPLAIN { margin: 1px; padding: 0 3px; }
+window calendar > header > buttonPLAIN { margin: 0; padding: 0; min-width: 20px; min-height: 20px; border-radius: 999px; }
+window calendar > header > stack { margin: 0 7px; }
+
+/* the trays that hold them: brushed graphite, with a lit lip */
+.deck-seg, .key-tray, stackswitcher.deck-tabs { border: none; background-color: #2B2B2B;
+    background-image: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.0) 0px, rgba(255, 255, 255, 0.0) 1px, rgba(255, 255, 255, 0.03) 1px, rgba(255, 255, 255, 0.03) 2px),
+        linear-gradient(to bottom, #121212, #2B2B2B 35%, #4D4D4D);
+    box-shadow: inset 0 0 0 1px #050505, 0 1px rgba(255, 255, 255, 0.24); }
+
+/* a switch: a dark groove in a chrome rim, lit while it's on, with a knob of turned metal */
+switch { background-color: #0C0C0E; background-image: linear-gradient(to bottom, #0A0A0A, #2B2B2E);
+    box-shadow: inset 0 0 0 1px #050505, inset 0 2px 3px rgba(0, 0, 0, 0.70), 0 1px 0 2px rgba(255, 255, 255, 0.18), 0 0 0 2px #050505, 0 0 0 1px #8E8E92; }
+switch:checked { background-color: #0C0C0E;
+    background-image: radial-gradient(ellipse 70% 90% at 35% 100%, mix(@accent, white, 0.25), alpha(@accent, 0.75) 45%, alpha(@accent, 0.25)), linear-gradient(to bottom, #0A0A0A, #2B2B2E); }
+switch > slider, switch:checked > slider, switch:hover > slider { background-color: #B4B4B8;
+    background-image: conic-gradient(#F4F4F6, #8C8C90 12%, #C8C8CC 25%, #77777B 38%, #DADADD 50%, #77777B 62%, #C8C8CC 75%, #8C8C90 88%, #F4F4F6);
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.80), inset 0 0 0 1px rgba(0, 0, 0, 0.25), 0 2px 3px rgba(0, 0, 0, 0.60), 0 0 0 1px #050505; }
+switch:disabled { opacity: 0.45; }

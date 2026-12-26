@@ -3,8 +3,9 @@
    .deck-look and its pills become raised keys (.accent the glossy one, .on pressed in with an accent edge), its
    panels and cards raised, its sidebar's place in use pressed in and its fields sunk; .deck-seg is a sunk tray of
    keys, .deck-sunk a well, .deck-raised a raised panel and .deck-dome a glossy round (avatars, badges, lamps).
-   Made of the theme's own backdrop, so it follows dark and light. Only for the programs' own sheet: GTK 4's theme
-   folder for other programs leaves it out. */
+   Made of the theme's own backdrop, so it follows dark and light. Its keys are drawn over by keys.css (dark glass and
+   chrome) wherever that is loaded: these are what a window without the glass has, high contrast among them.
+   Only for the programs' own sheet: GTK 4's theme folder for other programs leaves it out. */
 window.deck-look button.pill, window.deck-look menubutton.pill > button, window.deck-look .deck-seg > button, window.deck-look button.deck-key {
     border: none; color: @fg; text-shadow: 0 1px alpha(@backdrop_top, 0.7); transition: none;
     background-color: mix(@backdrop_top, @fg, 0.04);
@@ -67,16 +68,7 @@ window.deck-look button.risky keyface { color: @danger; }
 /* on a light sheet a key stands in a silver recess: shaded above, lit below (no colour at all in the dark theme;
    .fm-status is Files' readout, dark glass in both) */
 window.deck-look:not(.high-contrast) .deck-sheet :not(.key-plate):not(.fm-status) > button.nav-key, window.deck-look:not(.high-contrast) .deck-sheet :not(.key-plate):not(.fm-status) > menubutton.nav-key > button {
-    box-shadow: 0 0 0 2px @key_recess, 0 -1px 0 2px @key_recess_shade, 0 1px 0 2px @key_recess_light; }
-/* a switch of the same glass: a chrome rim, the accent's light at its foot while it's on, and a knob of turned metal */
-window.deck-look:not(.high-contrast) switch.glass-switch { background-color: #0C0C0E; background-image: linear-gradient(to bottom, #0A0A0A, #2B2B2E);
-    box-shadow: inset 0 0 0 1px #050505, inset 0 2px 3px rgba(0, 0, 0, 0.70), 0 0 0 1px #8E8E92, 0 0 0 2px #050505, 0 1px 0 2px rgba(255, 255, 255, 0.18); }
-window.deck-look:not(.high-contrast) switch.glass-switch:checked {
-    background-image: radial-gradient(ellipse 70% 90% at 35% 100%, mix(@accent, white, 0.25), alpha(@accent, 0.75) 45%, alpha(@accent, 0.25)), linear-gradient(to bottom, #0A0A0A, #2B2B2E); }
-window.deck-look:not(.high-contrast) switch.glass-switch > slider { background-color: #B4B4B8;
-    background-image: conic-gradient(#F4F4F6, #8C8C90 12%, #C8C8CC 25%, #77777B 38%, #DADADD 50%, #77777B 62%, #C8C8CC 75%, #8C8C90 88%, #F4F4F6);
-    box-shadow: inset 0 1px rgba(255, 255, 255, 0.80), inset 0 0 0 1px rgba(0, 0, 0, 0.25), 0 0 0 1px #050505, 0 2px 3px rgba(0, 0, 0, 0.60); }
-window.deck-look:not(.high-contrast) switch.glass-switch:disabled { opacity: 0.45; }
+    box-shadow: 0 -1px 0 2px @key_recess_shade, 0 1px 0 2px @key_recess_light, 0 0 0 2px @key_recess; }
 
 /* a file or folder that's open, as a raised pill beside the others (Files, Sheets, Slides): the one in front pressed in */
 window.deck-look .deck-tab { border-radius: 999px; color: @fg; background-color: mix(@backdrop_top, @fg, 0.04);

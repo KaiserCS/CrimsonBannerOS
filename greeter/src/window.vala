@@ -693,7 +693,6 @@ public class LoginWindow : Gtk.ApplicationWindow {
 
     private Gtk.Button power_button (string label, string verb) {
         var b = new Gtk.Button.with_label (label);
-        b.add_css_class ("flat");
         b.add_css_class ("power");
         b.clicked.connect (() => power.begin (label, verb));
         return b;

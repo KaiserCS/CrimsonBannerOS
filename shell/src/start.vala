@@ -145,7 +145,7 @@ public class StartMenu : Gtk.Widget {
         top.append (field);
 
         show_recent.icon_name = "sidebar-show-symbolic";
-        show_recent.add_css_class ("flat");
+        show_recent.add_css_class ("quiet");
         show_recent.add_css_class ("start-full");
         show_recent.valign = Gtk.Align.CENTER;
         show_recent.update_property (Gtk.AccessibleProperty.LABEL, "Recent sidebar", -1);
@@ -156,7 +156,7 @@ public class StartMenu : Gtk.Widget {
             size_to (cur_w, cur_h);
         });
         top.append (show_recent);
-        full.add_css_class ("flat");
+        full.add_css_class ("quiet");
         full.add_css_class ("start-full");
         full.valign = Gtk.Align.CENTER;
         full.icon_name = "view-fullscreen-symbolic";
@@ -268,7 +268,8 @@ public class StartMenu : Gtk.Widget {
 
     private Gtk.Button all_button () {
         var all = new Gtk.Button ();
-        all.add_css_class ("flat");
+        all.add_css_class ("deck-key");
+        all.add_css_class ("quiet");
         all.add_css_class ("start-more");
         all.hexpand = false;
         var face = tab_face (new Gtk.Image.from_icon_name ("view-grid-symbolic"), "All apps");
@@ -371,7 +372,8 @@ public class StartMenu : Gtk.Widget {
     private Gtk.Widget build_list () {
         var page = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         var back_button = new Gtk.Button ();
-        back_button.add_css_class ("flat");
+        back_button.add_css_class ("deck-key");
+        back_button.add_css_class ("quiet");
         back_button.add_css_class ("start-more");
         var back_face = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
         var chevron = new Gtk.Image.from_icon_name ("go-previous-symbolic");
@@ -390,6 +392,7 @@ public class StartMenu : Gtk.Widget {
         list_head.append (list_title);
 
         tabs.add_css_class ("start-tabs");
+        tabs.add_css_class ("deck-seg");
         tabs.homogeneous = true;
         tabs.valign = Gtk.Align.CENTER;
         ours_star.set_content_width (15);
@@ -508,7 +511,8 @@ public class StartMenu : Gtk.Widget {
         spacer.hexpand = true;
         foot.append (spacer);
         var settings = new Gtk.Button ();
-        settings.add_css_class ("flat");
+        settings.add_css_class ("deck-key");
+        settings.add_css_class ("quiet");
         settings.add_css_class ("footer");
         settings.child = face_of ("emblem-system-symbolic", "Settings", false);
         settings.clicked.connect (() => { this.close (); desk.open_app ("settings"); });
@@ -518,7 +522,8 @@ public class StartMenu : Gtk.Widget {
         seam.margin_start = seam.margin_end = 4;
         foot.append (seam);
         var power = new Gtk.MenuButton ();
-        power.add_css_class ("flat");
+        power.add_css_class ("pill");
+        power.add_css_class ("quiet");
         power.add_css_class ("footer");
         power.child = face_of ("system-shutdown-symbolic", "Power", true);
         power.direction = Gtk.ArrowType.UP;

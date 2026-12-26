@@ -145,8 +145,8 @@ public class PlannerWindow : Gtk.ApplicationWindow {
             nav.append (b);
         }
         while ((c = view_switch.get_first_child ()) != null) view_switch.remove (c);
-        var s = Crimson.pill ("Simple", simple);
-        var a = Crimson.pill ("Advanced", !simple);
+        var s = Crimson.pill_choice ("Simple", simple);
+        var a = Crimson.pill_choice ("Advanced", !simple);
         s.clicked.connect (() => { if (!simple) set_view (true); });
         a.clicked.connect (() => { if (simple) set_view (false); });
         view_switch.append (s);

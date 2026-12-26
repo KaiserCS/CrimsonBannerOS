@@ -19,6 +19,10 @@ apps all use it.
 - `data/glass.css`: an app's window as a pane of the person's glass (DESIGN.md, "An app's window"). It loads above the
   app's own sheet and is left out in high contrast. `Crimson.glass_page (window, box, head, foot)` lays out a simple
   window or dialog. Larger ones call `glass_window`, `on_glass` for the bars and `deck_sheet` for the work.
+- `data/keys.css`: every ordinary button and switch as dark glass in a chrome rim (DESIGN.md, "Glass and chrome keys"). It loads
+  with `glass.css`, so an app's own sheet sets a key's size and corners, not its material. `Theme.key_sheet` writes out its
+  stand-ins for the kinds of button; `flat` keeps a button out of it. `Crimson.pill_choice (text, on)` is a pill for one of
+  several choices.
 - `data/glass-menus.css`: menus, drop-downs and flyouts in the same glass (DESIGN.md, "Menus"). It covers every popover but
   one marked `.own-glass`. `data/popovers.css` is for other programs' menus, which stay solid.
 
@@ -55,7 +59,7 @@ a tray of the plate's metal for a row of them. `Crimson.word_key`
 is the same pill in words, `Crimson.word_menu` one with a menu, and `Crimson.glass_pills ()` makes every `Crimson.pill ()` one, and the print prompt's buttons.
 `Crimson.key_round` puts the glass round a button's own label or picture, and the program gives its size. When to use which: [DESIGN.md](../DESIGN.md#glass-and-chrome-keys). In a set where one is in use, such as Files' views, set that key's `((Crimson.KeyFace) key.child).chosen`.
 The class `quiet` gives an extra a thin, dull rim until it's pointed at (`mini` does too), and `main` or `risky` a line of the accent
-or the danger colour inside the rim. `Crimson.glass_switch` makes a `Gtk.Switch` match.
+or the danger colour inside the rim. Buttons and switches that need no drawn face get the same material from `data/keys.css`.
 
 ## Printing
 
