@@ -1,14 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Back, Forward, Reload, Home and Menu, as the keys of a good radio (DESIGN.md, "Crimson Online"): dark glass in chrome
-// rims, Back and Forward set in one plate, and Menu a knob of turned metal. The buttons are ordinary ones; this is only their faces.
-namespace Online {
+// The keys along the top of Crimson Online and Encyclopedia, as those of a good radio (DESIGN.md, "Crimson Online"): dark
+// glass in chrome rims, Back and Forward set in one plate, and Menu a knob of turned metal. The buttons are ordinary ones; this
+// is only their faces. A program that has them compiles this beside theme.vala; their sizes are in data/deck.css.
+namespace Crimson {
+
+/// A round key: `name` is what it does, `key` the keys that do it too.
+public Gtk.Button nav_key (KeyFace.Sign sign, string name, string? key = null) {
+    var b = new Gtk.Button ();
+    b.child = new KeyFace (b, sign);
+    b.add_css_class ("flat");                   // its face draws all of it
+    label_key (b, name, key);
+    return b;
+}
+
+/// The same for a button that opens something.
+public void nav_menu (Gtk.MenuButton b, KeyFace.Sign sign, string name, string? key = null) {
+    b.child = new KeyFace (b.get_first_child (), sign);
+    b.has_frame = false;
+    label_key (b, name, key);
+}
+
+private void label_key (Gtk.Widget b, string name, string? key) {
+    b.add_css_class ("nav-key");
+    b.valign = Gtk.Align.CENTER;
+    b.tooltip_text = key != null ? "%s (%s)".printf (name, key) : name;
+    b.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
+}
 
 private Graphene.Rect round_at (float x, float y, float r) { return Graphene.Rect ().init (x - r, y - r, 2 * r, 2 * r); }
 private Gdk.RGBA grey (float v, float alpha = 1) { return { v, v, v, alpha }; }
 
-/// A key's face, drawn over the whole of its button. Its `color`, from online.css, is the light in it.
-private class KeyFace : Gtk.Widget {
-    public enum Sign { BACK, FORWARD, RELOAD, STOP, HOME, MENU }
+/// A key's face, drawn over the whole of its button. Its `color`, from deck.css, is the light in it.
+public class KeyFace : Gtk.Widget {
+    public enum Sign { BACK, FORWARD, RELOAD, STOP, HOME, MENU, CONTENTS, STAR, STARRED, LETTERS, UP, DOWN, PLUS, MINUS }
     private const Gtk.StateFlags SHOWN = Gtk.StateFlags.PRELIGHT | Gtk.StateFlags.ACTIVE | Gtk.StateFlags.CHECKED | Gtk.StateFlags.INSENSITIVE;
     private unowned Gtk.Widget button;
     private Sign sign;
@@ -24,7 +48,7 @@ private class KeyFace : Gtk.Widget {
         });
     }
 
-    /// Reload is Stop while a page loads.
+    /// Reload is Stop while a page loads, and a star is filled once pressed.
     public void show_sign (Sign sign) {
         this.sign = sign;
         queue_draw ();
@@ -109,6 +133,14 @@ private class KeyFace : Gtk.Widget {
         case Sign.STOP: return "M -4.6 -6.6 L 0 -2 L 4.6 -6.6 L 6.6 -4.6 L 2 0 L 6.6 4.6 L 4.6 6.6 L 0 2 L -4.6 6.6 L -6.6 4.6 L -2 0 L -6.6 -4.6 Z";
         case Sign.HOME: return "M 0 -8 L 8.2 -0.6 L 6.6 1.2 L 5.6 0.3 V 7 H 1.8 V 2.6 H -1.8 V 7 H -5.6 V 0.3 L -6.6 1.2 L -8.2 -0.6 Z";
         case Sign.MENU: return "M -6 -6 H 6 A 1 1 0 0 1 6 -4 H -6 A 1 1 0 0 1 -6 -6 Z M -6 -1 H 6 A 1 1 0 0 1 6 1 H -6 A 1 1 0 0 1 -6 -1 Z M -6 4 H 6 A 1 1 0 0 1 6 6 H -6 A 1 1 0 0 1 -6 4 Z";
+        case Sign.CONTENTS: return "M -8 -6.2 H -5.6 V -3.8 H -8 Z M -3.4 -6.2 H 8 V -3.8 H -3.4 Z M -8 -1.2 H -5.6 V 1.2 H -8 Z M -3.4 -1.2 H 8 V 1.2 H -3.4 Z M -8 3.8 H -5.6 V 6.2 H -8 Z M -3.4 3.8 H 8 V 6.2 H -3.4 Z";
+        case Sign.STAR: return "M 0.00 -8.40 L 2.29 -2.56 L 8.56 -2.18 L 3.71 1.81 L 5.29 7.88 L 0.00 4.50 L -5.29 7.88 L -3.71 1.81 L -8.56 -2.18 L -2.29 -2.56 Z M 0.00 -5.10 L -1.35 -1.26 L -5.42 -1.16 L -2.19 1.31 L -3.35 5.21 L 0.00 2.90 L 3.35 5.21 L 2.19 1.31 L 5.42 -1.16 L 1.35 -1.26 Z";
+        case Sign.STARRED: return "M 0.00 -8.40 L 2.29 -2.56 L 8.56 -2.18 L 3.71 1.81 L 5.29 7.88 L 0.00 4.50 L -5.29 7.88 L -3.71 1.81 L -8.56 -2.18 L -2.29 -2.56 Z";
+        case Sign.LETTERS: return "M -5.2 -6.5 H -2.8 L 1.4 6.5 H -1.2 L -2.1 3.6 H -5.9 L -6.8 6.5 H -9.4 Z M -4 -2.9 L -5.2 1.4 H -2.8 Z M 4.9 -1 H 6.7 L 9.6 6.5 H 7.6 L 7 4.8 H 4.6 L 4 6.5 H 2 Z M 5.8 1.2 L 5.1 3.3 H 6.5 Z";
+        case Sign.UP: return "M 0 -5.4 L 7.6 2.2 L 5 4.8 L 0 -0.2 L -5 4.8 L -7.6 2.2 Z";
+        case Sign.DOWN: return "M 0 5.4 L 7.6 -2.2 L 5 -4.8 L 0 0.2 L -5 -4.8 L -7.6 -2.2 Z";
+        case Sign.PLUS: return "M -1.4 -7 H 1.4 V -1.4 H 7 V 1.4 H 1.4 V 7 H -1.4 V 1.4 H -7 V -1.4 H -1.4 Z";
+        case Sign.MINUS: return "M -7 -1.4 H 7 V 1.4 H -7 Z";
         default: return "M -8.6 0 L -1.4 -7.2 L 1.2 -4.6 L -1.5 -1.9 H 7.6 V 1.9 H -1.5 L 1.2 4.6 L -1.4 7.2 Z";
         }
     }
@@ -143,7 +175,7 @@ private class KeyFace : Gtk.Widget {
 }
 
 /// The plate Back and Forward are set in: a round for each, drawn in where they meet.
-private class NavPlate : Gtk.Box {
+public class NavPlate : Gtk.Box {
     private Gtk.Widget back;
     private Gtk.Widget forward;
 

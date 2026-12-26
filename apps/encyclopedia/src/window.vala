@@ -5,7 +5,6 @@ namespace Encyclopedia {
 
 private const string CSS = """
 .encyclopedia-brand { font-size: 21px; font-weight: bold; }
-menubutton.pill > button { border-radius: 999px; }
 .book-picture { border-radius: 5px; }
 .found { padding: 9px 12px; border-radius: 8px; }
 .found .title { font-size: 12.5pt; font-weight: 600; }
@@ -33,13 +32,13 @@ public class EncyclopediaWindow : Gtk.ApplicationWindow {
     private Gtk.Box sheet;
     private Gtk.Box bar = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
     private Gtk.Stack stack = new Gtk.Stack ();
-    private Gtk.Button menu = key ("open-menu-symbolic", "Encyclopedias and saved articles");
-    private Gtk.Button back = key ("go-previous-symbolic", "Back");
-    private Gtk.Button forward = key ("go-next-symbolic", "Forward");
+    private Gtk.Button menu = Crimson.nav_key (Crimson.KeyFace.Sign.MENU, "Encyclopedias and saved articles");
+    private Gtk.Button back = Crimson.nav_key (Crimson.KeyFace.Sign.BACK, "Back", "Alt+Left");
+    private Gtk.Button forward = Crimson.nav_key (Crimson.KeyFace.Sign.FORWARD, "Forward", "Alt+Right");
     internal Gtk.SearchEntry search = new Gtk.SearchEntry ();
     private Gtk.MenuButton contents = new Gtk.MenuButton ();
     private Gtk.Box contents_list = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-    private Gtk.Button save = key ("non-starred-symbolic", "Save this article");
+    private Gtk.Button save = Crimson.nav_key (Crimson.KeyFace.Sign.STAR, "Save this article", "Ctrl+D");
     private Gtk.MenuButton letters = new Gtk.MenuButton ();
     private Gtk.Label letters_size = new Gtk.Label ("100%");
     private bool compact;
@@ -154,15 +153,6 @@ public class EncyclopediaWindow : Gtk.ApplicationWindow {
 
     // ── its parts ──
 
-    private static Gtk.Button key (string icon, string does) {
-        var b = new Gtk.Button.from_icon_name (icon);
-        b.add_css_class ("pill");
-        b.valign = Gtk.Align.CENTER;
-        b.tooltip_text = does;
-        b.update_property (Gtk.AccessibleProperty.LABEL, does, -1);
-        return b;
-    }
-
     private static Gtk.Box page_box () {
         var b = new Gtk.Box (Gtk.Orientation.VERTICAL, 16);
         b.margin_start = 24; b.margin_end = 24; b.margin_top = 20; b.margin_bottom = 32;
@@ -216,6 +206,7 @@ public class EncyclopediaWindow : Gtk.ApplicationWindow {
         back.clicked.connect (go_back);
         forward.clicked.connect (() => { show_page ("article"); article.web.go_forward (); });
         search.hexpand = true;
+        search.valign = Gtk.Align.CENTER;
         search.width_chars = 8;
         search.max_width_chars = 60;
         search.update_property (Gtk.AccessibleProperty.LABEL, "Search this encyclopedia", -1);
@@ -232,11 +223,7 @@ public class EncyclopediaWindow : Gtk.ApplicationWindow {
         search.add_controller (down);
 
         contents_list.add_css_class ("encyclopedia-contents");
-        contents.icon_name = "view-list-symbolic";
-        contents.add_css_class ("pill");
-        contents.valign = Gtk.Align.CENTER;
-        contents.tooltip_text = "Contents of this article";
-        contents.update_property (Gtk.AccessibleProperty.LABEL, "Contents of this article", -1);
+        Crimson.nav_menu (contents, Crimson.KeyFace.Sign.CONTENTS, "Contents of this article");
         var c = new Gtk.ScrolledWindow ();
         c.hscrollbar_policy = Gtk.PolicyType.NEVER;
         c.propagate_natural_height = true;
@@ -248,13 +235,10 @@ public class EncyclopediaWindow : Gtk.ApplicationWindow {
         contents.popover = p;
         save.clicked.connect (save_or_drop);
 
-        letters.label = "Aa";
-        letters.add_css_class ("pill");
-        letters.valign = Gtk.Align.CENTER;
-        letters.tooltip_text = "Size of the text";
-        letters.update_property (Gtk.AccessibleProperty.LABEL, "Size of the text", -1);
+        Crimson.nav_menu (letters, Crimson.KeyFace.Sign.LETTERS, "Size of the text");
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        var less = key ("zoom-out-symbolic", "Smaller"), more = key ("zoom-in-symbolic", "Larger");
+        var less = Crimson.nav_key (Crimson.KeyFace.Sign.MINUS, "Smaller", "Ctrl+−");
+        var more = Crimson.nav_key (Crimson.KeyFace.Sign.PLUS, "Larger", "Ctrl++");
         less.clicked.connect (() => size_text (-1));
         more.clicked.connect (() => size_text (1));
         letters_size.width_chars = 5;
@@ -263,7 +247,7 @@ public class EncyclopediaWindow : Gtk.ApplicationWindow {
         q.child = row;
         letters.popover = q;
 
-        foreach (var w in new Gtk.Widget[] { menu, back, forward, search, contents, save, letters }) bar.append (w);
+        foreach (var w in new Gtk.Widget[] { menu, new Crimson.NavPlate (back, forward), search, contents, save, letters }) bar.append (w);
     }
 
     private Gtk.Widget results_page () {
@@ -302,9 +286,11 @@ public class EncyclopediaWindow : Gtk.ApplicationWindow {
         finder.add_css_class ("finder");
         finder.visible = false;
         find.hexpand = true;
+        find_count.wrap = false;
         find.placeholder_text = "Find in this article";
         find.update_property (Gtk.AccessibleProperty.LABEL, "Find in this article", -1);
-        var up = key ("go-up-symbolic", "The one before"), down = key ("go-down-symbolic", "The next one"), close = Crimson.pill ("Close");
+        var up = Crimson.nav_key (Crimson.KeyFace.Sign.UP, "The one before");
+        var down = Crimson.nav_key (Crimson.KeyFace.Sign.DOWN, "The next one"), close = Crimson.pill ("Close");
         var finds = article.web.get_find_controller ();
         uint32 how = WebKit.FindOptions.CASE_INSENSITIVE | WebKit.FindOptions.WRAP_AROUND;
         find.search_changed.connect (() => {
@@ -381,7 +367,7 @@ public class EncyclopediaWindow : Gtk.ApplicationWindow {
         // the key that brings the articles back sits on the side while it covers them
         if (compact && navigating) { if (menu.parent != side) { bar.remove (menu); menu.halign = Gtk.Align.START; menu.margin_bottom = 10; side.prepend (menu); } }
         else if (menu.parent == side) { side.remove (menu); menu.margin_bottom = 0; bar.prepend (menu); }
-        forward.visible = letters.visible = !compact;
+        letters.visible = !compact;
         Crimson.sheet_place (sheet, compact ? "under-bar" : "under-bar beside");
     }
 
@@ -499,9 +485,9 @@ public class EncyclopediaWindow : Gtk.ApplicationWindow {
         contents.sensitive = on_article && contents_list.get_first_child () != null;
         save.sensitive = on_article && article.book != null;
         bool kept = on_article && article.book != null && library.saved_at (article.book, article.address) >= 0;
-        save.icon_name = kept ? "starred-symbolic" : "non-starred-symbolic";
+        ((Crimson.KeyFace) save.child).show_sign (kept ? Crimson.KeyFace.Sign.STARRED : Crimson.KeyFace.Sign.STAR);
         var does = kept ? "Take out of saved articles" : "Save this article";
-        save.tooltip_text = does;
+        save.tooltip_text = does + " (Ctrl+D)";
         save.update_property (Gtk.AccessibleProperty.LABEL, does, -1);
         title = on_article && article.title != "" ? article.title + " · Encyclopedia" : "Encyclopedia";
     }

@@ -28,17 +28,18 @@ executable('make-example', model, example, 'test/make-example.vala', dependencie
   include_directories: inc, vala_args: vapi + ['--pkg=maker'], link_language: 'cpp')
 
 if get_option('app')
-  gtk = dependency('gtk4', version: '>= 4.12')
+  gtk = dependency('gtk4', version: '>= 4.14')
   webkit = dependency('webkitgtk-6.0', version: '>= 2.42')
   gnome = import('gnome')
   # Crimson Banner's GTK theme, compiled in (copied into the build: Meson's Vala won't compile a source from outside
   # the project's folder)
   tree = get_option('tree')
   theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
+  navkeys = configure_file(input: tree / 'crimson-gtk/navkeys.vala', output: 'crimson-navkeys.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
   resources = gnome.compile_resources('encyclopedia-resources', 'data/encyclopedia.gresource.xml', source_dir: 'data', c_name: 'encyclopedia')
-  executable('crimson-encyclopedia', model, theme, theme_resources, resources, 'src/article.vala', 'src/getpage.vala', 'src/window.vala', 'src/main.vala',
+  executable('crimson-encyclopedia', model, theme, navkeys, theme_resources, resources, 'src/article.vala', 'src/getpage.vala', 'src/window.vala', 'src/main.vala',
     dependencies: base + [gtk, webkit], link_with: index, include_directories: inc, vala_args: vapi, link_language: 'cpp', install: true)
   # a real page in a real WebKit: what it shows, and that nothing in it reaches the network or runs
   view_test = executable('view-test', model, example, resources, 'src/article.vala', 'test/view.vala', dependencies: base + [gtk, webkit],
