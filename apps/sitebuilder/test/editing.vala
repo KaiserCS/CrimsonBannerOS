@@ -104,7 +104,7 @@ async void run () {
         check (win.page.parts[9].values["words"] == "Welcome in" && (yield until (shown + "?.textTracks[0]?.mode === 'showing' && " + shown + ".videoWidth === 320")), "its captions show over it, and are its written words too");
         yield page ("window.player = " + shown + "; 1");
         ((Gtk.Entry) find (win.form, "What it shows, for people who can't see it")).text = "The door opens";
-        check (yield until (shown + ".getAttribute('aria-label') === 'The door opens' && " + shown + " === window.player && window.player.src.startsWith('data:')"), "and it stays while it's written about");
+        check (yield until (shown + ".getAttribute('aria-label') === 'The door opens' && " + shown + " === window.player && window.player.src.startsWith('http://127.0.0.1:')"), "and it stays while it's written about");
 
         // trying it
         check (win.flush (), "it saves");

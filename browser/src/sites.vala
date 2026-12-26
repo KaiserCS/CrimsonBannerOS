@@ -14,12 +14,20 @@ public class Sites : Object {
     private const string POLICY = "default-src 'none'; img-src 'self' data:; media-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'";
 
     private const string WORLD = "crimson-sites";
+    /// Where the player gets sound and video, which it can't take from a site's own address.
+    private MediaDoor.Door door = new MediaDoor.Door ();
     private string media_script;
 
     public Sites (App app, string data) {
         this.app = app;
         try { media_script = (string) resources_lookup_data ("/org/redstaros/Online/site-media.js", ResourceLookupFlags.NONE).get_data (); }
         catch (Error e) { error ("%s", e.message); }
+        door.asked.connect ((site, path, by) => {
+            var s = stand.find (site);
+            var p = s != null && !s.withdrawn ? s.at (path) : null;
+            if (p == null || !plays (p)) { MediaDoor.Door.refuse (by); return; }
+            try { MediaDoor.Door.give (by, new Bytes.take (s.read (p)), type_of (p.path)); } catch (Error e) { MediaDoor.Door.refuse (by); }
+        });
         stand = new SiteStand (Path.build_filename (data, "redstaros", "online-sites"));
         shut.enable_developer_extras = app.web_settings.enable_developer_extras;
         shut.enable_back_forward_navigation_gestures = app.web_settings.enable_back_forward_navigation_gestures;
@@ -59,25 +67,32 @@ public class Sites : Object {
         try { path = Uri.parse (req.get_uri (), UriFlags.ENCODED).get_path (); } catch (Error e) { }
         if (s == null) { answer (req, 404, "text/html", Pages.error (null, "This site isn't on this computer", "Open its file again, or ask whoever gave it to you.").data); return; }
         if (s.withdrawn) { answer (req, 410, "text/html", Pages.error (null, "“%s” was taken down".printf (s.name), "Its publisher withdrew it on %s.".printf (s.day)).data); return; }
+        // (data/site-media.js asks; no site can have a file of that name)
+        if (path == "/.player") { answer (req, 200, "text/plain", door.address ().data); return; }
         var p = s.at (path);
         if (p == null) { answer (req, 404, "text/html", Pages.error (null, "There's no such page in “%s”".printf (s.name), "The link to it may be wrong.").data); return; }
-        try { answer (req, 200, type_of (p.path), s.read (p)); }
+        // a page that may hold a player may load from where it gets its files, and nowhere else
+        var also = "";
+        if (type_of (p.path) == "text/html") foreach (var q in s.parts) if (plays (q)) { also = door.address (); break; }
+        try { answer (req, 200, type_of (p.path), s.read (p), also); }
         catch (Error e) { answer (req, 500, "text/html", Pages.error (null, "This page can't be shown", e.message).data); }
     }
 
-    private static void answer (WebKit.URISchemeRequest req, int status, string type, uint8[] data) {
+    private static void answer (WebKit.URISchemeRequest req, int status, string type, uint8[] data, string also = "") {
         var reply = new WebKit.URISchemeResponse (new MemoryInputStream.from_data (data), data.length);
         reply.set_status (status, null);
         reply.set_content_type (type);
         var h = new Soup.MessageHeaders (Soup.MessageHeadersType.RESPONSE);
         h.append ("Content-Type", type);
-        h.append ("Content-Security-Policy", POLICY);
+        h.append ("Content-Security-Policy", also == "" ? POLICY : POLICY.replace ("media-src ", "media-src %s ".printf (also)));
         h.append ("X-Content-Type-Options", "nosniff");
         h.append ("Referrer-Policy", "no-referrer");
         h.append ("X-DNS-Prefetch-Control", "off");
         reply.set_http_headers ((owned) h);
         req.finish_with_response (reply);
     }
+
+    private static bool plays (SitePart p) { return type_of (p.path).has_prefix ("audio/") || type_of (p.path).has_prefix ("video/"); }
 
     private static string type_of (string file) {
         string[,] types = { { ".html", "text/html" }, { ".htm", "text/html" }, { ".css", "text/css" }, { ".txt", "text/plain" }, { ".svg", "image/svg+xml" }, { ".png", "image/png" },

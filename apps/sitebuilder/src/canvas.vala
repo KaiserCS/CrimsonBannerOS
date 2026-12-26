@@ -6,7 +6,7 @@ namespace SiteBuilder {
 public class Canvas : Gtk.Widget {
     private const string SCHEME = "crimson-draft";
     private const string WORLD = "builder";
-    private const string POLICY = "default-src 'none'; img-src 'self'; media-src 'self' data:; style-src 'self'; form-action 'none'; base-uri 'none'";
+    private const string POLICY = "default-src 'none'; img-src 'self'; media-src %s 'self' data:; style-src 'self'; form-action 'none'; base-uri 'none'";
     /// The narrowest the page is laid out at in a wide window, so that its columns show. A narrower place makes it smaller.
     private const int WIDE = 1020;
 
@@ -34,6 +34,8 @@ public class Canvas : Gtk.Widget {
     private bool loaded = false;
     private bool reveal = false;
 
+    private MediaDoor.Door door = new MediaDoor.Door ();
+
     private static bool served = false;
     // (the scheme is the whole program's, and so is what it answers with)
     private static weak Canvas? now;
@@ -49,6 +51,13 @@ public class Canvas : Gtk.Widget {
         ucm.script_message_received[WORLD].connect ((v) => hear (v.to_string ()));
         ucm.add_script (new WebKit.UserScript.for_world (Writer.data ("edit.js"), WebKit.UserContentInjectedFrames.TOP_FRAME, WebKit.UserScriptInjectionTime.END, WORLD, { SCHEME + "://edit/*" }, null));
         ucm.add_script (new WebKit.UserScript.for_world (Writer.data ("site-media.js"), WebKit.UserContentInjectedFrames.TOP_FRAME, WebKit.UserScriptInjectionTime.END, WORLD, { SCHEME + "://*/*" }, null));
+        door.asked.connect ((site, path, by) => {
+            var name = path.substring (1);
+            if (Site.media_name (name)) foreach (var at in new string[] { Path.build_filename (folder, name), Path.build_filename (folder, Site.UNUSED, name) }) {
+                try { MediaDoor.Door.give (by, new MappedFile (at, false).get_bytes (), type_of (name)); return; } catch (Error e) { }
+            }
+            MediaDoor.Door.refuse (by);
+        });
         var s = new WebKit.Settings ();
         s.enable_javascript_markup = false;
         s.enable_developer_extras = false;
@@ -174,28 +183,31 @@ public class Canvas : Gtk.Widget {
         } else if (host == "edit" && name.has_prefix ("style.css")) answer (r, "text/css", Writer.style (site).data);
         else if (host == "edit" && name == "edit.css") answer (r, "text/css", Writer.data ("edit.css").data);
         else if (name == "stitch.svg") answer (r, "image/svg+xml", Writer.data ("stitch.svg").data);
+        else if (name == ".player") answer (r, "text/plain", door.address ().data);
         else if (Site.media_name (name) || (host == "try" && (Site.page_name (name) || name == "style.css"))) {
-            string[,] types = { { ".html", "text/html" }, { ".css", "text/css" }, { ".png", "image/png" }, { ".jpg", "image/jpeg" }, { ".webm", "video/webm" }, { ".ogg", "audio/ogg" }, { ".vtt", "text/vtt" } };
-            var type = "application/octet-stream";
-            for (int i = 0; i < types.length[0]; i++) if (name.has_suffix (types[i, 0])) type = types[i, 1];
             // (one that was just put back may still be waiting beside the site)
             foreach (var at in new string[] { Path.build_filename (folder, name), Path.build_filename (folder, Site.UNUSED, name) }) {
                 try {
                     var from = File.new_for_path (at).read ();
-                    give (r, type, from, from.query_info (FileAttribute.STANDARD_SIZE).get_size ());
+                    give (r, type_of (name), from, from.query_info (FileAttribute.STANDARD_SIZE).get_size ());
                     return;
                 } catch (Error e) { }
             }
             r.finish_error (new FileError.NOENT ("It isn't there"));
         } else r.finish_error (new FileError.NOENT ("It isn't there"));
     }
-    private static void answer (WebKit.URISchemeRequest r, string type, uint8[] data) { give (r, type, new MemoryInputStream.from_data (data), data.length); }
-    private static void give (WebKit.URISchemeRequest r, string type, InputStream from, int64 size) {
+    private static string type_of (string name) {
+        string[,] types = { { ".html", "text/html" }, { ".css", "text/css" }, { ".png", "image/png" }, { ".jpg", "image/jpeg" }, { ".webm", "video/webm" }, { ".ogg", "audio/ogg" }, { ".vtt", "text/vtt" } };
+        for (int i = 0; i < types.length[0]; i++) if (name.has_suffix (types[i, 0])) return types[i, 1];
+        return "application/octet-stream";
+    }
+    private void answer (WebKit.URISchemeRequest r, string type, uint8[] data) { give (r, type, new MemoryInputStream.from_data (data), data.length); }
+    private void give (WebKit.URISchemeRequest r, string type, InputStream from, int64 size) {
         var reply = new WebKit.URISchemeResponse (from, size);
         reply.set_content_type (type);
         var h = new Soup.MessageHeaders (Soup.MessageHeadersType.RESPONSE);
         h.append ("Content-Type", type);
-        h.append ("Content-Security-Policy", POLICY);
+        h.append ("Content-Security-Policy", POLICY.printf (door.address ()));
         h.append ("X-Content-Type-Options", "nosniff");
         h.append ("Cache-Control", "no-store");
         reply.set_http_headers ((owned) h);

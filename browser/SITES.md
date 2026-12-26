@@ -78,8 +78,9 @@ A signature says who published a site. It doesn't say that what's in it is true,
 Pages, styles, pictures, fonts, sound and video from its own file. Other files, such as documents, can be saved.
 
 Sound and video can be `.webm`, `.ogv`, `.mp4`, `.m4v`, `.ogg`, `.oga`, `.opus`, `.mp3`, `.m4a`, `.flac` or `.wav`. Captions are a `.vtt` file in a
-`<track>`, and show from the start when it says `default`. WebKit's player can't read a site's file itself, so Crimson Online brings each one into
-the page as it comes near the window (`data/site-media.js`). It needs memory for all of it: keep films short.
+`<track>`, and show from the start when it says `default`. WebKit's player can't read a site's file itself, so Crimson Online hands it out piece by piece on `127.0.0.1`,
+which only this computer reaches, under a secret address that's new each time the browser runs (`src/media-door.vala`, `data/site-media.js`). It opens
+when a site with sound or video is first shown.
 
 It can't:
 

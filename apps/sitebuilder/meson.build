@@ -17,6 +17,7 @@ foreach f : ['style.css', 'stitch.svg']
 endforeach
 # and what plays sound and video in a site is Crimson Online's
 template += configure_file(input: tree / 'browser/data/site-media.js', output: 'site-media.js', copy: true)
+door = configure_file(input: tree / 'browser/src/media-door.vala', output: 'media-door.vala', copy: true)
 resources = gnome.compile_resources('sitebuilder-resources', 'data/sitebuilder.gresource.xml',
   source_dir: [meson.current_build_dir(), 'data'], dependencies: template, c_name: 'sitebuilder')
 
@@ -27,17 +28,17 @@ test('the site, its folder, its pages and the look over them', unit)
 
 if get_option('app')
   gtk = dependency('gtk4', version: '>= 4.14')
-  webkit = dependency('webkitgtk-6.0', version: '>= 2.42')
+  webkit = [dependency('webkitgtk-6.0', version: '>= 2.42'), dependency('libsoup-3.0')]
   # Crimson Banner's GTK theme, compiled in (copied into the build: Meson's Vala won't compile a source from outside
   # the project's folder)
   theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
-  window = files('src/canvas.vala', 'src/forms.vala', 'src/bring.vala', 'src/links.vala', 'src/window.vala', 'src/publish.vala')
+  window = [door] + files('src/canvas.vala', 'src/forms.vala', 'src/bring.vala', 'src/links.vala', 'src/window.vala', 'src/publish.vala')
   executable('crimson-sitebuilder', model, resources, theme, theme_resources, window, 'src/main.vala',
-    dependencies: base + [gtk, webkit], install: true)
+    dependencies: base + [gtk] + webkit, install: true)
   # the window itself, typed on and pressed; it needs a display (test/run.sh)
-  executable('sitebuilder-editing', model, resources, theme, theme_resources, window, 'test/editing.vala', dependencies: base + [gtk, webkit])
+  executable('sitebuilder-editing', model, resources, theme, theme_resources, window, 'test/editing.vala', dependencies: base + [gtk] + webkit)
   install_data('crimson-sitebuilder.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-sitebuilder.png')
 endif
