@@ -1216,7 +1216,8 @@ private class SelfTest : Object {
         yield go (w.current, here + "/visit?early");
         check ((yield ask (w.current, "'' + document.documentElement.dataset.early")) == "0", "a page of another site waits for it, and a script it registers meanwhile comes before the page's first");
         check (x.added.length == 1, "that script stays while its background runs");
-        yield x.background.evaluate_javascript ("browser.runtime.reload(), 0", -1, null, null);
+        // (a moment later: starting afresh ends the page, which has this answer to give first)
+        yield x.background.evaluate_javascript ("setTimeout(() => browser.runtime.reload(), 50), 0", -1, null, null);
         for (int i = 0; i < 100 && x.added.length > 0; i++) yield pause (50);
         check (x.added.length == 0, "and is gone when that starts afresh");
 
