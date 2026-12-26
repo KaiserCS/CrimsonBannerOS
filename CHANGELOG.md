@@ -107,6 +107,7 @@ study circles joins the catalogue.
 - **Games.** Chess, Minefield and Brick Breaker are new. Chess lists the moves and taken pieces beside the
   board. Blocks is redesigned, with music.
 - **Paint** has refined tools and a new palette, and protects saved images.
+- **Slides** opens and saves PowerPoint files (`.pptx`). One made elsewhere opens as a copy, and Slides says first what it can't keep.
 - **Writer** can draft a revision of selected text with a model on this computer, and shows each change before you accept it.
 - **Writer** has a **Page layout** menu with the paper size, portrait or landscape, and page numbers. New documents are
   US Letter; A4 is there too, and documents you already have keep their paper. The layout is saved in Writer, OpenDocument

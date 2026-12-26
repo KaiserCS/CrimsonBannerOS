@@ -67,6 +67,7 @@ private class SlidesTab : Object {
     public SlidesDocument document;
     public string? path;
     public bool dirty;
+    public bool imported;
     public int slide;
     public int zoom = 100;
     public Json.Object? selected;
@@ -131,6 +132,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private string? path;
     private bool syncing;
     private bool dirty;
+    private bool imported;   // an approximation of the file at path, which is never saved over
     private bool closing;
     private bool dragging;
     private double guide_x = -1;
@@ -178,6 +180,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         register_menu (section, "Open…", "open", "document-open-symbolic", () => choose_open.begin ());
         register_menu (section, "Save", "save", "document-save-symbolic", () => save.begin (false));
         register_menu (section, "Save as…", "save-as", "document-save-as-symbolic", () => save.begin (true));
+        register_menu (section, "Save as PowerPoint (.pptx)…", "save-pptx", "document-save-as-symbolic", () => save.begin (true, true));
         menu.append_section (null, section); section = new GLib.Menu ();
         register_menu (section, "Export as OpenDocument (.odp)…", "odp", "document-send-symbolic", () => export_odp.begin ());
         register_menu (section, "Export as PDF…", "pdf", "document-send-symbolic", () => export_pdf.begin ());
@@ -576,6 +579,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         uint count = doc.slides.get_length ();
         string[] bits = {};
         if (is_odp (path)) bits += "ODP import · Save creates a native copy";
+        else if (imported) bits += "PowerPoint import · Save creates a copy";
         bits += dirty ? "Edited" : (path == null ? "Not saved yet" : "Saved");
         bits += count == 1 ? "1 slide" : "%u slides".printf (count);
         if (path != null) bits += Path.get_dirname (path).replace (Environment.get_home_dir (), "~");
@@ -828,11 +832,11 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         if (answer == 2) return yield save (false); return answer == 1;
     }
     private void stash_tab () {
-        var t = documents[active_tab]; t.document = doc; t.path = path; t.dirty = dirty;
+        var t = documents[active_tab]; t.document = doc; t.path = path; t.dirty = dirty; t.imported = imported;
         t.slide = at; t.selected = selected; t.undo = undo; t.redo = redo; t.zoom = zoom;
     }
     private void load_tab (int index) {
-        active_tab = index; var t = documents[index]; doc = t.document; path = t.path; dirty = t.dirty;
+        active_tab = index; var t = documents[index]; doc = t.document; path = t.path; dirty = t.dirty; imported = t.imported;
         at = t.slide; selected = t.selected; undo = t.undo; redo = t.redo;
         dragging = false; guide_x = -1; guide_y = -1; render.clear ();
         set_zoom (t.zoom); rebuild_tabs (); refresh (true);
@@ -887,10 +891,13 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
     private static bool is_odp (string? name) {
         return name != null && name.down ().has_suffix (".odp");
     }
+    private static bool is_pptx (string? name) {
+        return name != null && name.down ().has_suffix (".pptx");
+    }
 
     public void open_path (string p) {
         // Present the import question after the launching window has received focus.
-        if (is_odp (p) && !is_active) {
+        if ((is_odp (p) || is_pptx (p)) && !is_active) {
             ulong handler = 0;
             handler = notify["is-active"].connect (() => {
                 if (!is_active) return;
@@ -903,13 +910,28 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         if (tab_busy) return;
         try {
             SlidesDocument loaded;
+            bool approximate = false;
             if (is_odp (p)) {
+                approximate = true;
                 loaded = Odp.read (p);
                 int answer = yield Crimson.ask (this, "Open an editable copy?",
                     "Slides imports basic text, shapes, pictures and notes. Layouts and formatting may change. " +
                     "Charts, tables, animations and other unsupported objects may be omitted. Your original ODP stays unchanged.",
                     {"Cancel", "Open copy"}, 0, 0);
                 if (answer != 1) return;
+            } else if (is_pptx (p)) {
+                var found = Pptx.read (p, SlidesRender.edit_picture);
+                loaded = found.deck;
+                // One that Slides wrote opens and saves like its own files.
+                approximate = !found.own;
+                if (found.lost.length > 0) {
+                    string[] lost = {};
+                    foreach (var s in found.lost) lost += s;
+                    int answer = yield Crimson.ask (this, "Open an editable copy?",
+                        "Slides can't keep everything in this presentation. It will leave out or simplify: " + string.joinv (", ", lost) +
+                        ". Your original PowerPoint file stays unchanged.", {"Cancel", "Open copy"}, 0, 0);
+                    if (answer != 1) return;
+                }
             } else {
                 string data;
                 FileUtils.get_contents (p, out data);
@@ -917,7 +939,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             }
             stash_tab ();
             for (int i = 0; i < documents.length; i++) if (documents[i].path == p) { switch_tab (i); return; }
-            var t = new SlidesTab (loaded); t.path = p;
+            var t = new SlidesTab (loaded); t.path = p; t.imported = approximate;
             if (documents.length == 1 && path == null && !dirty && undo.length == 0) {
                 documents.remove_index (0); documents.add (t); load_tab (0);
             } else { documents.add (t); load_tab ((int) documents.length - 1); }
@@ -928,28 +950,34 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
         try { var d = new Gtk.FileDialog (); d.title = "Open presentation"; var f = yield d.open (this, null); if (f.get_path () != null) yield open_document (f.get_path ()); }
         catch (Error e) { if (!(e is Gtk.DialogError.DISMISSED)) Crimson.tell.begin (this, "Couldn't open presentation", e.message); }
     }
-    private async bool save (bool as_new) {
+    private async bool save (bool as_new, bool powerpoint = false) {
         try {
-            bool imported = is_odp (path);
+            string kind = powerpoint || is_pptx (path) ? ".pptx" : ".rsslides";
             string? dest = as_new || imported ? null : path;
             if (dest == null) {
                 var d = new Gtk.FileDialog ();
-                d.title = imported ? "Save imported slides as a native copy" : "Save presentation";
-                d.initial_name = imported ? Path.get_basename (path).slice (0, -4) + " - copy.rsslides" : "Presentation.rsslides";
-                if (imported) d.initial_folder = File.new_for_path (Path.get_dirname (path));
+                d.title = imported ? "Save imported slides as a copy" : "Save presentation";
+                d.initial_name = path == null ? "Presentation" + kind : stem (path) + (imported ? " - copy" : "") + kind;
+                if (path != null) d.initial_folder = File.new_for_path (Path.get_dirname (path));
                 var f = yield d.save (this, null);
                 dest = f.get_path ();
             }
             if (dest == null) return false;
             if (is_odp (dest)) throw new IOError.INVALID_ARGUMENT ("Use Export as OpenDocument to make an ODP copy.");
-            if (!dest.down ().has_suffix (".rsslides")) {
-                dest += ".rsslides";
+            if (!dest.down ().has_suffix (".rsslides") && !is_pptx (dest)) {
+                dest += kind;
                 if (FileUtils.test (dest, FileTest.EXISTS)) throw new IOError.EXISTS ("Choose a new presentation name.");
             }
             if (imported && FileUtils.test (dest, FileTest.EXISTS | FileTest.IS_SYMLINK))
                 throw new IOError.EXISTS ("Choose a new name for the imported copy.");
-            doc.save (dest); path = dest; dirty = false; update_status (); shell_call ("AddRecentDocument", new Variant ("(s)", dest)); return true;
+            if (is_pptx (dest)) Pptx.save (doc, dest); else doc.save (dest);
+            path = dest; dirty = false; imported = false; update_status (); shell_call ("AddRecentDocument", new Variant ("(s)", dest)); return true;
         } catch (Error e) { if (!(e is Gtk.DialogError.DISMISSED)) Crimson.tell.begin (this, "Couldn't save presentation", e.message); return false; }
+    }
+    private static string stem (string path) {
+        string name = Path.get_basename (path);
+        int dot = name.last_index_of_char ('.');
+        return dot > 0 ? name.substring (0, dot) : name;
     }
     private async void export_odp () {
         try {
