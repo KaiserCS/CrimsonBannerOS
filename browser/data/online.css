@@ -21,7 +21,7 @@ window.online-window .tuner .tuner-row { min-height: 34px; padding: 0 6px 0 14px
 window.online-window .tuner entry.online-address, window.online-window .tuner entry.online-address:focus-within {
     min-height: 32px; padding: 0; color: @lcd_text; background: none; border: none; box-shadow: none; outline: none; }
 window.online-window .tuner .tuner-percent { color: #FF6B72; font-size: smaller; font-weight: 600; font-feature-settings: "tnum"; }
-window.online-window .tuner button.mini.icon-key, window.online-window .tuner menubutton.tuner-offers > button { min-width: 26px; min-height: 26px; padding: 0; border-radius: 999px; }
+window.online-window .tuner button.mini.icon-key, window.online-window .tuner .tuner-row menubutton.tuner-offers.nav-key > button { min-width: 26px; min-height: 26px; padding: 0; border-radius: 999px; }
 popover.offers > contents { padding: 6px; }
 popover.offers button { padding: 7px 12px; border-radius: 9px; }
 popover.offers .offers-words { padding: 6px 10px; }
