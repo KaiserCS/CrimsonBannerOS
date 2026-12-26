@@ -1508,6 +1508,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         var add = new Gtk.MenuButton ();
         Crimson.word_menu (add, "+ Tag");
         add.add_css_class ("add-tag");
+        add.add_css_class ("quiet");
         add.popover = tag_popover (e);
         flow.append (add);
         box.append (flow);

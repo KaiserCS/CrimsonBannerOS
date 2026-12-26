@@ -31,7 +31,8 @@ public Gtk.Button icon_key (string icon, string name, string? key = null, float 
     return b;
 }
 
-/// The same pill in words. The main one of several is lit at rest, as is one that destroys something (`risky`).
+/// The same pill in words. The main one of several has a line of the accent inside its rim, and one that destroys something
+/// (`risky`) a line of the danger colour. An extra has a thin, dull rim until it's pointed at: the class `quiet`, or `mini`.
 public Gtk.Button word_key (string words, bool main = false) {
     var b = new Gtk.Button ();
     b.child = new KeyFace.with_words (b, words);
@@ -93,6 +94,9 @@ public void icon_menu (Gtk.MenuButton b, string icon, string name, string? key =
     b.add_css_class ("icon-key");
     label_key (b, name, key);
 }
+
+/// A switch of the same glass and chrome, with a knob of turned metal.
+public void glass_switch (Gtk.Switch s) { s.add_css_class ("glass-switch"); }
 
 /// What a key does, and the keys that do it too.
 public void label_key (Gtk.Widget b, string name, string? key) {
@@ -221,29 +225,35 @@ public class KeyFace : Gtk.Widget {
             if (inside != null) snapshot_child (inside, s); else draw_sign (s, x, y, r, grey (1), grey (1));
             return;
         }
-        // the main key of several, and one that destroys, have a light at rest
-        bool rest = !off && (button.has_css_class ("main") || button.has_css_class ("risky"));
-        body (s, all, corner, off, down, lit, rest, plain && sign == Sign.MENU, get_color ());
+        bool lined = marked ("main") || marked ("risky");
+        bool quiet = !lined && !lit && (marked ("quiet") || marked ("mini"));
+        body (s, all, corner, off, down, lit, lined && !off, quiet, plain && sign == Sign.MENU, get_color ());
         if (inside != null) { snapshot_child (inside, s); return; }
         draw_sign (s, x, down && !open ? y + 0.5f : y, r, grey (1, off ? 0.36f : 1), grey (off ? 1 : 0.84f, off ? 0.36f : 1));
     }
 
-    /// The key itself, without a sign.
-    internal static void body (Gtk.Snapshot s, Graphene.Rect all, float corner, bool off, bool down, bool lit, bool rest, bool knob, Gdk.RGBA light) {
+    /// A menu's key has its classes on the Gtk.MenuButton round it.
+    private bool marked (string style) {
+        return button.has_css_class (style) || button.parent is Gtk.MenuButton && button.parent.has_css_class (style);
+    }
+
+    /// The key itself, without a sign: `lined` with a line of its light inside the rim, `quiet` with a thin, dull rim.
+    internal static void body (Gtk.Snapshot s, Graphene.Rect all, float corner, bool off, bool down, bool lit, bool lined, bool quiet, bool knob, Gdk.RGBA light) {
         float x = all.origin.x + all.size.width / 2, y = all.origin.y + all.size.height / 2;
         float r = float.min (all.size.width, all.size.height) / 2, wide = all.size.width / all.size.height;
         // the rim: chrome in a dark seat, dull when there's nowhere to go
         fill (s, rounded (all, 0, corner), grey (0.02f));
         s.push_rounded_clip (rounded (all, 1, corner));
-        float shine = off ? 0.42f : 1;
+        float shine = off ? 0.42f : quiet ? 0.50f : 1;
         Gsk.ColorStop[] chrome = { { 0, grey (0.96f * shine) }, { 0.36f, grey (0.62f * shine) }, { 0.52f, grey (0.27f * shine) },
             { 0.74f, grey (0.44f * shine) }, { 1, grey (0.80f * shine) } };
         s.append_linear_gradient (all, { x, y - r }, { x, y + r }, chrome);
         s.pop ();
-        fill (s, rounded (all, 2.75f, corner), grey (0.02f));
+        float rim = quiet ? 2 : 2.75f, deep = quiet ? 2.5f : lined ? 4 : 3.5f;
+        fill (s, rounded (all, rim, corner), lined ? light : grey (0.02f));
 
-        float inside = r - 3.5f;
-        var shape = rounded (all, 3.5f, corner);
+        float inside = r - deep;
+        var shape = rounded (all, deep, corner);
         var face = shape.bounds;
         s.push_rounded_clip (shape);
         if (knob) turned (s, face, x, y, down); else {
@@ -251,11 +261,8 @@ public class KeyFace : Gtk.Widget {
             s.append_linear_gradient (face, { x, y - inside }, { x, y + inside }, glass);
         }
         if (lit) glow (s, face, x, y + inside, inside, wide, light);
-        else if (rest) {
-            light.alpha = 0.75f;
-            glow (s, face, x, y + inside, inside * 0.8f, wide, light);
-        } else if (!off && !knob) glow (s, face, x, y + inside, inside * 0.8f, wide, { 0.72f, 0.74f, 0.80f, 0.42f });
-        if (!knob) reflection (s, face, x, y, inside, wide, off ? 0.10f : down ? 0.12f : 0.40f);
+        else if (!off && !knob) glow (s, face, x, y + inside, inside * 0.8f, wide, { 0.72f, 0.74f, 0.80f, quiet ? 0.20f : 0.42f });
+        if (!knob) reflection (s, face, x, y, inside, wide, off ? 0.10f : down ? 0.12f : quiet ? 0.24f : 0.40f);
         s.pop ();
     }
 
@@ -274,8 +281,9 @@ public class KeyFace : Gtk.Widget {
         }
     }
 
-    /// Light from under the key's foot.
-    private static void glow (Gtk.Snapshot s, Graphene.Rect face, float x, float foot, float r, float across, Gdk.RGBA c) {
+    /// Light from under the key's foot, in the middle of a long one.
+    private static void glow (Gtk.Snapshot s, Graphene.Rect face, float x, float foot, float r, float wide_by, Gdk.RGBA c) {
+        float across = float.min (wide_by, 4);
         Gdk.RGBA half = c, none = c, core = { (c.red + 1) / 2, (c.green + 1) / 2, (c.blue + 1) / 2, c.alpha * 0.80f }, gone = core;
         half.alpha *= 0.45f;
         none.alpha = gone.alpha = 0;
@@ -284,10 +292,11 @@ public class KeyFace : Gtk.Widget {
         s.append_radial_gradient (face, { x, foot }, r * 0.8f * across, r * 0.42f, 0, 1, small);
     }
 
-    /// The room's light on the glass, with a curved lower edge.
+    /// The room's light on the glass, with a curved lower edge: on a long key it's level, and curves at the ends.
     private static void reflection (Gtk.Snapshot s, Graphene.Rect face, float x, float y, float r, float across, float strength) {
-        var bow = Graphene.Rect ().init (x - r * 1.25f * across, y - r * 1.75f, r * 2.5f * across, r * 1.75f);
-        Graphene.Size corner = { bow.size.width / 2, bow.size.height / 2 };
+        float half = float.min (r * 1.25f * across, r * across + r * 0.6f);
+        var bow = Graphene.Rect ().init (x - half, y - r * 1.75f, 2 * half, r * 1.75f);
+        Graphene.Size corner = { float.min (half, r * 8), bow.size.height / 2 };
         s.push_rounded_clip (Gsk.RoundedRect ().init (bow, corner, corner, corner, corner));
         Gsk.ColorStop[] light = { { 0, grey (1, strength) }, { 1, grey (1, strength * 0.25f) } };
         s.append_linear_gradient (face, { x, y - r }, { x, y }, light);
@@ -412,7 +421,8 @@ public class KeyTray : Gtk.Box {
     }
 }
 
-/// A key with buttons of its own on it, such as a tab with its cross: pressed in and lit while it has the class `on`.
+/// A key with buttons of its own on it, such as a tab with its cross: pressed in and lit while it has the class `on`, and
+/// quiet while it doesn't.
 public class KeyBox : Gtk.Box {
     private float corner;
 
@@ -428,10 +438,10 @@ public class KeyBox : Gtk.Box {
         var window = get_root () as Gtk.Widget;
         Graphene.Rect all = {};
         if ((window == null || !window.has_css_class ("high-contrast")) && compute_bounds (this, out all)) {
-            bool on = has_css_class ("on");
+            bool on = has_css_class ("on"), over = (get_state_flags () & Gtk.StateFlags.PRELIGHT) != 0;
             Gdk.RGBA light;
             if (!get_style_context ().lookup_color ("accent", out light)) light = get_color ();
-            KeyFace.body (s, all, corner, false, on, on || (get_state_flags () & Gtk.StateFlags.PRELIGHT) != 0, false, false, light);
+            KeyFace.body (s, all, corner, false, on, on || over, false, !on && !over, false, light);
         }
         base.snapshot (s);
     }

@@ -80,6 +80,7 @@ public class CordonPanel : Gtk.Box {
         power.update_property (Gtk.AccessibleProperty.LABEL, "Block on this site", -1);
         power.notify["active"].connect (() => { if (!filling) trust.begin (); });
         by_space (power);
+        Crimson.glass_switch (power);
         top.append (power);
         append (top);
 
@@ -97,6 +98,7 @@ public class CordonPanel : Gtk.Box {
         go.append (new Gtk.Image.from_icon_name ("go-next-symbolic"));
         Crimson.key_round (reached, go, 10);
         reached.add_css_class ("cordon-more");
+        reached.add_css_class ("quiet");
         reached.update_property (Gtk.AccessibleProperty.LABEL, "Sites This Page Reaches", -1);
         reached.clicked.connect (() => show_sites (true));
         front.append (reached);
@@ -125,6 +127,7 @@ public class CordonPanel : Gtk.Box {
             int n = i;
             s.notify["active"].connect (() => { if (!filling) turn.begin (n); });
             by_space (s);
+            Crimson.glass_switch (s);
             kinds += s;
             line.append (l);
             line.append (s);
@@ -145,6 +148,8 @@ public class CordonPanel : Gtk.Box {
         again.visible = false;
         append (again);
 
+        more.add_css_class ("quiet");
+        more.halign = Gtk.Align.CENTER;
         more.visible = false;
         more.clicked.connect (() => rules ());
         append (more);

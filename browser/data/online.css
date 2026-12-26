@@ -5,6 +5,7 @@ window.online-window .online-toolbar menubutton.nav-key:not(:last-child) > butto
 window.online-window .bookmarks-bar { padding: 2px 12px 8px; }
 window.online-window .bookmarks-bar button.nav-key { padding: 0 14px; min-height: 26px; }
 window.online-window .find-bar { padding: 0 12px 8px; }
+window.online-window .find-bar .find-count { padding: 0 8px; color: #FFFFFF; }
 window.online-window .media-notice { padding: 0 12px 8px 16px; }
 window.online-window .link-status { background-color: @menu; color: @fg; padding: 3px 10px; font-size: smaller; text-shadow: none;
     border: 1px solid @border; border-left: none; border-bottom: none; border-top-right-radius: 8px; }

@@ -194,11 +194,15 @@ Off the deck, in a plain GTK window, pressed is 7% white (or the accent at 75%) 
 The look chosen for buttons on 26 December 2026. Encyclopedia's toolbar has it, and every button in Crimson Online and Files. The rest of the system is to follow later, a part at a time; until then its buttons stay as the notes below describe them.
 
 - **One material.** Every key is dark glass in a chrome rim, with the same graphite gradient, reflection and faint light at its foot as Back and Forward. It is the same in dark and light. The main action has it too, and is never filled with the accent.
-- **The accent is a light, not a fill.** It glows from the key's foot under the pointer, and stays lit while the key is chosen or its menu is open. A chosen or pressed key is also darker, as if pushed in. The main one of several (Move here, Rename) has a fainter light at rest, one that destroys something has it in `@danger`, and a tag in the tag's own colour. With nothing to do, the light goes out and the chrome dulls.
+- **The accent is a light, not a fill.** It glows from the key's foot under the pointer, and stays lit while the key is chosen or its menu is open: a glow always means on, or about to be pressed. A chosen or pressed key is also darker, as if pushed in. On a long key the light stays in the middle, no wider than on a short one. With nothing to do, the light goes out and the chrome dulls.
+- **A line for the main action.** The main one of several (Move here, Rename) has a thin line of the accent just inside its rim, one that destroys something has it in `@danger`, and a tag in the tag's own colour. It doesn't glow at rest, so it isn't taken for a chosen one.
+- **Two levels.** Navigation, the open tab, the main action and a panel's own actions have the full chrome. An extra has a thin, dull rim that turns to chrome under the pointer: a bookmark, a tab that isn't in front, a choice that isn't chosen, a small key in a row, the way out at a panel's foot. Such a key at a panel's foot is as wide as its words.
 - **Keep the layout and the icons.** Restyling changes what a button is made of, not its shape or place. Pills stay pills in their tray, a square menu key stays a tile with corners of 9, and line icons stay. Only Back and Forward, and Crimson Online's and Encyclopedia's toolbars, are rounds with solid signs.
 - **Metal holds what belongs together.** Back and Forward are set in one plate of brushed graphite, the larger one first. A row of pills has a tray of the same metal: views, filters, the Shelf's keys. Words on a dialog, in the details or in a line of text stand without one, 28 high, or 24 beside small text (`.mini`).
 - **Size to the place.** The large plate is for a window's own toolbar. A preview, a dialog or the foot of a panel takes the small tray: keys 24 high, in a tray of 30.
 - **Line them up.** Keys side by side have rims of one height on one centre line, so a single key beside a tray has a small tray of its own. Words are centred by their capitals, on the middle of the icons beside them.
+- **On a light sheet** a key stands in a silver recess 2 wide, shaded above and lit below. A tray is its own recess, and dark glass needs none.
+- **Switches** beside these keys are of the same glass: a dark groove in a chrome rim, lit in the accent while on, with a knob of turned metal.
 - **High contrast** has no glass or metal: black, a white edge, and #FFD700 round the chosen one.
 
 | Key | Helper (`crimson-gtk/navkeys.vala`) | Use it for |
@@ -210,9 +214,11 @@ The look chosen for buttons on 26 December 2026. Encyclopedia's toolbar has it, 
 | Key with buttons on it | `Crimson.KeyBox` | a tab, with its cross |
 | Tile | `Crimson.icon_menu` with a corner of 9 | a window's menu |
 | Round what's on it | `Crimson.key_round`, with a corner of 10 for a tile | a name that may be cut short, an icon over its name, a colour to choose |
+| Extra | the class `quiet` on any of them, or `mini` in a row | bookmarks, Open Downloads folder |
+| Switch | `Crimson.glass_switch` | Cordon's panel |
 | On a page of Crimson Online's own | `.key` (`.main`) in `browser/data/keys.css` | Home, the Library, the Extension Store, a page that didn't load |
 
-`KeyFace.chosen` keeps a key lit, and the class `risky` lights it in `@danger`. A program that calls `Crimson.glass_pills ()` as it starts gets these keys from every `Crimson.pill ()`, its questions' (`Crimson.ask`) among them, and in its print prompt. `Crimson.glass_key` makes one of a button that has words or an icon already. What isn't a button keeps its own look: a sidebar's places, the path, column headings, drop-down fields, and the bare cross on a tab or a card.
+`KeyFace.chosen` keeps a key lit, the class `main` gives it the accent's line, and `risky` that of `@danger`. A program that calls `Crimson.glass_pills ()` as it starts gets these keys from every `Crimson.pill ()`, its questions' (`Crimson.ask`) among them, and in its print prompt. `Crimson.glass_key` makes one of a button that has words or an icon already. What isn't a button keeps its own look: a sidebar's places, the path, column headings, drop-down fields, and the bare cross on a tab or a card.
 
 ## Deck
 

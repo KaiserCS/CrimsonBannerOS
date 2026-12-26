@@ -346,16 +346,15 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         steps.append (Crimson.icon_key ("go-down-symbolic", "Next match", "Ctrl+G"));
         ((Gtk.Button) steps.get_first_child ()).action_name = "win.find-prev";
         ((Gtk.Button) steps.get_last_child ()).action_name = "win.find-next";
-        find_bar.append (steps);
         find_count.width_chars = 11;
-        find_count.xalign = 0;
-        find_bar.append (find_count);
+        find_count.add_css_class ("find-count");
+        find_count.visible = false;                 // no gap in the tray before there's anything to count
+        find_count.notify["label"].connect (() => { find_count.visible = find_count.label != ""; });
+        steps.append (find_count);
         var shut = Crimson.icon_key ("window-close-symbolic", "Close", "Esc");
         shut.clicked.connect (find_close);
-        var end = new Crimson.KeyTray ();
-        end.add_css_class ("small");
-        end.append (shut);
-        find_bar.append (end);
+        steps.append (shut);
+        find_bar.append (steps);
         find_bar.notify["visible"].connect (() => {
             if (find_bar.visible) return;
             for (int i = 0; i < tabs.get_n_pages (); i++) ((Tab) tabs.get_nth_page (i)).view.get_find_controller ().search_finish ();
@@ -605,6 +604,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             b.child = words;
         } else {
             Crimson.key_round (b, words);
+            b.add_css_class ("quiet");
             b.update_property (Gtk.AccessibleProperty.LABEL, words.label, -1);
         }
         b.tooltip_text = to;

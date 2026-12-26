@@ -379,6 +379,8 @@ public class Downloads : Object {
         scroll.focusable = false;
         box.append (scroll);
         var open = Crimson.word_key ("Open Downloads folder");
+        open.add_css_class ("quiet");
+        open.halign = Gtk.Align.CENTER;
         open.clicked.connect ((b) => launch (folder (), b));
         box.append (open);
         pop.child = box;

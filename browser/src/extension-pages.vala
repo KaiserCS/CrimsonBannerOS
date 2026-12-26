@@ -182,6 +182,8 @@ public class Tray : Crimson.KeyTray {
         box.width_request = 300;
         for (int i = 0; i < r.all.length; i++) if (r.shown_in (r.all[i], win.private_window) && (from == null || r.all[i] == from.ext)) box.append (row (r.all[i]));
         var all = Crimson.word_key ("Extensions…");
+        all.add_css_class ("quiet");
+        all.halign = Gtk.Align.CENTER;
         all.clicked.connect (() => { pop.popdown (); win.app.show_extensions (win); });
         box.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
         box.append (all);
@@ -257,6 +259,8 @@ public class Tray : Crimson.KeyTray {
         p.done.connect (() => pop.popdown ());
         p.rules.connect (() => show_page (x));
         var all = Crimson.word_key ("Extensions…");
+        all.add_css_class ("quiet");
+        all.halign = Gtk.Align.CENTER;
         all.clicked.connect (() => { pop.popdown (); win.app.show_extensions (win); });
         p.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
         p.append (all);

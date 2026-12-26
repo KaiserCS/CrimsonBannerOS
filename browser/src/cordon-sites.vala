@@ -268,6 +268,7 @@ public class CordonSites : Gtk.Box {
         s.stop.sensitive = can;
         s.stop.update_property (Gtk.AccessibleProperty.LABEL, "Stop " + name.label + " on this site", -1);
         CordonPanel.by_space (s.stop);
+        Crimson.glass_switch (s.stop);
         var site = s.name;
         s.stop.notify["active"].connect ((w, p) => tell.begin (site, ((Gtk.Switch) w).active));
         r.append (s.stop);

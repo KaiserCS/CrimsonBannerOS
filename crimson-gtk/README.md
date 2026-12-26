@@ -54,6 +54,8 @@ Crimson.nav_menu (menu_button, Crimson.KeyFace.Sign.MENU, "Menu");
 a tray of the plate's metal for a row of them. `Crimson.word_key`
 is the same pill in words, `Crimson.word_menu` one with a menu, and `Crimson.glass_pills ()` makes every `Crimson.pill ()` one, and the print prompt's buttons.
 `Crimson.key_round` puts the glass round a button's own label or picture, and the program gives its size. When to use which: [DESIGN.md](../DESIGN.md#glass-and-chrome-keys). In a set where one is in use, such as Files' views, set that key's `((Crimson.KeyFace) key.child).chosen`.
+The class `quiet` gives an extra a thin, dull rim until it's pointed at (`mini` does too), and `main` or `risky` a line of the accent
+or the danger colour inside the rim. `Crimson.glass_switch` makes a `Gtk.Switch` match.
 
 ## Printing
 
