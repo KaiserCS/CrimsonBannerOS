@@ -684,6 +684,18 @@ void default_apps_tests () {
     FileUtils.remove (tmp);
 }
 
+void windows_program_tests () {
+    yes (Session.WindowsProgram.matches ("/a/Setup.EXE") && Session.WindowsProgram.matches ("b.msi")
+         && !Session.WindowsProgram.matches ("exe") && !Session.WindowsProgram.matches ("a.exe.txt"), "Windows programs by extension");
+    yes (Session.WindowsProgram.is_installer ("B.MSI") && !Session.WindowsProgram.is_installer ("a.exe"), "installers apart from programs");
+    yes (Session.WindowsProgram.opener (new Session.Apps ({ fixture ("applications") }), "a.exe") == null, "nothing here opens a Windows program");
+    var with_bottles = new Session.Apps ({ fixture ("applications"), fixture ("windows-programs") });
+    foreach (var file in new string[] { "a.exe", "b.msi" }) {
+        var app = Session.WindowsProgram.opener (with_bottles, file);
+        yes (app != null && app.file_id == "com.usebottles.bottles", "Bottles opens " + file);
+    }
+}
+
 void night_light_tests () {
     double r, g, b;
     Session.NightLight.multipliers (6500, out r, out g, out b);
@@ -1985,6 +1997,7 @@ int main (string[] args) {
     tablet_tests ();
     autostart_tests ();
     default_apps_tests ();
+    windows_program_tests ();
     night_light_tests ();
     displays_and_idle_tests ();
     notification_tests ();

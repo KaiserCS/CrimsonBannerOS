@@ -63,6 +63,10 @@ mesa
 ttf-dejavu
 noto-fonts
 noto-fonts-emoji
+# the same widths as Arial, Times New Roman, Courier New, Calibri and Cambria, so documents from Word break their lines alike
+ttf-liberation
+ttf-carlito
+ttf-caladea
 
 # sound, networks, Bluetooth, printing
 pipewire
@@ -80,7 +84,7 @@ poppler
 bubblewrap
 
 # the desktop's optional programs (crimson-banner's optdepends): video and music, screenshots and recording,
-# drives and users, saved passwords, power modes, the screen reader, Flatpaks
+# drives and users, saved passwords, power modes, the screen reader, Flatpaks, network folders (gvfs-smb: Windows shares)
 accountsservice
 gnome-keyring
 power-profiles-daemon
@@ -98,3 +102,5 @@ wf-recorder
 wl-clipboard
 ffmpeg
 flatpak
+gvfs
+gvfs-smb

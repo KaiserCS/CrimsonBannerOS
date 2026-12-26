@@ -15,6 +15,8 @@ study circles joins the catalogue.
   Signing in then opens the keyring that holds the browser's saved passwords and passkeys.
 - **Two optional packages.** Systems installed earlier may need `gnome-keyring` for saved passwords and passkeys, and
   `networkmanager-openvpn` for OpenVPN. Software has both.
+- **Coming from Windows?** Systems installed earlier can add `gvfs-smb` for Windows shared folders, and `ttf-liberation`,
+  `ttf-carlito` and `ttf-caladea` for fonts as wide as Word's.
 - **Wallpapers.** The red-star wallpapers and the galaxy are gone. If you had chosen one, you get the new default.
 - **Settings.** Desktop & Taskbar is now Taskbar, Windows & desktops and Notifications. Glass is under Appearance.
 
@@ -32,6 +34,10 @@ study circles joins the catalogue.
 - **Windows shortcuts.** Super+I opens Settings, Super+X a menu on Start, Super+A Quick Settings, Super+R Start's search,
   Super+P the display settings and Ctrl+Shift+Esc Task Manager. Super+M minimises every window, and Super+Shift+S copies and
   saves an area of the screen. In Files, F5 now reloads the folder, and Shift+F5 copies to the other side.
+- **Windows programs.** Opening an `.exe` or `.msi` file now explains that it was made for Windows, and offers to look in Software or
+  find Bottles, a free program that runs many of them. If you have Bottles or Wine, the file opens there.
+- **Windows shares and Word's fonts.** New installations open shared folders of Windows computers in Files, and come with free
+  fonts as wide as Arial, Times New Roman, Courier New, Calibri and Cambria, so documents from Word break their lines alike.
 - **Emoji.** Super+. opens a panel of every emoji, with search, skin tones and the ones you used lately. The one you pick is
   typed into the window you were in. Over a hundred are our own drawings: brass faces, enamel hearts, a raised fist, a red
   flag, the hammer and sickle. They show wherever this desktop shows emoji, and other people see their own.

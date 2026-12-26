@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Bottles
+Exec=/usr/bin/flatpak run --command=bottles --file-forwarding com.usebottles.bottles @@u %u @@
+Icon=com.usebottles.bottles
+MimeType=x-scheme-handler/bottles;x-scheme-handler/ms-appx-web;application/x-ms-dos-executable;application/x-msi;application/x-ms-shortcut;application/x-wine-extension-msp;

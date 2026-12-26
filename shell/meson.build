@@ -24,7 +24,7 @@ settingsindex = configure_file(input: '../crimson-gtk/settingsindex.vala', outpu
 session = [holidays, forecast, quotes, themepack, settingsindex] + files('session/paths.vala', 'session/settings.vala', 'session/apps.vala', 'session/search.vala',
                 'session/windows.vala', 'session/shellsettings.vala', 'session/desktops.vala', 'session/comp.vala', 'session/layout.vala',
                 'session/status.vala', 'session/tasks.vala', 'session/taskprogress.vala', 'session/switching.vala', 'session/autostart.vala',
-                'session/defaultapps.vala', 'session/nightlight.vala', 'session/idle.vala', 'session/notifications.vala',
+                'session/defaultapps.vala', 'session/windowsprogram.vala', 'session/nightlight.vala', 'session/idle.vala', 'session/notifications.vala',
                 'session/recent.vala', 'session/jumplist.vala', 'session/tiles.vala', 'session/live.vala', 'session/tray.vala', 'session/lockpassword.vala',
                 'session/cliphistory.vala', 'session/sessionenv.vala', 'session/drives.vala', 'session/background.vala', 'session/fileops.vala',
                 'session/lookandfeel.vala', 'session/sounds.vala', 'session/soundvolume.vala', 'session/net.vala', 'session/vpn.vala', 'session/netaddr.c',
