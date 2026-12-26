@@ -18,8 +18,20 @@ public class Sites : Object {
     // Only what's in the site itself, and no scripts, forms or frames. Links to the web are followed when they're pressed (Tab.decide)
     private const string POLICY = "default-src 'none'; img-src 'self' data:; media-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'";
 
+    private const string WORLD = "crimson-sites";
+    /// Where the player gets sound and video, which it can't take from a site's own address.
+    private MediaDoor.Door door = new MediaDoor.Door ();
+    private string media_script;
+
     public Sites (App app, string data) {
         this.app = app;
+        try { media_script = (string) resources_lookup_data ("/org/redstaros/Online/site-media.js", ResourceLookupFlags.NONE).get_data (); }
+        catch (Error e) { error ("%s", e.message); }
+        door.asked.connect ((site, path, by) => {
+            var s = stand.find (site);
+            var p = s != null && !s.withdrawn ? s.at (path) : null;
+            if (p == null || !plays (p)) MediaDoor.Door.refuse (by); else film.begin (s, p, by);
+        });
         hub = new HubFolder (Environment.get_variable ("REDSTAR_ONLINE_HUB") ?? "/usr/share/crimson-online/hub");
         stand = new SiteStand (Path.build_filename (data, "redstaros", "online-sites"));
         shut = walled ();
@@ -27,6 +39,11 @@ public class Sites : Object {
         unowned var context = WebKit.WebContext.get_default ();
         context.get_security_manager ().register_uri_scheme_as_display_isolated (SITE_SCHEME);        // the web can't look for what's here
         context.register_uri_scheme (SITE_SCHEME, serve);
+    }
+
+    /// A new tab: what brings a site's sound and video to the player. Before the runner settles its scripts (extensions.vala).
+    public void follow (Tab t) {
+        t.seat.scripts.add (new WebKit.UserScript.for_world (media_script, WebKit.UserContentInjectedFrames.TOP_FRAME, WebKit.UserScriptInjectionTime.END, WORLD, { SITE_SCHEME + "://*/*" }, null));
     }
 
     private WebKit.Settings walled () {
@@ -74,10 +91,15 @@ public class Sites : Object {
         if (HubFolder.has (req.get_uri ())) { serve_hub (req, path); return; }
         if (s == null) { answer (req, 404, "text/html", new Bytes (Pages.error (null, "This site isn't on this computer", "Open its file again, or ask whoever gave it to you.").data)); return; }
         if (s.withdrawn) { answer (req, 410, "text/html", new Bytes (Pages.error (null, "“%s” was taken down".printf (s.name), "Its publisher withdrew it on %s.".printf (s.day)).data)); return; }
+        // (data/site-media.js asks; no site can have a file of that name)
+        if (path == "/.player") { answer (req, 200, "text/plain", new Bytes (door.address ().data)); return; }
         var p = s.at (path);
         if (p == null) { answer (req, 404, "text/html", new Bytes (Pages.error (null, "There's no such page in “%s”".printf (s.name), "The link to it may be wrong.").data)); return; }
         if (s.slow (p)) { show_big.begin (req, s, p); return; }
-        try { answer (req, 200, type_of (p.path), s.read (p)); }
+        // a page that may hold a player may load from where it gets its files, and nowhere else
+        var also = "";
+        if (type_of (p.path) == "text/html") foreach (var q in s.parts) if (plays (q)) { also = door.address (); break; }
+        try { answer (req, 200, type_of (p.path), s.read (p), also); }
         catch (Error e) { answer (req, 500, "text/html", new Bytes (Pages.error (null, "This page can't be shown", e.message).data)); }
     }
 
@@ -95,6 +117,29 @@ public class Sites : Object {
         else answer (req, 500, "text/html", new Bytes (Pages.error (null, "This page can't be shown", wrong).data));
     }
 
+    /// Requests for films that are being looked through, by site and path: once is enough for all of them.
+    private HashTable<string, GenericArray<Soup.ServerMessage>> waiting = new HashTable<string, GenericArray<Soup.ServerMessage>> (str_hash, str_equal);
+
+    /// Sound or video for the player.
+    private async void film (SignedSite s, SitePart p, Soup.ServerMessage by) {
+        var name = s.address + "/" + p.path;
+        if (waiting.contains (name)) { waiting[name].add (by); return; }
+        Bytes? got = null;
+        var all = new GenericArray<Soup.ServerMessage> ();
+        all.add (by);
+        if (s.slow (p)) {
+            waiting[name] = all;
+            SourceFunc back = film.callback;
+            new Thread<void> ("film", () => {
+                try { got = s.read (p); } catch (Error e) { }
+                Idle.add ((owned) back);
+            });
+            yield;
+            waiting.remove (name);
+        } else try { got = s.read (p); } catch (Error e) { }
+        foreach (var one in all) if (got != null) MediaDoor.Door.give (one, got, type_of (p.path)); else MediaDoor.Door.refuse (one);
+    }
+
     private void serve_hub (WebKit.URISchemeRequest req, string path) {
         var file = hub.at (path);
         if (file == null) { answer (req, 404, "text/html", new Bytes (Pages.error (null, "There's no such page in the hub", "The link to it may be wrong.").data)); return; }
@@ -104,13 +149,13 @@ public class Sites : Object {
         answer (req, 200, type_of (file), data);
     }
 
-    private static void answer (WebKit.URISchemeRequest req, int status, string type, Bytes data) {
+    private static void answer (WebKit.URISchemeRequest req, int status, string type, Bytes data, string also = "") {
         var reply = new WebKit.URISchemeResponse (new MemoryInputStream.from_bytes (data), (int64) data.length);
         reply.set_status (status, null);
         reply.set_content_type (type);
         var h = new Soup.MessageHeaders (Soup.MessageHeadersType.RESPONSE);
         h.append ("Content-Type", type);
-        h.append ("Content-Security-Policy", POLICY);
+        h.append ("Content-Security-Policy", also == "" ? POLICY : POLICY.replace ("media-src ", "media-src %s ".printf (also)));
         h.append ("X-Content-Type-Options", "nosniff");
         h.append ("Referrer-Policy", "no-referrer");
         h.append ("X-DNS-Prefetch-Control", "off");
@@ -118,10 +163,13 @@ public class Sites : Object {
         req.finish_with_response (reply);
     }
 
+    private static bool plays (SitePart p) { return type_of (p.path).has_prefix ("audio/") || type_of (p.path).has_prefix ("video/"); }
+
     private static string type_of (string file) {
         string[,] types = { { ".html", "text/html" }, { ".htm", "text/html" }, { ".css", "text/css" }, { ".txt", "text/plain" }, { ".svg", "image/svg+xml" }, { ".png", "image/png" },
             { ".jpg", "image/jpeg" }, { ".jpeg", "image/jpeg" }, { ".gif", "image/gif" }, { ".webp", "image/webp" }, { ".avif", "image/avif" }, { ".ico", "image/x-icon" }, { ".woff2", "font/woff2" }, { ".woff", "font/woff" },
-            { ".ttf", "font/ttf" }, { ".otf", "font/otf" }, { ".mp4", "video/mp4" }, { ".webm", "video/webm" }, { ".mp3", "audio/mpeg" }, { ".ogg", "audio/ogg" }, { ".opus", "audio/ogg" } };
+            { ".ttf", "font/ttf" }, { ".otf", "font/otf" }, { ".mp4", "video/mp4" }, { ".m4v", "video/mp4" }, { ".webm", "video/webm" }, { ".ogv", "video/ogg" },
+            { ".mp3", "audio/mpeg" }, { ".ogg", "audio/ogg" }, { ".oga", "audio/ogg" }, { ".opus", "audio/ogg" }, { ".m4a", "audio/mp4" }, { ".flac", "audio/flac" }, { ".wav", "audio/wav" }, { ".vtt", "text/vtt" } };
         for (int i = 0; i < types.length[0]; i++) if (file.down ().has_suffix (types[i, 0])) return types[i, 1];
         return "application/octet-stream";
     }
@@ -200,6 +248,24 @@ public class Sites : Object {
             return;
         }
         new SiteMaker (app, w, old, me).present ();
+    }
+
+    /// The same for a folder another program made (Site Builder): a new edition, if a site of this person's is made from it already.
+    /// The window asks as ever, and nothing is signed until they press its button.
+    public void make_from (BrowserWindow w, string folder, string name, string about) {
+        SignedSite? old = null;
+        var key = members ().key;
+        for (int i = 0; i < stand.all ().length; i++) {
+            var s = stand.all ()[i];
+            if (s.key == key && stand.folder_of (s) == folder) old = s;
+        }
+        // (one that was open is about another folder)
+        if (maker != null) maker.close ();
+        maker = null;
+        make (w, old);
+        if (maker == null) return;
+        maker.look_in (folder);
+        maker.write (name.strip () != "" || old == null ? name : old.name, about.strip () != "" || old == null ? about : old.about);
     }
 
     internal async SignedSite publish (SignedSite s, string folder, Members me) throws Error {
@@ -397,6 +463,7 @@ public class SiteMaker : Gtk.Window {
     /// For the self-test.
     public void write (string name, string about) { name_box.text = name; about_box.text = about; }
     public string says { get { return found.label; } }
+    public string named { owned get { return name_box.text + "|" + about_box.text; } }
 }
 
 }
