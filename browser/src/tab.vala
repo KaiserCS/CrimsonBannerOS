@@ -134,7 +134,7 @@ public class Tab : Gtk.Box {
         notice_words.xalign = 0;
         notice_words.hexpand = true;
         notice_words.wrap = true;
-        notice_key.valign = Gtk.Align.CENTER;
+        notice_key.add_css_class ("mini");
         notice_key.clicked.connect (() => {
             if (site != null) app.sites.about.begin (win, site);
             else { load (notice_to); view.grab_focus (); }
@@ -153,7 +153,8 @@ public class Tab : Gtk.Box {
         sheet_slide = new Slide (sheet, false);
         append (sheet_slide);
 
-        head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+        head = new Crimson.KeyBox ();
+        head.spacing = 6;
         icon.pixel_size = 16;
         title.ellipsize = Pango.EllipsizeMode.END;
         title.width_chars = 14;
@@ -359,14 +360,14 @@ public class Tab : Gtk.Box {
         notice.visible = copy != null || kept != null || site != null;
         if (site != null) {
             notice_words.label = "“%s”, edition of %s. %s".printf (site.name, site.day, app.sites.hand (site));
-            notice_key.label = "About This Site…";
+            Crimson.reword_key (notice_key, "About This Site…");
         } else if (copy != null) {
             notice_words.label = "Your copy, kept on %s. Its scripts are off.".printf (copy.day);
-            notice_key.label = "Open the Live Page";
+            Crimson.reword_key (notice_key, "Open the Live Page");
             notice_to = copy.url;
         } else if (kept != null) {
             notice_words.label = "You kept a copy of this page on %s.".printf (kept.day);
-            notice_key.label = "Open Your Copy";
+            Crimson.reword_key (notice_key, "Open Your Copy");
             notice_to = kept.file_uri;
         }
     }

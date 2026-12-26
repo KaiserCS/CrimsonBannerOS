@@ -30,7 +30,7 @@ public class CordonSites : Gtk.Box {
     private weak Tab tab;
     private Gtk.Label words = Crimson.muted ("");
     private Gtk.Box list = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
-    private Gtk.Button back = new Gtk.Button.from_icon_name ("go-previous-symbolic");
+    private Gtk.Button back = Crimson.icon_key ("go-previous-symbolic", "Back");
     private Site[] sites = {};
     private HashTable<string, string> purposes = new HashTable<string, string> (str_hash, str_equal);
     private string shown = "";
@@ -54,9 +54,7 @@ public class CordonSites : Gtk.Box {
         this.x = x;
         this.tab = tab;
         var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
-        back.add_css_class ("flat");
-        back.tooltip_text = "Back";
-        back.update_property (Gtk.AccessibleProperty.LABEL, "Back", -1);
+        back.add_css_class ("mini");
         back.clicked.connect (() => left ());
         top.append (back);
         var name = Crimson.kicker ("Sites this page reaches");

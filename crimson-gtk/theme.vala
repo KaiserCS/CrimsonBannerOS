@@ -703,6 +703,12 @@ public Gtk.Box panel (Gtk.Orientation orientation = Gtk.Orientation.VERTICAL, in
 public delegate Gtk.Button PillMaker (string text, bool accent);
 public PillMaker? pill_maker = null;
 
+/// What makes a button that has words or an icon already one of those (glass_pills () sets it too). Without it, it stays as it is.
+[CCode (has_target = false)]
+public delegate void KeyDresser (Gtk.Button b);
+public KeyDresser? key_dresser = null;
+public void dress_key (Gtk.Button b) { if (key_dresser != null) key_dresser (b); }
+
 /// A pill button; accent: the one filled with the accent. Keep the caller’s sentence case.
 public Gtk.Button pill (string text, bool accent = false) {
     if (pill_maker != null) return pill_maker (text, accent);

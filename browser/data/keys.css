@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The keys on the browser's own pages (pages.vala), as those in its window (crimson-gtk/navkeys.vala): dark glass in chrome
+   rims, the same in light and dark, lit from the foot in the accent. */
+.dial button, .now .pin, .key { --light: #b8bdcc6b; --core: #dcdee6; --at: 30%; position: relative; isolation: isolate; box-sizing: border-box; border: 0; border-radius: 99px; color: #fff; text-shadow: 0 -1px #0009;
+  background: linear-gradient(#f5f5f5, #9e9e9e 36%, #454545 52%, #707070 74%, #ccc); box-shadow: 0 0 0 1px #050505, 0 1px 0 1px #ffffff2e; }
+.dial button::before, .now .pin::before, .key::before { content: ""; position: absolute; z-index: -1; inset: 1.75px; border-radius: inherit; box-shadow: 0 0 0 .75px #050505;
+  background: radial-gradient(130% 100% at 50% -50%, #ffffff66 50%, #ffffff1a 99%, #fff0), radial-gradient(40% 24% at 50% 100%, color-mix(in srgb, var(--core) var(--at), #0000), #0000), radial-gradient(76% 80% at 50% 100%, var(--light), #0000), linear-gradient(#404040, #0f0f0f); }
+.key.main { --light: color-mix(in srgb, var(--accent) 75%, #0000); --core: color-mix(in srgb, var(--accent), #fff); --at: 55%; }
+.dial button:hover, .now .pin:hover, .key:hover { --light: var(--accent); --core: color-mix(in srgb, var(--accent), #fff); --at: 80%; }
+.dial button:active::before, .now .pin:active::before, .key:active::before { background: radial-gradient(76% 80% at 50% 100%, var(--light), #0000), linear-gradient(#0d0d0d, #212121); }
+.dial button:disabled, .key[aria-disabled], .key.done { --light: #0000; --core: #0000; background: linear-gradient(#676767, #424242 36%, #1d1d1d 52%, #2f2f2f 74%, #565656); color: #ffffff5c; }
+.key[aria-disabled], .key.done { color: #ffffffb8; }
+.key { display: inline-block; min-height: 32px; padding: 6px 16px; font-size: 13px; font-weight: 600; line-height: 20px; }
+.key.main { min-width: 104px; text-align: center; }
+.contrast .key::before, .contrast .dial button::before, .contrast .now .pin::before { display: none; }
+.contrast .dial button:disabled { opacity: .4; }
+.contrast .key, .contrast .dial button, .contrast .now .pin { background: #000; box-shadow: none; border: 1px solid #fff; text-shadow: none; }
+.contrast .key.main { border: 3px solid #ffd700; }

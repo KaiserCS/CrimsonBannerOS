@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The keys along the top of Crimson Online, Encyclopedia and Files, as those of a good radio (DESIGN.md, "Crimson Online"): dark
 // glass in chrome rims, Back and Forward set in one plate, and Menu a knob of turned metal.
-// Files has them as pills and a tile too, with line icons or words. The buttons are ordinary ones; this
+// Files and Crimson Online have them as pills and tiles too, with line icons or words. The buttons are ordinary ones; this
 // is only their faces. A program that has them compiles this beside theme.vala; their sizes are in data/deck.css.
 namespace Crimson {
 
@@ -60,8 +60,31 @@ public void word_menu (Gtk.MenuButton b, string words) {
     b.tooltip_text = null;
 }
 
-/// From here on Crimson.pill () makes these, so a program's dialogs and questions have them too.
-public void glass_pills () { pill_maker = (text, accent) => word_key (text, accent); }
+/// From here on Crimson.pill () makes these, so a program's dialogs and questions have them too, and its print prompt.
+public void glass_pills () {
+    pill_maker = (text, accent) => word_key (text, accent);
+    key_dresser = glass_key;
+}
+
+/// The same made of a button that has words or an icon already.
+public void glass_key (Gtk.Button b) {
+    string? words = b.label, icon = b.icon_name;
+    if (words == null && icon == null) return;
+    b.child = words != null ? new KeyFace.with_words (b, words) : new KeyFace.with_icon (b, icon, 999);
+    foreach (unowned string c in new string[] { "pill", "deck-key" }) b.remove_css_class (c);
+    b.add_css_class (words != null ? "word-key" : "icon-key");
+    b.add_css_class ("flat");
+    b.add_css_class ("nav-key");
+    b.valign = Gtk.Align.CENTER;
+}
+
+/// The same round what a button has on it: a name that may be cut short, or an icon over its name. The program gives its size.
+public void key_round (Gtk.Button b, Gtk.Widget inside, float corner = 999) {
+    b.child = new KeyFace.round (b, inside, corner);
+    b.add_css_class ("flat");
+    b.add_css_class ("nav-key");
+    b.add_css_class ("round-key");
+}
 
 /// The same for a button that opens something.
 public void icon_menu (Gtk.MenuButton b, string icon, string name, string? key = null, float corner = 999) {
@@ -71,7 +94,8 @@ public void icon_menu (Gtk.MenuButton b, string icon, string name, string? key =
     label_key (b, name, key);
 }
 
-private void label_key (Gtk.Widget b, string name, string? key) {
+/// What a key does, and the keys that do it too.
+public void label_key (Gtk.Widget b, string name, string? key) {
     b.add_css_class ("nav-key");
     b.valign = Gtk.Align.CENTER;
     b.tooltip_text = key != null ? "%s (%s)".printf (name, key) : name;
@@ -88,13 +112,14 @@ private Gdk.RGBA grey (float v, float alpha = 1) { return { v, v, v, alpha }; }
 
 /// A key's face, drawn over the whole of its button. Its `color`, from deck.css, is the light in it.
 public class KeyFace : Gtk.Widget {
-    public enum Sign { BACK, FORWARD, RELOAD, STOP, HOME, MENU, CONTENTS, STAR, STARRED, LETTERS, UP, DOWN, PLUS, MINUS }
+    public enum Sign { BACK, FORWARD, RELOAD, STOP, HOME, MENU, CONTENTS, STAR, STARRED, LETTERS, UP, DOWN, PLUS, MINUS, DOWNLOAD, PUZZLE }
     private const Gtk.StateFlags SHOWN = Gtk.StateFlags.PRELIGHT | Gtk.StateFlags.ACTIVE | Gtk.StateFlags.CHECKED | Gtk.StateFlags.INSENSITIVE;
     private unowned Gtk.Widget button;
     private Sign sign;
     private string? icon;
     private Pango.Layout? words;
     private int words_wide;
+    private Gtk.Widget? inside;
     private float corner = 999;
     private bool _chosen;
 
@@ -130,6 +155,28 @@ public class KeyFace : Gtk.Widget {
         this.words = create_pango_layout (words);
     }
 
+    public KeyFace.round (Gtk.Widget button, Gtk.Widget inside, float corner) {
+        this (button, Sign.CONTENTS);
+        this.inside = inside;
+        this.corner = corner;
+        layout_manager = new Gtk.BinLayout ();
+        inside.set_parent (this);
+    }
+
+    public override void dispose () {
+        if (inside != null) inside.unparent ();
+        inside = null;
+        base.dispose ();
+    }
+
+    /// Another icon on it.
+    public void show_icon (string icon) {
+        this.icon = icon;
+        queue_draw ();
+    }
+
+    /// The words on it.
+    public string said { get { return words != null ? words.get_text () : ""; } }
     public void say (string text) {
         words.set_text (text, -1);
         queue_resize ();
@@ -164,18 +211,20 @@ public class KeyFace : Gtk.Widget {
         if (!button.compute_bounds (this, out all)) return;
         float x = all.origin.x + all.size.width / 2, y = all.origin.y + all.size.height / 2;
         float r = float.min (all.size.width, all.size.height) / 2;
-        if (icon == null && words == null) all = round_at (x, y, r);
+        bool plain = icon == null && words == null && inside == null;
+        if (plain) all = round_at (x, y, r);
         var state = button.get_state_flags ();
         bool off = (state & Gtk.StateFlags.INSENSITIVE) != 0, open = chosen || (state & Gtk.StateFlags.CHECKED) != 0;
         bool down = (state & Gtk.StateFlags.ACTIVE) != 0 || open, lit = !off && ((state & Gtk.StateFlags.PRELIGHT) != 0 || open);
         var window = get_root () as Gtk.Widget;
         if (window != null && window.has_css_class ("high-contrast")) {         // the button has its own edge there
-            draw_sign (s, x, y, r, grey (1), grey (1));
+            if (inside != null) snapshot_child (inside, s); else draw_sign (s, x, y, r, grey (1), grey (1));
             return;
         }
         // the main key of several, and one that destroys, have a light at rest
         bool rest = !off && (button.has_css_class ("main") || button.has_css_class ("risky"));
-        body (s, all, corner, off, down, lit, rest, icon == null && words == null && sign == Sign.MENU, get_color ());
+        body (s, all, corner, off, down, lit, rest, plain && sign == Sign.MENU, get_color ());
+        if (inside != null) { snapshot_child (inside, s); return; }
         draw_sign (s, x, down && !open ? y + 0.5f : y, r, grey (1, off ? 0.36f : 1), grey (off ? 1 : 0.84f, off ? 0.36f : 1));
     }
 
@@ -260,6 +309,8 @@ public class KeyFace : Gtk.Widget {
         case Sign.DOWN: return "M 0 5.4 L 7.6 -2.2 L 5 -4.8 L 0 0.2 L -5 -4.8 L -7.6 -2.2 Z";
         case Sign.PLUS: return "M -1.4 -7 H 1.4 V -1.4 H 7 V 1.4 H 1.4 V 7 H -1.4 V 1.4 H -7 V -1.4 H -1.4 Z";
         case Sign.MINUS: return "M -7 -1.4 H 7 V 1.4 H -7 Z";
+        case Sign.DOWNLOAD: return "M -1.9 -7.8 H 1.9 V -1.8 H 5.6 L 0 3.9 L -5.6 -1.8 H -1.9 Z M -7 5.2 H 7 V 7.8 H -7 Z";
+        case Sign.PUZZLE: return "M -7 -4.4 H -3.2 A 2.5 2.5 0 1 1 1.2 -4.4 H 5 V -0.6 A 2.5 2.5 0 1 1 5 3.8 V 7.6 H 1.2 A 2.5 2.5 0 1 0 -3.2 7.6 H -7 V 3.8 A 2.5 2.5 0 1 0 -7 -0.6 Z";
         default: return "M -8.6 0 L -1.4 -7.2 L 1.2 -4.6 L -1.5 -1.9 H 7.6 V 1.9 H -1.5 L 1.2 4.6 L -1.4 7.2 Z";
         }
     }
@@ -332,6 +383,13 @@ private void metal_plate (Gtk.Snapshot s, Gsk.Path outer, Gsk.Path inner, Graphe
 
 /// A tray of the same metal as Back and Forward's plate, for a row of icon keys: a pill.
 public class KeyTray : Gtk.Box {
+    /// Without its metal, while there's only one key in it.
+    public bool bare { get { return _bare; } set {
+        _bare = value;
+        if (value) add_css_class ("bare"); else remove_css_class ("bare");
+    } }
+    private bool _bare;
+
     public KeyTray () {
         Object (orientation: Gtk.Orientation.HORIZONTAL, spacing: 2);
         add_css_class ("key-plate");
@@ -341,7 +399,7 @@ public class KeyTray : Gtk.Box {
     protected override void snapshot (Gtk.Snapshot s) {
         var window = get_root () as Gtk.Widget;
         Graphene.Rect all = {};                     // with its padding, which its width leaves out
-        if ((window == null || !window.has_css_class ("high-contrast")) && compute_bounds (this, out all)) {
+        if (!bare && (window == null || !window.has_css_class ("high-contrast")) && compute_bounds (this, out all)) {
             metal_plate (s, pill (all, 0), pill (all, 1), all);
         }
         base.snapshot (s);
@@ -356,8 +414,11 @@ public class KeyTray : Gtk.Box {
 
 /// A key with buttons of its own on it, such as a tab with its cross: pressed in and lit while it has the class `on`.
 public class KeyBox : Gtk.Box {
-    public KeyBox () {
+    private float corner;
+
+    public KeyBox (float corner = 999) {
         Object (orientation: Gtk.Orientation.HORIZONTAL, spacing: 0);
+        this.corner = corner;
         add_css_class ("key-box");
         state_flags_changed.connect (() => queue_draw ());
         notify["css-classes"].connect (() => queue_draw ());
@@ -370,7 +431,7 @@ public class KeyBox : Gtk.Box {
             bool on = has_css_class ("on");
             Gdk.RGBA light;
             if (!get_style_context ().lookup_color ("accent", out light)) light = get_color ();
-            KeyFace.body (s, all, 999, false, on, on || (get_state_flags () & Gtk.StateFlags.PRELIGHT) != 0, false, false, light);
+            KeyFace.body (s, all, corner, false, on, on || (get_state_flags () & Gtk.StateFlags.PRELIGHT) != 0, false, false, light);
         }
         base.snapshot (s);
     }

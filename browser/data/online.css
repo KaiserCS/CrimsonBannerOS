@@ -1,12 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Crimson Online's own sizes and shapes. The colours, the glass and high contrast are crimson-gtk's (deck.css, glass.css). */
-window.online-window button.small-key { padding: 3px 12px; min-height: 22px; }
 window.online-window .online-toolbar { padding: 8px 12px 10px; }
-window.online-window button.online-tool, window.online-window menubutton.online-tool > button {
-    min-width: 38px; min-height: 38px; padding: 0; border-radius: 999px; }
-window.online-window button.online-tool:disabled { opacity: 0.45; }
+window.online-window .online-toolbar menubutton.nav-key:not(:last-child) > button { min-width: 38px; min-height: 38px; }
 window.online-window .bookmarks-bar { padding: 2px 12px 8px; }
-window.online-window .bookmarks-bar button { padding: 2px 12px; min-height: 24px; border-radius: 999px; }
+window.online-window .bookmarks-bar button.nav-key { padding: 0 14px; min-height: 26px; }
 window.online-window .find-bar { padding: 0 12px 8px; }
 window.online-window .media-notice { padding: 0 12px 8px 16px; }
 window.online-window .link-status { background-color: @menu; color: @fg; padding: 3px 10px; font-size: smaller; text-shadow: none;
@@ -23,14 +20,10 @@ window.online-window .tuner .tuner-row { min-height: 34px; padding: 0 6px 0 14px
 window.online-window .tuner entry.online-address, window.online-window .tuner entry.online-address:focus-within {
     min-height: 32px; padding: 0; color: @lcd_text; background: none; border: none; box-shadow: none; outline: none; }
 window.online-window .tuner .tuner-percent { color: #FF6B72; font-size: smaller; font-weight: 600; font-feature-settings: "tnum"; }
-window.online-window .tuner button.tuner-star { min-width: 28px; min-height: 28px; padding: 0; color: @lcd_text; border-radius: 999px; }
-window.online-window .tuner button.tuner-star.lit { color: #FF6B72; }
-window.online-window .tuner .tuner-offers > button { min-width: 28px; min-height: 28px; padding: 0; color: @lcd_text; border-radius: 999px; background: none; box-shadow: none; }
-window.online-window .tuner .tuner-offers.lit > button { color: #FF6B72; }
+window.online-window .tuner button.mini.icon-key, window.online-window .tuner menubutton.tuner-offers > button { min-width: 26px; min-height: 26px; padding: 0; border-radius: 999px; }
 popover.offers > contents { padding: 6px; }
 popover.offers button { padding: 7px 12px; border-radius: 9px; }
 popover.offers .offers-words { padding: 6px 10px; }
-window.online-window .tuner button.tuner-star:disabled { opacity: 0.6; }
 window.online-window .tuner dial { color: @lcd_text; font-size: 9px; font-feature-settings: "tnum"; border-radius: 12px; outline: none; }
 window.online-window .tuner .tuner-readout { min-height: 24px; padding: 1px 14px 0; color: @lcd_text; }
 window.online-window .tuner .tuner-time { color: #FF6B72; font-weight: 700; font-feature-settings: "tnum"; }
@@ -42,7 +35,6 @@ popover.finds row { padding: 7px 12px; border-radius: 9px; }
 
 /* the line over a kept page, or over one that's gone and was kept (tab.vala) */
 window.online-window .copy-notice { padding: 6px 8px 6px 16px; }
-window.online-window .copy-notice button:not(.accent) { color: @fg; text-shadow: none; }
 
 /* a model beside the page (explain.vala) */
 window.online-window .explain { padding: 14px; border-left: 1px solid @border; }
@@ -55,11 +47,11 @@ window.online-window .rack.folded { min-width: 44px; padding: 0 8px 10px 8px; }
 window.online-window .rack.over { min-width: 228px; padding: 0 8px 10px 8px; }
 window.online-window .rack.over .rack-key button.tab-select { padding: 0 4px 0 12px; }
 window.online-window .rack.over .rack-key .tab-words { margin-left: 10px; }
-window.online-window .rack.over button.online-tool { margin: 0 3px; padding: 0 14px 0 13px; font-weight: normal; }
+window.online-window .rack.over button.rack-tool { margin: 0 3px; padding: 0 14px 0 13px; font-weight: normal; }
 window.online-window .rack .key-words { margin-left: 11px; }
 /* only their light fades: a size on its way would have the page laid out at each step */
 window.online-window .rack button { transition-property: color, background-color, background-image, box-shadow, opacity; }
-window.online-window .rack button.online-tool { min-width: 30px; min-height: 30px; }
+window.online-window .rack button.rack-tool { min-width: 30px; min-height: 30px; }
 window.online-window .rack .rack-title { font-size: smaller; font-weight: 600; padding: 4px 14px; }
 window.online-window .rack .rack-keys { padding: 3px; }
 window.online-window .rack .rack-key { border-radius: 12px; min-height: 42px; }
@@ -77,7 +69,10 @@ window.online-window .rack button.flat.text-button, window.online-window .rack v
 /* the tabs in a row, for who prefers them */
 window.online-window notebook > header { background: none; border: none; box-shadow: none; padding: 0 10px 6px; }
 window.online-window notebook > stack { background: none; }
-window.online-window notebook > header > tabs > tab { padding: 5px 8px 5px 14px; min-height: 0; }
+window.online-window:not(.high-contrast) notebook > header.on-glass > tabs > tab, window.online-window:not(.high-contrast) notebook > header.on-glass > tabs > tab:checked {
+    background: none; box-shadow: none; color: #FFFFFF; }
+window.online-window notebook > header.on-glass > tabs > tab { padding: 0; min-height: 0; }
+window.online-window notebook > header > tabs > tab > .key-box { padding: 5px 8px 5px 14px; }
 window.online-window notebook > header > tabs > tab button.tab-close { min-width: 20px; min-height: 20px; padding: 0; border-radius: 999px; }
 
 /* a security key's prompt (passkeys.vala): the lamp is lit when the key is waiting to be touched */
@@ -93,7 +88,6 @@ window.online-window.high-contrast .tuner:focus-within { border-color: #FFD700; 
 window.online-window.high-contrast .tuner tunerface { color: #FFD700; }
 window.online-window.high-contrast .tuner .tuner-percent { color: white; }
 window.online-window.high-contrast .tuner .tuner-time { color: #FFD700; }
-window.online-window.high-contrast .tuner .tuner-offers.lit > button { color: #FFD700; }
 window.online-window.high-contrast .rack .rack-key { background: black; border: 1px solid white; box-shadow: none; color: white; }
 window.online-window.high-contrast .rack .rack-key button { background: none; border: none; box-shadow: none; }
 window.online-window.high-contrast .rack .rack-key button:focus-visible { outline: 2px solid #FFD700; outline-offset: -4px; }
@@ -111,7 +105,7 @@ popover.extension-tray .cordon { padding: 10px 10px 4px; }
 popover.extension-tray .cordon .cordon-site { font-weight: 600; font-size: 15px; }
 popover.extension-tray .cordon .lcd { padding: 10px 14px; }
 popover.extension-tray .cordon .lcd-digits { font-size: 22px; }
-popover.extension-tray .cordon button.cordon-tool { padding: 9px 4px 7px; border-radius: 10px; font-size: smaller; font-weight: normal; }
+popover.extension-tray .cordon button.cordon-tool { padding: 9px 4px 8px; border-radius: 10px; font-size: smaller; font-weight: normal; }
 
 /* saved passwords (passwords.vala) */
 window.passwords list { background: none; }
@@ -120,27 +114,17 @@ window.passwords textview.address-street { border-radius: 10px; border: 1px soli
 window.passwords textview.address-street > text { background: none; }
 
 /* choosing a room's colour (rooms.vala) */
-window.passwords button.room-key { padding: 8px 4px 6px; border-radius: 10px; font-size: smaller; font-weight: normal; }
+window.passwords button.room-key { padding: 9px 7px 7px; border-radius: 10px; font-size: smaller; font-weight: normal; }
 window.passwords .room-colour { min-height: 22px; border-radius: 7px; box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.35); }
 
 /* the sites a page reached (cordon-sites.vala) */
 popover.extension-tray .cordon button.cordon-more { padding: 8px 12px; border-radius: 10px; font-weight: normal; }
 popover.extension-tray .cordon .cordon-reached { padding: 6px 4px 6px 6px; }
 
-popover.extension-tray button.extension-pin { color: @fg; text-shadow: none; -gtk-icon-shadow: none; min-width: 30px; min-height: 30px; padding: 0; border-radius: 999px; background: none; border-color: transparent; box-shadow: none; opacity: 0.4; }
-popover.extension-tray button.extension-pin:checked { opacity: 1; }
-popover.extension-tray button.extension-pin:hover { background: alpha(currentColor, 0.12); }
-
 /* the extensions' icons, in one piece with their button (extension-icon.vala) */
-window.online-window .extension-bar { border-radius: 999px; }
-window.online-window .extension-bar.with-icons { background: rgba(0, 0, 0, 0.28); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 1px rgba(255, 255, 255, 0.10); padding-left: 6px; }
-window.online-window .extension-bar.with-icons menubutton.online-tool > button { min-width: 34px; background: none; border-color: transparent; box-shadow: none; }
-window.online-window .extension-bar.with-icons menubutton.online-tool > button:hover, window.online-window .extension-bar.with-icons:not(.from-icon) menubutton.online-tool > button:checked { background: rgba(255, 255, 255, 0.14); }
-window.online-window .extension-bar button.extension-icon { min-width: 28px; min-height: 28px; padding: 0; border-radius: 999px; background: none; border: none; box-shadow: none; }
-window.online-window .extension-bar button.extension-icon:hover, window.online-window .extension-bar button.extension-icon.open { background: rgba(255, 255, 255, 0.14); }
+window.online-window .extension-bar.with-icons menubutton.nav-key:last-child > button { min-width: 34px; min-height: 34px; }
+window.online-window .extension-bar button.extension-icon { min-width: 30px; min-height: 30px; padding: 0; border-radius: 999px; }
 window.online-window .extension-bar button.extension-icon.away image { filter: grayscale(1); opacity: 0.45; }
 window.online-window .extension-bar button.extension-icon.away:hover image, window.online-window .extension-bar button.extension-icon.away:focus-visible image { filter: none; opacity: 1; }
 window.online-window .extension-bar .extension-count { font-size: 8px; font-weight: 700; color: white; background: rgba(20, 20, 22, 0.88); border-radius: 999px; padding: 0 3px; min-height: 10px; margin: 0 0 2px 0; text-shadow: none; }
-window.online-window.high-contrast .extension-bar.with-icons { background: black; border: 1px solid white; box-shadow: none; }
-window.online-window.high-contrast .extension-bar button.extension-icon:hover, window.online-window.high-contrast .extension-bar button.extension-icon.open { background: white; }
 window.online-window.high-contrast .extension-bar button.extension-icon.away image { opacity: 0.7; }

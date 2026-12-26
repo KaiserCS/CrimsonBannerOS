@@ -246,7 +246,7 @@ public class RoomEditor : Gtk.Window {
             spot.add_css_class (Rooms.style (c));
             both.append (spot);
             both.append (new Gtk.Label (c));
-            b.child = both;
+            Crimson.key_round (b, both, 10);
             b.add_css_class ("room-key");
             b.update_property (Gtk.AccessibleProperty.LABEL, c, -1);
             if (colours.length > 0) b.group = colours[0];

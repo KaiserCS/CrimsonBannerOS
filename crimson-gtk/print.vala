@@ -366,6 +366,7 @@ public class PrintWindow : Gtk.Window {
     private Gtk.Box turner = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
     private Gtk.Label sum = new Gtk.Label ("");
     private Gtk.Button go;
+    private string go_says = "";
     private Gtk.Button cancel = pill ("Cancel");
 
     /// `source` null: only the choices are asked for, about a document called `title`.
@@ -468,13 +469,16 @@ public class PrintWindow : Gtk.Window {
 
     private static Gtk.Box pair (string says, Gtk.ToggleButton a, Gtk.ToggleButton b) {
         var seg = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        seg.add_css_class ("deck-seg");
+        if (key_dresser == null) seg.add_css_class ("deck-seg"); else seg.spacing = 4;
         seg.halign = Gtk.Align.START;
         b.group = a;
         a.active = true;
         seg.append (a);
         seg.append (b);
-        foreach (var t in new Gtk.ToggleButton[] { a, b }) t.update_property (Gtk.AccessibleProperty.LABEL, says + ": " + t.label.down (), -1);
+        foreach (var t in new Gtk.ToggleButton[] { a, b }) {
+            t.update_property (Gtk.AccessibleProperty.LABEL, says + ": " + t.label.down (), -1);
+            dress_key (t);
+        }
         return seg;
     }
 
@@ -492,6 +496,7 @@ public class PrintWindow : Gtk.Window {
         var options = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
         options.add_css_class ("print-options");
         settings_key.add_css_class ("pill");
+        dress_key (settings_key);
         settings_key.halign = Gtk.Align.START;
         settings_key.visible = false;
         settings_key.clicked.connect (open_settings);
@@ -600,6 +605,7 @@ public class PrintWindow : Gtk.Window {
         b.tooltip_text = says;
         b.update_property (Gtk.AccessibleProperty.LABEL, says, -1);
         b.clicked.connect (() => { page += by; show_page (); });
+        dress_key (b);
         return b;
     }
 
@@ -868,7 +874,11 @@ public class PrintWindow : Gtk.Window {
         which_row.visible = !all;
         if (all) choices.ranges = {};
 
-        go.label = working ? (pdf ? "Saving…" : "Printing…") : pdf ? (source == null ? "Choose a place…" : "Save…") : accept != "" ? accept : "Print";
+        var says = working ? (pdf ? "Saving…" : "Printing…") : pdf ? (source == null ? "Choose a place…" : "Save…") : accept != "" ? accept : "Print";
+        if (says != go_says) {
+            go.label = go_says = says;
+            dress_key (go);
+        }
         go.sensitive = !working && !asking && laying == null && pages != 0 && (wrong == null || all);
         if (laying != null || pages <= 0) { sum.label = laying != null ? "Laying out the pages…" : pages == 0 ? "There's nothing to print." : ""; return; }
         int n = PageRanges.count (choices.ranges, pages), sheets = choices.sheets (n);

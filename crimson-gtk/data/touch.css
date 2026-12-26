@@ -6,6 +6,7 @@ button { min-height: 28px; }
 button.flat, button.pill { min-height: 30px; }
 button.nav, .settings-sidebar button.nav { min-height: 24px; padding: 9px 12px; }
 button.flat.image-button, button.pill.image-button, button.image-button { min-width: 24px; }
+window.deck-look button.word-key:not(.mini), window.deck-look menubutton.word-key > button { min-height: 44px; }
 entry, spinbutton { min-height: 28px; }
 dropdown > button, combobox > button, menubutton > button { min-height: 28px; }
 popover modelbutton, popover listview > row, popover list > row { min-height: 30px; }

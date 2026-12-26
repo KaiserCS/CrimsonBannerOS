@@ -192,8 +192,7 @@ public class OfferBar : Gtk.Box {
         append (new Gtk.Image.from_icon_name ("contact-new-symbolic"));
         append (words);
         foreach (var b in new Gtk.Button[] { no, yes }) {
-            b.add_css_class ("small-key");
-            b.valign = Gtk.Align.CENTER;
+            b.add_css_class ("mini");
             append (b);
         }
         yes.clicked.connect (() => { if (one != null && this.seat != null) this.seat.save (one); });
@@ -307,10 +306,8 @@ public class AddressWindow : Gtk.Window {
     }
 
     private static Gtk.Button tool (string icon, string word, string name) {
-        var b = new Gtk.Button.from_icon_name (icon);
-        b.valign = Gtk.Align.CENTER;
-        b.add_css_class ("flat");
-        b.tooltip_text = word;
+        var b = Crimson.icon_key (icon, word);
+        b.add_css_class ("mini");
         b.update_property (Gtk.AccessibleProperty.LABEL, "%s the address of %s".printf (word, name), -1);
         return b;
     }

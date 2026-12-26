@@ -52,6 +52,12 @@ window.deck-look button.mini.icon-key { min-width: 24px; min-height: 24px; }
 window.deck-look button.mini.word-key { min-height: 24px; padding: 0 11px; font-size: 11px; }
 window.deck-look.glass-look:not(.high-contrast) .deck-tab.key-box, window.deck-look.glass-look:not(.high-contrast) .deck-tab.key-box.on,
 window.deck-look.glass-look:not(.high-contrast) .deck-tab.key-box:hover { background: none; border: none; box-shadow: none; color: #FFFFFF; }
+/* round something of the program's own, which gives its size */
+window.deck-look button.round-key { min-width: 0; min-height: 0; }
+window.deck-look:not(.high-contrast) button.round-key > keyface > * { color: #FFFFFF; text-shadow: 0 -1px rgba(0, 0, 0, 0.60); -gtk-icon-shadow: 0 -1px rgba(0, 0, 0, 0.60); }
+window.deck-look:not(.high-contrast) button.round-key:disabled > keyface > * { opacity: 0.36; }
+window.deck-look.high-contrast button.round-key > keyface > * { color: white; }
+window.deck-look .key-plate.bare { padding: 0; }
 window.deck-look menubutton.icon-key > button { min-width: 36px; min-height: 36px; border-radius: 9px; }
 window.deck-look:not(.high-contrast) button.nav-key, window.deck-look:not(.high-contrast) menubutton.nav-key > button { border-width: 0; }
 window.deck-look:not(.high-contrast) button.nav-key:disabled { opacity: 1; filter: none; }

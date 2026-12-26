@@ -153,24 +153,10 @@ public class BrowserWindow : Gtk.ApplicationWindow {
 
     // ── building it ──
 
-    public static Gtk.Button tool (string icon, string name, string? key, string action) {
-        var b = new Gtk.Button.from_icon_name (icon);
-        b.action_name = action;
-        label_tool (b, name, key);
-        return b;
-    }
-
     private static Gtk.Button nav_key (Crimson.KeyFace.Sign sign, string name, string key, string? action) {
         var b = Crimson.nav_key (sign, name, key);
         b.action_name = action;
         return b;
-    }
-
-    private static void label_tool (Gtk.Widget b, string name, string? key) {
-        b.add_css_class ("online-tool");
-        b.valign = Gtk.Align.CENTER;
-        b.tooltip_text = key != null ? "%s (%s)".printf (name, key) : name;
-        b.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
     }
 
     private void build_toolbar () {
@@ -239,13 +225,11 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         tuner.offers.popover = offer_list;
         toolbar.append (tuner);
 
-        new_tab = tool ("tab-new-symbolic", "New tab", "Ctrl+T", "win.new-tab");
+        new_tab = nav_key (Crimson.KeyFace.Sign.PLUS, "New tab", "Ctrl+T", "win.new-tab");
         toolbar.append (new_tab);
         extensions = new Ext.Tray (this);
-        label_tool (extensions.button, "Extensions", null);
         toolbar.append (extensions);
-        downloads.icon_name = "folder-download-symbolic";
-        label_tool (downloads, "Downloads", "Ctrl+J");
+        Crimson.nav_menu (downloads, Crimson.KeyFace.Sign.DOWNLOAD, "Downloads", "Ctrl+J");
         downloads.popover = app.downloads.popover ();
         downloads.visible = app.downloads.count > 0;
         toolbar.append (downloads);
@@ -335,10 +319,8 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         words.selectable = true;
         words.xalign = 0;
         words.hexpand = true;
-        var shut = new Gtk.Button.from_icon_name ("window-close-symbolic");
-        shut.add_css_class ("flat");
-        shut.valign = Gtk.Align.CENTER;
-        shut.update_property (Gtk.AccessibleProperty.LABEL, "Dismiss", -1);
+        var shut = Crimson.icon_key ("window-close-symbolic", "Dismiss");
+        shut.add_css_class ("mini");
         shut.clicked.connect ((b) => { b.get_parent ().visible = false; });
         bar.append (words);
         bar.append (shut);
@@ -358,15 +340,22 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         find_entry.activate.connect (() => step (true));
         find_entry.stop_search.connect (find_close);
         find_bar.append (find_entry);
-        find_bar.append (tool ("go-up-symbolic", "Previous match", "Ctrl+Shift+G", "win.find-prev"));
-        find_bar.append (tool ("go-down-symbolic", "Next match", "Ctrl+G", "win.find-next"));
+        var steps = new Crimson.KeyTray ();
+        steps.add_css_class ("small");
+        steps.append (Crimson.icon_key ("go-up-symbolic", "Previous match", "Ctrl+Shift+G"));
+        steps.append (Crimson.icon_key ("go-down-symbolic", "Next match", "Ctrl+G"));
+        ((Gtk.Button) steps.get_first_child ()).action_name = "win.find-prev";
+        ((Gtk.Button) steps.get_last_child ()).action_name = "win.find-next";
+        find_bar.append (steps);
         find_count.width_chars = 11;
         find_count.xalign = 0;
         find_bar.append (find_count);
-        var shut = new Gtk.Button.from_icon_name ("window-close-symbolic");
-        label_tool (shut, "Close", "Esc");
+        var shut = Crimson.icon_key ("window-close-symbolic", "Close", "Esc");
         shut.clicked.connect (find_close);
-        find_bar.append (shut);
+        var end = new Crimson.KeyTray ();
+        end.add_css_class ("small");
+        end.append (shut);
+        find_bar.append (end);
         find_bar.notify["visible"].connect (() => {
             if (find_bar.visible) return;
             for (int i = 0; i < tabs.get_n_pages (); i++) ((Tab) tabs.get_nth_page (i)).view.get_find_controller ().search_finish ();
@@ -383,7 +372,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         if (stops != loading) {
             stops = loading;
             ((Crimson.KeyFace) reload.child).show_sign (loading ? Crimson.KeyFace.Sign.STOP : Crimson.KeyFace.Sign.RELOAD);
-            label_tool (reload, loading ? "Stop" : "Reload", loading ? null : "Ctrl+R");
+            Crimson.label_key (reload, loading ? "Stop" : "Reload", loading ? null : "Ctrl+R");
         }
         tuner.show_load (loading, loading ? t.view.estimated_load_progress : 0, t == null || t.address () == "");
         show_address ();
@@ -484,6 +473,10 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             else { slot.width_request = -1; as_wide.add_widget (rack); }
         }
         // a new tab's page has the bookmarks on it already
+        for (int i = 0; i < tabs.get_n_pages (); i++) {
+            var t = (Tab) tabs.get_nth_page (i);
+            if (t == current) t.head.add_css_class ("on"); else t.head.remove_css_class ("on");
+        }
         rack.show_as (current, folded && !rack.peeking, !narrow, marks && current != null && current.address () != "");
         for (int i = 0; i < tabs.get_n_pages (); i++) {
             var t = (Tab) tabs.get_nth_page (i);
@@ -596,7 +589,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
 
     private Gtk.Button bookmark (string title, string to, bool in_rack) {
         var words = new Gtk.Label (title != "" ? title : to);
-        words.xalign = 0;
+        words.xalign = in_rack ? 0 : 0.5f;
         // a long one is cut short; the bar scrolls sooner than squeezing them all to nothing
         if (in_rack) {
             words.ellipsize = Pango.EllipsizeMode.END;
@@ -607,8 +600,13 @@ public class BrowserWindow : Gtk.ApplicationWindow {
             words.max_width_chars = 22;
         }
         var b = new Gtk.Button ();
-        if (in_rack) b.add_css_class ("flat");
-        b.child = words;
+        if (in_rack) {                      // a place, as in a sidebar
+            b.add_css_class ("flat");
+            b.child = words;
+        } else {
+            Crimson.key_round (b, words);
+            b.update_property (Gtk.AccessibleProperty.LABEL, words.label, -1);
+        }
         b.tooltip_text = to;
         b.action_name = "win.open";
         b.action_target = new Variant.string (to);

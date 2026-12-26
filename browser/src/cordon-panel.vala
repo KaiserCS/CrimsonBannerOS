@@ -45,7 +45,7 @@ public class CordonPanel : Gtk.Box {
     private Gtk.Box here = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
     private Gtk.Box again = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 10);
     private Gtk.Label why = Crimson.muted ("");
-    private Gtk.Button more = new Gtk.Button.with_label ("Rules for Each Site…");
+    private Gtk.Button more = Crimson.word_key ("Rules for Each Site…");
     private bool filling;
     private bool has_rules;
     private string page = "";
@@ -95,7 +95,7 @@ public class CordonPanel : Gtk.Box {
         reached_words.xalign = 0;
         go.append (reached_words);
         go.append (new Gtk.Image.from_icon_name ("go-next-symbolic"));
-        reached.child = go;
+        Crimson.key_round (reached, go, 10);
         reached.add_css_class ("cordon-more");
         reached.update_property (Gtk.AccessibleProperty.LABEL, "Sites This Page Reaches", -1);
         reached.clicked.connect (() => show_sites (true));
@@ -145,7 +145,6 @@ public class CordonPanel : Gtk.Box {
         again.visible = false;
         append (again);
 
-        more.add_css_class ("flat");
         more.visible = false;
         more.clicked.connect (() => rules ());
         append (more);
@@ -174,7 +173,7 @@ public class CordonPanel : Gtk.Box {
         i.accessible_role = Gtk.AccessibleRole.PRESENTATION;
         in_it.append (i);
         in_it.append (new Gtk.Label (name));
-        b.child = in_it;
+        Crimson.key_round (b, in_it, 10);
         b.add_css_class ("cordon-tool");
         b.tooltip_text = tip;
         b.update_property (Gtk.AccessibleProperty.LABEL, name, Gtk.AccessibleProperty.DESCRIPTION, tip, -1);

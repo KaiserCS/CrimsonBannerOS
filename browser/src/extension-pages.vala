@@ -54,14 +54,14 @@ private async bool agreed (Gtk.Window w, Extension x, Catalogue store) {
 
 /// The extensions' place on the bar: a few small icons, and the button whose list has every one that's on, whether it may
 /// see the site in front, and what it opens.
-public class Tray : Gtk.Box {
+public class Tray : Crimson.KeyTray {
     public Gtk.MenuButton button = new Gtk.MenuButton ();
     private unowned BrowserWindow win;
     private Gtk.Popover pop = new Gtk.Popover ();
     private Extension? open;
     private WebKit.WebView? page;
     private int most = 5;
-    private Gtk.Box icons = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+    private Gtk.Box icons = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
     private GenericArray<Icon> shown = new GenericArray<Icon> ();
     /// The icon the popover is for, and whether it's to say what that one may do rather than open it.
     private Icon? from;
@@ -69,7 +69,8 @@ public class Tray : Gtk.Box {
 
     public Tray (BrowserWindow win) {
         this.win = win;
-        button.icon_name = "application-x-addon-symbolic";
+        Crimson.nav_menu (button, Crimson.KeyFace.Sign.PUZZLE, "Extensions");
+        bare = true;
         button.popover = pop;
         add_css_class ("extension-bar");
         valign = Gtk.Align.CENTER;
@@ -108,7 +109,8 @@ public class Tray : Gtk.Box {
             shown.length = 0;
             for (int i = 0; i < want.length; i++) add_icon (new Icon (want[i]));
             icons.visible = shown.length > 0;
-            if (shown.length > 0) add_css_class ("with-icons"); else remove_css_class ("with-icons");
+            bare = shown.length == 0;
+            if (bare) remove_css_class ("with-icons"); else add_css_class ("with-icons");
         }
         var at = win.current != null ? win.current.shown_uri : "";
         for (int i = 0; i < shown.length; i++) shown[i].show_at (at);
@@ -157,11 +159,11 @@ public class Tray : Gtk.Box {
 
     /// The popover belongs to the button, and points at an icon when it's that one's.
     private void point (Icon? i) {
-        if (from != null) { from.remove_css_class ("open"); from.has_tooltip = true; }
+        if (from != null) { ((Crimson.KeyFace) from.child).chosen = false; from.has_tooltip = true; }
         from = i;
         about = false;
         if (i == null) { pop.set_pointing_to (null); remove_css_class ("from-icon"); return; }
-        i.add_css_class ("open");
+        ((Crimson.KeyFace) i.child).chosen = true;
         i.has_tooltip = false;              // it would lie over what opens
         add_css_class ("from-icon");
         Graphene.Rect r;
@@ -179,8 +181,7 @@ public class Tray : Gtk.Box {
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
         box.width_request = 300;
         for (int i = 0; i < r.all.length; i++) if (r.shown_in (r.all[i], win.private_window) && (from == null || r.all[i] == from.ext)) box.append (row (r.all[i]));
-        var all = new Gtk.Button.with_label ("Extensions…");
-        all.add_css_class ("flat");
+        var all = Crimson.word_key ("Extensions…");
         all.clicked.connect (() => { pop.popdown (); win.app.show_extensions (win); });
         box.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
         box.append (all);
@@ -200,16 +201,16 @@ public class Tray : Gtk.Box {
         if (x.own) top.append (Crimson.badge ("Yours"));
         if (x.badge != "") top.append (Crimson.badge (x.badge));
         if (x.manifest.has_action) {
-            var go = new Gtk.Button.with_label ("Open");
+            var go = Crimson.word_key ("Open");
+            go.add_css_class ("mini");
             go.tooltip_text = x.title;
             go.update_property (Gtk.AccessibleProperty.LABEL, "Open " + x.name, -1);
             go.clicked.connect (() => show_popup (x));
             top.append (go);
             var pin = new Gtk.ToggleButton ();
             pin.icon_name = "view-pin-symbolic";
-            pin.add_css_class ("flat");
-            pin.add_css_class ("extension-pin");
-            pin.valign = Gtk.Align.CENTER;
+            Crimson.glass_key (pin);
+            pin.add_css_class ("mini");
             pin.active = !x.choice.off_bar;
             pin.tooltip_text = "Show its icon on the bar";
             pin.update_property (Gtk.AccessibleProperty.LABEL, "Show %s on the bar".printf (x.name), -1);
@@ -255,8 +256,7 @@ public class Tray : Gtk.Box {
         var p = new CordonPanel (win.app, x, t);
         p.done.connect (() => pop.popdown ());
         p.rules.connect (() => show_page (x));
-        var all = new Gtk.Button.with_label ("Extensions…");
-        all.add_css_class ("flat");
+        var all = Crimson.word_key ("Extensions…");
         all.clicked.connect (() => { pop.popdown (); win.app.show_extensions (win); });
         p.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
         p.append (all);
@@ -344,8 +344,9 @@ private class KeyButton : Gtk.Button {
         ext = x;
         command = c;
         this.does = does;
-        valign = Gtk.Align.CENTER;
-        add_css_class ("small-key");
+        label = "No Key";
+        Crimson.glass_key (this);
+        add_css_class ("mini");
         tooltip_text = "Press to choose another key";
         show_key ();
         clicked.connect (() => {
@@ -368,7 +369,7 @@ private class KeyButton : Gtk.Button {
     }
 
     private void say (string words, string aloud) {
-        label = words;
+        Crimson.reword_key (this, words);
         update_property (Gtk.AccessibleProperty.LABEL, aloud, -1);
         if (waits) announce (aloud, Gtk.AccessibleAnnouncementPriority.MEDIUM);
     }
@@ -553,9 +554,10 @@ public class Manager : Gtk.Window {
         }
         if (x.problem != null) return p;
 
-        var act = Crimson.pill (x.waiting ? "Review" : x.choice.on ? "Remove" : "Add", !x.choice.on || x.waiting);
+        var does = x.waiting ? "Review" : x.choice.on ? "Remove" : "Add";
+        var act = Crimson.pill (does, !x.choice.on || x.waiting);
         act.valign = Gtk.Align.CENTER;
-        act.update_property (Gtk.AccessibleProperty.LABEL, act.label + " " + x.name, -1);
+        act.update_property (Gtk.AccessibleProperty.LABEL, does + " " + x.name, -1);
         act.clicked.connect (() => { if (x.running) take_off.begin (x); else bring.begin (x); });
         top.append (act);
         if (x.waiting) p.append (Crimson.muted ("Off: this version asks for more than you agreed to."));

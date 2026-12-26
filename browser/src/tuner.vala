@@ -66,8 +66,8 @@ public class Tuner : Gtk.Box {
     private TunerFace face = new TunerFace ();
     private Gtk.Image security = new Gtk.Image ();
     private Gtk.Label percent = new Gtk.Label (null);
-    private Gtk.Button keep = new Gtk.Button ();
-    private Gtk.Button star = new Gtk.Button ();
+    private Gtk.Button keep = Crimson.icon_key ("folder-documents-symbolic", "Keep in the Library");
+    private Gtk.Button star = Crimson.icon_key ("non-starred-symbolic", "Bookmark this page");
     public Gtk.MenuButton offers = new Gtk.MenuButton ();
     public Dial dial = new Dial ();
     private Gtk.Box row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
@@ -88,22 +88,17 @@ public class Tuner : Gtk.Box {
         percent.width_chars = 4;
         percent.xalign = 1;
         percent.visible = false;
-        star.add_css_class ("flat");
-        star.add_css_class ("tuner-star");
+        star.add_css_class ("mini");
         star.action_name = "win.bookmark";
-        keep.icon_name = "folder-documents-symbolic";
-        keep.add_css_class ("flat");
-        keep.add_css_class ("tuner-star");
+        keep.add_css_class ("mini");
         keep.action_name = "win.keep";
         row.add_css_class ("tuner-row");
         row.valign = Gtk.Align.START;
         row.append (security);
         row.append (address);
         row.append (percent);
-        offers.icon_name = "send-to-symbolic";
-        offers.add_css_class ("flat");
+        Crimson.icon_menu (offers, "send-to-symbolic", "Pass on to another app");
         offers.add_css_class ("tuner-offers");
-        offers.valign = Gtk.Align.CENTER;
         row.append (offers);
         row.append (keep);
         row.append (star);
@@ -145,7 +140,9 @@ public class Tuner : Gtk.Box {
     }
 
     public void show_star (bool on) {
-        star.icon_name = on ? "starred-symbolic" : "non-starred-symbolic";
+        var face = (Crimson.KeyFace) star.child;
+        face.show_icon (on ? "starred-symbolic" : "non-starred-symbolic");
+        face.chosen = on;
         star.tooltip_text = on ? "Remove bookmark (Ctrl+D)" : "Bookmark this page (Ctrl+D)";
         star.update_property (Gtk.AccessibleProperty.LABEL, on ? "Remove bookmark" : "Bookmark this page", -1);
     }
@@ -153,7 +150,7 @@ public class Tuner : Gtk.Box {
     /// The key for the other apps: lit when the page has a feed to follow.
     public void show_offers (bool can, bool feed) {
         offers.visible = can;
-        if (feed) offers.add_css_class ("lit"); else offers.remove_css_class ("lit");
+        ((Crimson.KeyFace) offers.child).chosen = feed;
         var say = feed ? "Pass on to another app. This page has a feed to follow" : "Pass on to another app";
         offers.tooltip_text = say + " (Ctrl+Shift+O)";
         offers.update_property (Gtk.AccessibleProperty.LABEL, say, -1);
@@ -162,7 +159,7 @@ public class Tuner : Gtk.Box {
     /// The key that keeps the page: lit when there's a copy, from `day`.
     public void show_kept (string? day, bool can, bool busy) {
         keep.visible = can || busy || day != null;
-        if (day != null && !busy) keep.add_css_class ("lit"); else keep.remove_css_class ("lit");
+        ((Crimson.KeyFace) keep.child).chosen = day != null && !busy;
         string say = "Keep in the Library";
         if (busy) say = "Keeping this page…";
         else if (day != null) say = @"Kept on $day" + (can ? ". Keep it again" : "");

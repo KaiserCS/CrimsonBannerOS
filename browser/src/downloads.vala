@@ -23,10 +23,10 @@ private class DownloadRow : Gtk.Box, OnItsWay {
     private Gtk.Label file_name = new Gtk.Label (null);
     private Gtk.ProgressBar bar = new Gtk.ProgressBar ();
     private Gtk.Label state = new Gtk.Label ("Starting…");
-    private Gtk.Button open = new Gtk.Button.with_label ("Open");
-    private Gtk.Button hold = new Gtk.Button.with_label ("Pause");
-    private Gtk.Button go = new Gtk.Button.with_label ("Resume");
-    private Gtk.Button drop = new Gtk.Button.with_label ("Remove");
+    private Gtk.Button open = Crimson.word_key ("Open");
+    private Gtk.Button hold = Crimson.word_key ("Pause");
+    private Gtk.Button go = Crimson.word_key ("Resume");
+    private Gtk.Button drop = Crimson.word_key ("Remove");
     private unowned Downloads desk;
     private WeakRef session;
     private WebKit.Download? dl;
@@ -49,8 +49,7 @@ private class DownloadRow : Gtk.Box, OnItsWay {
         drop.clicked.connect (() => { stop (); unwanted (); });
         top.append (file_name);
         foreach (var b in new Gtk.Button[] { open, hold, go, drop }) {
-            b.add_css_class ("small-key");
-            b.valign = Gtk.Align.CENTER;
+            b.add_css_class ("mini");
             top.append (b);
         }
         state.xalign = 0;
@@ -65,7 +64,6 @@ private class DownloadRow : Gtk.Box, OnItsWay {
     private void name_it (string name) {
         file_name.label = name;
         bar.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
-        // (a button's own words are its name, whatever LABEL says)
         foreach (var b in new Gtk.Button[] { open, hold, go, drop }) b.update_property (Gtk.AccessibleProperty.DESCRIPTION, name, -1);
     }
 
@@ -79,9 +77,9 @@ private class DownloadRow : Gtk.Box, OnItsWay {
         bool here = on != null && on.is_ancestor (this);
         open.visible = now == "done";
         hold.visible = now == "going";
-        hold.label = what.can_restart ? "Pause" : "Cancel";
+        Crimson.reword_key (hold, what.can_restart ? "Pause" : "Cancel");
         go.visible = now == "stopped" && what.can_restart;
-        go.label = what.can_resume ? "Resume" : "Start Again";
+        Crimson.reword_key (go, what.can_resume ? "Resume" : "Start Again");
         drop.visible = now == "stopped";
         bar.visible = now != "stopped" || what.can_resume;
         name_it (file_name.label);
@@ -380,8 +378,7 @@ public class Downloads : Object {
         scroll.width_request = 340;
         scroll.focusable = false;
         box.append (scroll);
-        var open = new Gtk.Button.with_label ("Open Downloads folder");
-        open.add_css_class ("flat");
+        var open = Crimson.word_key ("Open Downloads folder");
         open.clicked.connect ((b) => launch (folder (), b));
         box.append (open);
         pop.child = box;
