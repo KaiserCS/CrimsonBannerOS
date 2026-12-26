@@ -1,20 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# How Fish looks on Crimson Banner OS: a small banner with its star at the head of the prompt, the colours of what's
-# typed, and the greeting. Only the terminal's own sixteen colours are used, so it goes with every colour scheme of
-# Terminal, the phosphor ones too, and is readable on light ones.
+# How Fish looks on Crimson Banner OS: a red star at the head of the prompt, the colours of what's
+# typed, and the greeting. The star is red in every colour scheme of Terminal, the phosphor ones too. All else is in the
+# terminal's own sixteen colours, so it goes with each scheme and is readable on light ones.
 #
-#   [ ★ ] ~/Projects/planner  main *↑1  took 2m 5s
+#   ★ ~/Projects/planner  main *↑1  took 2m 5s
 #   ❯
 
 # The Linux console's font has no star, and few programs draw there
+set -g __crimson_red E3263F red         # the second for terminals of sixteen colours
 set -g __crimson_marks ★ ❯ ✘
 if test "$TERM" = linux -o "$TERM" = dumb; or not string match -qi '*utf*8*' -- "$LC_ALL$LC_CTYPE$LANG"
     set -g __crimson_marks '*' '>' x
-end
-
-function __crimson_flag --description "The star on its banner"
-    # reversed: the star is cut out in the terminal's own background, which stands out from red in every scheme
-    echo -ns (set_color --reverse red)' '$__crimson_marks[1]' '(set_color normal)
 end
 
 # ── the prompt ──
@@ -28,10 +24,10 @@ if not test -e $__fish_config_dir/functions/fish_prompt.fish
     set -q __fish_git_prompt_char_upstream_behind; or set -g __fish_git_prompt_char_upstream_behind ↓
     set -q __fish_git_prompt_char_upstream_equal; or set -g __fish_git_prompt_char_upstream_equal ''
 
-    function fish_prompt --description "The banner"
+    function fish_prompt --description "The star, and where you are"
         set -l code $pipestatus
         set -l took $CMD_DURATION
-        set -l flag (__crimson_flag)
+        set -l star (set_color --bold $__crimson_red)$__crimson_marks[1](set_color normal)
         set -l dim (set_color brblack)
         set -l off (set_color normal)
 
@@ -44,7 +40,7 @@ if not test -e $__fish_config_dir/functions/fish_prompt.fish
             set who (set_color yellow)$USER@(prompt_hostname)$off' '
         end
 
-        set -l line $flag' '$who(set_color --bold)(prompt_pwd --full-length-dirs 2)$off
+        set -l line $star' '$who(set_color --bold)(prompt_pwd --full-length-dirs 2)$off
         if command -q git
             set -l branch (fish_git_prompt '%s')
             test -n "$branch"; and set line "$line  "(set_color red)$branch$off
@@ -102,12 +98,12 @@ set -g fish_pager_color_selected_background --reverse
 
 # ── the greeting ──
 if not test -e $__fish_config_dir/functions/fish_greeting.fish
-    function fish_greeting --description "The banner and the computer at a glance"
+    function fish_greeting --description "The star and the computer at a glance"
         # only where a person will see it whole: not on the text console, nor in a small pane
         if test "$__crimson_marks[1]" = ★; and test "$COLUMNS" -ge 64; and test "$LINES" -ge 16; and command -q fastfetch
-            fastfetch --config $__crimson_dir/fastfetch.jsonc --logo $__crimson_dir/banner.txt
+            fastfetch --config $__crimson_dir/fastfetch.jsonc --logo $__crimson_dir/star.txt
         else
-            echo (__crimson_flag) Crimson Banner OS
+            echo -s (set_color --bold $__crimson_red)$__crimson_marks[1](set_color normal)' Crimson Banner OS'
         end
     end
 end

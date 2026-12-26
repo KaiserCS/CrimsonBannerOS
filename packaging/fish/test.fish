@@ -47,7 +47,7 @@ string match -q '*1*' -- (plain (run 'false; fish_prompt') | string replace -r '
 set extra SSH_TTY=x
 string match -q '*@*~*' -- (plain (run 'cd; fish_prompt')); or fail "over SSH the prompt doesn't say where"
 set extra LANG=C LC_ALL=C
-string match -q '* \* *~*> *' -- (plain (run 'cd; fish_prompt')); or fail "the prompt without UTF-8"
+string match -q '*\* *~*> *' -- (plain (run 'cd; fish_prompt')); or fail "the prompt without UTF-8"
 set extra
 test "$(run '__crimson_time 3000; __crimson_time 60000; __crimson_time 7322000' | string join ,)" = '3s,1m 0s,2h 2m 2s'; or fail "times"
 mkdir -p $t/home/.config/fish/functions
