@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Back, Forward and Menu, as the keys of a good radio (DESIGN.md, "Crimson Online"): dark glass in chrome rims, Back and
-// Forward set in one plate, and Menu a knob of turned metal. The buttons are ordinary ones; this is only their faces.
+// Back, Forward, Reload, Home and Menu, as the keys of a good radio (DESIGN.md, "Crimson Online"): dark glass in chrome
+// rims, Back and Forward set in one plate, and Menu a knob of turned metal. The buttons are ordinary ones; this is only their faces.
 namespace Online {
 
 private Graphene.Rect round_at (float x, float y, float r) { return Graphene.Rect ().init (x - r, y - r, 2 * r, 2 * r); }
@@ -8,7 +8,7 @@ private Gdk.RGBA grey (float v, float alpha = 1) { return { v, v, v, alpha }; }
 
 /// A key's face, drawn over the whole of its button. Its `color`, from online.css, is the light in it.
 private class KeyFace : Gtk.Widget {
-    public enum Sign { BACK, FORWARD, MENU }
+    public enum Sign { BACK, FORWARD, RELOAD, STOP, HOME, MENU }
     private const Gtk.StateFlags SHOWN = Gtk.StateFlags.PRELIGHT | Gtk.StateFlags.ACTIVE | Gtk.StateFlags.CHECKED | Gtk.StateFlags.INSENSITIVE;
     private unowned Gtk.Widget button;
     private Sign sign;
@@ -22,6 +22,12 @@ private class KeyFace : Gtk.Widget {
         button.state_flags_changed.connect ((before) => {
             if (((before ^ this.button.get_state_flags ()) & SHOWN) != 0) queue_draw ();
         });
+    }
+
+    /// Reload is Stop while a page loads.
+    public void show_sign (Sign sign) {
+        this.sign = sign;
+        queue_draw ();
     }
 
     protected override void snapshot (Gtk.Snapshot s) {
@@ -96,13 +102,21 @@ private class KeyFace : Gtk.Widget {
         s.pop ();
     }
 
+    /// A sign's outline, drawn 20 wide round the middle. Back's points left, and Forward is it turned round.
+    private static string outline (Sign sign) {
+        switch (sign) {
+        case Sign.RELOAD: return "M 6.95 2.53 A 7.4 7.4 0 1 1 4.76 -5.67 L 3.09 -3.68 A 4.8 4.8 0 1 0 4.51 1.64 Z M 6.49 -7.73 L 8.13 -1.13 L 1.35 -1.61 Z";
+        case Sign.STOP: return "M -4.6 -6.6 L 0 -2 L 4.6 -6.6 L 6.6 -4.6 L 2 0 L 6.6 4.6 L 4.6 6.6 L 0 2 L -4.6 6.6 L -6.6 4.6 L -2 0 L -6.6 -4.6 Z";
+        case Sign.HOME: return "M 0 -8 L 8.2 -0.6 L 6.6 1.2 L 5.6 0.3 V 7 H 1.8 V 2.6 H -1.8 V 7 H -5.6 V 0.3 L -6.6 1.2 L -8.2 -0.6 Z";
+        case Sign.MENU: return "M -6 -6 H 6 A 1 1 0 0 1 6 -4 H -6 A 1 1 0 0 1 -6 -6 Z M -6 -1 H 6 A 1 1 0 0 1 6 1 H -6 A 1 1 0 0 1 -6 -1 Z M -6 4 H 6 A 1 1 0 0 1 6 6 H -6 A 1 1 0 0 1 -6 4 Z";
+        default: return "M -8.6 0 L -1.4 -7.2 L 1.2 -4.6 L -1.5 -1.9 H 7.6 V 1.9 H -1.5 L 1.2 4.6 L -1.4 7.2 Z";
+        }
+    }
+
     private void draw_sign (Gtk.Snapshot s, float x, float y, float r, Gdk.RGBA above, Gdk.RGBA below) {
-        // drawn 20 wide round the middle, pointing left
-        var path = Gsk.Path.parse (sign == Sign.MENU
-            ? "M -6 -6 H 6 A 1 1 0 0 1 6 -4 H -6 A 1 1 0 0 1 -6 -6 Z M -6 -1 H 6 A 1 1 0 0 1 6 1 H -6 A 1 1 0 0 1 -6 -1 Z M -6 4 H 6 A 1 1 0 0 1 6 6 H -6 A 1 1 0 0 1 -6 4 Z"
-            : "M -8.6 0 L -1.4 -7.2 L 1.2 -4.6 L -1.5 -1.9 H 7.6 V 1.9 H -1.5 L 1.2 4.6 L -1.4 7.2 Z");
-        float size = r / 20 * (sign == Sign.MENU ? 1.05f : 1.12f);
-        bool mirrored = sign != Sign.MENU && (sign == Sign.FORWARD) != (get_direction () == Gtk.TextDirection.RTL);
+        var path = Gsk.Path.parse (outline (sign));
+        float size = r / 20 * (sign == Sign.BACK || sign == Sign.FORWARD ? 1.12f : 1.05f);
+        bool rtl = get_direction () == Gtk.TextDirection.RTL, mirrored = sign == (rtl ? Sign.BACK : Sign.FORWARD);
         s.save ();
         s.translate ({ x, y });
         s.scale (mirrored ? -size : size, size);

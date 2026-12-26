@@ -5,7 +5,7 @@ window.online-window .online-toolbar { padding: 8px 12px 10px; }
 window.online-window button.online-tool, window.online-window menubutton.online-tool > button {
     min-width: 38px; min-height: 38px; padding: 0; border-radius: 999px; }
 window.online-window button.online-tool:disabled { opacity: 0.45; }
-/* Back, Forward and Menu (nav-keys.vala): faces of their own, whose light is the accent */
+/* Back, Forward, Reload, Home and Menu (nav-keys.vala): faces of their own, whose light is the accent */
 window.online-window .nav-plate { padding: 4px; }
 window.online-window .nav-plate button.nav-key { min-width: 32px; min-height: 32px; }
 window.online-window .nav-plate button.nav-key:first-child, window.online-window menubutton.nav-key > button { min-width: 40px; min-height: 40px; }
