@@ -51,7 +51,7 @@ class Hub(unittest.TestCase):
         return r.returncode == 0, r.stdout + r.stderr
 
     def add(self, file, *more):
-        return self.run_hub("add", file, "--from", "Mill Street Tenants", "--in", "tenants", "--fingerprint", self.fingerprint, *more)
+        return self.run_hub("add", file, "--from", "Mill Street Tenants", "--in", "party", "--fingerprint", self.fingerprint, *more)
 
     def listed(self):
         return json.loads((self.hub / "listing.json").read_text())["Sites"]
@@ -75,11 +75,17 @@ class Hub(unittest.TestCase):
         for name in "index.html", "sites.html":
             self.assertIn('href="crimson-site://%s/">Hall &lt;b&gt;&amp;</a>' % s["Address"], self.page(name))
             self.assertIn("&quot;All&quot; &lt;i&gt;week", self.page(name))
-        self.assertIn('class="dyed" href="sites.html#tenants"><b>Tenants and community</b> <span>1 site<', self.page("index.html"))
+        self.assertIn('class="dyed" href="sites.html#party"><b>The Party</b> <span>1 site<', self.page("index.html"))
         self.assertIn(self.fingerprint, self.page("sites.html"))
         self.assertNotIn("Ana", self.page("sites.html") + self.page("listing.json"))
         self.assertEqual((self.hub / s["Copy"]).read_bytes(), (self.dir / "it.crimsonsite").read_bytes())
         self.assertEqual(self.run_hub("check"), (True, "The hub is ready to sign: 1 site listed.\n"))
+
+    def test_placeholders(self):
+        parts = json.loads(self.page("listing.json"))["Parts"]
+        self.assertEqual([(p["Id"], p["Name"]) for p in parts], [("party", "The Party")] + [("", "TBD")] * 4)
+        self.assertEqual(self.page("index.html").count("<div><b>TBD</b>"), 4)
+        self.assertFalse(self.run_hub("add", self.site(), "--from", "Hall", "--in", "tbd", "--fingerprint", self.fingerprint)[0])
 
     def test_the_publisher_has_to_be_checked_first(self):
         file = self.site()
@@ -88,7 +94,7 @@ class Hub(unittest.TestCase):
         self.assertIn("--fingerprint", said)
         anas = self.fingerprint
         self.site(key=self.new_key("eve"))      # eve's file in place of it
-        ok, said = self.run_hub("add", file, "--from", "Tenants", "--in", "tenants", "--fingerprint", anas)
+        ok, said = self.run_hub("add", file, "--from", "Tenants", "--in", "party", "--fingerprint", anas)
         self.assertFalse(ok)
         self.assertIn("another key", said)
         self.assertEqual(self.listed(), [])
@@ -99,7 +105,7 @@ class Hub(unittest.TestCase):
         ok, said = self.run_hub("add", self.site(name="New name", made=1800000001))
         self.assertTrue(ok, said)
         s, = self.listed()
-        self.assertEqual((s["Name"], s["From"], s["In"]), ("New name", "Mill Street Tenants", "tenants"))
+        self.assertEqual((s["Name"], s["From"], s["In"]), ("New name", "Mill Street Tenants", "party"))
         self.assertFalse((self.hub / before).exists())
         ok, said = self.run_hub("add", self.site(made=1800000000))
         self.assertFalse(ok)
