@@ -41,6 +41,38 @@ public class Unfinished : Object {
     public bool whole () { return total <= 0 || have == total; }
 }
 
+/// How one download stands, for the browser's button on the taskbar. OVER: done, cancelled, or not started again since last time.
+public enum Going { OVER, UNDER_WAY, PAUSED, FAILED }
+
+/// What the button shows for all of them.
+public struct Standing {
+    public Going state;
+    public double part;         // of 1, or -1 when no site says how much there is
+    public string words;
+}
+
+/// Those under way come first, then one that failed, then those the person paused. `parts` below 0: nobody knows.
+/// The one with the most left to do says how far.
+public Standing add_up (Going[] states, double[] parts) {
+    Standing all = { Going.OVER, -1, "" };
+    foreach (var wanted in new Going[] { Going.UNDER_WAY, Going.FAILED, Going.PAUSED }) {
+        int n = 0;
+        for (int i = 0; i < states.length; i++) {
+            if (states[i] != wanted) continue;
+            n++;
+            if (parts[i] >= 0 && (all.part < 0 || parts[i] < all.part)) all.part = parts[i];
+        }
+        if (n == 0) continue;
+        all.state = wanted;
+        var far = all.part >= 0 ? "%d%%".printf ((int) (all.part * 100)) : "";
+        if (wanted == Going.UNDER_WAY) all.words = (n == 1 ? "Downloading" : "Downloading %d files".printf (n)) + (far != "" ? ", " + far : "");
+        else if (wanted == Going.FAILED) all.words = n == 1 ? "A download stopped" : "%d downloads stopped".printf (n);
+        else all.words = "Paused" + (far != "" ? " at " + far : "");
+        return all;
+    }
+    return all;
+}
+
 public enum Reply { GOES_ON, FROM_THE_START, HAVE_ALL, NOT_IT, REFUSED }
 
 /// What an answer to "the rest, please" means. `range` is its Content-Range.

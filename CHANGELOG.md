@@ -23,6 +23,8 @@ study circles joins the catalogue.
 - **Glass.** Every app's window is a pane of glass in a tint and opacity you choose, as are Start, the taskbar, the sidebar,
   notifications, right-click menus and drop-downs. What's behind a pane is softly blurred, as much as you choose, so its words stay easy to read. Title
   bars can be glass or brushed metal. High contrast stays solid.
+- **Taskbar buttons** fill as Files copies and Crimson Online downloads, and show when that's paused or has failed. The button
+  under the pointer glows in its icon's own colour.
 - **Theme packs.** Save your accent, glass and title bars in one `.crimson-theme` file, share it, or start from one of four.
 - **Wallpapers.** The Cone Nebula leads a new collection and is on the login screen too. Wallpapers shows each picture's
   credit. Seven of them follow your accent.

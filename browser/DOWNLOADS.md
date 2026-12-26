@@ -7,6 +7,7 @@ Files go to the Downloads folder. **Downloads** in the toolbar (Ctrl+J) lists th
 - If the file has changed on the site since, it comes again from the start.
 - **Start Again** is offered when the site can't send a file from the middle.
 - **Remove** deletes what came.
+- The browser's button on the taskbar fills as they come, and says when one is paused or has failed. It never names a file.
 
 Files that answer a form, or that a page makes itself, can only be fetched again from their page.
 

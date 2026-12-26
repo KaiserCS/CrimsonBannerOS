@@ -75,6 +75,16 @@ int main () {
     } catch (Error e) { }
     new UnfinishedList (file).load ();
     check (FileUtils.test (dir + "/precious", FileTest.EXISTS), "a list that's been tampered with deletes nothing else");
+    // the browser's button on the taskbar
+    var none = add_up ({ Going.OVER, Going.OVER }, { 1, -1 });
+    check (none.state == Going.OVER && none.words == "", "nothing under way shows nothing");
+    var two = add_up ({ Going.UNDER_WAY, Going.FAILED, Going.UNDER_WAY, Going.PAUSED }, { 0.8, 0.1, 0.405, 0.2 });
+    check (two.state == Going.UNDER_WAY && two.part == 0.405 && two.words == "Downloading 2 files, 40%", "the one with the most left says how far");
+    var unknown = add_up ({ Going.UNDER_WAY }, { -1 });
+    check (unknown.state == Going.UNDER_WAY && unknown.part < 0 && unknown.words == "Downloading", "a length nobody knows isn't made up");
+    var stopped = add_up ({ Going.PAUSED, Going.FAILED }, { 0.5, -1 });
+    check (stopped.state == Going.FAILED && stopped.part < 0 && stopped.words == "A download stopped", "a failure comes before what the person paused");
+    check (add_up ({ Going.PAUSED, Going.OVER }, { 0.64, 1 }).words == "Paused at 64%", "paused");
     print ("%d failed\n", failed);
     return failed;
 }

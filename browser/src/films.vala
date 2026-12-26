@@ -5,7 +5,9 @@
 namespace Online {
 
 /// One on its way, as a row among the downloads.
-public class FilmRow : Gtk.Box {
+public class FilmRow : Gtk.Box, OnItsWay {
+    public Going going { get; set; default = Going.OVER; }
+    public double part { get; set; default = -1; }
     public signal void unwanted ();
     public signal void again ();
     public Kept page { get; construct; }
@@ -53,6 +55,8 @@ public class FilmRow : Gtk.Box {
 
     public void show_as (string now, string words) {
         this.now = now;
+        going = now == "going" ? Going.UNDER_WAY : now == "stopped" && !stop_it.is_cancelled () ? Going.FAILED : Going.OVER;
+        if (now == "going") part = -1;
         state.label = words;
         var root = get_root () as Gtk.Window;
         bool here = root != null && root.focus_widget != null && root.focus_widget.is_ancestor (this);
@@ -60,13 +64,16 @@ public class FilmRow : Gtk.Box {
         key.visible = now != "done";
         drop.visible = now != "going";
         bar.visible = now == "going";
+        moved ();
         if (here) (key.visible ? key : drop).grab_focus ();
     }
 
     /// `part` is of 1, or below 0 when nobody knows.
     public void show_progress (double part, string words) {
         if (part >= 0) bar.fraction = part.clamp (0, 1); else bar.pulse ();
+        this.part = part >= 0 ? part.clamp (0, 1) : -1;
         state.label = words;
+        moved ();
     }
 }
 

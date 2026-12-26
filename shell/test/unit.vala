@@ -1913,7 +1913,67 @@ void icon_tiles_tests () {
     yes (Session.IconTiles.accent_wanted (dir, "#0078D4", theme), "drawn again after the theme is updated");
 }
 
+Variant properties (string text) {
+    try { return Variant.parse (new VariantType ("a{sv}"), text); } catch (Error e) { error ("%s: %s", text, e.message); }
+}
+
+void task_work_tests () {
+    const string FILES = "application://crimson-files.desktop";
+    const int64 S = 1000000;
+    var all = new Session.TaskWork ();
+    all.heard (":1.5", FILES, Crimson.TaskProgress.message ("under-way", 0.4, "Copying 2 of 5, 40%"), 10 * S);
+    yes (all.of ("crimson-files", 11 * S) == null, "progress: nothing for work that has only begun");
+    var w = all.of ("crimson-files", 12 * S);
+    yes (w != null && w.fraction == 0.4 && w.words == "Copying 2 of 5, 40%" && w.state == Session.WorkState.UNDER_WAY, "progress: shown after two seconds, in its words");
+    yes (all.of ("crimson-notes", 12 * S) == null, "progress: on no other program's button");
+    all.heard (":1.5", FILES, properties ("{'progress': <0.5>}"), 13 * S);
+    w = all.of ("crimson-files", 13 * S);
+    yes (w.fraction == 0.5 && w.words == "Copying 2 of 5, 40%", "progress: a message changes only what it carries");
+    all.heard (":1.6", FILES, properties ("{'progress': <0.1>, 'progress-visible': <true>}"), 13 * S);
+    w = all.of ("crimson-files", 16 * S);
+    yes (w.fraction == 0.1 && w.words == "10%", "progress: of two, the one with the most left; another desktop's message in per cent");
+    all.heard (":1.6", FILES, Crimson.TaskProgress.message ("paused", 0.9, "Paused at 90%"), 17 * S);
+    yes (all.of ("crimson-files", 17 * S).state == Session.WorkState.PAUSED, "progress: what waits for the person comes first");
+    all.gone (":1.6");
+    yes (all.of ("crimson-files", 17 * S).fraction == 0.5, "progress: a program that ended has none");
+    all.heard (":1.5", FILES, Crimson.TaskProgress.message ("failed", 0.5, "1 item couldn't be copied"), 18 * S);
+    yes (all.of ("crimson-files", 18 * S).state == Session.WorkState.FAILED, "progress: a failure shows");
+    all.looked_at ("crimson-files");
+    yes (all.of ("crimson-files", 18 * S) == null, "progress: until the person looks");
+    all.heard (":1.5", FILES, Crimson.TaskProgress.message ("failed", 0, "It failed"), 19 * S);
+    yes (all.of ("crimson-files", 19 * S) != null, "progress: a failure shows at once");
+    all.heard (":1.5", FILES, properties ("{'progress-visible': <false>}"), 20 * S);
+    yes (all.of ("crimson-files", 30 * S) == null, "progress: gone when the work ends");
+    all.heard (":1.7", "application://a.desktop", Crimson.TaskProgress.message ("under-way", -1, "Exporting"), 20 * S);
+    yes (all.of ("a", 23 * S).state == Session.WorkState.UNKNOWN, "progress: a length nobody knows");
+    all.heard (":1.7", "application://b.desktop", properties ("{'progress': <7.5>, 'progress-visible': <true>, 'crimson-words': <'%s'>}".printf (string.nfill (500, 'x'))), 20 * S);
+    w = all.of ("b", 23 * S);
+    yes (w.fraction == 1 && w.words.char_count () == 121, "progress: out of bounds is cut to size");
+    all.heard (":1.7", "nonsense", properties ("{'progress-visible': <true>, 'progress': <'x'>}"), 20 * S);
+    for (int i = 0; i < 200; i++) all.heard (":1.8", "application://c%d.desktop".printf (i), properties ("{'progress-visible': <true>}"), 20 * S);
+    yes (all.of ("c10", 23 * S) != null && all.of ("c199", 23 * S) == null, "progress: only so many at once");
+}
+
+uint8[] picture_of (uint32[] colours) {
+    uint8[] p = {};
+    foreach (var c in colours) { p += (uint8) c; p += (uint8) (c >> 8); p += (uint8) (c >> 16); p += (uint8) (c >> 24); }
+    return p;
+}
+
+void icon_colour_tests () {
+    double r, g, b;
+    yes (!Session.strongest_colour (picture_of ({ 0xFF404047U, 0xFFFFFFFFU, 0xFF000000U, 0U }), 2, 2, 8, out r, out g, out b) && r == 1 && g == 1 && b == 1,
+         "icon light: greys, black and white have no colour, so it's white");
+    yes (Session.strongest_colour (picture_of ({ 0xFF404047U, 0xFF800000U, 0xFF800000U, 0xFF1040A0U }), 2, 2, 8, out r, out g, out b) && r == 1 && g < 0.01 && b < 0.01,
+         "icon light: the strongest colour, at full brightness");
+    yes (Session.strongest_colour (picture_of ({ 0x80004080U }), 1, 1, 4, out r, out g, out b) && r < 0.01 && b == 1 && g > 0.45 && g < 0.55,
+         "icon light: a half-clear blue is still that blue");
+    yes (!Session.strongest_colour (picture_of ({ 0x20200000U }), 1, 1, 4, out r, out g, out b), "icon light: what is hardly there doesn't count");
+}
+
 int main (string[] args) {
+    task_work_tests ();
+    icon_colour_tests ();
     settings_tests ();
     shell_settings_tests ();
     tablet_tests ();

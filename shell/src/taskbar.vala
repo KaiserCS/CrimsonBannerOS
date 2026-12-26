@@ -60,6 +60,8 @@ public class Taskbar : Gtk.ApplicationWindow {
     private Gtk.Box unread_dot = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
     private Gtk.Label date = new Gtk.Label ("");
     private Session.TaskItem[] items = {};
+    private TaskFace[] faces = {};
+    private Gtk.Label? preview_words = null;
     private Gtk.Button view_button = new Gtk.Button ();
     private Gtk.Button voice_button = new Gtk.Button ();
     /// Tablet mode's: the on-screen keyboard, shown or hidden.
@@ -652,6 +654,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         string? keep = focused != null ? focused.get_data<string> ("task-key") : null;
         tasks.clear ();
         badges = {};
+        faces = {};
         int pins = 0;
         foreach (var t in items) {
             if (t.pinned) pins++;
@@ -662,6 +665,31 @@ public class Taskbar : Gtk.ApplicationWindow {
             if (showing != "" && t.key == showing && t.running) Idle.add (() => { open_preview (t, b); return Source.REMOVE; });
         }
         tasks.pinned = pins;
+        show_work ();
+    }
+
+    /// Programs' long work, on their buttons: how far it has got, and in words.
+    public void show_work () {
+        // a failure is seen once the person looks at the program
+        foreach (var f in faces)
+            foreach (var w in f.item.windows) if (f.item.app != null && w.id == desk.comp.windows.active) desk.work.looked_at (f.item.app.file_id);
+        foreach (var f in faces) {
+            var work = f.item.app != null ? desk.work.of (f.item.app.file_id, get_monotonic_time ()) : null;
+            f.light.show_work (work);
+            f.sign.show_work (work);
+            var words = work != null ? work.words : "";
+            if (work != null && work.state != Session.WorkState.UNKNOWN) f.button.add_css_class ("working"); else f.button.remove_css_class ("working");
+            if (f.item.running && previews_on ()) f.button.update_property (Gtk.AccessibleProperty.DESCRIPTION, words, -1);
+            else {
+                var tip = f.tip;
+                if (words != "") tip += "\n" + words;
+                set_tip (f.button, tip);
+            }
+            if (preview != null && preview_key == f.item.key && preview_words != null) {
+                preview_words.label = words;
+                preview_words.visible = words != "";
+            }
+        }
     }
 
     /// A pin moved from its menu: it slides to its new place, as a dragged one settles there.
@@ -716,6 +744,7 @@ public class Taskbar : Gtk.ApplicationWindow {
         }
         preview_for = null;
         preview_key = "";
+        preview_words = null;
     }
 
     private void open_preview (Session.TaskItem t, Gtk.Widget b) {
@@ -732,16 +761,26 @@ public class Taskbar : Gtk.ApplicationWindow {
         pop.add_css_class ("task-preview");
         pop.add_css_class ("own-glass");
         pop.position = away ();
-        pop.child = row;
+        var words = new Gtk.Label ("");
+        words.add_css_class ("preview-work");
+        words.visible = false;
+        words.wrap = true;
+        words.max_width_chars = 30;
+        var body = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        body.append (row);
+        body.append (words);
+        pop.child = body;
+        preview_words = words;
         var keep = new Gtk.EventControllerMotion ();
         keep.enter.connect (() => cancel_preview_hide ());
         keep.leave.connect (() => hide_preview_soon ());
-        row.add_controller (keep);
+        body.add_controller (keep);
         pop.set_parent (b);
         clear_of_bar (pop, b);
         preview = pop;
         preview_for = b;
         preview_key = t.key;
+        show_work ();
         pop.popup ();
     }
 
@@ -796,8 +835,19 @@ public class Taskbar : Gtk.ApplicationWindow {
         b.valign = b.halign = Gtk.Align.CENTER;
         var stack = new Gtk.Overlay ();
         var icon = Icons.app (t.app, depth == TABLET_HEIGHT ? 34 : 26, t.windows.length > 0 ? t.windows[0].app_id : null, t.name);
-        icon.halign = icon.valign = Gtk.Align.CENTER;
-        stack.child = icon;
+        // behind it the light under the pointer and how far the program's work has got; on its corner the sign of work that stopped
+        var face = new TaskFace ();
+        face.item = t;
+        face.button = b;
+        face.light = new TaskLight (b, icon, "%s %s %s".printf (t.key, t.app != null ? t.app.icon ?? "" : "", Crimson.Theme.accent));
+        face.sign = new TaskSign ();
+        var signed = new Gtk.Overlay ();
+        signed.child = icon;
+        signed.add_overlay (face.sign);
+        signed.halign = signed.valign = Gtk.Align.CENTER;
+        stack.child = face.light;
+        stack.add_overlay (signed);
+        stack.set_measure_overlay (signed, true);
         var run = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         run.add_css_class ("runbar");
         run.halign = edge == Session.TaskbarEdge.LEFT ? Gtk.Align.START : edge == Session.TaskbarEdge.RIGHT ? Gtk.Align.END : Gtk.Align.CENTER;
@@ -833,6 +883,10 @@ public class Taskbar : Gtk.ApplicationWindow {
         else if (t.windows.length == 1 && t.windows[0].title != "" && t.app != null)
             tip_text = "%s\n%s".printf (t.app.name, t.windows[0].title);
         set_tip (b, tip_text);
+        face.tip = tip_text;
+        var known = faces;
+        known += face;
+        faces = known;
         attach_preview (t, b);
         string spoken = t.name;
         if (t.running && t.windows.length > 1) spoken += ", %d windows".printf (t.windows.length);

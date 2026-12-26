@@ -214,26 +214,6 @@ Where the classes live: the keys, trays, LCD glass, lit pills and paper for the 
 
 High contrast flattens all of it, whichever theme is chosen: no gradients, shadows or glow, black with white edges, and a 2-point `#FFD700` edge on whatever is on, chosen or latched.
 
-### Instruments and workbenches
-
-Every app has the same window and parts, but not the same amount of them. The more an app holds of the person's own work, the plainer its deck.
-
-| Kind | Apps | How much deck |
-| --- | --- | --- |
-| **Instrument**: the object is the app | Calculator, Clock, Voice Memos, Camera, Screenshot, Screen Recorder, Music, Video, Weather, Terminal, Task Manager, Disks, Backup, Image Viewer, Notes, Calendar, Paint, Daily Quotes, the games | the whole of it: raised keys, trays, dials, display glass, paper and wood |
-| **Workbench**: the person's files, words or records are the app | Files, Settings, Software, Messenger, Writer, Sheets, Slides, Studio, Planner, Council, Resources, News, People's Archive, Models | the sheet, and few raised parts, as below |
-
-Crimson Online, Atlas and Theater Mode have looks of their own, under [The apps](#the-apps) and [The desktop](#the-desktop).
-
-On a workbench:
-
-- Raise the main action and the panels that group things. Other keys are flat (`button.flat`) until they're pointed at, focused or on, and keep their word or a familiar icon so they still read as keys.
-- Use at most one sunk tray of keys in a view. Filters and sorting are flat words, the chosen one with the accent's soft fill.
-- Use display glass for figures that are changing or that the page is about. A count that only informs is a caption.
-- Taking the relief off never removes a control, its place in the keyboard's order or its focus ring.
-
-Adopted on 25 December 2026 and not built yet: many workbenches still raise most of their keys. Files is first ([roadmap](ROADMAP.md#p3--improve-daily-work)). New work follows this now.
-
 ## Glass
 
 Glass is the system's own material: the desktop's surfaces and the frame of every app are panes of it. It lets the person's wallpaper and windows show through, so the desktop feels laid over their work rather than in front of it. It is smoked, tinted and lightly frosted: what is behind it is a little out of focus, and the light is the deck's.
@@ -368,7 +348,7 @@ Every app is a pane of glass with its work on a sheet of deck ([an app's window]
 All in `shell/src/look.vala` unless named.
 
 - **Icons on the desktop** (`src/desktop.vala`, `.desktop-icon`): [folders, the Trash and files](#icons) in glass beside the apps' keys, and pictures as prints on a white mount with a sheen (`Icons.print`). The one under the pointer sits on a small pane of smoked glass, a chosen one's pane is washed in the accent, both with the hard-edged gloss and lit top edge of a raised glass key, and the box dragged round them is a thin pane of the same. In high contrast the panes are black, edged white under the pointer and #FFD700 when chosen.
-- **Taskbar**: 48 px of [glass](#glass) (64 px in [tablet mode](#tablet-mode)), with a sheen along its top and one faint reflection every 220 px. The window in front is pressed into it with its run bar a lit bar; every other running app has a glowing lamp in the accent. A pin being dragged is a raised key of the glass over a well sunk where it will settle. Task View's glyph sits on a glazed plate like the apps' icons. The window previews above it are panes of the same glass, the window in front's card washed in the accent. Two things a button will also do, glow in its icon's colour and show progress, are under [Taskbar buttons](#taskbar-buttons).
+- **Taskbar**: 48 px of [glass](#glass) (64 px in [tablet mode](#tablet-mode)), with a sheen along its top and one faint reflection every 220 px. The window in front is pressed into it with its run bar a lit bar; every other running app has a glowing lamp in the accent. A pin being dragged is a raised key of the glass over a well sunk where it will settle. Task View's glyph sits on a glazed plate like the apps' icons. The window previews above it are panes of the same glass, the window in front's card washed in the accent. A button also glows in its icon's colour and shows progress, as described under [Taskbar buttons](#taskbar-buttons).
 - **Start's banner**: a white star on crimson cloth with a gold stitch inside its edge. With the taskbar at the foot it rises 3 px (`Taskbar.OVERHANG`) above the bar, over the windows' edge, with no rod, and Start opens that much higher; redstar-comp makes the taskbar that much taller than the space it keeps, and the strip beside the banner takes no clicks. On the other edges it hangs from a short rod along the bar's edge.
 - **Start**: a pane of glass with its search, tabs and Recent sunk into it, the chosen row washed in the accent, its tiles glazed graphite with a name too long for one line on two, the Weather tile's sky with the same leaning reflections as Weather's window and its coming hours on the same pane of glass (`.live-hours`), fine rules and folding arrows at group headings, and a brushed graphite strip with the account, Settings and Power keys.
 - **The sidebar, the clipboard history and Ctrl+Alt+Delete's menu**: panes of glass. Each tile is a lighter card, the toggles raised glass keys pressed in with an accent edge while on, today and the count glossy domes, the cover sunk, the player's keys round.
@@ -381,7 +361,7 @@ All in `shell/src/look.vala` unless named.
 
 ### Taskbar buttons
 
-Two things a taskbar button tells the person, borrowed from the glass desktops of 2009. Both were adopted on 25 December 2026 and are not built yet ([roadmap](ROADMAP.md#p3--improve-daily-work)).
+Two things a taskbar button tells the person, borrowed from the glass desktops of 2009. Both are drawn in `shell/src/tasklight.vala`.
 
 **A glow under the pointer.** The button lights from below in its icon's own colour, so the pointer's place shows at a glance.
 
@@ -393,16 +373,18 @@ Two things a taskbar button tells the person, borrowed from the glass desktops o
 
 | State | On the button | In words, in its tooltip and preview |
 | --- | --- | --- |
-| Under way | a 30% accent wash from the left edge, as far as the work has got | "Copying 2 of 5, 64%" |
-| Paused or waiting for the person | the wash stops and turns `@warning`, with a pause sign on the icon's corner | "Paused at 64%" |
-| Failed | the wash stops and turns `@danger`, with an exclamation mark on the icon's corner | what went wrong |
+| Under way | a 42% accent wash from the left edge, as far as the work has got | "Copying 2 of 5, 64%" |
+| Paused or waiting for the person | the wash stops and turns `@warning` at 50%, with a pause sign on the icon's corner | "Paused at 64%" |
+| Failed | the wash stops and turns `@danger` at 50%, with an exclamation mark on the icon's corner | what went wrong |
 | How long isn't known | no wash and nothing that loops | what is happening |
 
-- It shows once the work has taken 2 seconds, never goes backwards within one job, and goes when the work ends. Finishing is a notification's job.
+- It shows once the work has taken 2 seconds and goes when the work ends. Finishing is a notification's job.
+- A failure shows at once and stays until the person looks at the program.
 - The sign on the corner tells the states apart when the accent is red or colours can't be told apart. The button never flashes.
-- With several jobs in one program, it shows the one with the most left to do.
+- With several jobs in one program, a failed one comes first, then a paused one, then the one with the most left to do. Crimson Online adds its downloads up and shows them as one.
 - On a taskbar at the side of the screen the wash still runs from left to right.
-- Other programs can use it through `com.canonical.Unity.LauncherEntry`, the D-Bus signal many Linux programs already send.
+- Files' copies and Crimson Online's downloads show it. A program of ours sends it with `Crimson.TaskProgress` (`crimson-gtk/taskprogress.vala`), and others through `com.canonical.Unity.LauncherEntry`, the D-Bus signal many Linux programs already send.
+- The words never name a file or a site, because any program in the session can read them.
 - Orca reads the words. The wash is only progress, so background work nobody asked for, such as indexing, never shows.
 
 In high contrast there is no glow or wash: the button under the pointer has a white edge, and progress is a solid white bar along its foot, in place of the lamp.
@@ -436,7 +418,7 @@ Things move only because the person did something, and they answer at once. Glas
 | Moment | Timing |
 | --- | --- |
 | Hover, press, selection | immediate, no transition |
-| Progress on a taskbar button (not built yet) | shows once the work has taken 2 s; moves only as the work does |
+| Progress on a taskbar button | shows once the work has taken 2 s; moves only as the work does |
 | Taskbar preview | appears after the pointer rests 450 ms; closes 280 ms after it leaves both the button and the preview |
 | Peek (resting on Show desktop) | after 500 ms; ends the moment the pointer leaves |
 | Tooltips | the default; 900 ms on desktop icons so they don't pop up while dragging |
@@ -510,7 +492,6 @@ Also:
 Before a screen ships:
 
 - [ ] The right [material](#materials): the window a pane of glass, the work on one sheet of deck, nothing long to read on the glass
-- [ ] The right amount of deck: an [instrument or a workbench](#instruments-and-workbenches)
 - [ ] Only `crimson-gtk` classes and tokens; no new colours or raw hex in views
 - [ ] At most one filled accent element in view (status lamps, progress and your own messages aside)
 - [ ] Line icons on the grid above, or the app pictures; no emoji
