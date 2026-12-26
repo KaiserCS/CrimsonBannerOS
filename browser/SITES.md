@@ -1,8 +1,8 @@
 # Signed sites in Crimson Online
 
 A signed site is a folder of web pages in one file that says whose it is. Whoever has the file can read it without a network and pass it on.
-It's how the [intranet](../ROADMAP.md#later-work-and-dependencies) works. The files are given by hand or come with the [hub](#the-hub), and nothing
-about them goes over a network. Fetching them between computers isn't planned.
+It's how the [intranet](../ROADMAP.md#later-work-and-dependencies) works. The files are given by hand or come with the [hub](#the-hub), and
+nothing about them goes from one computer to another over a network. The hub's listing and the files in it can be fetched from GitHub.
 
 ## Using them
 
@@ -38,34 +38,23 @@ pass on to pages.
 
 ## The hub
 
-[`hub/`](hub/index.html) is the intranet's central site, sponsored by the Workers Party of America: the sites that are listed, by who publishes them, and
-how to read, check, make and list one. A banner on its front page is dyed when it has sites, and plain when it has none. It carries a copy of each site it lists, so whoever has the hub can read them all.
+[`hub/`](hub/index.html) is the intranet's central site, sponsored by the Workers Party of America: the sites that are listed, by section, and how to read,
+check, make and list one. A banner on its front page is dyed when it has sites, plain when it has none, and says TBD when its section is still to be decided.
 
-It's installed with Crimson Online, and a new tab has it under the pinned sites, with a banner for each part. Those still to be decided say TBD. **Menu → Signed Sites → Intranet Hub** opens it
-too. Its address is `crimson-site://hub/`, which no signed site can have. The system's signed packages vouch for it, and a new listing comes with an update.
-To change what's installed, list sites in `browser/hub/` itself, as in step 3.
+It's installed with Crimson Online, and a new tab has it under the pinned sites. **Menu → Signed Sites → Intranet Hub** opens it too. Its address is
+`crimson-site://hub/`, which no signed site can have. **Save a copy** beside a site downloads its file from GitHub. Open that file to keep the site.
 
-It can also be signed and given as a file, like any other site, to people who don't have the update.
+**Newer listings.** The listing is a tree of folders in this repository, [`intranet/`](../intranet/README.md), which says how to change and publish it. The
+committee signs what's made of it with the project's key and puts it on GitHub. Crimson Online looks there:
 
-To do that, on the computer whose Messenger key signs it:
+- once a day, when it starts, and once an hour at most while the hub is open;
+- when you press **Menu → Signed Sites → Check the Hub for Changes**.
 
-1. Copy the folder out of the source, for example to `~/Documents/Hub`, and keep that copy.
-2. Write notices in `index.html`, and see that the committee's contact in `publishing.html` is right. Words marked `<mark class="fill">` are still
-   to be filled in, and `check` below looks for them.
-3. List each site that's sent in. The fingerprint is the one its publisher told you, by some other way than the file came. The tool refuses a file
-   signed with another key, or changed after it was signed.
+It takes a hub only if the project's key signed it and it's newer than the one here. If GitHub can't be reached, the hub on the computer stays, and works as
+before. It asks for one file, with no cookies and nothing about you or what you read, but GitHub can see your network address and the time, as any
+server can. Turn it off with **Menu → Settings → Check the Hub Daily**. That needs `gpgv` and the key that comes with Software.
 
-   ```sh
-   tools/intranet-hub.py ~/Documents/Hub add hall.crimsonsite --from "Mill Street Branch" --in party --fingerprint "1A2B 3C4D 5E6F 7A8B"
-   ```
-
-   The only part so far is `party`. The other four are placeholders that say TBD, open nothing and take no sites. To name one, add it to `SECTIONS` in the
-   tool. A newer edition needs only `add` and its file. `remove` takes a site off, by
-   its address, and `--no-copy` lists one too big to carry.
-4. Run `tools/intranet-hub.py ~/Documents/Hub check`. It says what's missing or doesn't match.
-5. Make a site from the folder, and a **New Edition…** after each change.
-
-The listing names the organisation, not the person whose key signed. That person's Messenger name is still in the site's file, for whoever opens it.
+The hub can also be given by hand with all its sites, as a site like any other: `tools/intranet-hub.py bundle`.
 
 ## Whose it is
 

@@ -27,6 +27,12 @@ public class ZipRead : Object {
         read_list ();
     }
 
+    public string[] names () {
+        string[] all = {};
+        for (int i = 0; i < files.length; i++) if (!files[i].name.has_suffix ("/")) all += files[i].name;
+        return all;
+    }
+
     /// What one file holds.
     public uint8[] read (string name) throws Error { return contents (find (name)); }
 

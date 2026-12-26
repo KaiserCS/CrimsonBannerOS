@@ -59,6 +59,70 @@ void change (string file, string name, string? words, string to) throws Error {
 }
 string inside (string file, string name) throws Error { var b = new Ext.ZipRead (file, 1 << 30).read (name); b += 0; return (string) b; }
 
+void run (string[] words) throws Error {
+    int status;
+    string said;
+    Process.spawn_sync (null, words, null, SpawnFlags.SEARCH_PATH | SpawnFlags.STDOUT_TO_DEV_NULL, null, null, out said, out status);
+    if (status != 0) throw new IOError.FAILED ("%s: %s", words[0], said);
+}
+/// The hub as tools/publish-hub.sh signs it, made at a given time.
+uint8[] hub_file (string home, string key, int64 made, string extra = "") throws Error {
+    var zip = new ZipStore ();
+    zip.add ("index.html", @"<title>Hub $made</title>".data);
+    zip.add ("listing.json", "{\"Made\":%s,\"Parts\":[{\"Id\":\"party\",\"Name\":\"The Party\",\"Sites\":1}]}".printf (made.to_string ()).data);
+    if (extra != "") zip.add (extra, "x".data);
+    FileUtils.set_data (at ("hub.zip"), zip.finish ().get_data ());
+    run ({ "gpg", "--homedir", home, "--batch", "--yes", "-u", key, "--sign", "-o", at ("hub.gpg"), at ("hub.zip") });
+    uint8[] all;
+    FileUtils.get_data (at ("hub.gpg"), out all);
+    return all;
+}
+/// What came of asking: "new", "same", or "refused".
+string looked (HubNews news, int64 than) {
+    var loop = new MainLoop ();
+    AsyncResult? done = null;
+    news.look.begin (than, (o, r) => { done = r; loop.quit (); });
+    loop.run ();
+    try { return news.look.end (done) ? "new" : "same"; } catch (Error e) { return "refused"; }
+}
+void hub_news () throws Error {
+    if (Environment.find_program_in_path ("gpg") == null || Environment.find_program_in_path ("gpgv") == null) { print ("SKIP a newer hub: it needs gpg\n"); return; }
+    var home = at ("gnupg");
+    DirUtils.create (home, 0700);
+    foreach (var who in new string[] { "committee", "eve" }) run ({ "gpg", "--homedir", home, "--batch", "--passphrase", "", "--quick-gen-key", who + "@example.invalid", "ed25519", "sign", "never" });
+    run ({ "gpg", "--homedir", home, "--batch", "--yes", "--output", at ("key.gpg"), "--export", "committee@example.invalid" });
+    uint8[]? there = null;
+    int asked = 0;
+    var server = new Soup.Server (null);
+    server.add_handler ("/hub.gpg", (s, msg) => {
+        asked++;
+        msg.set_status (there != null ? 200 : 404, null);
+        if (there != null) msg.set_response ("application/octet-stream", Soup.MemoryUse.COPY, there);
+    });
+    server.listen_local (0, Soup.ServerListenOptions.IPV4_ONLY);
+    var news = new HubNews (at ("news"), server.get_uris ().data.to_string () + "hub.gpg", at ("key.gpg"));
+    check (news.due (3600) && looked (news, 0) == "same" && !news.kept ().here, "no hub was published yet");
+    check (!news.due (3600) && news.due (0) && asked == 1, "and it isn't time to look again");
+    there = hub_file (home, "committee@example.invalid", 200);
+    check (looked (news, 300) == "same" && !news.kept ().here, "one that's older than the installed one is left");
+    check (looked (news, 100) == "new" && news.kept ().here && news.kept ().made == 200 && news.kept ().parts ()[0].sites == 1, "a newer one is taken");
+    there = hub_file (home, "eve@example.invalid", 400);
+    check (looked (news, 100) == "refused", "not when somebody else signed it");
+    there = hub_file (home, "committee@example.invalid", 400);
+    there[there.length / 2] ^= 1;
+    check (looked (news, 100) == "refused", "nor when it was changed");
+    FileUtils.get_data (at ("hub.zip"), out there);
+    check (looked (news, 100) == "refused", "nor when nobody signed it");
+    there = hub_file (home, "committee@example.invalid", 400, "../out.html");
+    check (looked (news, 100) == "refused" && !FileUtils.test (at ("news/out.html"), FileTest.EXISTS), "nor with a file that would go outside");
+    there = hub_file (home, "committee@example.invalid", 150);
+    check (looked (news, 100) == "same" && news.kept ().made == 200, "an older edition can't come back");
+    there = hub_file (home, "committee@example.invalid", 500);
+    check (looked (news, 100) == "new" && news.kept ().made == 500 && !FileUtils.test (at ("news/coming"), FileTest.EXISTS), "and the next one takes its place");
+    check (looked (new HubNews (at ("other"), server.get_uris ().data.to_string () + "hub.gpg", null), 0) == "refused", "without the project's key nothing is taken");
+    Posix.system ("gpgconf --homedir '%s' --kill all >/dev/null 2>&1".printf (home));
+}
+
 int main (string[] args) {
     try {
         dir = DirUtils.make_tmp ("sites-XXXXXX");
@@ -207,9 +271,11 @@ int main (string[] args) {
         while ((each = left.read_name ()) != null) if (each.has_prefix (".coming")) coming++;
         check (coming == 0, "nothing half done is left behind");
 
+        hub_news ();
+
         // the hub as it comes with the browser (args[2])
         var hub = new HubFolder (args[2]);
-        check (hub.here && hub.at ("/sites.html") != null && hub.at ("/") == hub.at ("/index.html"), "the hub's pages are found");
+        check (hub.here && hub.made > 0 && hub.at ("/sites.html") != null && hub.at ("/") == hub.at ("/index.html"), "the hub's pages are found");
         check (hub.at ("/../meson.build") == null && hub.at ("/%2e%2e/meson.build") == null && hub.at ("//etc/passwd") == null && hub.at ("/gone.html") == null, "and nothing outside it is");
         put ("hub/listing.json", "{\"Parts\":[{\"Id\":\"unions\",\"Name\":\"Unions\",\"Sites\":2},{\"Id\":\"x\"},{\"Id\":\"\",\"Name\":\"TBD\"},7],\"Sites\":[]}");
         var parts = new HubFolder (at ("hub")).parts ();

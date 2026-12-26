@@ -480,6 +480,12 @@ public class Tab : Gtk.Box {
                 if (a.is_user_gesture ()) app.sites.save_part.begin (win, to);
                 return true;
             }
+            // a site's file, from the hub's listing: the hub stays, and it goes with the other downloads
+            if (held == HubFolder.URI && to.has_prefix ("https://") && to.has_suffix (".crimsonsite")) {
+                d.ignore ();
+                if (a.is_user_gesture ()) view.download_uri (to);
+                return true;
+            }
             if (Sites.is_site (to) || held != null) app.sites.prepare (view, to);
             if (site_blocked (app.store.settings ().blocked_sites, to)) {
                 d.ignore ();
