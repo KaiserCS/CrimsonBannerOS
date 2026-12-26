@@ -72,6 +72,21 @@ static char *url_from_ipv6(const char *s)
 	return url;
 }
 
+char *online_search_url(const char *text, const char *search_template)
+{
+	if (!text) return NULL;
+	gchar *t = g_strstrip(g_strdup(text)), *u = NULL;
+	if (*t) {
+		const char *tpl = search_template && strstr(search_template, "{0}") ? search_template : "https://duckduckgo.com/?q={0}";
+		const char *at = strstr(tpl, "{0}");
+		gchar *q = g_uri_escape_string(t, NULL, FALSE);
+		u = g_strdup_printf("%.*s%s%s", (int)(at - tpl), tpl, q, at + 3);
+		g_free(q);
+	}
+	g_free(t);
+	return u;
+}
+
 char *online_url_from_input(const char *text, const char *search_template)
 {
 	if (!text) return NULL;
@@ -87,11 +102,7 @@ char *online_url_from_input(const char *text, const char *search_template)
 		g_free(t);
 		return u;
 	}
-	const char *tpl = search_template && strstr(search_template, "{0}") ? search_template : "https://duckduckgo.com/?q={0}";
-	gchar *q = g_uri_escape_string(t, NULL, FALSE);
-	const char *at = strstr(tpl, "{0}");
-	gchar *u = g_strdup_printf("%.*s%s%s", (int)(at - tpl), tpl, q, at + 3);
-	g_free(q);
+	gchar *u = online_search_url(t, search_template);
 	g_free(t);
 	return u;
 }

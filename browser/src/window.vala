@@ -529,7 +529,11 @@ public class BrowserWindow : Gtk.ApplicationWindow {
 
     /// The same page again, beside it.
     public void add_tab_after (Tab t) {
-        var n = add_tab (t.to_reopen (), true);
+        add_tab_beside (t, t.to_reopen ());
+    }
+
+    public void add_tab_beside (Tab t, string to) {
+        var n = add_tab (to, true);
         tabs.reorder_child (n, tabs.page_num (t) + 1);
     }
 

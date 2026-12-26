@@ -6,6 +6,9 @@
  * search with the template ("https://duckduckgo.com/?q={0}"). NULL for nothing. */
 char *online_url_from_input(const char *text, const char *search_template);
 
+/* A search for the text with the template, even when the text looks like an address. NULL for nothing. */
+char *online_search_url(const char *text, const char *search_template);
+
 /* The host of a URL in lower case ("" when it has none). */
 char *online_host(const char *url);
 

@@ -127,6 +127,35 @@ try:
     check(doc and ask_everything(doc) > 300, "every line, word and look is asked for")
     key("ctrl+l", "Escape", "Tab", "ctrl+a")
     check(doc and ask_everything(doc) > 300, "and again with the page selected")
+
+    def menu_over(role, name, selecting):
+        """What a right click offers over that part of the page, with what's in it selected."""
+        doc = document("Sign up")
+        node = next(n for n in within(doc) if n.get_role_name() == role and (n.get_name() or "").startswith(name))
+        # (its place is within the page, which has the window's lower right corner but for 8 pixels)
+        box, all_of_it = (n.get_extents(Atspi.CoordType.WINDOW) for n in (node, doc))
+        size = subprocess.run(["xdotool", "getwindowgeometry", "--shell", window], capture_output=True, text=True, check=True).stdout
+        size = dict(line.split("=") for line in size.split())
+        x = str(int(size["WIDTH"]) - 8 - all_of_it.width + box.x + 20)
+        y = str(int(size["HEIGHT"]) - 8 - all_of_it.height + box.y + box.height // 2)
+        subprocess.run(["xdotool", "mousemove", "--window", window, x, y, "click", "1"], check=True)
+        key(selecting)
+        subprocess.run(["xdotool", "mousemove", "--window", window, x, y, "click", "3"], check=True)
+        time.sleep(1)
+        items = [n for n in everything() if n.get_role_name() == "menu item" and n.get_state_set().contains(Atspi.StateType.SHOWING)]
+        names = [next((n.get_name() for n in within(item) if n.get_name()), "") for item in items]
+        key("Escape")
+        return [n for n in names if n not in ("", "Red", "Blue")]           # (those are the page's own)
+
+    names = menu_over("heading", "Sign up", "ctrl+a")
+    if names:
+        check(any(n.startswith("Search DuckDuckGo for “Sign up “Some” first link") for n in names), f"a right click on selected words offers a search for them ({names})")
+        names = menu_over("entry", "Your name", "ctrl+a")
+        check("Search DuckDuckGo for “Привет мир”" in names, f"and on those in a box ({names})")
+        names = menu_over("password text", "Password", "ctrl+a")
+        check(names and not any(n.startswith("Search") for n in names), f"but never on a password ({names})")
+    else:
+        print("SKIP the search for selected words: this GTK doesn't tell a screen reader what its menus say")
     check(document("Sign up") is not None and "process ended" not in open(log).read(), "and the page is still there")
 finally:
     app.terminate()

@@ -159,6 +159,8 @@ namespace Online {
 	[CCode (cheader_filename = "util.h")]
 	public string? url_from_input (string? text, string search_template);
 	[CCode (cheader_filename = "util.h")]
+	public string? search_url (string? text, string search_template);
+	[CCode (cheader_filename = "util.h")]
 	public string host (string? url);
 	[CCode (cheader_filename = "util.h")]
 	public bool site_blocked (string? blocked_sites, string url);
