@@ -45,7 +45,7 @@ static void check_selected_place(GtkCssProvider *provider, const char *file) {
 	gtk_widget_path_unref(path);
 }
 
-/* A keyboard sheet over the theme: every line read, and a letter's key and Enter in their colours. */
+/* A keyboard sheet over the theme: every line read, and a letter's key, Enter and a locked Shift in their colours. */
 static void check_keyboard(const char *file, const char *theme) {
 	char *text = NULL;
 	GError *err = NULL;
@@ -64,22 +64,23 @@ static void check_keyboard(const char *file, const char *theme) {
 	gtk_css_provider_load_from_path(colours, theme, NULL);
 	g_signal_connect(sheet, "parsing-error", G_CALLBACK(on_error), (gpointer)file);
 	gtk_css_provider_load_from_data(sheet, text, -1, NULL);
-	const char *names[] = { "a", "Return" };
+	const char *names[] = { "a", "Return", "locked" };
 	for (guint i = 0; i < G_N_ELEMENTS(names); i++) {
 		GtkWidgetPath *path = gtk_widget_path_new();
 		gtk_widget_path_append_type(path, GTK_TYPE_WIDGET);
 		gtk_widget_path_iter_set_object_name(path, -1, "sq_view");
 		gtk_widget_path_append_type(path, GTK_TYPE_WIDGET);
 		gtk_widget_path_iter_set_object_name(path, -1, "sq_button");
-		gtk_widget_path_iter_set_name(path, -1, names[i]);
+		if (i == 2) gtk_widget_path_iter_add_class(path, -1, names[i]);
+		else gtk_widget_path_iter_set_name(path, -1, names[i]);
 		GtkStyleContext *key = gtk_style_context_new();
 		gtk_style_context_set_path(key, path);
 		gtk_style_context_add_provider(key, GTK_STYLE_PROVIDER(colours), GTK_STYLE_PROVIDER_PRIORITY_THEME);
 		gtk_style_context_add_provider(key, GTK_STYLE_PROVIDER(sheet), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
 		gboolean own = strstr(file, "high-contrast") != NULL;
 		GdkRGBA want, *bg = NULL;
-		gdk_rgba_parse(&want, own ? "black" : "rgba(255, 255, 255, 0.07)");
-		gboolean known = own || i == 0 || gtk_style_context_lookup_color(key, "accent", &want);
+		gdk_rgba_parse(&want, own ? (i == 2 ? "#FFD700" : "black") : "#1C1C1C");
+		gboolean known = own || i < 2 || gtk_style_context_lookup_color(key, "accent", &want);
 		gtk_style_context_get(key, GTK_STATE_FLAG_NORMAL, "background-color", &bg, NULL);
 		if (!known || !bg || !gdk_rgba_equal(bg, &want)) {
 			fprintf(stderr, "%s: the key %s isn't in its colour (%s)\n", file, names[i], theme);

@@ -19,7 +19,8 @@ apps all use it.
 - `data/glass.css`: an app's window as a pane of the person's glass (DESIGN.md, "An app's window"). It loads above the
   app's own sheet and is left out in high contrast. `Crimson.glass_page (window, box, head, foot)` lays out a simple
   window or dialog. Larger ones call `glass_window`, `on_glass` for the bars and `deck_sheet` for the work.
-- `data/keys.css`: every ordinary button and switch as dark glass in a chrome rim (DESIGN.md, "Glass and chrome keys"). It loads
+- `data/keys.css`: every ordinary button, drop-down and switch as dark glass in a chrome rim, with sliders, tick boxes and
+  the place in use to match (DESIGN.md, "Glass and chrome keys"). It loads
   with `glass.css`, so an app's own sheet sets a key's size and corners, not its material. `Theme.key_sheet` writes out its
   stand-ins for the kinds of button; `flat` keeps a button out of it. `Crimson.pill_choice (text, on)` is a pill for one of
   several choices.

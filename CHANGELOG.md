@@ -23,8 +23,8 @@ study circles joins the catalogue.
 - **Glass.** Every app's window is a pane of glass in a tint and opacity you choose, as are Start, the taskbar, the sidebar,
   notifications, right-click menus and drop-downs. What's behind a pane is softly blurred, as much as you choose, so its words stay easy to read. Title
   bars can be glass or brushed metal. High contrast stays solid.
-- **Glass and chrome buttons.** Buttons and switches in every app, Start, the lock and login screens and the installer are dark
-  glass in a chrome rim, as in Crimson Online. One that is on is lit from its foot in your accent, and the main one has a thin line of it.
+- **Glass and chrome buttons.** Buttons, drop-downs and switches in every app, Start, title bars, the lock and login screens and
+  the installer are dark glass in a chrome rim, as in Crimson Online. Sliders, tick boxes, sidebars and the on-screen keyboard match. One that is on is lit from its foot in your accent, and the main one has a thin line of it.
 - **Running programs** stand on plates of glass on the taskbar, in place of the dot under each icon. The one in front is
   brighter and lit in your accent, and a second edge shows that a program has several windows.
 - **Taskbar buttons** fill as Files copies and Crimson Online downloads, and show when that's paused or has failed. The button

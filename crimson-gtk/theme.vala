@@ -432,10 +432,14 @@ public class Theme : Object {
     // a choice that isn't chosen, one of a pad or a toolbar's row, a plain icon on the glass and a document that isn't in
     // front are quiet
     private const string[] CHOICES = { "window button.lit-pill%s", "window button.pill.flat", "window menubutton.pill.quiet > button%s", "window button.tool", "window menubutton.tool > button%s",
+        "window dropdown > button%s", "window combobox > button%s", "window menubutton.deck-dropdown > button%s",
+        "window spinbutton > button.up", "window spinbutton > button.down",
         "window calendar > header > button%s" };
     private const string[] DARK_CHOICES = { "window .on-glass button.lit-pill%s", "window .deck-seg > button%s", "window .deck-seg > button.text-button%s",
         "window stackswitcher.deck-tabs > button.text-button%s", "window .key-tray button.raised-key%s", "window .on-glass button.pill.flat", "popover.background menubutton.pill.quiet > button%s",
-        "window .on-glass button.image-button.flat:not(.nav)%x", "window .on-glass button.tool", "window .on-glass menubutton.tool > button%s", "window .on-glass .deck-tab:not(.key-box)",
+        "window .on-glass button.image-button.flat:not(.nav)%x", "window .on-glass button.tool", "window .on-glass menubutton.tool > button%s",
+        "window .on-glass dropdown > button%s", "popover.background dropdown > button%s",
+        "window .on-glass spinbutton > button.up", "window .on-glass spinbutton > button.down", "popover.background spinbutton > button.up", "popover.background spinbutton > button.down", "window .on-glass menubutton.deck-dropdown > button%s", "window .on-glass .deck-tab:not(.key-box)",
         "window notebook.on-glass > header > tabs > tab", "window notebook > header.on-glass > tabs > tab" };
 
     /// keys.css with KEY, QUIET and RECESS written out: the glass and chrome for every button of ours.

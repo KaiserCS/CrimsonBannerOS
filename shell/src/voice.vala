@@ -78,7 +78,7 @@ public class VoicePanel : Gtk.Box {
         close_key.add_css_class ("footer");
         foot.append (close_key);
         action.add_css_class ("footer");
-        action.add_css_class ("voice-action");
+        action.add_css_class ("main");
         action.clicked.connect (toggle);
         foot.append (action);
         append (foot);
