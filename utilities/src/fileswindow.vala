@@ -80,6 +80,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         Crimson.glass_window (this);
         files_css ();
         files_icons ();
+        Gtk.IconTheme.get_for_display (get_display ()).add_resource_path ("/org/redstaros/files/icons");
         build ();
         actions ();
         notify["default-width"].connect (() => fit_to (default_width));
@@ -294,27 +295,25 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         search.stop_search.connect (() => { search.text = ""; });
         row.append (search);
 
-        // signs, so the path keeps the room; the words are in the tooltips and for screen readers
-        var views = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
-        views.valign = Gtk.Align.CENTER;
+        // icons, so the path keeps the room; the words are in the tooltips and for screen readers
+        var views = new Crimson.KeyTray ();
         string[] labels = { "List", "Grid", "Columns" };
         string[] ids = { "list", "grid", "columns" };
-        Crimson.KeyFace.Sign[] signs = { Crimson.KeyFace.Sign.CONTENTS, Crimson.KeyFace.Sign.GRID, Crimson.KeyFace.Sign.COLUMNS };
         for (int i = 0; i < 3; i++) {
-            var b = Crimson.nav_key (signs[i], labels[i], "Ctrl+%d".printf (i + 1));
+            var b = Crimson.icon_key ("crimson-files-%s-symbolic".printf (ids[i]), labels[i], "Ctrl+%d".printf (i + 1));
             b.action_name = "win.view";
             b.action_target = new Variant.string (ids[i]);
             views.append (b);
             view_btns += b;
         }
-        split_btn = Crimson.nav_key (Crimson.KeyFace.Sign.SPLIT, "Side by side", "F3");
+        split_btn = Crimson.icon_key ("crimson-files-split-symbolic", "Side by side", "F3");
         split_btn.tooltip_text = "Two folders side by side (F3)";
         split_btn.action_name = "win.split";
         views.append (split_btn);
         row.append (views);
 
         var menu = new Gtk.MenuButton ();
-        Crimson.nav_menu (menu, Crimson.KeyFace.Sign.MENU, "Menu");
+        Crimson.icon_menu (menu, "open-menu-symbolic", "Menu", null, 9);
         menu.menu_model = main_menu ();
         row.append (menu);
         return row;

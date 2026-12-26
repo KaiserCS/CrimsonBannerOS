@@ -39,6 +39,12 @@ window.deck-look button.nav-key, window.deck-look menubutton.nav-key > button { 
 window.deck-look .nav-plate { padding: 4px; }
 window.deck-look .nav-plate button.nav-key { min-width: 32px; min-height: 32px; }
 window.deck-look .nav-plate button.nav-key:first-child, window.deck-look menubutton.nav-key > button { min-width: 40px; min-height: 40px; }
+/* pills in a tray of the same metal, and a tile */
+window.deck-look .key-plate { padding: 4px; }
+window.deck-look .key-plate button.icon-key { min-width: 40px; min-height: 28px; }
+window.deck-look .key-plate.small { padding: 3px; }
+window.deck-look .key-plate.small button.icon-key { min-width: 32px; min-height: 24px; }
+window.deck-look menubutton.icon-key > button { min-width: 36px; min-height: 36px; border-radius: 9px; }
 window.deck-look:not(.high-contrast) button.nav-key, window.deck-look:not(.high-contrast) menubutton.nav-key > button { border-width: 0; }
 window.deck-look:not(.high-contrast) button.nav-key:disabled { opacity: 1; filter: none; }
 window.deck-look.high-contrast button.nav-key:disabled { opacity: 0.45; }

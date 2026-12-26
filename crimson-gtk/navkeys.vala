@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The keys along the top of Crimson Online, Encyclopedia and Files, as those of a good radio (DESIGN.md, "Crimson Online"): dark
-// glass in chrome rims, Back and Forward set in one plate, and Menu a knob of turned metal. The buttons are ordinary ones; this
+// glass in chrome rims, Back and Forward set in one plate, and Menu a knob of turned metal.
+// Files has them as pills and a tile too, with line icons. The buttons are ordinary ones; this
 // is only their faces. A program that has them compiles this beside theme.vala; their sizes are in data/deck.css.
 namespace Crimson {
 
@@ -20,6 +21,24 @@ public void nav_menu (Gtk.MenuButton b, KeyFace.Sign sign, string name, string? 
     label_key (b, name, key);
 }
 
+/// A key with a line icon in place of a sign, as wide as deck.css makes it: a pill, or a tile with corners of `corner`.
+public Gtk.Button icon_key (string icon, string name, string? key = null, float corner = 999) {
+    var b = new Gtk.Button ();
+    b.child = new KeyFace.with_icon (b, icon, corner);
+    b.add_css_class ("flat");
+    b.add_css_class ("icon-key");
+    label_key (b, name, key);
+    return b;
+}
+
+/// The same for a button that opens something.
+public void icon_menu (Gtk.MenuButton b, string icon, string name, string? key = null, float corner = 999) {
+    b.child = new KeyFace.with_icon (b.get_first_child (), icon, corner);
+    b.has_frame = false;
+    b.add_css_class ("icon-key");
+    label_key (b, name, key);
+}
+
 private void label_key (Gtk.Widget b, string name, string? key) {
     b.add_css_class ("nav-key");
     b.valign = Gtk.Align.CENTER;
@@ -28,14 +47,22 @@ private void label_key (Gtk.Widget b, string name, string? key) {
 }
 
 private Graphene.Rect round_at (float x, float y, float r) { return Graphene.Rect ().init (x - r, y - r, 2 * r, 2 * r); }
+private Gsk.RoundedRect rounded (Graphene.Rect all, float by, float corner) {       // `by` inside it
+    var r = all;
+    r.inset (by, by);
+    return Gsk.RoundedRect ().init_from_rect (r, float.max (float.min (corner, float.min (all.size.width, all.size.height) / 2) - by, 0));
+}
 private Gdk.RGBA grey (float v, float alpha = 1) { return { v, v, v, alpha }; }
 
 /// A key's face, drawn over the whole of its button. Its `color`, from deck.css, is the light in it.
 public class KeyFace : Gtk.Widget {
-    public enum Sign { BACK, FORWARD, RELOAD, STOP, HOME, MENU, CONTENTS, STAR, STARRED, LETTERS, UP, DOWN, PLUS, MINUS, GRID, COLUMNS, SPLIT }
+    public enum Sign { BACK, FORWARD, RELOAD, STOP, HOME, MENU, CONTENTS, STAR, STARRED, LETTERS, UP, DOWN, PLUS, MINUS }
     private const Gtk.StateFlags SHOWN = Gtk.StateFlags.PRELIGHT | Gtk.StateFlags.ACTIVE | Gtk.StateFlags.CHECKED | Gtk.StateFlags.INSENSITIVE;
+    private const int ICON = 16;
     private unowned Gtk.Widget button;
     private Sign sign;
+    private string? icon;
+    private float corner = 999;
     private bool _chosen;
 
     /// The one in use of a set, such as Files' views: pressed in and lit for as long as it is.
@@ -59,6 +86,12 @@ public class KeyFace : Gtk.Widget {
         });
     }
 
+    public KeyFace.with_icon (Gtk.Widget button, string icon, float corner) {
+        this (button, Sign.CONTENTS);
+        this.icon = icon;
+        this.corner = corner;
+    }
+
     /// Reload is Stop while a page loads, and a star is filled once pressed.
     public void show_sign (Sign sign) {
         this.sign = sign;
@@ -70,6 +103,8 @@ public class KeyFace : Gtk.Widget {
         if (!button.compute_bounds (this, out all)) return;
         float x = all.origin.x + all.size.width / 2, y = all.origin.y + all.size.height / 2;
         float r = float.min (all.size.width, all.size.height) / 2;
+        if (icon == null) all = round_at (x, y, r);
+        float wide = all.size.width / all.size.height;
         var state = button.get_state_flags ();
         bool off = (state & Gtk.StateFlags.INSENSITIVE) != 0, open = chosen || (state & Gtk.StateFlags.CHECKED) != 0;
         bool down = (state & Gtk.StateFlags.ACTIVE) != 0 || open, lit = !off && ((state & Gtk.StateFlags.PRELIGHT) != 0 || open);
@@ -79,25 +114,26 @@ public class KeyFace : Gtk.Widget {
             return;
         }
         // the rim: chrome in a dark seat, dull when there's nowhere to go
-        disc (s, x, y, r, grey (0.02f), grey (0.02f));
-        s.push_rounded_clip (Gsk.RoundedRect ().init_from_rect (round_at (x, y, r - 1), r - 1));
+        fill (s, rounded (all, 0, corner), grey (0.02f));
+        s.push_rounded_clip (rounded (all, 1, corner));
         float shine = off ? 0.42f : 1;
         Gsk.ColorStop[] chrome = { { 0, grey (0.96f * shine) }, { 0.36f, grey (0.62f * shine) }, { 0.52f, grey (0.27f * shine) },
             { 0.74f, grey (0.44f * shine) }, { 1, grey (0.80f * shine) } };
-        s.append_linear_gradient (round_at (x, y, r), { x, y - r }, { x, y + r }, chrome);
+        s.append_linear_gradient (all, { x, y - r }, { x, y + r }, chrome);
         s.pop ();
-        disc (s, x, y, r - 2.75f, grey (0.02f), grey (0.02f));
+        fill (s, rounded (all, 2.75f, corner), grey (0.02f));
 
         float inside = r - 3.5f;
-        var face = round_at (x, y, inside);
-        s.push_rounded_clip (Gsk.RoundedRect ().init_from_rect (face, inside));
+        var shape = rounded (all, 3.5f, corner);
+        var face = shape.bounds;
+        s.push_rounded_clip (shape);
         if (sign == Sign.MENU) turned (s, face, x, y, down); else {
             Gsk.ColorStop[] glass = { { 0, grey (off ? 0.15f : down ? 0.05f : 0.25f) }, { 1, grey (off ? 0.09f : down ? 0.13f : 0.06f) } };
             s.append_linear_gradient (face, { x, y - inside }, { x, y + inside }, glass);
         }
-        if (lit) glow (s, face, x, y + inside, inside, get_color ());
-        else if (!off && sign != Sign.MENU) glow (s, face, x, y + inside, inside * 0.8f, { 0.72f, 0.74f, 0.80f, 0.42f });
-        if (sign != Sign.MENU) reflection (s, face, x, y, inside, off ? 0.10f : down ? 0.12f : 0.40f);
+        if (lit) glow (s, face, x, y + inside, inside, wide, get_color ());
+        else if (!off && sign != Sign.MENU) glow (s, face, x, y + inside, inside * 0.8f, wide, { 0.72f, 0.74f, 0.80f, 0.42f });
+        if (sign != Sign.MENU) reflection (s, face, x, y, inside, wide, off ? 0.10f : down ? 0.12f : 0.40f);
         s.pop ();
         draw_sign (s, x, down && !open ? y + 0.5f : y, r, grey (1, off ? 0.36f : 1), grey (off ? 1 : 0.84f, off ? 0.36f : 1));
     }
@@ -118,18 +154,18 @@ public class KeyFace : Gtk.Widget {
     }
 
     /// Light from under the key's foot.
-    private static void glow (Gtk.Snapshot s, Graphene.Rect face, float x, float foot, float r, Gdk.RGBA c) {
+    private static void glow (Gtk.Snapshot s, Graphene.Rect face, float x, float foot, float r, float across, Gdk.RGBA c) {
         Gdk.RGBA half = c, none = c, core = { (c.red + 1) / 2, (c.green + 1) / 2, (c.blue + 1) / 2, c.alpha * 0.80f }, gone = core;
         half.alpha *= 0.45f;
         none.alpha = gone.alpha = 0;
         Gsk.ColorStop[] wide = { { 0, c }, { 0.55f, half }, { 1, none } }, small = { { 0, core }, { 1, gone } };
-        s.append_radial_gradient (face, { x, foot }, r * 1.45f, r * 1.5f, 0, 1, wide);
-        s.append_radial_gradient (face, { x, foot }, r * 0.8f, r * 0.42f, 0, 1, small);
+        s.append_radial_gradient (face, { x, foot }, r * 1.45f * across, r * 1.5f, 0, 1, wide);
+        s.append_radial_gradient (face, { x, foot }, r * 0.8f * across, r * 0.42f, 0, 1, small);
     }
 
     /// The room's light on the glass, with a curved lower edge.
-    private static void reflection (Gtk.Snapshot s, Graphene.Rect face, float x, float y, float r, float strength) {
-        var bow = Graphene.Rect ().init (x - r * 1.25f, y - r * 1.75f, r * 2.5f, r * 1.75f);
+    private static void reflection (Gtk.Snapshot s, Graphene.Rect face, float x, float y, float r, float across, float strength) {
+        var bow = Graphene.Rect ().init (x - r * 1.25f * across, y - r * 1.75f, r * 2.5f * across, r * 1.75f);
         Graphene.Size corner = { bow.size.width / 2, bow.size.height / 2 };
         s.push_rounded_clip (Gsk.RoundedRect ().init (bow, corner, corner, corner, corner));
         Gsk.ColorStop[] light = { { 0, grey (1, strength) }, { 1, grey (1, strength * 0.25f) } };
@@ -152,14 +188,21 @@ public class KeyFace : Gtk.Widget {
         case Sign.DOWN: return "M 0 5.4 L 7.6 -2.2 L 5 -4.8 L 0 0.2 L -5 -4.8 L -7.6 -2.2 Z";
         case Sign.PLUS: return "M -1.4 -7 H 1.4 V -1.4 H 7 V 1.4 H 1.4 V 7 H -1.4 V 1.4 H -7 V -1.4 H -1.4 Z";
         case Sign.MINUS: return "M -7 -1.4 H 7 V 1.4 H -7 Z";
-        case Sign.GRID: return "M -7.2 -7.2 H -1.2 V -1.2 H -7.2 Z M 1.2 -7.2 H 7.2 V -1.2 H 1.2 Z M -7.2 1.2 H -1.2 V 7.2 H -7.2 Z M 1.2 1.2 H 7.2 V 7.2 H 1.2 Z";
-        case Sign.COLUMNS: return "M -8 -6.8 H -3.8 V 6.8 H -8 Z M -2.1 -6.8 H 2.1 V 6.8 H -2.1 Z M 3.8 -6.8 H 8 V 6.8 H 3.8 Z";
-        case Sign.SPLIT: return "M -8 -6.8 H -1.1 V 6.8 H -8 Z M 1.1 -6.8 H 8 V 6.8 H 1.1 Z";
         default: return "M -8.6 0 L -1.4 -7.2 L 1.2 -4.6 L -1.5 -1.9 H 7.6 V 1.9 H -1.5 L 1.2 4.6 L -1.4 7.2 Z";
         }
     }
 
     private void draw_sign (Gtk.Snapshot s, float x, float y, float r, Gdk.RGBA above, Gdk.RGBA below) {
+        if (icon != null) {
+            var picture = Gtk.IconTheme.get_for_display (get_display ()).lookup_icon (icon, null, ICON, get_scale_factor (), get_direction (), Gtk.IconLookupFlags.FORCE_SYMBOLIC);
+            s.save ();
+            s.translate ({ x - ICON / 2, y - ICON / 2 - 1 });
+            if (above.alpha == 1) picture.snapshot_symbolic (s, ICON, ICON, { grey (0, 0.60f) });
+            s.translate ({ 0, 1 });
+            picture.snapshot_symbolic (s, ICON, ICON, { above });
+            s.restore ();
+            return;
+        }
         var path = Gsk.Path.parse (outline (sign));
         float size = r / 20 * (sign == Sign.BACK || sign == Sign.FORWARD ? 1.12f : 1.05f);
         bool rtl = get_direction () == Gtk.TextDirection.RTL, mirrored = sign == (rtl ? Sign.BACK : Sign.FORWARD);
@@ -179,12 +222,49 @@ public class KeyFace : Gtk.Widget {
         s.restore ();
     }
 
-    private static void disc (Gtk.Snapshot s, float x, float y, float r, Gdk.RGBA above, Gdk.RGBA below) {
-        var all = round_at (x, y, r);
-        s.push_rounded_clip (Gsk.RoundedRect ().init_from_rect (all, r));
-        Gsk.ColorStop[] shade = { { 0, above }, { 1, below } };
-        s.append_linear_gradient (all, { x, y - r }, { x, y + r }, shade);
+    private static void fill (Gtk.Snapshot s, Gsk.RoundedRect shape, Gdk.RGBA c) {
+        s.push_rounded_clip (shape);
+        s.append_color (c, shape.bounds);
         s.pop ();
+    }
+}
+
+/// Brushed graphite inside `inner`, in a dark edge out to `outer`, with a lit lip under it.
+private void metal_plate (Gtk.Snapshot s, Gsk.Path outer, Gsk.Path inner, Graphene.Rect all) {
+    s.save ();
+    s.translate ({ 0, 1 });
+    s.append_fill (outer, Gsk.FillRule.WINDING, grey (1, 0.24f));
+    s.restore ();
+    s.append_fill (outer, Gsk.FillRule.WINDING, grey (0.02f));
+    float top = all.origin.y;
+    s.push_fill (inner, Gsk.FillRule.WINDING);
+    Gsk.ColorStop[] metal = { { 0, grey (0.07f) }, { 0.35f, grey (0.17f) }, { 1, grey (0.30f) } };
+    s.append_linear_gradient (all, { 0, top }, { 0, top + all.size.height }, metal);
+    for (int y = 1; y < all.size.height; y += 2) s.append_color (grey (1, 0.028f), Graphene.Rect ().init (all.origin.x, top + y, all.size.width, 1));     // brushed
+    s.pop ();
+}
+
+/// A tray of the same metal as Back and Forward's plate, for a row of icon keys: a pill.
+public class KeyTray : Gtk.Box {
+    public KeyTray () {
+        Object (orientation: Gtk.Orientation.HORIZONTAL, spacing: 2);
+        add_css_class ("key-plate");
+        valign = Gtk.Align.CENTER;
+    }
+
+    protected override void snapshot (Gtk.Snapshot s) {
+        var window = get_root () as Gtk.Widget;
+        Graphene.Rect all = {};                     // with its padding, which its width leaves out
+        if ((window == null || !window.has_css_class ("high-contrast")) && compute_bounds (this, out all)) {
+            metal_plate (s, pill (all, 0), pill (all, 1), all);
+        }
+        base.snapshot (s);
+    }
+
+    private static Gsk.Path pill (Graphene.Rect all, float by) {
+        var b = new Gsk.PathBuilder ();
+        b.add_rounded_rect (rounded (all, by, 999));
+        return b.to_path ();
     }
 }
 
@@ -208,19 +288,9 @@ public class NavPlate : Gtk.Box {
         Graphene.Rect a = {}, b = {};
         if ((window == null || !window.has_css_class ("high-contrast")) && back.compute_bounds (this, out a) && forward.compute_bounds (this, out b)) {
             if (a.origin.x > b.origin.x) { var c = a; a = b; b = c; }           // right to left
-            s.save ();
-            s.translate ({ 0, 1 });
-            s.append_fill (outline (a, b, 4), Gsk.FillRule.WINDING, grey (1, 0.24f));          // the lit lip under it
-            s.restore ();
-            s.append_fill (outline (a, b, 4), Gsk.FillRule.WINDING, grey (0.02f));
             var all = a.union (b);
             all.inset (-4, -4);
-            float top = all.origin.y;
-            s.push_fill (outline (a, b, 3), Gsk.FillRule.WINDING);
-            Gsk.ColorStop[] metal = { { 0, grey (0.07f) }, { 0.35f, grey (0.17f) }, { 1, grey (0.30f) } };
-            s.append_linear_gradient (all, { 0, top }, { 0, top + all.size.height }, metal);
-            for (int y = 1; y < all.size.height; y += 2) s.append_color (grey (1, 0.028f), Graphene.Rect ().init (all.origin.x, top + y, all.size.width, 1));     // brushed
-            s.pop ();
+            metal_plate (s, outline (a, b, 4), outline (a, b, 3), all);
         }
         base.snapshot (s);
     }
