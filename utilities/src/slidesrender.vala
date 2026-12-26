@@ -22,6 +22,33 @@ public class SlidesRender : Object {
             return p;
         } catch (Error e) { return null; }
     }
+    /// Crops (by parts of the width and height) and mirrors an imported picture, and makes it a PNG; null when it can't be read.
+    public static Bytes? edit_picture (Bytes picture, double left, double top, double right, double bottom, bool flip_h, bool flip_v) {
+        try {
+            var loader = new Gdk.PixbufLoader ();
+            bool huge = false;
+            loader.size_prepared.connect ((w, h) => { if ((int64) w * h > 64000000) { huge = true; loader.set_size (1, 1); } });
+            loader.write (picture.get_data ());
+            loader.close ();
+            var p = loader.get_pixbuf ();
+            if (p == null || huge) return null;
+            // A negative crop leaves room around the picture, clear in the result.
+            int x = (int) Math.round (left.clamp (-1, 1) * p.width), y = (int) Math.round (top.clamp (-1, 1) * p.height);
+            int w = p.width - x - (int) Math.round (right.clamp (-1, 1) * p.width), h = p.height - y - (int) Math.round (bottom.clamp (-1, 1) * p.height);
+            if (w < 1 || h < 1) return null;
+            var made = new Gdk.Pixbuf (Gdk.Colorspace.RGB, true, 8, w, h);
+            if (made == null) return null;
+            made.fill (0);
+            int from_x = int.max (0, x), from_y = int.max (0, y);
+            int wide = int.min (p.width, x + w) - from_x, high = int.min (p.height, y + h) - from_y;
+            if (wide > 0 && high > 0) p.add_alpha (false, 0, 0, 0).copy_area (from_x, from_y, wide, high, made, from_x - x, from_y - y);
+            if (flip_h) made = made.flip (true);
+            if (flip_v) made = made.flip (false);
+            uint8[] png;
+            made.save_to_buffer (out png, "png");
+            return new Bytes (png);
+        } catch (Error e) { return null; }
+    }
     public void clear () { pictures.remove_all (); }
     public void draw (Cairo.Context c, SlidesDocument d, Json.Object s, bool editing = false, Json.Object? selected = null) {
         c.save ();
