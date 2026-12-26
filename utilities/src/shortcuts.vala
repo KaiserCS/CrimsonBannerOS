@@ -13,7 +13,11 @@ namespace Utility {
             { "Super + Enter", "Terminal" }, { "Super + T", "Focus the taskbar" }, { "Super + B", "Focus the tray" },
             { "Shift + F10", "Actions for the focused app" }, { "Super + N", "Notifications and Quick Settings" },
             { "F6", "Switch between notifications and Quick Settings" }, { "Super + Alt + S", "Toggle the screen reader" },
-            { "Super + D", "Show the desktop" }, { "Super + L", "Lock the screen" },
+            { "Super + D", "Show the desktop" }, { "Super + M", "Minimise every window" }, { "Super + L", "Lock the screen" },
+            { "Super + I", "System Settings" }, { "Super + A", "Quick Settings" }, { "Super + P", "Display settings" },
+            { "Super + X", "Start's menu: Settings, Task Manager, Disks, Terminal and power" },
+            { "Super + R", "Start a program by its name" }, { "Super + Shift + S", "Screenshot of an area, copied and saved" },
+            { "Print", "Screenshot of the whole screen" }, { "Ctrl + Shift + Esc", "Task Manager" },
             { "Ctrl + Alt + Delete", "Lock, log off, restart, shut down or the Task Manager" },
             { "F1 / Ctrl + ,", "Help and settings inside an app" }
         };

@@ -327,7 +327,7 @@ public class TileBoard : Gtk.Box {
                 f = Session.Live.latest_document (recent, { ".xlsx", ".csv", ".tsv" }, now, "Last opened", false, turn);
                 break;
             case "slides":
-                f = Session.Live.latest_document (recent, { ".cbslides", ".rsslides", ".odp" }, now, "Last opened", false, turn);
+                f = Session.Live.latest_document (recent, { ".cbslides", ".rsslides", ".odp", ".pptx" }, now, "Last opened", false, turn);
                 break;
             case "imageviewer":
                 f = Session.Live.latest_document (recent, { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tif", ".tiff" }, now,

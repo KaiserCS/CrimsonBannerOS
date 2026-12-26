@@ -333,6 +333,22 @@ int main(void)
 	check(wait_line("key\tvolume-mute", 1000), "the mute key mutes");
 	key(KEY_LEFTCTRL, true); key(KEY_LEFTALT, true); tap(KEY_DELETE); key(KEY_LEFTALT, false); key(KEY_LEFTCTRL, false);
 	check(wait_line("key\tpower-menu", 1000), "Ctrl+Alt+Delete opens the power menu");
+	key(KEY_LEFTMETA, true); tap(KEY_I); key(KEY_LEFTMETA, false);
+	check(wait_line("key\tsettings", 1000), "Super+I opens Settings");
+	key(KEY_LEFTMETA, true); tap(KEY_X); key(KEY_LEFTMETA, false);
+	check(wait_line("key\tquick-menu", 1000), "Super+X opens Start's menu");
+	key(KEY_LEFTMETA, true); tap(KEY_A); key(KEY_LEFTMETA, false);
+	check(wait_line("key\tquick-settings", 1000), "Super+A opens Quick Settings");
+	key(KEY_LEFTMETA, true); tap(KEY_R); key(KEY_LEFTMETA, false);
+	check(wait_line("key\tsearch", 1000), "Super+R opens Start's search");
+	key(KEY_LEFTMETA, true); tap(KEY_M); key(KEY_LEFTMETA, false);
+	check(wait_line("key\tminimize-all", 1000), "Super+M minimises every window");
+	key(KEY_LEFTMETA, true); tap(KEY_P); key(KEY_LEFTMETA, false);
+	check(wait_line("key\tdisplays", 1000), "Super+P opens the display settings");
+	key(KEY_LEFTMETA, true); key(KEY_LEFTSHIFT, true); tap(KEY_S); key(KEY_LEFTSHIFT, false); key(KEY_LEFTMETA, false);
+	check(wait_line("key\tscreenshot-area", 1000), "Super+Shift+S takes an area of the screen");
+	key(KEY_LEFTCTRL, true); key(KEY_LEFTSHIFT, true); tap(KEY_ESC); key(KEY_LEFTSHIFT, false); key(KEY_LEFTCTRL, false);
+	check(wait_line("key\ttask-manager", 1000), "Ctrl+Shift+Esc opens Task Manager");
 
 	/* ── a framed window to click on (centred: 400×300 on 1280×720 → client area at 440,229 under a 38 px title bar) ── */
 	struct wl_surface *ws = wl_compositor_create_surface(compositor);

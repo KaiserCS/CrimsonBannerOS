@@ -1954,7 +1954,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             { "Delete", "win.trash" }, { "KP_Delete", "win.trash" }, { "<Shift>Delete", "win.delete" }, { "F2", "win.rename" },
             { "<Control>c", "win.copy" }, { "<Control>x", "win.cut" }, { "<Control>v", "win.paste" }, { "<Control>a", "win.select-all" },
             { "<Control>z", "win.undo" }, { "<Control><Shift>z", "win.redo" }, { "<Control>y", "win.redo" }, { "BackSpace", "win.up" }, { "<Control>d", "win.shelve" }, { "<Control><Shift>c", "win.copy-path" },
-            { "<Control>Return", "win.open-tab" }, { "F5", "win.copy-across" }, { "F6", "win.move-across" }, { "Escape", "win.unselect" },
+            { "<Control>Return", "win.open-tab" }, { "F5", "win.reload" }, { "<Shift>F5", "win.copy-across" }, { "F6", "win.move-across" }, { "Escape", "win.unselect" },
             { "<Alt>Return", "win.show-details" }, { "<Control>s", "win.star" }
         };
         for (int i = 0; i < map.length[0]; i++) {

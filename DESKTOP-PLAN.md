@@ -53,10 +53,11 @@ When behaviour changes, change this page in the same change. Leave the history t
   photos, appointments and media titles private.
 - Start keeps the size it is dragged to, or fills the screen. Ctrl+K goes to search. Esc clears the search,
   goes back, then closes.
+- Super+X, or the right button on Start, opens a menu with Settings, Task Manager, Disks, Terminal and power.
 
 ## Sidebar and notifications
 
-- Super+N or the clock opens one panel with the calendar and next events, notifications with Do not disturb,
+- Super+N, Super+A (with focus on Quick Settings) or the clock opens one panel with the calendar and next events, notifications with Do not disturb,
   what's playing, the volume and sound output, quick switches, and the person with Settings and power.
 - The shell serves `org.freedesktop.Notifications`. Do not disturb holds back pop-ups and their sounds.
   Quiet hours and grouped repeats are still [open work](ROADMAP.md#p3--improve-daily-work).

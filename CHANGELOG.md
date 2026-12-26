@@ -29,6 +29,9 @@ study circles joins the catalogue.
   brighter and lit in your accent, and a second edge shows that a program has several windows.
 - **Taskbar buttons** fill as Files copies and Crimson Online downloads, and show when that's paused or has failed. The button
   under the pointer glows in its icon's own colour.
+- **Windows shortcuts.** Super+I opens Settings, Super+X a menu on Start, Super+A Quick Settings, Super+R Start's search,
+  Super+P the display settings and Ctrl+Shift+Esc Task Manager. Super+M minimises every window, and Super+Shift+S copies and
+  saves an area of the screen. In Files, F5 now reloads the folder, and Shift+F5 copies to the other side.
 - **Theme packs.** Save your accent, glass and title bars in one `.cbtheme` file, share it, or start from one of four.
 - **Wallpapers.** The Cone Nebula leads a new collection and is on the login screen too. Wallpapers shows each picture's
   credit. Seven of them follow your accent.
@@ -104,6 +107,7 @@ study circles joins the catalogue.
 - **Games.** Chess, Minefield and Brick Breaker are new. Chess lists the moves and taken pieces beside the
   board. Blocks is redesigned, with music.
 - **Paint** has refined tools and a new palette, and protects saved images.
+- **Slides** opens and saves PowerPoint files (`.pptx`). One made elsewhere opens as a copy, and Slides says first what it can't keep.
 - **Writer** can draft a revision of selected text with a model on this computer, and shows each change before you accept it.
 - **Writer** has a **Page layout** menu with the paper size, portrait or landscape, and page numbers. New documents are
   US Letter; A4 is there too, and documents you already have keep their paper. The layout is saved in Writer, OpenDocument

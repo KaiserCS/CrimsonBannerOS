@@ -46,7 +46,8 @@ chooser_unit = executable('file-chooser-unit', 'src/filechoosermodel.vala', 'tes
   dependencies: base)
 test('The file chooser: what programs ask for, names to save, what goes back', chooser_unit)
 
-slides_unit = executable('slides-unit', 'src/slidesmodel.vala', 'src/slidesodp.vala', 'test/slides-unit.vala', link_with: model_lib,
+slides_model = files('src/slidesmodel.vala', 'src/slidesodp.vala', 'src/slidespptxread.vala', 'src/slidespptxwrite.vala')
+slides_unit = executable('slides-unit', slides_model, 'test/slides-unit.vala', link_with: model_lib,
   dependencies: base)
 test('native Slides document round trips', slides_unit)
 
@@ -216,7 +217,7 @@ if get_option('app')
     rename: 'crimson-writer.png')
   install_data('crimson-writer.xml', install_dir: get_option('datadir') / 'mime/packages')
   # Slides: native GTK editor, its own files .cbslides (.rsslides before, still opened).
-  executable('crimson-slides', common, 'src/office.vala', 'src/slidesmodel.vala', 'src/slidesodp.vala', 'src/slidesrender.vala', 'src/slides.vala',
+  executable('crimson-slides', common, slides_model, 'src/office.vala', 'src/slidesrender.vala', 'src/slides.vala',
     link_with: shared, dependencies: base + [gtk] + pixbuf, install: true)
   install_data('crimson-slides.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('../assets/apps/slides.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',

@@ -1133,6 +1133,7 @@ int main (string[] args) {
     Test.add_func ("/studio", () => {
         yes (office_file ("/d/Budget 2027.XLSX") && !office_file ("/d/photo.png"), "the office suite's files, in any case");
         yes (office_file ("deck.ODP") && office_app ("deck.ODP") == "slides", "OpenDocument presentation routing");
+        yes (office_file ("deck.PPTX") && office_app ("deck.PPTX") == "slides", "PowerPoint presentation routing");
         yes (office_file ("/d/old.rsslides") && office_app ("/d/old.rsslides") == "slides", "a presentation from before .cbslides");
         eq (office_app ("/d/talk.cbslides") + " " + office_app ("/d/list.csv") + " " + office_app ("/d/notes.md"), "slides sheets writer", "which app opens each");
         eq (office_kind ("/d/a.docx"), "Document", "its kind");

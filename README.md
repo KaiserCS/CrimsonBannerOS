@@ -104,6 +104,16 @@ speaker notes, slide size and solid backgrounds. Check the layout before present
 may become rectangles, and charts, tables, animations, transitions and complex formatting may be
 lost. Keep the original for those features.
 
+### PowerPoint presentations
+
+Slides opens and saves PowerPoint's `.pptx` files. Choose **Save as PowerPoint (.pptx)** to make one. A `.pptx` that Slides
+made opens and saves like any of its own files.
+
+One made in another program opens as a copy, with its layouts, theme colours, pictures, tables and speaker notes placed on the
+slides. **Ctrl+S** saves the copy under a new name, so the original stays unchanged. Before opening it, Slides lists what it
+would leave out or simplify, such as charts, SmartArt, animations and mixed formatting within one text box. It can't open `.ppt`
+files or presentations with a password.
+
 ## Self-reliance and software freedom
 
 The committee maintains the desktop, installer, applications and package recipes.

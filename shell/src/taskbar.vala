@@ -120,6 +120,15 @@ public class Taskbar : Gtk.ApplicationWindow {
         start_popover.show.connect (() => { fit_start (); start.opened (); banner.open = true; });
         start_popover.closed.connect (() => banner.open = false);
         start_button.popover = start_popover;
+        if (!sample) {
+            // the right button on Start, or a finger held on it: its menu, as Super+X
+            var other = new Gtk.GestureClick ();
+            other.button = Gdk.BUTTON_SECONDARY;
+            other.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+            other.pressed.connect ((n, x, y) => { other.set_state (Gtk.EventSequenceState.CLAIMED); quick_menu (); });
+            start_button.add_controller (other);
+            on_hold (start_button, (x, y) => quick_menu ());
+        }
         bar.append (start_button);
 
         // Task View: the open windows and the virtual desktops (Super+Tab); a 40 px square
@@ -631,6 +640,66 @@ public class Taskbar : Gtk.ApplicationWindow {
         var id = desk.comp.id_of_token (token);
         if (id != 0) desk.comp.activate (id);
         start_button.popup ();
+    }
+
+    /// Super+X: Start's menu, or closed when it's up.
+    public void toggle_quick_menu () {
+        if (quick_up) { menu_up.popdown (); return; }
+        close_start ();
+        if (menu_up != null) {
+            menu_up.popdown ();
+            Idle.add (() => { if (menu_up == null) toggle_quick_menu (); return Source.REMOVE; });
+            return;
+        }
+        // the keyboard to the taskbar, so the arrows go through the menu
+        var id = desk.comp.id_of_token (token);
+        if (id != 0) desk.comp.activate (id);
+        set_focus_visible (true);
+        quick_menu ();
+    }
+
+    /// Start's menu, as Windows' Quick Link menu: the system's own tools, and the ways to stop.
+    private bool quick_up = false;
+    private void quick_menu () {
+        close_start ();
+        var pop = popover_at (start_button);
+        quick_up = true;
+        pop.closed.connect (() => { quick_up = false; });
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        var top = menu_item (box, pop, "System Settings", "emblem-system-symbolic", () => desk.open_app ("settings"));
+        menu_item (box, pop, "Task Manager", null, () => desk.open_app ("taskmgr"), task_manager_icon ());
+        menu_item (box, pop, "Disks", "drive-harddisk-symbolic", () => desk.open_app ("disks"));
+        menu_item (box, pop, "Terminal", "utilities-terminal-symbolic", () => desk.open_app ("terminal"));
+        rule (box);
+        var acts = desk.power_acts ();
+        for (int i = 0; i < acts.length; i += 2) {
+            var what = acts[i + 1];
+            menu_item (box, pop, acts[i], null, () => desk.power_act (what));
+        }
+        // Up and Down go through the menu and round it, not on to the taskbar's buttons
+        var arrows = new Gtk.EventControllerKey ();
+        arrows.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        arrows.key_pressed.connect ((key, code, mods) => {
+            bool down = key == Gdk.Key.Down || key == Gdk.Key.KP_Down;
+            if (!down && key != Gdk.Key.Up && key != Gdk.Key.KP_Up) return false;
+            var next = box.get_focus_child ();
+            do {
+                if (next != null) next = down ? next.get_next_sibling () : next.get_prev_sibling ();
+                if (next == null) next = down ? box.get_first_child () : box.get_last_child ();
+            } while (!(next is Gtk.Button));
+            set_focus_visible (true);
+            next.grab_focus ();
+            return true;
+        });
+        box.add_controller (arrows);
+        pop.child = box;
+        pop.popup ();
+        top.grab_focus ();
+    }
+
+    private static GLib.Icon task_manager_icon () {
+        return new ThemedIcon.from_names ({ "utilities-system-monitor-symbolic", "org.gnome.SystemMonitor-symbolic",
+                                            "system-run-symbolic", "computer-symbolic" });
     }
 
     // ── the buttons ──
@@ -1150,9 +1219,7 @@ public class Taskbar : Gtk.ApplicationWindow {
             default: pop.set_pointing_to ({ (int) x, 0, 1, 1 }); break;
         }
         var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        menu_item (box, pop, "Task Manager", null, () => desk.open_app ("taskmgr"),
-                   new ThemedIcon.from_names ({ "utilities-system-monitor-symbolic", "org.gnome.SystemMonitor-symbolic",
-                                                "system-run-symbolic", "computer-symbolic" }));
+        menu_item (box, pop, "Task Manager", null, () => desk.open_app ("taskmgr"), task_manager_icon ());
         rule (box);
         menu_item (box, pop, desk.desktop_shown ? "Show open windows" : "Show desktop", "user-desktop-symbolic",
                    () => desk.show_desktop_toggle ());

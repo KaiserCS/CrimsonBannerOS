@@ -18,6 +18,14 @@ On the lock screen, **Escape** clears the password and keeps the session locked.
 | Super+B | Focus the first tray icon, or Quick Settings when the tray is empty |
 | Menu or Shift+F10 | Open actions for a focused app in a Start list, taskbar or tray |
 | Menu or Shift+F10 in Music | Open a focused song's menu (Play next, Add to Up next) or an episode's (Mark as heard) |
+| Super+A | Open the sidebar with focus on Quick Settings |
+| Super+X | Open Start's menu with Settings, Task Manager, Disks, Terminal and power. Right-click Start for the same menu |
+| Super+I, Super+P | Open Settings, or its Displays page |
+| Super+R | Open Start with focus in Search, to start a program by name |
+| Super+M | Minimise every window. Super+D brings them back |
+| Super+Shift+S | Drag over an area to copy it and save it in Pictures/Screenshots. Escape cancels |
+| Ctrl+Shift+Esc | Open Task Manager |
+| F5 in Files | Reload the folder. Shift+F5 copies to the other side in side-by-side view |
 | Super+N | Open the sidebar with focus on Do Not Disturb |
 | F6 in the sidebar | Switch between notifications and Quick Settings |
 | Ctrl+F in Settings | Find a page or a single setting, press Down to focus a result and Enter to reach its controls |
@@ -85,7 +93,7 @@ Locking the session stops active Wayland capture connections and blocks
 screenshots and window previews. Start a new share after unlocking.
 Previously delivered frames can remain visible in the receiving app.
 
-For local captures, use Print, Shift+Print, Screenshot or Screen Recorder.
+For local captures, use Print, Shift+Print, Super+Shift+S, Screenshot or Screen Recorder.
 Ordinary apps and standalone `grim` or `wf-recorder` commands cannot request
 raw Wayland capture. The installed tools are allowed when launched by
 the corresponding desktop controls. The shell replaces its old automatic

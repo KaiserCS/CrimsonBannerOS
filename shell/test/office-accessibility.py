@@ -192,12 +192,55 @@ def protected_slides():
         app.wait(timeout=5)
 
 
-keyboard = subprocess.Popen([keys, "~110000"])
+def protected_powerpoint():
+    global binary
+    binary = build / "crimson-slides"
+    path = home / "talk.pptx"
+    office = "http://schemas.openxmlformats.org/"
+    spaces = (f'xmlns:a="{office}drawingml/2006/main" xmlns:p="{office}presentationml/2006/main" '
+              f'xmlns:r="{office}officeDocument/2006/relationships"')
+    with ZipFile(path, "w") as archive:
+        archive.writestr("ppt/presentation.xml", f"""<p:presentation {spaces}>
+            <p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst></p:presentation>""")
+        archive.writestr("ppt/_rels/presentation.xml.rels", f"""<Relationships
+            xmlns="{office}package/2006/relationships"><Relationship Id="rId1"
+            Type="{office}officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>""")
+        archive.writestr("ppt/slides/slide1.xml", f"""<p:sld {spaces}><p:cSld><p:spTree><p:sp>
+            <p:nvSpPr><p:cNvPr id="2" name="Text"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+            <p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="952500" cy="952500"/></a:xfrm></p:spPr>
+            <p:txBody><a:bodyPr/><a:p><a:r><a:t>Talk</a:t></a:r></a:p></p:txBody>
+            </p:sp></p:spTree></p:cSld></p:sld>""")
+    original = path.read_bytes()
+    app = subprocess.Popen([binary, path], cwd=home)
+    try:
+        time.sleep(2)
+        press("f6")
+        expect("Slide 1")
+        press("right")
+        expect("Slide 1, object 1 of 1", "Talk")
+        press("+ctrl s -ctrl ~2000 enter")
+        copy = home / "talk - copy.pptx"
+        for _ in range(70):
+            if copy.is_file():
+                break
+            time.sleep(.1)
+        with ZipFile(copy) as archive:
+            root = ElementTree.fromstring(archive.read("ppt/slides/slide1.xml"))
+            assert "Talk" in "".join(root.itertext())
+        assert path.read_bytes() == original
+        print("Slides protected the PowerPoint file and saved a copy", flush=True)
+    finally:
+        app.terminate()
+        app.wait(timeout=5)
+
+
+keyboard = subprocess.Popen([keys, "~130000"])
 try:
     for program, suffix in (("slides", "cbslides"), ("writer", "cbdoc"), ("sheets", "xlsx")):
         exercise(program, suffix)
     protected_writer()
     protected_slides()
+    protected_powerpoint()
 finally:
     keyboard.terminate()
     keyboard.wait(timeout=5)

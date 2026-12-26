@@ -95,7 +95,7 @@ namespace Recent {
 /// The recent documents Writer, Sheets, Slides and Studio share (the C# shell's RecentDocs.cs): RecentFiles in
 /// settings.json, and Writer's own list (redstar-writer/recent.json). The caller saves the settings.
 namespace RecentDocs {
-    public const string[] EXTENSIONS = { ".cbdoc", ".odt", ".docx", ".txt", ".md", ".html", ".htm", ".xlsx", ".csv", ".tsv", ".cbslides", ".rsslides", ".odp" };
+    public const string[] EXTENSIONS = { ".cbdoc", ".odt", ".docx", ".txt", ".md", ".html", ".htm", ".xlsx", ".csv", ".tsv", ".cbslides", ".rsslides", ".odp", ".pptx" };
 
     private bool a_document (string path) {
         var dot = path.last_index_of (".");
