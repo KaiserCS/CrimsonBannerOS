@@ -23,7 +23,7 @@ themepack = configure_file(input: '../crimson-gtk/themepack.vala', output: 'them
 settingsindex = configure_file(input: '../crimson-gtk/settingsindex.vala', output: 'settingsindex.vala', copy: true)
 session = [holidays, forecast, quotes, themepack, settingsindex] + files('session/paths.vala', 'session/settings.vala', 'session/apps.vala', 'session/search.vala',
                 'session/windows.vala', 'session/shellsettings.vala', 'session/desktops.vala', 'session/comp.vala', 'session/layout.vala',
-                'session/status.vala', 'session/tasks.vala', 'session/switching.vala', 'session/autostart.vala',
+                'session/status.vala', 'session/tasks.vala', 'session/taskprogress.vala', 'session/switching.vala', 'session/autostart.vala',
                 'session/defaultapps.vala', 'session/nightlight.vala', 'session/idle.vala', 'session/notifications.vala',
                 'session/recent.vala', 'session/jumplist.vala', 'session/tiles.vala', 'session/live.vala', 'session/tray.vala', 'session/lockpassword.vala',
                 'session/cliphistory.vala', 'session/sessionenv.vala', 'session/drives.vala', 'session/background.vala', 'session/fileops.vala',
@@ -39,7 +39,9 @@ install_data('../assets/avatar.png', install_dir: get_option('datadir') / 'crims
 # an administrator's password for turning a child's account back (SetAccountType)
 install_data('data/org.redstaros.shell.policy', install_dir: get_option('datadir') / 'polkit-1' / 'actions')
 
-unit = executable('shell-unit', session, 'test/unit.vala', dependencies: base)
+# what sends a program's progress, to test with what reads it
+taskprogress = configure_file(input: '../crimson-gtk/taskprogress.vala', output: 'crimson-taskprogress.vala', copy: true)
+unit = executable('shell-unit', session, taskprogress, 'test/unit.vala', dependencies: base)
 test('the session: settings, programs and search, windows, virtual desktops, the icons\' places, the D-Bus description', unit,
   env: ['SHELL_FIXTURES=' + meson.current_source_dir() / 'test' / 'fixtures',
         'SHELL_DATA=' + meson.current_source_dir() / 'data',
@@ -71,7 +73,7 @@ if get_option('app')
   endforeach
   executable('crimson-shell', session, voice, 'src/voice.vala', 'src/wake.vala', gauge, skyart, theme, accentpicture, theme_resources, pictures, built,
     'src/main.vala', 'src/look.vala', 'src/desktop.vala', 'src/taskbar.vala', 'src/taskrow.vala', 'src/start.vala', 'src/service.vala',
-    'src/switcher.vala', 'src/taskview.vala', 'src/notify.vala', 'src/tiles.vala', 'src/notetile.vala', 'src/tileart.vala', 'src/stationarytile.vala', 'src/tray.vala', 'src/touch.vala', 'src/lock.vala', 'src/snapassist.vala', 'src/windowpicture.vala', 'src/windowcard.vala', 'src/desktoptray.vala', 'src/sign.vala', 'src/icontiles.vala', 'src/drives.vala', 'src/background.vala', 'src/pam.c',
+    'src/tasklight.vala', 'src/switcher.vala', 'src/taskview.vala', 'src/notify.vala', 'src/tiles.vala', 'src/notetile.vala', 'src/tileart.vala', 'src/stationarytile.vala', 'src/tray.vala', 'src/touch.vala', 'src/lock.vala', 'src/snapassist.vala', 'src/windowpicture.vala', 'src/windowcard.vala', 'src/desktoptray.vala', 'src/sign.vala', 'src/icontiles.vala', 'src/drives.vala', 'src/background.vala', 'src/pam.c',
     dependencies: base + [gtk, meson.get_compiler('c').find_library('dl', required: false)], install: true)
   # test/in-session.sh's key presser (Alt+Tab held, Super+Tab): a virtual keyboard of our own, not installed
   executable('keys', 'test/keys.c', dependencies: [dependency('wayland-client'), dependency('xkbcommon')])

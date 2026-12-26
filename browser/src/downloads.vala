@@ -3,7 +3,17 @@
 // where it was with resume.vala, today or after a restart (download-model.vala).
 namespace Online {
 
-private class DownloadRow : Gtk.Box {
+/// A row of the list that the browser's button on the taskbar counts.
+public interface OnItsWay : Gtk.Widget {
+    public abstract Going going { get; set; }
+    /// How much has come, of 1, or below 0 when nobody knows.
+    public abstract double part { get; set; }
+    public signal void moved ();
+}
+
+private class DownloadRow : Gtk.Box, OnItsWay {
+    public Going going { get; set; default = Going.OVER; }
+    public double part { get; set; default = -1; }
     public signal void completed (string file);
     public signal void stopped ();
     public signal void unwanted ();
@@ -61,6 +71,7 @@ private class DownloadRow : Gtk.Box {
 
     private void show_as (string now, string words) {
         this.now = now;
+        going = now == "going" ? Going.UNDER_WAY : Going.OVER;      // (halt says why it stopped)
         state.label = words;
         // the keyboard stays in the row when the key it was on goes
         var root = get_root () as Gtk.Window;
@@ -74,6 +85,8 @@ private class DownloadRow : Gtk.Box {
         drop.visible = now == "stopped";
         bar.visible = now != "stopped" || what.can_resume;
         name_it (file_name.label);
+        if (now == "done") part = 1;
+        moved ();
         if (here) (now == "done" ? open : now == "going" ? hold : go.visible ? go : drop).grab_focus ();
     }
 
@@ -85,6 +98,8 @@ private class DownloadRow : Gtk.Box {
     private void show_progress (int64 have) {
         bar.fraction = what.total > 0 ? ((double) have / what.total).clamp (0, 1) : 0;
         state.label = so_far (have);
+        part = what.total > 0 ? bar.fraction : -1;
+        moved ();
     }
 
     // ── from WebKit, at first ──
@@ -195,6 +210,9 @@ private class DownloadRow : Gtk.Box {
         var words = why != "" ? why : what.can_resume ? "Paused" : "Cancelled";
         if (what.can_resume) words += (words.has_suffix (".") ? " " : ". ") + so_far (what.have) + " downloaded.";
         show_as ("stopped", words);
+        part = what.can_resume ? bar.fraction : -1;
+        going = why != "" ? Going.FAILED : what.can_resume ? Going.PAUSED : Going.OVER;
+        moved ();
         stopped ();
     }
 
@@ -216,6 +234,9 @@ public class Downloads : Object {
     private GenericArray<DownloadRow> rows = new GenericArray<DownloadRow> ();
     // (not a ListBox: that gives the keyboard to its rows before the buttons in them)
     private Gtk.Box list = (Gtk.Box) Object.new (typeof (Gtk.Box), "orientation", Gtk.Orientation.VERTICAL, "accessible-role", Gtk.AccessibleRole.LIST);
+    private GenericArray<OnItsWay> counted = new GenericArray<OnItsWay> ();
+    private Crimson.TaskProgress button = new Crimson.TaskProgress ("org.redstaros.Online");
+    private bool bringing_back;
     private Gtk.Label empty = Crimson.muted ("No downloads yet");
 
     public Downloads (App app, string data) {
@@ -228,7 +249,13 @@ public class Downloads : Object {
     /// Those that were cut short last time, ready to go on.
     public void bring_back () {
         unfinished.load ();
-        foreach (var u in unfinished.all) put (u, u.room == "" ? app.session : app.rooms.by_id (u.room)).halt ("Stopped when the browser closed.");
+        bringing_back = true;
+        foreach (var u in unfinished.all) {
+            var row = put (u, u.room == "" ? app.session : app.rooms.by_id (u.room));
+            row.halt ("Stopped when the browser closed.");
+            row.going = Going.OVER;         // (from last time: not news for the taskbar)
+        }
+        bringing_back = false;
     }
 
     public void follow (WebKit.NetworkSession session) { session.download_started.connect (start); }
@@ -249,18 +276,47 @@ public class Downloads : Object {
         list.prepend (row);
         empty.visible = false;
         rows.add (row);
+        count_in (row);
         count++;
         return row;
     }
 
+    private void count_in (OnItsWay row) {
+        counted.add (row);
+        row.moved.connect (tell);
+        tell ();
+    }
+    private void count_out (OnItsWay row) {
+        row.moved.disconnect (tell);
+        counted.remove (row);
+        tell ();
+    }
+
+    /// The browser's button on the taskbar. It never says a file's name.
+    private void tell () {
+        if (bringing_back) return;
+        Going[] states = {};
+        double[] parts = {};
+        foreach (var r in counted) { states += r.going; parts += r.part; }
+        var all = add_up (states, parts);
+        switch (all.state) {
+        case Going.UNDER_WAY: button.under_way (all.part, all.words); break;
+        case Going.PAUSED: button.paused (all.part, all.words); break;
+        case Going.FAILED: button.failed (all.part, all.words); break;
+        default: button.clear (); break;
+        }
+    }
+
     /// A row of another's (films.vala).
-    public void put_in (Gtk.Widget row) {
+    public void put_in (OnItsWay row) {
         list.prepend (row);
+        count_in (row);
         empty.visible = false;
         count++;
         added ();
     }
-    public void take_out (Gtk.Widget row) {
+    public void take_out (OnItsWay row) {
+        count_out (row);
         list.remove (row);
         count--;
         empty.visible = count == 0;
@@ -270,6 +326,7 @@ public class Downloads : Object {
         forget (row.what);
         if (row.what.part != "") FileUtils.unlink (row.what.part);
         rows.remove (row);
+        count_out (row);
         list.remove (row);
         count--;
         empty.visible = count == 0;

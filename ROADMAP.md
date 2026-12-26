@@ -341,6 +341,10 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   a YubiKey with Google on 23 Dec 2026, and it worked. Still open: other makes, and an independent security review.*
   *23 Dec 2026: [passkeys can be kept on this computer](browser/SECURITY-KEYS.md#passkeys-on-this-computer) too, in the desktop's keyring (`browser/test/passkey-safe-test.vala`,
   `browser/test/keyring.sh`). Still open: trying them on an installed system with real sites, and the same security review.*
+- [ ] **Taskbar feedback.** Adopted by the owner on 25 Dec 2026 after comparing the desktop with Windows 7.
+  - [x] Show [progress on taskbar buttons](DESIGN.md#taskbar-buttons) for Files' copies and Crimson Online's downloads.
+  - [ ] Show it for our other programs' long work, such as Software's installs.
+  - [x] Light a taskbar button in its icon's own colour under the pointer.
 - [ ] **Messenger.** Arrange independent review of [documented protections](MESSENGER.md).
   Improve identity-change notices, delivery status, connection diagnostics, attachments,
   local search and user-controlled history backup and restoration.

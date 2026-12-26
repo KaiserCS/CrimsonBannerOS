@@ -591,6 +591,11 @@ namespace Look {
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.35); }
             .taskbar button.active { background-color: rgba(0, 0, 0, 0.28); background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.30), rgba(255, 255, 255, 0.05));
                 box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.45), 0 1px rgba(255, 255, 255, 0.10); }
+            /* behind its icon, how far a program's work has got (tasklight.vala draws it in this colour), and the sign of work that stopped */
+            .task-light { color: @accent; }
+            .task-light.paused, .task-sign { color: @warning; }
+            .task-light.failed, .task-sign.failed { color: @danger; }
+            popover.task-preview .preview-work { margin: 8px 6px 2px 6px; font-size: 12px; font-feature-settings: "tnum"; }
             /* each running app's lamp lit in the accent under it, a longer one for several windows, the one in front a lit bar;
                its glint one size and centred, on a dot or a longer lamp alike */
             .taskbar button.running .runbar { min-width: 5px; min-height: 5px; border-radius: 999px; background-color: @accent;
@@ -767,6 +772,8 @@ namespace Look {
             .high-contrast .taskbar button.listening .tv-plate { background-color: #FFD700; color: #000000; }
             .high-contrast .taskbar .runbar, .high-contrast .taskbar .tv-plate, .high-contrast .avatar-gloss, .high-contrast .recent-well,
             .high-contrast .start-foot button.footer, .high-contrast .start-foot menubutton.footer > button { background-image: none; box-shadow: none; }
+            .high-contrast .taskbar button.task:hover { background-image: none; box-shadow: inset 0 0 0 1px #FFFFFF; }
+            .high-contrast .taskbar button.task.working .runbar { opacity: 0; }
             .high-contrast .taskbar .tv-plate { background-color: #000000; border: 1px solid #FFFFFF; }
             .high-contrast .taskbar button.active, .high-contrast .start-tabs button.section:checked, .high-contrast .start-rail row:selected,
             .high-contrast .start-list row:selected { background-image: none; box-shadow: none; border: 2px solid #FFD700; }

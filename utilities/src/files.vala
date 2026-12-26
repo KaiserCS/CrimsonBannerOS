@@ -255,6 +255,7 @@ public class Hub : Object {
     public Transfer? running;
     public string? note;                       // the last thing done, for the status strip
     private int64 last_tick;
+    private Crimson.TaskProgress button = new Crimson.TaskProgress ("crimson-files");   // Files' own, on the taskbar
     public signal void transfers_changed ();
     public signal void transfer_done (Transfer t);
     public signal void pins_changed ();
@@ -314,9 +315,10 @@ public class Hub : Object {
         running = t;
         t.progress.connect (() => {
             var now = get_monotonic_time ();
-            if (t.finished || now - last_tick > 150000) { last_tick = now; transfers_changed (); }
+            if (t.finished || now - last_tick > 150000) { last_tick = now; transfers_changed (); if (!t.finished) button.under_way (t.fraction, button_text (t)); }
         });
         transfers_changed ();
+        button.under_way (t.fraction, button_text (t));
         t.run.begin ((o, r) => {
             t.run.end (r);
             running = null;
@@ -343,6 +345,8 @@ public class Hub : Object {
         if (t.cancel.is_cancelled ()) note = "Stopped: " + t.label.down ();
         else if (t.errors.length == 0) note = t.label.replace ("Copying", "Copied").replace ("Moving", "Moved");
         else note = null;
+        if (t.cancel.is_cancelled () || t.errors.length == 0) button.clear ();
+        else button.failed (t.fraction, "%s couldn't be %s".printf (items_text (t.errors.length), t.move ? "moved" : "copied"));
         transfer_done (t);
         touched (t.dest);
         foreach (var s in t.made_from) touched (Path.get_dirname (s));
@@ -373,6 +377,11 @@ public class Hub : Object {
         if (from_shelf) foreach (var p in paths) store.unshelve (p);
         start (t);
         return true;
+    }
+
+    /// The same for the taskbar, where no names go: "Copying 2 of 5, 64%".
+    private static string button_text (Transfer t) {
+        return "%s %d of %d, %d%%".printf (t.move ? "Moving" : "Copying", int.min (t.done_items + 1, t.total_items), t.total_items, (int) (t.fraction * 100));
     }
 
     /// What the status strip says about the copy under way.

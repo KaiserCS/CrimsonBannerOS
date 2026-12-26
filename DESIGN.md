@@ -66,7 +66,7 @@ The person can swap the accent for Blue `#0078D4`, Green `#107C10`, Orange `#D83
 
 Rules:
 
-- One filled accent element per view: the primary button (on the deck, the glossy accent key), or today, or the active tile. Others that are on are pressed in with an accent edge, or use the soft accent with an accent hairline off the deck. Two kinds of small fill are exempt because they report state rather than ask for a press: status lamps (the taskbar's run lamps, Welcome's steps, a REC light) and your own messages in Messenger.
+- One filled accent element per view: the primary button (on the deck, the glossy accent key), or today, or the active tile. Others that are on are pressed in with an accent edge, or use the soft accent with an accent hairline off the deck. Three kinds of fill are exempt because they report state rather than ask for a press: status lamps (the taskbar's run lamps, Welcome's steps, a REC light), progress and your own messages in Messenger.
 - Text on the accent is white. Text on graphite is the default foreground, or `@muted` when secondary. Text on desktop glass is white in both themes, or white at 72–74% when secondary (84% in an app's window, which holds more small words), with a short dark shadow; a glass title bar is the one exception, with dark letters on a white glow.
 - The accent on glass is an edge, a wash of about 30% with white text on it, or a lamp. Accent-coloured text (`@accent_text`) stays on the deck, because a tint can be any colour.
 - Errors use words and `@danger` for the destructive action, not the accent; with a crimson accent the two must not be confused.
@@ -348,7 +348,7 @@ Every app is a pane of glass with its work on a sheet of deck ([an app's window]
 All in `shell/src/look.vala` unless named.
 
 - **Icons on the desktop** (`src/desktop.vala`, `.desktop-icon`): [folders, the Trash and files](#icons) in glass beside the apps' keys, and pictures as prints on a white mount with a sheen (`Icons.print`). The one under the pointer sits on a small pane of smoked glass, a chosen one's pane is washed in the accent, both with the hard-edged gloss and lit top edge of a raised glass key, and the box dragged round them is a thin pane of the same. In high contrast the panes are black, edged white under the pointer and #FFD700 when chosen.
-- **Taskbar**: 48 px of [glass](#glass) (64 px in [tablet mode](#tablet-mode)), with a sheen along its top and one faint reflection every 220 px. The window in front is pressed into it with its run bar a lit bar; every other running app has a glowing lamp in the accent. A pin being dragged is a raised key of the glass over a well sunk where it will settle. Task View's glyph sits on a glazed plate like the apps' icons. The window previews above it are panes of the same glass, the window in front's card washed in the accent.
+- **Taskbar**: 48 px of [glass](#glass) (64 px in [tablet mode](#tablet-mode)), with a sheen along its top and one faint reflection every 220 px. The window in front is pressed into it with its run bar a lit bar; every other running app has a glowing lamp in the accent. A pin being dragged is a raised key of the glass over a well sunk where it will settle. Task View's glyph sits on a glazed plate like the apps' icons. The window previews above it are panes of the same glass, the window in front's card washed in the accent. A button also glows in its icon's colour and shows progress, as described under [Taskbar buttons](#taskbar-buttons).
 - **Start's banner**: a white star on crimson cloth with a gold stitch inside its edge. With the taskbar at the foot it rises 3 px (`Taskbar.OVERHANG`) above the bar, over the windows' edge, with no rod, and Start opens that much higher; redstar-comp makes the taskbar that much taller than the space it keeps, and the strip beside the banner takes no clicks. On the other edges it hangs from a short rod along the bar's edge.
 - **Start**: a pane of glass with its search, tabs and Recent sunk into it, the chosen row washed in the accent, its tiles glazed graphite with a name too long for one line on two, the Weather tile's sky with the same leaning reflections as Weather's window and its coming hours on the same pane of glass (`.live-hours`), fine rules and folding arrows at group headings, and a brushed graphite strip with the account, Settings and Power keys.
 - **The sidebar, the clipboard history and Ctrl+Alt+Delete's menu**: panes of glass. Each tile is a lighter card, the toggles raised glass keys pressed in with an accent edge while on, today and the count glossy domes, the cover sunk, the player's keys round.
@@ -358,6 +358,36 @@ All in `shell/src/look.vala` unless named.
 - **Login screen** (`greeter/src/window.vala`), to match the lock screen: its card raised smoked glass, the fields sunk glass, Sign in the glossy accent key, the picture and letters glossy domes, and Sleep, Restart, Shut down and the desktop's menu raised glass keys. The people sit in a sunk tray. A tile lifts to a raised key under the pointer, and the chosen person is pressed in with an accent edge. Someone already signed in has a status lamp lit on their dome, cut out by a dark ring so it reads on a crimson letter, with "Signed in" under their name. Their card replaces the password with "Signed in since 9:14 AM" and a **Switch to …** key, and states that switching shows their lock screen. After a desktop's Switch user, a raised glass **Back to …** key sits top right, opposite the computer's name, and Esc does the same. In high contrast the tray has a white edge, and the chosen tile and the lamps are #FFD700.
 - **Installer** (`installer/src/window.vala`, a file for each page, its own parts in `installer/data/installer.css`): always dark, with the banner and the foot on the glass. The banner is Start's cloth, large (`Rail`): folds, a gold stitch and a metal rod, its steps written on it. The crimson comes down it a step at a time, and while the system is copied it goes on down with the progress, to the foot when it's installed. Region has the world as dots under display glass, without borders, a lamp on the chosen time zone's city and the time there (`WorldMap`); pressing it picks the nearest city, and the menu under it does the same. Disk has each drive as a raised card with a drawing of its kind, the ways to use it as raised cards, the chosen ones pressed in, and the disk drawn now and after installing as glossy bars in sunk troughs (`DiskBar`): the system crimson, free room hollow, what is formatted hatched, each named in words above. Encryption and the file system follow, since few change them. Account fills in a tile, as on the login screen, while the person types. Installing has its figures under glass, its steps in a sunk well and the tips on a raised panel. In high contrast the bars are outlines and the lamp, the chosen cards and the progress are #FFD700.
 - **Crimson Online** (`browser/src/window.vala`, `browser/data/online.css`): one pane of the person's glass, laid out as a radio is. The address is a tuner on display glass, dark in both themes (`browser/src/tuner.vala`): a scale runs under it, and a needle in the LCD's red crosses it while a page loads, then rests down on the scale. Dragged back, the scale is the day instead (`browser/src/dial.vala`): hours over their ticks, a red mark wherever the tabs changed, the time where the address was, and the tabs open then on a panel under it ([the dial](browser/DIAL.md)). A key at the end of the glass [passes the page on](browser/PASSING-ON.md) to the desktop's other apps, and lights when the page has a feed to follow. A local model's [explanation or translation](browser/EXPLAINING.md) is on a panel beside the page, on the same sheet, in the serif that every app sets a model's words in. Under 900 points it goes under the page. The tabs are a rack of raised keys down the left (`browser/src/rack.vala`), 12 points round, the one in front pressed in with an accent edge and a lit lamp, with the bookmarks under them. A key above the rack (F4) folds it to the sites' pictures at any width and is remembered; under 640 points it is always folded. With **Open Folded Tabs on Hover** (Settings in the menu, off at first) it opens while the pointer rests on it: the page's sheet draws back from its left edge (`browser/src/slide.vala`) and the tabs' names are on the window's glass where it was, each beside its picture. Every key stays where it was, and the page is neither moved nor laid out again. It takes 170 ms, or none with reduced motion. A right click on a tab, or Shift+F10, has a menu for that tab (`browser/src/tab-menu.vala`). **Tabs Across the Top** in the menu's Settings puts them in a row of pills instead. A new tab opens Home (`browser/data/home.css`, `home.js`), and so does the Home button (Alt+Home) in the tab in front: the bookmarks, then the pages visited last, are record sleeves in a row that turns to face you one at a time, over their reflections, with a dial like the tuner's to find the rest. The sleeves are printed in five inks and six shapes from the site's name, or made of what the page says of itself (`browser/src/covers.vala`). Two panes of glass below lead to the Library and the Extension Store, which flip in the same way. The Library's sleeves are pictures of how each kept page looked ([Library](browser/LIBRARY.md)). The first nine bookmarks are numbered (Alt+1 to Alt+9). Without a graphics driver, and in high contrast, the sleeves overlap flat. The page is the sheet set into the glass. A private window is the one pane that doesn't take the person's tint: it is violet, made and as see-through as any app's window (`window_glass_colour ()`), with a **Private** badge beside the address, so it can't be taken for an ordinary window. In high contrast there is no violet and the badge alone says it.
+
+### Taskbar buttons
+
+Two things a taskbar button tells the person, borrowed from the glass desktops of 2009. Both are drawn in `shell/src/tasklight.vala`.
+
+**A glow under the pointer.** The button becomes a glass key lit from below in its icon's own colour, so the pointer's place shows at a glance. A curved reflection lies over its top half, and its edge carries the light up from the foot.
+
+- The colour is the strongest one in the icon's picture, leaving out greys, black and white: amber for Terminal, red for Calculator, a browser's own blue. An icon with no colour of its own glows white. It is worked out once for each picture and kept.
+- The glow stays under the middle of the button and doesn't follow the pointer. It comes and goes at once.
+- It only means "pointed at". Running, in front and keyboard focus keep their lamp, pressed look and ring, which show over it.
+
+**Progress.** While a program does long work the person started, such as a copy, a download or an export, its button fills with it: lit glass in a channel sunk into the bar, with the glow's reflection over it.
+
+| State | On the button | In words, in its tooltip and preview |
+| --- | --- | --- |
+| Under way | accent glass from the left edge, as far as the work has got, with a bright line and a little spilled light at its end | "Copying 2 of 5, 64%" |
+| Paused or waiting for the person | the glass turns `@warning` and its end goes dim, with an enamel pause sign on the icon's corner | "Paused at 64%" |
+| Failed | the glass turns `@danger` and its end goes dim, with an enamel exclamation mark on the icon's corner | what went wrong |
+| How long isn't known | no wash and nothing that loops | what is happening |
+
+- It shows once the work has taken 2 seconds and goes when the work ends. Finishing is a notification's job.
+- A failure shows at once and stays until the person looks at the program.
+- The sign on the corner tells the states apart when the accent is red or colours can't be told apart. The button never flashes.
+- With several jobs in one program, a failed one comes first, then a paused one, then the one with the most left to do. Crimson Online adds its downloads up and shows them as one.
+- On a taskbar at the side of the screen the wash still runs from left to right.
+- Files' copies and Crimson Online's downloads show it. A program of ours sends it with `Crimson.TaskProgress` (`crimson-gtk/taskprogress.vala`), and others through `com.canonical.Unity.LauncherEntry`, the D-Bus signal many Linux programs already send.
+- The words never name a file or a site, because any program in the session can read them.
+- Orca reads the words. The wash is only progress, so background work nobody asked for, such as indexing, never shows.
+
+In high contrast there is no glow or wash: the button under the pointer has a white edge, and progress is a solid white bar along its foot, in place of the lamp.
 
 ### Tablet mode
 
@@ -388,6 +418,7 @@ Things move only because the person did something, and they answer at once. Glas
 | Moment | Timing |
 | --- | --- |
 | Hover, press, selection | immediate, no transition |
+| Progress on a taskbar button | shows once the work has taken 2 s; moves only as the work does |
 | Taskbar preview | appears after the pointer rests 450 ms; closes 280 ms after it leaves both the button and the preview |
 | Peek (resting on Show desktop) | after 500 ms; ends the moment the pointer leaves |
 | Tooltips | the default; 900 ms on desktop icons so they don't pop up while dragging |
@@ -462,7 +493,7 @@ Before a screen ships:
 
 - [ ] The right [material](#materials): the window a pane of glass, the work on one sheet of deck, nothing long to read on the glass
 - [ ] Only `crimson-gtk` classes and tokens; no new colours or raw hex in views
-- [ ] At most one filled accent element in view (status lamps and your own messages aside)
+- [ ] At most one filled accent element in view (status lamps, progress and your own messages aside)
 - [ ] Line icons on the grid above, or the app pictures; no emoji
 - [ ] Looks right dark and light, with another accent, and in high contrast
 - [ ] Glass takes its tint and opacity from the settings, and was looked at over white, dark and a photo, with a pale tint, at 30%, 60% and 100%
