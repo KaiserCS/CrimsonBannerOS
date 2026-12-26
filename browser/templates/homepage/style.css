@@ -1,0 +1,164 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The homepage template of a signed site: a sheet of Crimson Banner's deck with Start's banner hung on it (DESIGN.md).
+   No fonts, pictures or scripts to fetch. Change the two colours here; white words have to show on both. */
+:root {
+  --cloth: #c8102e;
+  --accent: #c8102e;
+
+  color-scheme: light dark;
+  --fg: #1a1a1e; --muted: #5c5f65; --link: var(--accent);
+  --top: #f6f6f8; --bottom: #e8e8ec; --rule: #0000001f;
+  --key: linear-gradient(#fff, #ececf0); --key-edge: inset 0 1px #fff, 0 0 0 1px #0000002e, 0 2px 3px #0000001f;
+  --well: #0000000d; --well-edge: inset 0 1px 3px #0000002e, 0 1px #fff;
+  --serif: "Noto Serif", "DejaVu Serif", serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #fff; --muted: #a3a7ad; --link: color-mix(in srgb, var(--accent) 50%, #fff);
+    --top: #1c1c1f; --bottom: #09090a; --rule: #ffffff1f;
+    --key: linear-gradient(#3b3b41, #26262a); --key-edge: inset 0 1px #ffffff2e, 0 0 0 1px #000000b3, 0 2px 3px #00000073;
+    --well: #0000005c; --well-edge: inset 0 1px 4px #000000b3, 0 1px #ffffff14;
+  }
+}
+
+* { box-sizing: border-box; }
+html { min-height: 100%; background: linear-gradient(var(--top), var(--bottom)) fixed var(--bottom); }
+body { margin: 0 auto; max-width: 1180px; padding: 0 36px 56px 28px; display: grid; grid-template-columns: 204px minmax(0, 1fr); gap: 0 44px;
+  color: var(--fg); font: 16px/1.55 "Noto Sans", system-ui, sans-serif; overflow-wrap: break-word; }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul { list-style: none; }
+a { color: var(--link); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-radius: 4px; }
+[id] { scroll-margin-top: 24px; }
+.quiet { color: var(--muted); font-size: 14px; }
+.skip { position: absolute; left: -999px; z-index: 3; }
+.skip:focus { left: 50%; top: 8px; transform: translateX(-50%); padding: 8px 18px; border-radius: 99px; background: var(--top); }
+
+/* the banner: a rod, the cloth in its folds, a gold stitch and a swallowtail */
+.banner { --tail: 44px; position: sticky; top: 14px; align-self: start; margin-top: 14px; padding: 48px 30px calc(var(--tail) + 48px); min-height: min(560px, calc(100vh - 40px));
+  color: #fff; text-shadow: 0 1px 2px #0008; filter: drop-shadow(0 6px 7px #0005); }
+.banner::before { content: ""; position: absolute; z-index: -1; inset: 8px 8px 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - var(--tail)), 0 100%);
+  background: linear-gradient(#0000006b, #0000 26px, #0000 60%, #0000002e),
+    linear-gradient(90deg, #00000057, #ffffff0d 10%, #0000001a 24%, #ffffff1c 42%, #0000000a 60%, #00000033 76%, #ffffff08 88%, #0000006b), var(--cloth); }
+.banner::after { content: ""; position: absolute; z-index: -1; inset: 0 0 12px; pointer-events: none;
+  background: radial-gradient(circle at 9px 8px, #b4b4bc, #55555c 5px, #1d1d21 8px, #0000 8.5px) 0 0 / 17px 17px no-repeat,
+    radial-gradient(circle at 9px 8px, #b4b4bc, #55555c 5px, #1d1d21 8px, #0000 8.5px) 100% 0 / 17px 17px no-repeat,
+    linear-gradient(#77777f, #46464d 40%, #1d1d21) 0 3px / 100% 11px no-repeat,
+    url("stitch.svg") 50% 100% / calc(100% - 30px) 52px no-repeat,
+    repeating-linear-gradient(#ffdca099 0 5px, #0000 5px 9px) 15px 14px / 1.5px calc(100% - 66px) no-repeat,
+    repeating-linear-gradient(#ffdca099 0 5px, #0000 5px 9px) calc(100% - 15px) 14px / 1.5px calc(100% - 66px) no-repeat; }
+.star { display: block; width: 44px; margin: 0 auto 18px; fill: #fff; filter: drop-shadow(0 1px 1px #5a0010); }
+.banner h1, .name { font: 700 25px/1.2 var(--serif); text-align: center; text-wrap: balance; }
+nav { display: grid; gap: 2px; margin-top: 24px; }
+nav a { padding: 6px 10px; border-radius: 8px; color: #fff; text-decoration: none; }
+nav a:hover { background: #0003; text-decoration: underline; }
+.banner :focus-visible { outline-color: #fff; outline-offset: -1px; }
+
+/* the next meeting */
+main { padding-top: 46px; min-width: 0; }
+.next { display: flex; gap: 32px; align-items: flex-start; margin-bottom: 52px; }
+.next > div { flex: 1; min-width: 0; }
+.next h2, .reading h1 { font: 700 clamp(30px, 4.4vw, 46px)/1.12 var(--serif); letter-spacing: -.01em; text-wrap: balance; }
+.where { font-size: 19px; line-height: 1.4; margin: 10px 0 14px; }
+.next p { max-width: 58ch; }
+.key { display: inline-block; margin-top: 20px; padding: 9px 22px; border-radius: 99px; color: #fff; font-weight: 600; text-decoration: none;
+  background: linear-gradient(#ffffff26, #fff0 55%, #0000001f), var(--accent); box-shadow: inset 0 1px #ffffff59, 0 0 0 1px #0000008c, 0 2px 4px #0005; }
+.key:hover { background: linear-gradient(#ffffff14, #0000 55%, #0000002e), var(--accent); }
+.key:active { transform: translateY(1px); }
+.key:focus-visible { border-radius: 99px; }
+/* the day, on a leaf of a desk calendar. The paper keeps its colours in the dark */
+.leaf { flex: none; width: 148px; text-align: center; color: #1c1a18; background: linear-gradient(#fbf7ec, #efe8d6); border-radius: 5px;
+  box-shadow: 0 0 0 1px #0000003d, 0 3px 0 -1px #ddd4bf, 0 4px 0 -1px #0000004d, 0 6px 0 -2px #cfc6b0, 0 9px 16px #0005; }
+.leaf span { display: block; }
+.leaf .month { padding: 7px 4px 6px; border-radius: 5px 5px 0 0; font-size: 14px; font-weight: 600; line-height: 1.3; color: #fff;
+  background: linear-gradient(#ffffff1f, #0000 60%), var(--accent); }
+.leaf .day { font: 700 76px/1.06 var(--serif); font-variant-numeric: lining-nums; padding-top: 6px; }
+.leaf .weekday { padding-bottom: 13px; }
+
+/* everything under it */
+.columns { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 0 40px; align-items: start; }
+section { margin-bottom: 44px; }
+section > h2, .reading h2 { font-size: 21px; line-height: 1.3; margin-bottom: 10px; }
+details, article { border-top: 1px solid var(--rule); }
+summary { position: relative; display: flex; gap: 0 14px; align-items: baseline; padding: 12px 0 12px 24px; font-weight: 600; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: ""; position: absolute; left: 2px; top: 21px; width: 7px; height: 7px; border: solid var(--link); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+details[open] > summary::before { transform: translate(2px, -2px) rotate(45deg); }
+summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+summary time { flex: none; margin-left: auto; font-size: 14px; font-weight: 400; color: var(--muted); }
+details p { padding-left: 24px; margin-bottom: 12px; max-width: 64ch; }
+article { padding: 12px 0; }
+article h3 { font-size: 16px; }
+article p { margin-top: 2px; max-width: 64ch; }
+code { font: .92em "DejaVu Sans Mono", monospace; }
+
+.well { padding: 16px 18px 18px; border-radius: 12px; background: var(--well); box-shadow: var(--well-edge); }
+.well dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 14px; font-size: 15px; line-height: 1.45; }
+.well dt { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.papers { display: grid; gap: 10px; }
+.papers a { display: block; padding: 10px 16px 11px; border-radius: 12px; font-weight: 600; line-height: 1.4; color: var(--fg); text-decoration: none; background: var(--key); box-shadow: var(--key-edge); }
+.papers a:hover { text-decoration: underline; }
+.papers a:active { transform: translateY(1px); }
+.papers a:focus-visible { border-radius: 12px; }
+.papers small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
+
+.ask { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 0 40px; }
+.ask div { padding: 10px 0; border-top: 1px solid var(--rule); }
+.ask dt { font-size: 14px; color: var(--muted); }
+.ask dd { font-weight: 600; }
+.ask + p { margin-top: 8px; }
+.sites li { padding: 3px 0; }
+.sites a { font-weight: 600; }
+.sites + p { margin-top: 8px; }
+#sites { margin-bottom: 0; }
+
+/* a page to read */
+.reading { max-width: 700px; }
+.reading ol { margin: 26px 0 36px; padding-left: 28px; }
+.reading li { margin-bottom: 14px; padding-left: 6px; }
+.reading li::marker { font-weight: 700; color: var(--link); }
+.reading p { max-width: 68ch; }
+
+@media (max-width: 1000px) { body { gap: 0 32px; padding-right: 28px; } .leaf { width: 124px; } .leaf .day { font-size: 62px; } .next { gap: 24px; } .columns { gap: 0 30px; } }
+@media (max-width: 860px) { .columns { grid-template-columns: minmax(0, 1fr); } }
+/* a small window: the banner lies across the top, stitched along its foot */
+@media (max-width: 700px) {
+  body { display: block; padding: 0 20px 40px; }
+  .banner { position: relative; top: 0; min-height: 0; margin: 0 -20px; padding: 18px 20px 20px; }
+  .banner::before { inset: 0; clip-path: none; }
+  .banner::after { inset: auto 0 7px; height: 1.5px; background: repeating-linear-gradient(90deg, #ffdca099 0 5px, #0000 5px 9px); }
+  .star { position: absolute; left: 20px; top: 19px; width: 30px; margin: 0; }
+  .banner h1, .name { text-align: left; padding-left: 42px; font-size: 24px; line-height: 32px; }
+  nav { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 8px 0 0 -10px; }
+  main { padding-top: 30px; }
+  [id] { scroll-margin-top: 16px; }
+}
+@media (max-width: 520px) { .next { flex-direction: column; } .leaf { width: 148px; } summary { display: block; } summary time { display: block; } }
+
+@media (prefers-contrast: more) {
+  :root { --cloth: #000; --fg: #000; --muted: #000; --link: #000; --top: #fff; --bottom: #fff; --rule: #000; --key: #fff; --well: #fff; --key-edge: 0 0 0 1px #000; --well-edge: 0 0 0 1px #000; }
+  .banner { filter: none; text-shadow: none; } .banner::before { background: #000; } .leaf, .key { box-shadow: 0 0 0 2px var(--fg); } .leaf { background: #fff; color: #000; }
+  .banner::after { display: none; }
+  .key, .key:hover, .leaf .month { background: #000; }
+  :focus-visible { outline-width: 3px; }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root { --fg: #fff; --muted: #fff; --link: #ffd700; --top: #000; --bottom: #000; --rule: #fff; --key: #000; --well: #000; --key-edge: 0 0 0 1px #fff; --well-edge: 0 0 0 1px #fff; }
+  .banner::before { background: #fff; } .banner { color: #000; } nav a { color: #000; } .star { fill: #000; } .banner :focus-visible { outline-color: #000; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+@media print {
+  :root { --fg: #000; --muted: #333; --link: #000; --rule: #999; --well: none; --key: none; --key-edge: 0 0 0 1px #999; --well-edge: 0 0 0 1px #999; }
+  html { background: none; }
+  body { display: block; max-width: none; padding: 0; font-size: 11pt; }
+  .banner { position: static; min-height: 0; margin: 0; padding: 0 0 8pt; color: #000; text-shadow: none; filter: none; border-bottom: 2pt solid #000; }
+  .banner::before, .banner::after, .star, nav, .skip, .key { display: none; }
+  .banner h1, .name { text-align: left; padding: 0; }
+  main { padding-top: 16pt; }
+  .columns { display: block; } .well { padding: 0; box-shadow: none; }
+  .leaf { box-shadow: 0 0 0 1px #000; background: none; } .leaf .month { background: none; color: #000; border-bottom: 1px solid #000; }
+  details::details-content { content-visibility: visible; height: auto; }
+  article, details, .well, .papers li { break-inside: avoid; }
+}
