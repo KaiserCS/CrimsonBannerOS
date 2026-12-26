@@ -454,9 +454,10 @@ async void combining () throws Error {
 
 int main (string[] args) {
     Environment.set_variable ("XDG_CACHE_HOME", "/tmp/folio-test-%d".printf (Posix.getpid ()), true);
-    // a container may allow no user namespaces; everywhere else the reader and qpdf are tested as they're shut in
+    // a container may allow no user namespaces, or none with a /proc of its own (the clean copy of Arch that packages are
+    // built in); everywhere else the reader and qpdf are tested as they're shut in
     int status = 1;
-    try { Process.spawn_command_line_sync ("bwrap --unshare-all --ro-bind / / true", null, null, out status); } catch (Error e) { }
+    try { Process.spawn_command_line_sync ("bwrap --unshare-all --ro-bind / / --proc /proc --dev /dev --tmpfs /tmp true", null, null, out status); } catch (Error e) { }
     if (status != 0) {
         stderr.printf ("bubblewrap can't run here: tested without it\n");
         Environment.set_variable ("CRIMSON_FOLIO_SANDBOX", "off", true);

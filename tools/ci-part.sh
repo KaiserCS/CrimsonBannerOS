@@ -301,8 +301,8 @@ whiteboard)
   ;;
 
 folio)
-  # CI's container may allow no user namespaces; the reader then runs without bubblewrap, as in its tests
-  bwrap --unshare-all --ro-bind / / true 2>/dev/null || export CRIMSON_FOLIO_SANDBOX=off
+  # CI's container may allow no user namespaces, or none with a /proc of its own; the reader then runs without bubblewrap, as in its tests
+  bwrap --unshare-all --ro-bind / / --proc /proc --dev /dev --tmpfs /tmp true 2>/dev/null || export CRIMSON_FOLIO_SANDBOX=off
   model apps/folio
   apps/folio/build.sh
   F=apps/folio/build/crimson-folio
