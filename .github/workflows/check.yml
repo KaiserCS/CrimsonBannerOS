@@ -1,7 +1,7 @@
 name: Check
 
 # Every pull request, and every push to main, gets a green or red mark. These jobs run side by side:
-#   • quick          PRINCIPLES.md, Vala's compile-time mistakes, every script parsing, ISOs split and joined, the
+#   • quick          PRINCIPLES.md, the guides' links, Vala's compile-time mistakes, every script parsing, ISOs split and joined, the
 #                    network's settings, the system sounds and the icon theme
 #   • compositor     redstar-comp (wlroots 0.20, in an Arch Linux container) built with warnings as errors, then its
 #                    behaviour tests on wlroots' virtual screen through Xwayland
@@ -13,6 +13,8 @@ name: Check
 #                    are each leg's artifact (screens-PART)
 #   • arch-packages  ./install-arch.sh: the Arch packages (packaging/arch) built, signed into our own pacman
 #                    repository (tools/repo.sh) and installed from it with pacman
+#   • all-checks     passes when no job above failed or was cancelled; one a change doesn't need may be skipped.
+#                    It's the one for main's branch protection to require, as the others' names and number vary
 # The same checks run locally with ./check.sh.
 #
 # A branch is checked by its pull request alone, not a second time for the push; before there is one, run it by hand.
@@ -65,6 +67,8 @@ jobs:
       - uses: actions/checkout@v5
       - name: PRINCIPLES.md matches its tables
         run: tools/test-principles.sh
+      - name: The guides' links lead somewhere
+        run: python3 tools/test-links.py
       - name: Release versions and mandatory project signatures
         run: tools/test-version.sh
       - name: Offline key recovery, signing subkeys and revocation with disposable keys
@@ -518,3 +522,18 @@ jobs:
 
       - name: Upgrade the previous tagged release through the signed testing channel
         run: bash .github/scripts/upgrade-test.sh
+
+  all-checks:
+    name: All checks
+    needs: [changes, quick, installer-disks, compositor, browser, vala, arch-packages]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: No job failed or was cancelled
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          [ "$FAILED" = false ]

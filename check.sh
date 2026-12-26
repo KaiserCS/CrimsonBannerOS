@@ -70,6 +70,7 @@ section greeter-scripts "static unit"         "Login screen scripts (packaging/g
 section publishing  "static unit"             "Publishing apps, updates and ISOs"             '^(tools/|browser/hub/|intranet/|\.github/scripts/iso-|packaging/crimson-(apps-)?repo$|apps/[^/]+/PKGBUILD$)'
 section models      "unit screenshot"         "Models (apps/models)"                           "$GTK_SHARED|^apps/models/|^apps/weather/src/(forecast|alerts)\.vala$"
 section principles  "static unit"             "Principles and the network's settings"         '^(PRINCIPLES\.md$|tools/test-principles\.sh$|packaging/network/)'
+section docs        "static"                  "Guides (every .md file)"                      '(\.md|^tools/test-links\.py)$'
 section icons       "static"                  "Icon theme (icons/CrimsonBanner)"               '^(icons/|tools/test-icon-theme\.sh$)'
 section compositor  "desktop"                 "Wayland compositor (compositor/)"               '^compositor/'
 section browser     "unit desktop"            "Crimson Online (browser/)"                      "$GTK_SHARED|^(browser/|compositor/|apps/models/(client/|helper\.py$))"
@@ -134,11 +135,11 @@ if [ "$CHANGED" = 1 ]; then
       echo "check.sh or VERSION changed, so everything is checked"
       for s in "${SECTIONS[@]}"; do WANT[$s]=1; done
     else
-      # documentation selects nothing, wherever it is, except the principles, which are checked
+      # documentation selects only the check of its links, wherever it is, except the principles, which have their own
       code=$(printf '%s\n' "$files" | grep -vE '\.md$'; printf '%s\n' "$files" | grep -E '^PRINCIPLES\.md$')
       shared=$(printf '%s\n' "$code" | grep -vE "$GTK_OWN")
       for s in "${SECTIONS[@]}"; do
-        case "$s" in gtk|shell|packaging) those=$code ;; *) those=$shared ;; esac
+        case "$s" in gtk|shell|packaging) those=$code ;; docs) those=$files ;; *) those=$shared ;; esac
         printf '%s\n' "$those" | grep -qE "${PATHS[$s]}" && WANT[$s]=1
       done
     fi
@@ -313,6 +314,10 @@ sec_models() {
 sec_principles() {
   check static "PRINCIPLES.md's scores, tables and review dates (tools/test-principles.sh)" tools/test-principles.sh
   check unit "the Crimson Banner network's settings (packaging/network/test.sh)" packaging/network/test.sh
+}
+
+sec_docs() {
+  check static "the guides' links lead somewhere (tools/test-links.py)" python3 tools/test-links.py
 }
 
 sec_icons() {

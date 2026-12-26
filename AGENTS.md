@@ -90,7 +90,7 @@ for component tests.
 
 | Change | Start with |
 | --- | --- |
-| Documentation or policy | Links, anchors, examples and `tools/test-principles.sh` for principles changes |
+| Documentation or policy | `tools/test-links.py` for links and anchors, examples, and `tools/test-principles.sh` for principles changes |
 | Scripts | Syntax check with the declared interpreter and relevant fixtures |
 | Vala model or file format | `python3 tools/lint-vala.py` on affected directories, compile and run targeted Meson tests |
 | Interface or shared theme | Affected builds, headless rendering, interaction and accessibility checks |

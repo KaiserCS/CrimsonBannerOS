@@ -75,7 +75,7 @@ and [ISO builds](iso/README.md). `tools/iso.sh all linux` targets the Linux reci
 - Name a new kind of file `.cb` and what it is, as `.cbdoc` and `.cbslides` are. Keep opening the names used before.
 - Record dependencies, licences, governance and alternatives in [Principles](PRINCIPLES.md).
 - Run affected checks locally and report skips. Review package and installation
-  changes, update instructions and verify documentation links.
+  changes, update instructions and check the guides' links with `tools/test-links.py`.
 
 ### Adding an optional app
 
