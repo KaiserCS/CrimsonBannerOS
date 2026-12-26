@@ -96,7 +96,7 @@ applications. The graphical login screen uses greetd.
 
 ### OpenDocument presentations
 
-Open an `.odp` file in Slides to edit a copy. **Ctrl+S** saves the copy as a new `.rsslides` file.
+Open an `.odp` file in Slides to edit a copy. **Ctrl+S** saves the copy as a new `.cbslides` file.
 Use **Export as OpenDocument** to create a new `.odp` file. Choose an unused filename for either copy.
 
 Slides supports basic text formatting, rectangles, ellipses, embedded PNG, JPEG and GIF pictures,

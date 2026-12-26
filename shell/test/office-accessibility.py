@@ -178,7 +178,7 @@ def protected_slides():
         press("right")
         expect("Slide 1, object 1 of 1", "Briefing")
         press("+ctrl s -ctrl ~2000 enter")
-        copy = home / "briefing - copy.rsslides"
+        copy = home / "briefing - copy.cbslides"
         for _ in range(70):
             if copy.is_file():
                 break
@@ -194,7 +194,7 @@ def protected_slides():
 
 keyboard = subprocess.Popen([keys, "~110000"])
 try:
-    for program, suffix in (("slides", "rsslides"), ("writer", "cbdoc"), ("sheets", "xlsx")):
+    for program, suffix in (("slides", "cbslides"), ("writer", "cbdoc"), ("sheets", "xlsx")):
         exercise(program, suffix)
     protected_writer()
     protected_slides()

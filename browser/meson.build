@@ -119,6 +119,6 @@ test('security keys: which site may ask for what', passkey_test)
 test('converter and address bar', unit)
 test('bookmarks and history file', store_test)
 
-install_data('data/org.redstaros.Online.xml', install_dir: get_option('datadir') / 'mime/packages')     # .crimsonshelf, .crimsonsite
+install_data('data/org.redstaros.Online.xml', install_dir: get_option('datadir') / 'mime/packages')     # .cbshelf, .cbsite
 install_subdir('hub', install_dir: get_option('datadir') / 'crimson-online')     # the intranet's hub (SITES.md)
 install_data('data/org.redstaros.Online.desktop', install_dir: get_option('datadir') / 'applications')

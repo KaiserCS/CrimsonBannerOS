@@ -105,13 +105,13 @@ import importlib.util
 spec = importlib.util.spec_from_file_location("from_pack", here / "from-pack.py")
 fp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fp)
-packs = sorted((here / "../../crimson-gtk/data/themes").glob("*.crimson-theme"))
+packs = sorted((here / "../../crimson-gtk/data/themes").glob("*.cbtheme"))
 if not packs:
     fail("no theme packs in crimson-gtk/data/themes")
 for pack in packs:
     made = fp.manifest(fp.read_pack(pack))
     check(made, pack.name)
-    if pack.name == "crimson-banner.crimson-theme":
+    if pack.name == "crimson-banner.cbtheme":
         for scheme in ("theme", "dark_theme"):
             if made[scheme] != m[scheme]:
                 fail(f"{pack.name}: the house pack should give the shipped colours ({scheme})")

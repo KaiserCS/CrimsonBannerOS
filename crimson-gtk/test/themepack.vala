@@ -109,14 +109,21 @@ int main (string[] args) {
             FileUtils.set_contents (shared, "# made by hand\n[Crimson Banner Theme]\nFormat = 1\nName = Night  Shift!\n"
                                     + "Accent = #744da9\nGlassTint = accent\n");
             var dest = Crimson.ThemePack.install (shared, mine);
-            assert (Path.get_basename (dest) == "night-shift.crimson-theme");
+            assert (Path.get_basename (dest) == "night-shift.cbtheme");
             string text;
             FileUtils.get_contents (dest, out text);
             assert (text.contains ("Accent=#744DA9\n") && !text.contains ("made by hand"));
             var list = Crimson.ThemePack.installed ({ mine });
             assert (list.length == 1 && list[0].name == "Night  Shift!");
+            // one kept from before under the old extension is still found, once, and the new one of its name wins
+            FileUtils.set_contents (Path.build_filename (mine, "night-shift.crimson-theme"), text.replace ("#744DA9", "#107C10"));
+            list = Crimson.ThemePack.installed ({ mine });
+            assert (list.length == 1 && list[0].accent == "#744DA9");
+            FileUtils.unlink (dest);
+            list = Crimson.ThemePack.installed ({ mine });
+            assert (list.length == 1 && list[0].accent == "#107C10");
             // a file that isn't a pack isn't installed
-            var bad = Path.build_filename (tmp, "bad.crimson-theme");
+            var bad = Path.build_filename (tmp, "bad.cbtheme");
             FileUtils.set_contents (bad, "[Crimson Banner Theme]\nFormat=1\nName=x\nAccent=#FFFFFF\n");
             try { Crimson.ThemePack.install (bad, mine); assert_not_reached (); } catch (Error e) { }
             assert (Crimson.ThemePack.installed ({ mine }).length == 1);

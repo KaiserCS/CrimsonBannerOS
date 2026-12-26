@@ -3,7 +3,7 @@
 """Makes a Firefox theme from a theme pack (crimson-gtk/THEME-PACKS.md): Crimson Banner's own, with its tab strip in
 the pack's glass tint.
 
-Usage: from-pack.py PACK.crimson-theme OUT.xpi
+Usage: from-pack.py PACK.cbtheme OUT.xpi
 
 The accent needs nothing from the pack: like the shipped theme, this one names the accent keys AccentColor, so
 Firefox draws them in the system's accent, which the pack sets. What a pack adds is the glass: a tinted pack's tab

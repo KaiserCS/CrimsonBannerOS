@@ -549,7 +549,7 @@ public class BoardWindow : Gtk.ApplicationWindow {
         try {
             var dir = Dir.open (home ());
             string? f;
-            while ((f = dir.read_name ()) != null) if (f.has_suffix (".board") && !f.has_prefix (".")) files.add (Path.build_filename (home (), f));
+            while ((f = dir.read_name ()) != null) if (Board.is_name (f) && !f.has_prefix (".")) files.add (Path.build_filename (home (), f));
         } catch (Error e) { }               // no folder yet
         files.sort ((a, b) => Path.get_basename (a).collate (Path.get_basename (b)));
         for (int i = 0; i < files.length; i++) there.append (board_row (files[i]));
@@ -608,7 +608,7 @@ public class BoardWindow : Gtk.ApplicationWindow {
     }
 
     private async void open_board () {
-        var f = yield choose ("Open a board", "Whiteboards", { "*.board" });
+        var f = yield choose ("Open a board", "Whiteboards", { "*" + Board.EXTENSION, "*" + Board.OLD_EXTENSION });
         if (f != null) open_path (f);
     }
 
@@ -666,10 +666,10 @@ public class BoardWindow : Gtk.ApplicationWindow {
 
     private async void save_copy () {
         var b = board;
-        var path = yield choose_new ("Save a copy", Board.clean (b.name) + ".board");
+        var path = yield choose_new ("Save a copy", Board.clean (b.name) + Board.EXTENSION);
         if (path == null) return;
         // it's known by its name; one that's there already is never written over without being asked about
-        if (!path.has_suffix (".board") && !FileUtils.test (path + ".board", FileTest.EXISTS)) path += ".board";
+        if (!Board.is_name (path) && !FileUtils.test (path + Board.EXTENSION, FileTest.EXISTS)) path += Board.EXTENSION;
         try {
             b.write_to (path);
         } catch (Error e) {

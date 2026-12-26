@@ -29,7 +29,7 @@ expect "Resources, read by Planner's tests" "apps/resources/src/store.vala" "res
 expect "the shared theme" "crimson-gtk/theme.vala" "$GTK"
 expect "a style sheet, which the theme's own tests read" "crimson-gtk/data/deck.css" "gtk shell"
 expect "a style sheet with a program's own change" "crimson-gtk/data/deck.css apps/news/src/feed.vala" "gtk shell news"
-expect "a theme pack" "crimson-gtk/data/themes/harbour.crimson-theme" "gtk shell packaging"
+expect "a theme pack" "crimson-gtk/data/themes/harbour.cbtheme" "gtk shell packaging"
 expect "the list of style sheets, compiled into every program" "crimson-gtk/data/crimson-gtk.gresource.xml" "$GTK"
 expect "what draws every program's pictures" "crimson-gtk/test/headless.sh" "$GTK"
 expect "an app's picture" "assets/apps/files.png" "gtk installer utilities shell software"

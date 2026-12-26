@@ -935,15 +935,16 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
             if (dest == null) {
                 var d = new Gtk.FileDialog ();
                 d.title = imported ? "Save imported slides as a native copy" : "Save presentation";
-                d.initial_name = imported ? Path.get_basename (path).slice (0, -4) + " - copy.rsslides" : "Presentation.rsslides";
+                d.initial_name = imported ? Path.get_basename (path).slice (0, -4) + " - copy.cbslides" : "Presentation.cbslides";
                 if (imported) d.initial_folder = File.new_for_path (Path.get_dirname (path));
                 var f = yield d.save (this, null);
                 dest = f.get_path ();
             }
             if (dest == null) return false;
             if (is_odp (dest)) throw new IOError.INVALID_ARGUMENT ("Use Export as OpenDocument to make an ODP copy.");
-            if (!dest.down ().has_suffix (".rsslides")) {
-                dest += ".rsslides";
+            // one saved before as .rsslides keeps its name
+            if (!dest.down ().has_suffix (".cbslides") && !dest.down ().has_suffix (".rsslides")) {
+                dest += ".cbslides";
                 if (FileUtils.test (dest, FileTest.EXISTS)) throw new IOError.EXISTS ("Choose a new presentation name.");
             }
             if (imported && FileUtils.test (dest, FileTest.EXISTS | FileTest.IS_SYMLINK))

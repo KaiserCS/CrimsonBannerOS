@@ -46,7 +46,7 @@ and touchscreen; real ones are still to be tried ([roadmap](../../ROADMAP.md)).
 
 ## The file
 
-A `.board` file is JSON in UTF-8 (`application/x-crimson-board`), kept in `Documents/Whiteboards` unless you put it
+A `.cbboard` file is JSON in UTF-8 (`application/x-crimson-board`; `.board` before, which still opens), kept in `Documents/Whiteboards` unless you put it
 elsewhere:
 
 ```json

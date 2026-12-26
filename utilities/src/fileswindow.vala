@@ -2224,7 +2224,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         case "folder": called = "folder"; first = "New folder"; break;
         case "writer": called = "document"; first = "New document.cbdoc"; break;
         case "sheet": called = "spreadsheet"; first = "New spreadsheet.xlsx"; break;
-        case "slides": called = "presentation"; first = "New presentation.rsslides"; break;
+        case "slides": called = "presentation"; first = "New presentation.cbslides"; break;
         default: called = "document"; first = "New document.txt"; break;
         }
         var start = free_name (dir, first, false);

@@ -6,7 +6,7 @@ int main (string[] args) {
     Test.add_func ("/slides/round-trip", () => {
         try {
             var dir = DirUtils.make_tmp ("crimson-slides-XXXXXX");
-            var file = Path.build_filename (dir, "deck.rsslides");
+            var file = Path.build_filename (dir, "deck.cbslides");
             var deck = new SlidesDocument ();
             deck.root.set_int_member ("Width", 1920);
             deck.root.set_int_member ("Height", 1080);

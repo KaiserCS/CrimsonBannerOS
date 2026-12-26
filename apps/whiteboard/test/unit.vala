@@ -89,6 +89,12 @@ int main (string[] args) {
             example ().write_to (path);
             var next = Board.free_path (dir, "../a/b");
             assert (next != path && Board.load (path).title == "How a motion is decided");
+            // one from before .cbboard opens, and its name is taken too
+            var old = Path.build_filename (dir, "Old one.board");
+            example ().write_to (old);
+            assert (Board.is_name (old) && Board.is_name (path) && !Board.is_name ("a.json") && Board.load (old).title == "How a motion is decided");
+            assert (Path.get_basename (Board.free_path (dir, "Old one")) == "Old one 2.cbboard");
+            FileUtils.remove (old);
             var pdf = Path.build_filename (dir, "x.pdf");
             Drawing.write_pdf (pdf, example (), 842, 595);
             assert (FileUtils.test (pdf, FileTest.IS_REGULAR) && !FileUtils.test (pdf + ".part", FileTest.EXISTS));

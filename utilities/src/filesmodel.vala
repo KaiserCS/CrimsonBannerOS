@@ -88,7 +88,7 @@ public FileKind kind_of (string name, bool is_dir, string? content_type = null) 
         return FileKind.DOCUMENT;
     case "ods": case "xls": case "xlsx": case "csv": case "tsv": case "fods":
         return FileKind.SPREADSHEET;
-    case "odp": case "ppt": case "pptx": case "fodp": case "key": case "rsslides":
+    case "odp": case "ppt": case "pptx": case "fodp": case "key": case "cbslides": case "rsslides":
         return FileKind.PRESENTATION;
     case "pdf":
         return FileKind.PDF;

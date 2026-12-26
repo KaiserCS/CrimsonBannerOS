@@ -18,7 +18,7 @@ person's file wins.
 
 ## The file
 
-A pack is a `.crimson-theme` file in GLib's key file format, UTF-8, at most 16 KiB:
+A pack is a `.cbtheme` file (`.crimson-theme` before, which still opens) in GLib's key file format, UTF-8, at most 16 KiB:
 
 ```ini
 # A Crimson Banner OS theme pack. Open it in Settings, Appearance, Theme packs.
@@ -75,7 +75,7 @@ makes no network requests.
 In **Settings → Appearance → Theme packs**:
 
 - Choose a pack to apply it. The pack that matches the current settings is ticked.
-- **Open a theme pack…** checks a `.crimson-theme` file, copies it to your own packs and applies it.
+- **Open a theme pack…** checks a `.cbtheme` file, copies it to your own packs and applies it.
 - **Save this look as a pack…** writes the current accent, glass and title bars to a file you can send. The file
   name becomes the pack's name.
 
@@ -84,10 +84,10 @@ From a terminal:
 ```bash
 crimson-theme list                         # * marks the pack in use
 crimson-theme show harbour                 # what a pack sets
-crimson-theme check ~/Downloads/*.crimson-theme
-crimson-theme install ~/Downloads/dusk.crimson-theme
+crimson-theme check ~/Downloads/*.cbtheme
+crimson-theme install ~/Downloads/dusk.cbtheme
 crimson-theme apply Dusk                   # through the desktop, which checks every value
-crimson-theme export ~/my-look "My look"   # writes ~/my-look.crimson-theme
+crimson-theme export ~/my-look "My look"   # writes ~/my-look.cbtheme
 ```
 
 `crimson-theme apply` uses `org.redstaros.Shell`'s `SetSetting`, so it needs a running desktop.

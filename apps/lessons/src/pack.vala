@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A course pack (.course): the course's folder in one file to pass on, a zip that any program can open. It may come from
+// A course pack (.cbcourse): the course's folder in one file to pass on, a zip that any program can open. It may come from
 // anyone, so what it holds is checked by name, kind and size before it's given a place among the courses.
 namespace Lessons {
 
 namespace Pack {
+    /// What a pack's name ends in, and what it ended in before: those still open.
+    public const string EXTENSION = ".cbcourse";
+    public const string OLD_EXTENSION = ".course";
     public const int64 MAX_BYTES = 2LL * 1024 * 1024 * 1024;
     public const int MAX_FILES = 2000;
+
+    public bool is_name (string name) { return name.has_suffix (EXTENSION) || name.has_suffix (OLD_EXTENSION); }
 
     /// Files the sessions name that aren't in the course's folder any more.
     public string[] missing (Course c) {

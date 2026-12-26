@@ -24,8 +24,8 @@ meson.add_install_script(theme_tool, '--meson-install')
 # (librsvg draws the icons' PNGs, as rsvg-convert draws the installed theme's; Arch's gtk4 already needs it)
 executable('crimson-theme', 'themepack.vala', 'theme-tool.vala', dependencies: deps + [dependency('librsvg-2.0', version: '>= 2.52'), dependency('cairo')],
   install: true)
-install_data(files('data/themes/crimson-banner.crimson-theme', 'data/themes/harbour.crimson-theme',
-                   'data/themes/allotment.crimson-theme', 'data/themes/foundry.crimson-theme'),
+install_data(files('data/themes/crimson-banner.cbtheme', 'data/themes/harbour.cbtheme',
+                   'data/themes/allotment.cbtheme', 'data/themes/foundry.cbtheme'),
   install_dir: get_option('datadir') / 'crimson-banner' / 'themes')
 
 # the on-screen keyboard's look (data/squeekboard/): Squeekboard asks for its sheet by the GTK theme's name, and the shell

@@ -290,10 +290,10 @@ public class App : Gtk.Application {
         }
         foreach (var u in urls) {
             // a shelf somebody gave
-            if (u.has_prefix ("file:") && u.has_suffix (".crimsonshelf")) {
+            if (u.has_prefix ("file:") && (u.has_suffix (".cbshelf") || u.has_suffix (".crimsonshelf"))) {
                 if (w.current == null) w.add_tab (START_URL, true);
                 shelves.receive.begin (w, File.new_for_uri (u));
-            } else if (u.has_prefix ("file:") && u.has_suffix (".crimsonsite")) {
+            } else if (u.has_prefix ("file:") && (u.has_suffix (".cbsite") || u.has_suffix (".crimsonsite"))) {
                 if (w.current == null) w.add_tab (START_URL, true);
                 sites.receive.begin (w, File.new_for_uri (u));
             } else w.add_tab (u, true);
