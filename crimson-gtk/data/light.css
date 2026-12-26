@@ -17,6 +17,10 @@
 @define-color entry_bg #FFFFFF;
 @define-color entry_border rgba(0, 0, 0, 0.17);
 @define-color menu rgba(255, 255, 255, 0.98);
+/* the silver a glass key stands in on a light sheet (deck.css) */
+@define-color key_recess #C6C8CE;
+@define-color key_recess_shade #94969D;
+@define-color key_recess_light #FFFFFF;
 /* a state that needs a look soon, not now: a drive nearly full, a copy under way (never the accent) */
 @define-color warning #A86A00;
 /* the LCD readout: dark glass and red digits in both themes (DESIGN.md, "LCD readout") */

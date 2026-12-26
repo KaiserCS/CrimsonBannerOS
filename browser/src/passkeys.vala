@@ -474,8 +474,8 @@ public class Prompt : Gtk.Window {
         Gtk.Widget? old;
         while ((old = accounts.get_first_child ()) != null) accounts.remove (old);
         go.visible = typing || step == Step.FAILED;
-        go.label = step == Step.FAILED ? "Try Again" : "Continue";
-        cancel.label = step == Step.FAILED ? "Close" : "Cancel";
+        Crimson.reword_key (go, step == Step.FAILED ? "Try Again" : "Continue");
+        Crimson.reword_key (cancel, step == Step.FAILED ? "Close" : "Cancel");
         if (typing) { pin.grab_focus (); asked_at = get_monotonic_time (); }
         else if (step == Step.FAILED) go.grab_focus ();
         else cancel.grab_focus ();

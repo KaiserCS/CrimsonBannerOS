@@ -21,8 +21,8 @@ public class FilmRow : Gtk.Box, OnItsWay {
     public Cancellable stop_it = new Cancellable ();
     private Gtk.ProgressBar bar = new Gtk.ProgressBar ();
     private Gtk.Label state = new Gtk.Label (null);
-    private Gtk.Button key = new Gtk.Button ();
-    private Gtk.Button drop = new Gtk.Button.with_label ("Remove");
+    private Gtk.Button key = Crimson.word_key ("Cancel");
+    private Gtk.Button drop = Crimson.word_key ("Remove");
 
     public FilmRow (Kept page, int place, string address) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 4, accessible_role: Gtk.AccessibleRole.LIST_ITEM, page: page);
@@ -36,8 +36,7 @@ public class FilmRow : Gtk.Box, OnItsWay {
         var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
         top.append (name);
         foreach (var b in new Gtk.Button[] { key, drop }) {
-            b.add_css_class ("small-key");
-            b.valign = Gtk.Align.CENTER;
+            b.add_css_class ("mini");
             b.update_property (Gtk.AccessibleProperty.DESCRIPTION, name.label, -1);
             top.append (b);
         }
@@ -60,7 +59,7 @@ public class FilmRow : Gtk.Box, OnItsWay {
         state.label = words;
         var root = get_root () as Gtk.Window;
         bool here = root != null && root.focus_widget != null && root.focus_widget.is_ancestor (this);
-        key.label = now == "going" ? "Cancel" : "Try Again";
+        Crimson.reword_key (key, now == "going" ? "Cancel" : "Try Again");
         key.visible = now != "done";
         drop.visible = now != "going";
         bar.visible = now == "going";

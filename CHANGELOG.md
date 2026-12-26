@@ -55,8 +55,9 @@ study circles joins the catalogue.
 
 - **A new window.** Tabs sit down the side or across the top, and come back after a crash. The home page has covers of your
   bookmarks and recent pages, with pinned sites below. Right-click a tab for its own menu, and let the folded tabs open when the pointer rests on them:
-  the page draws back and the names appear beside the pictures. The keys beside the address are glass and turned metal, and
-  light up in your accent under the pointer.
+  the page draws back and the names appear beside the pictures. Every button, in the window, its panels
+  and dialogs and on its own pages, is glass in a chrome rim and lights up in your accent under the pointer. The main
+  one has a line of the accent, and bookmarks and tabs behind the open one have a quieter rim.
 - **Search for selected words.** Select text on a page, right-click it, and search for it in a new tab with your search engine.
 - **Staying signed in.** Sites no longer sign you out when the browser closes.
 - **Passwords, addresses and passkeys.** Save them on this computer and choose when each is filled in. Bring bookmarks and

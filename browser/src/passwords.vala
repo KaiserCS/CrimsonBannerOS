@@ -245,8 +245,7 @@ public class Bar : Gtk.Box {
         append (new Gtk.Image.from_icon_name ("dialog-password-symbolic"));
         append (words);
         foreach (var b in new Gtk.Button[] { never, no, yes }) {
-            b.add_css_class ("small-key");
-            b.valign = Gtk.Align.CENTER;
+            b.add_css_class ("mini");
             append (b);
         }
         yes.clicked.connect (() => {
@@ -263,7 +262,7 @@ public class Bar : Gtk.Box {
         string what = change ? "Change the saved password" : "Save the password";
         if (one.user != "") words.label = "%s for %s on %s?".printf (what, one.user, one.host);
         else words.label = "%s for %s?".printf (what, one.host);
-        yes.label = change ? "Change" : "Save";
+        Crimson.reword_key (yes, change ? "Change" : "Save");
         never.visible = !change;
         sensitive = visible = true;
     }
@@ -277,13 +276,13 @@ public class Bar : Gtk.Box {
 
     public void failed () {
         words.label = "The password wasn't saved, because the keyring didn't open.";
-        yes.label = "Try Again";
+        Crimson.reword_key (yes, "Try Again");
         never.visible = false;
         sensitive = true;
     }
 
     /// For the self-test.
-    public void press (string label) { foreach (var b in new Gtk.Button[] { never, no, yes }) if (b.visible && b.label == label) b.clicked (); }
+    public void press (string label) { foreach (var b in new Gtk.Button[] { never, no, yes }) if (b.visible && ((Crimson.KeyFace) b.child).said == label) b.clicked (); }
 }
 
 /// Every saved password, to look at, copy or remove, and the sites that aren't asked about.
@@ -315,11 +314,12 @@ public class PasswordWindow : Gtk.Window {
             box.append (words);
             var name = l.user != "" ? "%s on %s".printf (l.user, l.host) : l.host;
             var show = m.tool ("view-reveal-symbolic", "Show", name);
+            bool shown = false;
             show.clicked.connect (() => {
-                bool on = show.icon_name == "view-reveal-symbolic";
+                bool on = shown = !shown;
                 user.label = on ? l.password : l.user != "" ? l.user : "No name";
                 user.selectable = on;
-                show.icon_name = on ? "view-conceal-symbolic" : "view-reveal-symbolic";
+                ((Crimson.KeyFace) show.child).show_icon (on ? "view-conceal-symbolic" : "view-reveal-symbolic");
                 show.tooltip_text = on ? "Hide" : "Show";
                 show.update_property (Gtk.AccessibleProperty.LABEL, (on ? "Hide the password for " : "Show the password for ") + name, -1);
             });
@@ -375,10 +375,8 @@ public class PasswordWindow : Gtk.Window {
     }
 
     internal Gtk.Button tool (string icon, string word, string name) {
-        var b = new Gtk.Button.from_icon_name (icon);
-        b.valign = Gtk.Align.CENTER;
-        b.add_css_class ("flat");
-        b.tooltip_text = word;
+        var b = Crimson.icon_key (icon, word);
+        b.add_css_class ("mini");
         b.update_property (Gtk.AccessibleProperty.LABEL, "%s the password for %s".printf (word, name), -1);
         return b;
     }
@@ -427,9 +425,8 @@ public class PasswordWindow : Gtk.Window {
             words.xalign = 0;
             words.hexpand = true;
             words.ellipsize = Pango.EllipsizeMode.END;
-            var drop = new Gtk.Button.from_icon_name ("user-trash-symbolic");
-            drop.add_css_class ("flat");
-            drop.tooltip_text = "Remove";
+            var drop = Crimson.icon_key ("user-trash-symbolic", "Remove");
+            drop.add_css_class ("mini");
             drop.update_property (Gtk.AccessibleProperty.LABEL, "Remove the passkey for " + words.label, -1);
             drop.clicked.connect (() => remove_passkey.begin (one));
             var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
@@ -466,7 +463,7 @@ public class PasswordWindow : Gtk.Window {
             words.hexpand = true;
             words.ellipsize = Pango.EllipsizeMode.END;
             var again = Crimson.pill ("Ask Again");
-            again.add_css_class ("small-key");
+            again.add_css_class ("mini");
             again.update_property (Gtk.AccessibleProperty.LABEL, "Ask again about " + name, -1);
             again.clicked.connect (() => { app.store.set_permission (name, "passwords", true); show_quiet (); });
             var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);

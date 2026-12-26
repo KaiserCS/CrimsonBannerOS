@@ -232,8 +232,9 @@ public class DialTabs : Gtk.Popover {
     private Dial dial;
     private Gtk.Widget under;
     private Gtk.Label heading = new Gtk.Label (null);
-    private Gtk.Button before = new Gtk.Button.from_icon_name ("go-previous-symbolic");
-    private Gtk.Button after = new Gtk.Button.from_icon_name ("go-next-symbolic");
+    private Gtk.Button before = Crimson.icon_key ("go-previous-symbolic", "The day before");
+    private Gtk.Button after = Crimson.icon_key ("go-next-symbolic", "The day after");
+    private Crimson.KeyTray days = new Crimson.KeyTray ();
     private Gtk.ListBox list = new Gtk.ListBox ();
     private Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
     private Gtk.Label nothing = Crimson.muted ("");
@@ -279,12 +280,12 @@ public class DialTabs : Gtk.Popover {
         heading.ellipsize = Pango.EllipsizeMode.END;
         heading.add_css_class ("heading");
         top.append (heading);
-        name_key (before, "The day before");
-        name_key (after, "The day after");
         before.clicked.connect (() => dial.step_day (-1));
         after.clicked.connect (() => dial.step_day (1));
-        top.append (before);
-        top.append (after);
+        days.add_css_class ("small");
+        days.append (before);
+        days.append (after);
+        top.append (days);
         list.selection_mode = Gtk.SelectionMode.NONE;
         list.update_property (Gtk.AccessibleProperty.LABEL, "Tabs open then", -1);
         list.row_activated.connect ((r) => open_one (((Row) r).url, false));
@@ -328,12 +329,6 @@ public class DialTabs : Gtk.Popover {
         set_parent (under);
     }
 
-    private static void name_key (Gtk.Button b, string name) {
-        b.add_css_class ("flat");
-        b.tooltip_text = name;
-        b.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
-    }
-
     /// What was open at the dial's moment. `open`: what is now.
     public void show_moment (GenericSet<string> open, bool remembers) {
         Gtk.Widget? old;
@@ -341,7 +336,7 @@ public class DialTabs : Gtk.Popover {
         bool some = dial.chosen >= 0;
         if (some) foreach (var p in dial.record.moments[dial.chosen].pages) list.append (new Row (p, p.url in open));
         heading.label = some ? new DateTime.from_unix_local (dial.record.moments[dial.chosen].at).format ("%A, %-d %B") : "Turn back the dial";
-        scroll.visible = all.visible = before.visible = after.visible = some;
+        scroll.visible = all.visible = days.visible = some;
         scroll.vadjustment.value = 0;
         nothing.visible = !some || !remembers;
         if (!remembers) nothing.label = "Remember History is off, so the tabs you open aren't being remembered here.";

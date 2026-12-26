@@ -268,9 +268,8 @@ public class ShelfEditor : Gtk.Window {
     }
 
     private static Gtk.Button tool (string icon, string word, string name) {
-        var b = new Gtk.Button.from_icon_name (icon);
-        b.add_css_class ("flat");
-        b.tooltip_text = word;
+        var b = Crimson.icon_key (icon, word);
+        b.add_css_class ("mini");
         b.update_property (Gtk.AccessibleProperty.LABEL, word + ": " + name, -1);
         return b;
     }

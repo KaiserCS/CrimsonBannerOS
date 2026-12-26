@@ -6,7 +6,7 @@
 namespace Online {
 
 /// A tab's key in the rack.
-public class RackKey : Gtk.Box {
+public class RackKey : Crimson.KeyBox {
     public unowned Tab tab { get; private set; }
     private Gtk.Button face;
     private Gtk.Box lamp = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
@@ -31,7 +31,7 @@ public class RackKey : Gtk.Box {
     }
 
     public RackKey (Tab of) {
-        Object (orientation: Gtk.Orientation.HORIZONTAL, spacing: 0);
+        base (12);
         tab = of;
         add_css_class ("deck-tab");
         add_css_class ("rack-key");
@@ -263,13 +263,12 @@ public class Rack : Gtk.Box {
         hexpand = false;            // as wide as online.css says, whatever is in it
         heading = title ("Tabs");
         heading.hexpand = true;
-        fold = BrowserWindow.tool ("sidebar-show-symbolic", "Fold the tabs", "F4", "win.fold-tabs");
+        fold = tool ("sidebar-show-symbolic", "win.fold-tabs", fold_words);
         top.append (heading);
         top.append (fold);
-        add = BrowserWindow.tool ("tab-new-symbolic", "New tab", "Ctrl+T", "win.new-tab");
+        add = tool ("list-add-symbolic", "win.new-tab", add_words);
+        Crimson.label_key (add, "New tab", "Ctrl+T");
         top.append (add);
-        worded (fold, fold_words);
-        worded (add, add_words);
         append (top);
         var pointer = new Gtk.EventControllerMotion ();
         pointer.enter.connect (() => entered ());
@@ -295,16 +294,20 @@ public class Rack : Gtk.Box {
         append (lower);
     }
 
-    /// The key's name beside its picture, for when the rack is open for the pointer.
-    private static void worded (Gtk.Button key, Gtk.Label words) {
+    /// A key with its name beside its picture, for when the rack is open for the pointer.
+    private static Gtk.Button tool (string icon, string action, Gtk.Label words) {
         var inside = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         inside.halign = Gtk.Align.CENTER;
-        inside.append (new Gtk.Image.from_icon_name (key.icon_name));
+        inside.append (new Gtk.Image.from_icon_name (icon));
         inside.append (words);
-        key.child = inside;
-        key.add_css_class ("image-button");
         words.add_css_class ("key-words");
         words.visible = false;
+        var key = new Gtk.Button ();
+        Crimson.key_round (key, inside);
+        key.add_css_class ("rack-tool");
+        key.valign = Gtk.Align.CENTER;
+        key.action_name = action;
+        return key;
     }
 
     private static Gtk.Label title (string words) {

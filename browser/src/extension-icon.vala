@@ -15,7 +15,6 @@ public class Icon : Gtk.Button {
         Object (ext: x);
         of = x.manifest;
         add_css_class ("extension-icon");
-        add_css_class ("flat");
         valign = Gtk.Align.CENTER;
         count.add_css_class ("extension-count");
         count.halign = Gtk.Align.END;
@@ -26,7 +25,7 @@ public class Icon : Gtk.Button {
         image.halign = image.valign = Gtk.Align.CENTER;         // or it's drawn as large as the button
         both.child = image;
         both.add_overlay (count);
-        child = both;
+        Crimson.key_round (this, both);
         var second = new Gtk.GestureClick ();
         second.button = Gdk.BUTTON_SECONDARY;
         second.pressed.connect ((g, n, px, py) => { g.set_state (Gtk.EventSequenceState.CLAIMED); about (); });

@@ -53,10 +53,8 @@ public class ExplainPanel : Gtk.Box {
         var title = Crimson.kicker ("Explain or translate", true);
         title.hexpand = true;
         head.append (title);
-        close = new Gtk.Button.from_icon_name ("window-close-symbolic");
-        close.add_css_class ("flat");
-        close.tooltip_text = "Close (Esc)";
-        close.update_property (Gtk.AccessibleProperty.LABEL, "Close", -1);
+        close = Crimson.icon_key ("window-close-symbolic", "Close", "Esc");
+        close.add_css_class ("mini");
         close.clicked.connect (leave);
         head.append (close);
         append (head);

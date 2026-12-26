@@ -72,6 +72,7 @@ public class App : Gtk.Application {
     protected override void startup () {
         base.startup ();
         follow_look ();
+        Crimson.glass_pills ();
         load_css ();
         store = new Store (config_file ("browser-data.json"));
 

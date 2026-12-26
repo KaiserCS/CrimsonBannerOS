@@ -9,8 +9,7 @@ namespace Online.Pages {
         return """<style>:root{color-scheme:light dark;font-family:system-ui,sans-serif}
 body{max-width:860px;margin:8vh auto;padding:0 24px}h1{font-weight:600;margin:0 0 6px}
 .muted{opacity:.75}a:focus-visible{outline:2px solid ACCENT;outline-offset:2px}
-a.btn{display:inline-block;margin-top:18px;
-padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decoration:none}code{word-break:break-all}</style>""".replace ("ACCENT", accent);
+a.key{margin-top:18px;text-decoration:none}code{word-break:break-all}:root{--accent:ACCENT}""".replace ("ACCENT", accent) + part ("keys.css") + "</style>";
     }
 
     private string part (string name) {
@@ -23,11 +22,9 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
         Crimson.Mode mode;
         string accent;
         Crimson.Theme.from_settings (out mode, out accent);
-        if (contrast) return ":root{color-scheme:dark;--accent:#ffd700;--fg:#fff;--muted:#fff;--rule:#fff;--key:#000;--raised:0 0 0 1px #fff;background:#000}";
-        if (mode == Crimson.Mode.DARK) return @":root{color-scheme:dark;--accent:$accent;--fg:#fff;--muted:#a3a7ad;--rule:#ffffff1a;--floor:#111113;"
-            + "--key:linear-gradient(#ffffff26,#ffffff08 55%,#0000001f),#26262a;--raised:inset 0 1px #ffffff33,0 0 0 1px #0009,0 2px #0000008c;background:linear-gradient(#1c1c1f,#09090a) fixed}";
-        return @":root{color-scheme:light;--accent:$accent;--fg:#1a1a1e;--muted:#5c5f65;--rule:#0000001a;--floor:#e8e8ec;"
-            + "--key:linear-gradient(#fff,#f1f1f4 55%,#e4e4e9);--raised:inset 0 1px #fff,0 0 0 1px #00000029,0 2px #00000024;background:linear-gradient(#f6f6f8,#dcdce2) fixed}";
+        if (contrast) return ":root{color-scheme:dark;--accent:#ffd700;--fg:#fff;--muted:#fff;--rule:#fff;background:#000}";
+        if (mode == Crimson.Mode.DARK) return @":root{color-scheme:dark;--accent:$accent;--fg:#fff;--muted:#a3a7ad;--rule:#ffffff1a;--floor:#111113;background:linear-gradient(#1c1c1f,#09090a) fixed}";
+        return @":root{color-scheme:light;--accent:$accent;--fg:#1a1a1e;--muted:#5c5f65;--rule:#0000001a;--floor:#e8e8ec;background:linear-gradient(#f6f6f8,#dcdce2) fixed}";
     }
 
     /// The pane that lies on the deck: the desktop's glass, in the person's tint and opacity (Glass, in DESIGN.md).
@@ -43,6 +40,7 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
         h.append (home_colours (contrast));
         h.append (glass ());
         h.append (part ("home.css"));
+        h.append (part ("keys.css"));
         h.append (contrast ? "</style></head><body class=contrast>" : "</style></head><body>");
         h.append ("<h1>" + title + "</h1>");
         return h;
@@ -335,7 +333,7 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
     public string error (string? url, string title, string detail) {
         string u = html_escape (url), t = html_escape (title), d = html_escape (detail);
         return @"<!doctype html><html><head><meta charset=utf-8><title>$t</title>" + style ()
-            + @"</head><body><h1>$t</h1><p class=muted>$d</p><p><code>$u</code></p><a class=btn href=\"$u\">Try again</a></body></html>";
+            + (Crimson.Theme.high_contrast_from_settings () ? "</head><body class=contrast>" : "</head><body>") + @"<h1>$t</h1><p class=muted>$d</p><p><code>$u</code></p><a class='key main' href=\"$u\">Try again</a></body></html>";
     }
 
     /// An article on its own; body is reader.js's, with no scripts in it.

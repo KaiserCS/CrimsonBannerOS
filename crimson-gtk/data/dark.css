@@ -18,6 +18,10 @@
 @define-color entry_bg rgba(0, 0, 0, 0.25);
 @define-color entry_border rgba(255, 255, 255, 0.165);
 @define-color menu rgba(28, 28, 32, 0.96);
+/* a glass key's recess: only on a light sheet */
+@define-color key_recess transparent;
+@define-color key_recess_shade transparent;
+@define-color key_recess_light transparent;
 /* a state that needs a look soon, not now: a drive nearly full, a copy under way (never the accent) */
 @define-color warning #D99A1E;
 /* the LCD readout: dark glass and red digits in both themes (DESIGN.md, "LCD readout") */
