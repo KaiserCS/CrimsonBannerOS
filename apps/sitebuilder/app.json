@@ -1,0 +1,19 @@
+{
+  "id": "sitebuilder",
+  "name": "Site Builder",
+  "summary": "Make a site for the intranet without knowing HTML",
+  "description": "Site Builder makes the pages of a signed site, the kind Crimson Online opens, gives and passes on without a server.\n\nStart with a homepage for a branch or committee, a bulletin or an empty page. Press any words on the page and type, or fill in the form beside it. Add ready-made parts: the next meeting, notices, dates, decisions, papers, who to ask, numbered lists, pictures and links to other sites. Move them about, put them in columns, and undo what you didn't mean.\n\nThe pages follow each reader's light or dark setting, fit narrow windows, print well, and can be read with a screen reader. Pictures are copied without where and when they were taken.\n\nBefore a site goes out, it's looked over for links that go nowhere, pictures nobody described, meetings that have passed, and what looks like somebody's phone number or address. Crimson Online then signs it with your Messenger key.\n\nEverything works offline, and nothing leaves your computer until you give the site to somebody.",
+  "license": "GPL-3.0-or-later",
+  "developer": "Crimson Banner OS",
+  "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/sitebuilder",
+  "categories": [
+    "Office",
+    "Network"
+  ],
+  "icon": "icon.png",
+  "screenshots": [
+    "screenshot-1.png",
+    "screenshot-2.png"
+  ],
+  "package": "crimson-sitebuilder"
+}

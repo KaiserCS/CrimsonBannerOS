@@ -1,0 +1,22 @@
+/* Site Builder: what its parts need beyond the homepage template's style sheet above. */
+nav a[aria-current] { background: #0003; font-weight: 700; }
+nav a.under { padding: 3px 10px 3px 24px; font-size: 14px; }
+.title { font: 700 clamp(30px, 4.4vw, 46px)/1.12 var(--serif); letter-spacing: -.01em; text-wrap: balance; margin-bottom: 22px; }
+.prose p, .prose ul, .next ul, details ul, article ul, .quiet ul { max-width: 68ch; }
+.prose > * + *, details div > * + *, article div > * + *, .next div > * + ul { margin-top: 12px; }
+main ul:not([class]) { list-style: disc; padding-left: 22px; }
+details ul:not([class]) { margin: 0 0 12px 24px; }
+.where + div p + p { margin-top: 10px; }
+.steps { padding-left: 28px; }
+.steps li { margin-bottom: 14px; padding-left: 6px; max-width: 68ch; }
+.steps li::marker { font-weight: 700; color: var(--link); }
+.steps li > div, .steps li > div > p:first-child { display: inline; }
+.reading section { margin-bottom: 36px; }
+.papers .no-link { display: block; padding: 10px 16px 11px; font-weight: 600; }
+.quiet { margin-top: 8px; }
+figure { margin: 0 0 44px; }
+figure img { display: block; max-width: 100%; height: auto; border-radius: 6px; box-shadow: 0 0 0 1px #0000003d, 0 4px 12px #0004; }
+figcaption { margin-top: 10px; color: var(--muted); font-size: 14px; max-width: 68ch; }
+@media (max-width: 700px) { nav a.under { display: none; } }
+@media (prefers-contrast: more) { nav a[aria-current] { background: none; text-decoration: underline; } }
+@media print { figure { break-inside: avoid; } figure img { box-shadow: none; max-height: 12cm; } }

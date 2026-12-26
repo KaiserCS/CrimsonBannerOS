@@ -84,6 +84,7 @@ section quizzes     "unit screenshot"         "Quizzes (apps/quizzes)"          
 section lessons     "unit screenshot"         "Lessons (apps/lessons)"                         "$GTK_SHARED|^apps/(lessons|learning)/"
 section whiteboard  "unit screenshot"         "Whiteboard (apps/whiteboard)"                   "$GTK_SHARED|^apps/whiteboard/"
 section folio       "unit screenshot"         "Folio (apps/folio)"                             "$GTK_SHARED|^apps/folio/"
+section sitebuilder "unit ui screenshot"      "Site Builder (apps/sitebuilder)"                "$GTK_SHARED|^apps/sitebuilder/|^browser/templates/homepage/"
 section quotes      "unit screenshot"         "Daily Quotes (apps/quotes)"                     "$GTK_SHARED|^apps/quotes/"
 section theater     "unit ui screenshot"      "Theater Mode (apps/theater)"                    "$GTK_SHARED|^apps/theater/|^utilities/src/(model|videomodel|musicmodel|videoplayer|mpris)\.vala$|^browser/(vapi/|data/|src/(playback\.vala|(store|util|adblock|filters)\.[ch])$)"
 section software    "unit screenshot"         "Software (software/)"                           "$GTK_SHARED|^software/|^utilities/src/settings|^shell/test/(app-accessibility\.py|keys\.c)$"
@@ -469,6 +470,14 @@ sec_folio() {
     eval 'gtk_ok && has_pkgs json-glib-1.0 poppler-glib && command -v qpdf >/dev/null && command -v bwrap >/dev/null' || return 0
   build_and_test "Folio" apps/folio || return 0
   with_comp screenshot "Folio drawn" && shot "a commented PDF drawn" apps/folio/build/crimson-folio --example --page comments
+}
+
+sec_sitebuilder() {
+  requires "it needs Vala, GTK 4, WebKitGTK 6.0, json-glib and meson — Arch/CachyOS: pacman -S vala gtk4 webkitgtk-6.0 json-glib meson" \
+    eval 'gtk_ok && has_pkgs webkitgtk-6.0 json-glib-1.0' || return 0
+  build_and_test "Site Builder" apps/sitebuilder || return 0
+  with_comp ui "Site Builder typed on" && check ui "a site made by typing on its pages (apps/sitebuilder/test/run.sh)" apps/sitebuilder/test/run.sh
+  with_comp screenshot "Site Builder drawn" && shot "a site being made drawn" /usr/bin/env WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 apps/sitebuilder/build/crimson-sitebuilder --example --page part
 }
 
 sec_quotes() {

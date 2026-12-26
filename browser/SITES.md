@@ -16,6 +16,13 @@ them goes over a network.
 **Anybody who gets the file can read all of it**, and there's no taking it back. Look through the folder first. Photos can say where and when they
 were taken, and documents who wrote them.
 
+## Without writing HTML
+
+[Site Builder](../apps/sitebuilder/README.md), an optional app in Software, makes the folder: you type on the pages and add ready-made
+parts. Its **Publish…** opens **Make a Site…** here with the folder and name filled in, or **New Edition…** if the site was made from
+that folder before. Another program can do the same with `redstar-online --make-site=FOLDER --site-name=NAME --site-about=WORDS`.
+Nothing is signed until you press **Sign and Save**.
+
 ## Starting from the homepage template
 
 [`templates/homepage/`](templates/homepage/index.html) is a homepage for a branch or committee: the next meeting, notices, dates, decisions, papers, who

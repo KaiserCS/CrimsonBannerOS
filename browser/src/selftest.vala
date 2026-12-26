@@ -1088,6 +1088,15 @@ private class SelfTest : Object {
         seen = yield ask (t, "got + frames.length");
         check (!("seen" in seen) && !("read" in seen), "and no page of the web can tell what sites are here (%s)".printf (seen));
 
+        // a folder that comes from Site Builder: the same site when it was made from there, and a new one otherwise
+        app.sites.make_from (w, folder, "Bulletin 2", "");
+        yield pause (100);
+        check (app.sites.maker != null && app.sites.maker.title == "A New Edition" && app.sites.maker.named == "Bulletin 2|News" && app.sites.stand.all ().length == 1, "a folder from Site Builder opens as a new edition of its site, and nothing is signed yet");
+        app.sites.make_from (w, Path.build_filename (folder, "more"), "More", "Else");
+        yield pause (100);
+        check (app.sites.maker != null && app.sites.maker.title == "Make a Site" && app.sites.maker.named == "More|Else" && "1 file" in app.sites.maker.says, "and another folder as a new site");
+        app.sites.maker.close ();
+
         // given to somebody, whose directory doesn't have her
         var file = File.new_for_path (Path.build_filename (dir, "bulletin.crimsonsite"));
         File.new_for_path (app.sites.stand.file_of (s)).copy (file, FileCopyFlags.OVERWRITE);

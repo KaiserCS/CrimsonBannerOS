@@ -392,6 +392,10 @@ is in the archive.
   - [x] ~~A signed site as a file that Crimson Online makes, opens and gives.~~ *Merged on 25 Dec 2026
     ([PR 135](https://github.com/KaiserCS/CrimsonBannerOS/pull/135)), so it's part of 27.1.0. Still to try on a real desktop: the light theme, Orca, and
     opening a site from Files.*
+  - [ ] [Site Builder](apps/sitebuilder/README.md), an optional app that makes a site without HTML, built at the owner's request of
+    26 Dec 2026. Tested with a simulated pointer and keyboard. It isn't on the ISO, so it can be published on its own
+    (`tools/publish-app.sh apps/sitebuilder`). Signing from it needs a Crimson Online with `--make-site`; with an older one the folder is chosen by hand.
+    Still open: publishing it, and trying it with people who don't write HTML, with Orca and on a real desktop.
   - [ ] Fetching sites from one computer to another over the Crimson Banner network. Off until a person turns it on, answering only on the
     network's address, and with no record of who read what. It opens a new listening service, so it needs an outside security review first.
   - [ ] A front page that lists sites, signed by the committee and spread as the members' directory is.

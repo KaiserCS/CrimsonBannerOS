@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Site Builder
+GenericName=Site Builder
+Comment=Make a site for the intranet without knowing HTML
+Exec=crimson-sitebuilder
+Icon=crimson-sitebuilder
+Terminal=false
+Categories=Office;Network;
+Keywords=intranet;website;homepage;page;bulletin;publish;html;
+StartupWMClass=crimson-sitebuilder
+X-CrimsonBanner-App=true

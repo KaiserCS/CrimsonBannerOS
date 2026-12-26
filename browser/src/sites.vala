@@ -146,6 +146,24 @@ public class Sites : Object {
         new SiteMaker (app, w, old, me).present ();
     }
 
+    /// The same for a folder another program made (Site Builder): a new edition, if a site of this person's is made from it already.
+    /// The window asks as ever, and nothing is signed until they press its button.
+    public void make_from (BrowserWindow w, string folder, string name, string about) {
+        SignedSite? old = null;
+        var key = members ().key;
+        for (int i = 0; i < stand.all ().length; i++) {
+            var s = stand.all ()[i];
+            if (s.key == key && stand.folder_of (s) == folder) old = s;
+        }
+        // (one that was open is about another folder)
+        if (maker != null) maker.close ();
+        maker = null;
+        make (w, old);
+        if (maker == null) return;
+        maker.look_in (folder);
+        maker.write (name.strip () != "" || old == null ? name : old.name, about.strip () != "" || old == null ? about : old.about);
+    }
+
     internal SignedSite publish (SignedSite s, string folder, Members me) throws Error {
         var done = stand.publish (s, folder, me);
         app.rebuild_menus ();
@@ -328,6 +346,7 @@ public class SiteMaker : Gtk.Window {
     /// For the self-test.
     public void write (string name, string about) { name_box.text = name; about_box.text = about; }
     public string says { get { return found.label; } }
+    public string named { owned get { return name_box.text + "|" + about_box.text; } }
 }
 
 }

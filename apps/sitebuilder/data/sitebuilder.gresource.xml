@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/org/redstaros/sitebuilder">
+    <!-- the homepage template's own, from browser/templates/homepage -->
+    <file>style.css</file>
+    <file>stitch.svg</file>
+    <file>more.css</file>
+    <file>edit.css</file>
+    <file>edit.js</file>
+  </gresource>
+</gresources>

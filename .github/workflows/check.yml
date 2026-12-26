@@ -354,6 +354,12 @@ jobs:
           test -x /usr/bin/crimson-folio && test -f /usr/share/applications/crimson-folio.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-folio.png
           test -x /usr/lib/crimson-folio/crimson-folio-reader
           pacman -Rns --noconfirm crimson-folio
+          # Site Builder, the same way
+          sudo -u builder -H tools/publish-app.sh --local apps/sitebuilder
+          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/sitebuilder/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='sitebuilder'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-sitebuilder'}], a"
+          pacman -Sy --noconfirm crimson-sitebuilder
+          test -x /usr/bin/crimson-sitebuilder && test -f /usr/share/applications/crimson-sitebuilder.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-sitebuilder.png
+          pacman -Rns --noconfirm crimson-sitebuilder
           # Daily Quotes, the same way
           sudo -u builder -H tools/publish-app.sh --local apps/quotes
           python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/quotes/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='quotes'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-quotes'}], a"
