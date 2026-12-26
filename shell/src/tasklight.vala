@@ -42,7 +42,7 @@ private class TaskLight : Gtk.Widget {
         var window = get_root () as Gtk.Widget;
         if (window != null && window.has_css_class ("high-contrast")) {
             if (fraction < 0) return;
-            // solid, along the foot, where the lamp was
+            // solid, along the foot
             var foot = Graphene.Rect ().init (all.origin.x + 3, all.origin.y + all.size.height - 7, (float) ((all.size.width - 6) * fraction), 4);
             s.append_color ({ 1, 1, 1, 1 }, foot);
             return;

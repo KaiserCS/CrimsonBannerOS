@@ -66,7 +66,7 @@ The person can swap the accent for Blue `#0078D4`, Green `#107C10`, Orange `#D83
 
 Rules:
 
-- One filled accent element per view: the primary button (on the deck, the glossy accent key), or today, or the active tile. Others that are on are pressed in with an accent edge, or use the soft accent with an accent hairline off the deck. Three kinds of fill are exempt because they report state rather than ask for a press: status lamps (the taskbar's run lamps, Welcome's steps, a REC light), progress and your own messages in Messenger.
+- One filled accent element per view: the primary button (on the deck, the glossy accent key), or today, or the active tile. Others that are on are pressed in with an accent edge, or use the soft accent with an accent hairline off the deck. Three kinds of fill are exempt because they report state rather than ask for a press: status lamps (Welcome's steps, a REC light, the light at the foot of the taskbar's button in front), progress and your own messages in Messenger.
 - Text on the accent is white. Text on graphite is the default foreground, or `@muted` when secondary. Text on desktop glass is white in both themes, or white at 72–74% when secondary (84% in an app's window, which holds more small words), with a short dark shadow; a glass title bar is the one exception, with dark letters on a white glow.
 - The accent on glass is an edge, a wash of about 30% with white text on it, or a lamp. Accent-coloured text (`@accent_text`) stays on the deck, because a tint can be any colour.
 - Errors use words and `@danger` for the destructive action, not the accent; with a crimson accent the two must not be confused.
@@ -348,7 +348,7 @@ Every app is a pane of glass with its work on a sheet of deck ([an app's window]
 All in `shell/src/look.vala` unless named.
 
 - **Icons on the desktop** (`src/desktop.vala`, `.desktop-icon`): [folders, the Trash and files](#icons) in glass beside the apps' keys, and pictures as prints on a white mount with a sheen (`Icons.print`). The one under the pointer sits on a small pane of smoked glass, a chosen one's pane is washed in the accent, both with the hard-edged gloss and lit top edge of a raised glass key, and the box dragged round them is a thin pane of the same. In high contrast the panes are black, edged white under the pointer and #FFD700 when chosen.
-- **Taskbar**: 48 px of [glass](#glass) (64 px in [tablet mode](#tablet-mode)), with a sheen along its top and one faint reflection every 220 px. The window in front is pressed into it with its run bar a lit bar; every other running app has a glowing lamp in the accent. A pin being dragged is a raised key of the glass over a well sunk where it will settle. Task View's glyph sits on a glazed plate like the apps' icons. The window previews above it are panes of the same glass, the window in front's card washed in the accent. A button also glows in its icon's colour and shows progress, as described under [Taskbar buttons](#taskbar-buttons).
+- **Taskbar**: 48 px of [glass](#glass) (64 px in [tablet mode](#tablet-mode)), with a sheen along its top and one faint reflection every 220 px. A running app's icon stands on a plate of glass, and the one in front is brighter with the accent's light at its foot. An app that isn't running has no plate. A pin being dragged is a raised key of the glass over a well sunk where it will settle. Task View's glyph sits on a glazed plate like the apps' icons. The window previews above it are panes of the same glass, the window in front's card washed in the accent. A button also glows in its icon's colour and shows progress, as described under [Taskbar buttons](#taskbar-buttons).
 - **Start's banner**: a white star on crimson cloth with a gold stitch inside its edge. With the taskbar at the foot it rises 3 px (`Taskbar.OVERHANG`) above the bar, over the windows' edge, with no rod, and Start opens that much higher; redstar-comp makes the taskbar that much taller than the space it keeps, and the strip beside the banner takes no clicks. On the other edges it hangs from a short rod along the bar's edge.
 - **Start**: a pane of glass with its search, tabs and Recent sunk into it, the chosen row washed in the accent, its tiles glazed graphite with a name too long for one line on two, the Weather tile's sky with the same leaning reflections as Weather's window and its coming hours on the same pane of glass (`.live-hours`), fine rules and folding arrows at group headings, and a brushed graphite strip with the account, Settings and Power keys.
 - **The sidebar, the clipboard history and Ctrl+Alt+Delete's menu**: panes of glass. Each tile is a lighter card, the toggles raised glass keys pressed in with an accent edge while on, today and the count glossy domes, the cover sunk, the player's keys round.
@@ -361,13 +361,22 @@ All in `shell/src/look.vala` unless named.
 
 ### Taskbar buttons
 
-Two things a taskbar button tells the person, borrowed from the glass desktops of 2009. Both are drawn in `shell/src/tasklight.vala`.
+What a taskbar button tells the person, borrowed from the glass desktops of 2009. The plates are in `shell/src/look.vala`, and the glow and progress in `shell/src/tasklight.vala`.
+
+**A plate for what's running.** There is no dot or bar under an icon: the button itself shows its state.
+
+| State | The button |
+| --- | --- |
+| Not running | the icon alone |
+| Running | a faint plate of glass with a lit top edge |
+| Several windows | the edge of a second plate behind it, on the right |
+| In front | brighter glass, with the accent's light at its foot |
 
 **A glow under the pointer.** The button becomes a glass key lit from below in its icon's own colour, so the pointer's place shows at a glance. A curved reflection lies over its top half, and its edge carries the light up from the foot.
 
 - The colour is the strongest one in the icon's picture, leaving out greys, black and white: amber for Terminal, red for Calculator, a browser's own blue. An icon with no colour of its own glows white. It is worked out once for each picture and kept.
 - The glow stays under the middle of the button and doesn't follow the pointer. It comes and goes at once.
-- It only means "pointed at". Running, in front and keyboard focus keep their lamp, pressed look and ring, which show over it.
+- It only means "pointed at". Running, in front and keyboard focus keep their plate, brighter glass and ring.
 
 **Progress.** While a program does long work the person started, such as a copy, a download or an export, its button fills with it: lit glass in a channel sunk into the bar, with the glow's reflection over it.
 
@@ -387,7 +396,7 @@ Two things a taskbar button tells the person, borrowed from the glass desktops o
 - The words never name a file or a site, because any program in the session can read them.
 - Orca reads the words. The wash is only progress, so background work nobody asked for, such as indexing, never shows.
 
-In high contrast there is no glow or wash: the button under the pointer has a white edge, and progress is a solid white bar along its foot, in place of the lamp.
+In high contrast there is no glass, glow or wash: a running app has a white outline, the one in front a yellow one and the button under the pointer a grey fill, and progress is a solid white bar along the foot.
 
 ### Tablet mode
 
