@@ -828,8 +828,7 @@ public class Taskbar : Gtk.ApplicationWindow {
     }
 
     private Gtk.Widget button_for (Session.TaskItem t) {
-        // 40 px high, the 26 px icon in its middle (54 and 34 in tablet mode), the run bar laid over the side nearest the
-        // screen's edge (its foot on a taskbar at the bottom)
+        // 40 px high, the 26 px icon in its middle (54 and 34 in tablet mode)
         var b = new Gtk.Button ();
         b.add_css_class ("task");
         b.valign = b.halign = Gtk.Align.CENTER;
@@ -848,16 +847,6 @@ public class Taskbar : Gtk.ApplicationWindow {
         stack.child = face.light;
         stack.add_overlay (signed);
         stack.set_measure_overlay (signed, true);
-        var run = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
-        run.add_css_class ("runbar");
-        run.halign = edge == Session.TaskbarEdge.LEFT ? Gtk.Align.START : edge == Session.TaskbarEdge.RIGHT ? Gtk.Align.END : Gtk.Align.CENTER;
-        run.valign = edge == Session.TaskbarEdge.TOP ? Gtk.Align.START : edge == Session.TaskbarEdge.BOTTOM ? Gtk.Align.END : Gtk.Align.CENTER;
-        // 2 px in from the button's edge
-        run.margin_bottom = edge == Session.TaskbarEdge.BOTTOM ? 2 : 0;
-        run.margin_top = edge == Session.TaskbarEdge.TOP ? 2 : 0;
-        run.margin_start = edge == Session.TaskbarEdge.LEFT ? 2 : 0;
-        run.margin_end = edge == Session.TaskbarEdge.RIGHT ? 2 : 0;
-        stack.add_overlay (run);
         if (badges.length < 9) {
             var badge = new Gtk.Label ((badges.length + 1).to_string ());
             badge.add_css_class ("task-number");

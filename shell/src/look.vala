@@ -254,11 +254,8 @@ namespace Look {
             .taskbar.tablet .time { font-size: 16px; }
             .taskbar.tablet .date, .taskbar.tablet .small { font-size: 12px; }
             .taskbar.tablet.vertical .time { font-size: 14px; }
-            .taskbar .runbar { min-height: 3px; min-width: 0; border-radius: 2px; background-color: transparent; }
-            .taskbar button.running .runbar { min-width: 6px; background-color: rgba(255, 255, 255, 0.6); }
-            .taskbar button.running.many .runbar { min-width: 12px; }
+            .taskbar button.running { background-color: rgba(255, 255, 255, 0.08); }
             .taskbar button.active { background-color: rgba(255, 255, 255, 0.2); }
-            .taskbar button.active .runbar { min-width: 20px; background-color: @accent; }
             /* a pin being dragged: a raised key of the same glass, lit from above with an accent edge, its shadow cast on the bar */
             .taskbar button.task.held { background-color: rgba(255, 255, 255, 0.16);
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.06) 50%, rgba(0, 0, 0, 0.0) 51%, rgba(0, 0, 0, 0.12));
@@ -303,17 +300,13 @@ namespace Look {
             .taskbar button.show-desktop { min-width: 14px; padding: 0; margin-left: 6px; margin-right: -8px; border-radius: 0;
                                            border-left: 1px solid rgba(255, 255, 255, 0.18); }
             /* on another edge (TaskbarPosition): the hairline on the side facing the screen; down a side, a column
-               with its padding at the foot, Show desktop a sliver across it, the run bars upright */
+               with its padding at the foot, Show desktop a sliver across it */
             .taskbar.edge-top { border-top: none; border-bottom: 1px solid rgba(255, 255, 255, 0.18); }
             .taskbar.edge-left { border-top: none; border-right: 1px solid rgba(255, 255, 255, 0.18); padding: 0 0 8px 0; }
             .taskbar.edge-right { border-top: none; border-left: 1px solid rgba(255, 255, 255, 0.18); padding: 0 0 8px 0; }
             .taskbar.tablet button.show-desktop { min-width: 26px; }
             .taskbar.vertical button.show-desktop { min-width: 0; min-height: 14px; margin: 6px 0 -8px 0; border-left: none;
                                                     border-top: 1px solid rgba(255, 255, 255, 0.18); }
-            .taskbar.vertical .runbar { min-width: 3px; min-height: 0; }
-            .taskbar.vertical button.running .runbar { min-width: 3px; min-height: 6px; }
-            .taskbar.vertical button.running.many .runbar { min-height: 12px; }
-            .taskbar.vertical button.active .runbar { min-width: 3px; min-height: 20px; }
             .taskbar.vertical .time { font-size: 13px; }
 
             popover.start-menu > contents { padding: 0; background: none; border: none; box-shadow: none; }
@@ -573,7 +566,7 @@ namespace Look {
             popover.menu .heading { font-weight: 700; }
 
             /* The desktop on the deck (DESIGN.md, "Deck keys"), as the restyled apps are: the taskbar a bar of smoked glass
-               with a sheen along its top, the window in front pressed into it and its run bar a lit lamp; Start a raised
+               with a sheen along its top, running programs' icons on plates of glass, the one in front lit at its foot; Start a raised
                panel of the theme's plastic with its search sunk, its tabs as keys in a sunk tray and the chosen row pressed
                in; the tiles glazed; the lock screen's field sunk glass and its keys glossy domes; the switcher, Task View
                and the pop-ups as raised glass. */
@@ -596,17 +589,20 @@ namespace Look {
             .task-light.paused, .task-sign { color: @warning; }
             .task-light.failed, .task-sign.failed { color: @danger; }
             popover.task-preview .preview-work { margin: 8px 6px 2px 6px; font-size: 12px; font-feature-settings: "tnum"; }
-            /* each running app's lamp lit in the accent under it, a longer one for several windows, the one in front a lit bar;
-               its glint one size and centred, on a dot or a longer lamp alike */
-            .taskbar button.running .runbar { min-width: 5px; min-height: 5px; border-radius: 999px; background-color: @accent;
-                background-image: radial-gradient(circle 4px at 50% 30%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.0) 50%), linear-gradient(to bottom, rgba(0, 0, 0, 0.0) 40%, rgba(0, 0, 0, 0.40));
-                box-shadow: 0 0 5px 1px alpha(@accent, 0.70); }
-            .taskbar button.running.many .runbar { min-width: 12px; }
-            .taskbar button.active .runbar { min-width: 16px; min-height: 5px; }
-            .taskbar.vertical button.running .runbar { min-width: 5px; min-height: 5px; }
-            .taskbar.vertical button.running.many .runbar { min-height: 12px; }
-            .taskbar.vertical button.active .runbar { min-width: 5px; min-height: 16px; }
-            .taskbar button.active .runbar { box-shadow: 0 0 6px alpha(@accent, 0.90), 0 0 2px alpha(@accent, 0.90); }
+            /* a running program's icon stands on a plate of glass, a second one's edge behind it for several windows; the one in
+               front is brighter, with the accent's light at its foot */
+            window:not(.high-contrast) .taskbar button.task.running {
+                background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.07) 48%, rgba(255, 255, 255, 0.02) 52%, rgba(255, 255, 255, 0.06));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.10), 0 0 0 1px rgba(0, 0, 0, 0.40); }
+            window:not(.high-contrast) .taskbar button.task.running.many {
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.10), 3px 0 rgba(255, 255, 255, 0.30), 1px 0 rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(0, 0, 0, 0.40); }
+            window:not(.high-contrast) .taskbar button.task.running.active { background-color: rgba(255, 255, 255, 0.05);
+                background-image: radial-gradient(ellipse 68% 50% at 50% 100%, alpha(@accent, 0.95), alpha(@accent, 0.35) 55%, alpha(@accent, 0.0)),
+                    linear-gradient(to bottom, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.14) 48%, rgba(255, 255, 255, 0.06) 52%, rgba(255, 255, 255, 0.10));
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), inset 0 -1px alpha(mix(@accent, white, 0.45), 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.45); }
+            window:not(.high-contrast) .taskbar button.task.running.many.active {
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), inset 0 -1px alpha(mix(@accent, white, 0.45), 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+                    3px 0 rgba(255, 255, 255, 0.45), 1px 0 rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(0, 0, 0, 0.45); }
             /* Task View's glyph on a glazed plate the size of the apps' icons */
             .voice-panel .voice-status { font-size: 19px; font-weight: 700; font-feature-settings: "tnum"; }
             .voice-panel scrolledwindow { padding: 12px; border-radius: 8px; background-color: @field; }
@@ -770,10 +766,14 @@ namespace Look {
                 background-image: none; box-shadow: none; }
             .taskbar button.listening .tv-plate { background-color: @accent; box-shadow: 0 0 8px alpha(@accent, 0.75); }
             .high-contrast .taskbar button.listening .tv-plate { background-color: #FFD700; color: #000000; }
-            .high-contrast .taskbar .runbar, .high-contrast .taskbar .tv-plate, .high-contrast .avatar-gloss, .high-contrast .recent-well,
+            .high-contrast .taskbar .tv-plate, .high-contrast .avatar-gloss, .high-contrast .recent-well,
             .high-contrast .start-foot button.footer, .high-contrast .start-foot menubutton.footer > button { background-image: none; box-shadow: none; }
-            .high-contrast .taskbar button.task:hover { background-image: none; box-shadow: inset 0 0 0 1px #FFFFFF; }
-            .high-contrast .taskbar button.task.working .runbar { opacity: 0; }
+            /* (GTK draws the first outer shadow lowest, unlike the web) */
+            .high-contrast .taskbar button.task.running { background-color: transparent; box-shadow: inset 0 0 0 1px #FFFFFF; }
+            .high-contrast .taskbar button.task.running.many { box-shadow: inset 0 0 0 1px #FFFFFF, 3px 0 #FFFFFF, 2px 0 #000000; }
+            .high-contrast .taskbar button.task:hover, .high-contrast .taskbar button.task.running.many:hover { background-color: #333333; background-image: none; box-shadow: inset 0 0 0 2px #FFFFFF; }
+            .high-contrast .taskbar button.task.running.active { box-shadow: none; }
+            .high-contrast .taskbar button.task.running.many.active { box-shadow: 3px 0 #FFD700, 2px 0 #000000; }
             .high-contrast .taskbar .tv-plate { background-color: #000000; border: 1px solid #FFFFFF; }
             .high-contrast .taskbar button.active, .high-contrast .start-tabs button.section:checked, .high-contrast .start-rail row:selected,
             .high-contrast .start-list row:selected { background-image: none; box-shadow: none; border: 2px solid #FFD700; }
