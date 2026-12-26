@@ -223,10 +223,11 @@ private class SelfTest : Object {
         yield titled (w, "Page A");
         check (w.rack.names () == "Page A|Page A|Page B" && w.tabs.get_current_page () == 1, "duplicated, it's the next one down (%s)".printf (w.rack.names ()));
         w.tab_menu.choose (w.current, "close");
-        yield pause (100);
+        // (a page is asked first whether it may go, and answers in its own time)
+        for (int i = 0; i < 50 && w.rack.names () != "Page A|Page B"; i++) yield pause (100);
         check (w.rack.names () == "Page A|Page B", "and closed");
         w.tab_menu.choose (under, "after");
-        yield pause (100);
+        for (int i = 0; i < 50 && w.rack.names () != "Page A"; i++) yield pause (100);
         check (w.rack.names () == "Page A" && w.current == under, "those below it can be closed together");
         expect ("loaded");
         w.activate_action ("reopen-tab", null);
