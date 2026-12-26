@@ -452,7 +452,7 @@ public class Runner : Object {
 
     /// Reads another browser's extension (.xpi, .crx or .zip) and puts it in a folder here. `older` is the one it takes the
     /// place of, if it's a new version of one that's here: then it's done, and the new one waits if it asks for more.
-    /// `listing` is its name in the store, for a file that's the very one in the store's list (ext-shop.vala checks).
+    /// `listing` is its name in the store, for a file that's the one in the store's list or Mozilla's newer one (ext-shop.vala checks).
     public Extension open_package (string file, out Extension? older, string? listing = null) throws Error {
         older = null;
         if (!choices.developer && !catalogue.vouched (listing)) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
@@ -480,6 +480,19 @@ public class Runner : Object {
             }
             return open_own (folder, listing);
         } catch (Error e) { delete_folder (fresh); throw e; }
+    }
+
+    /// Does this newer version of `x` ask for nothing the person hasn't agreed to? Fails when it couldn't be used at all.
+    public bool agreed_to (Extension x, string file) throws Error {
+        var from = new Package (file);
+        var folder = Path.build_filename (packages (), from.key ()) + ".look";
+        delete_folder (folder);
+        try {
+            from.unpack (folder);
+            var m = new Manifest (folder);
+            m.also (x.choice.granted);
+            return x.choice.covers (m);
+        } finally { delete_folder (folder); }
     }
 
     /// The person thought better of it.

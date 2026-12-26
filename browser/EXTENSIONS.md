@@ -12,7 +12,8 @@ run their own in developer mode, and any made for Firefox and Chrome with them.
 ## Where they are
 
 Each extension is a folder in `/usr/share/crimson-online/extensions/`, named in small letters, digits and hyphens. They
-arrive with system updates. The browser downloads one only when a person asks for it in the store. A person turns one on in the menu, under **Extensions…**,
+arrive with system updates. The browser downloads one only when a person asks for it in the store, and then keeps it
+[up to date from Mozilla](#newer-versions). A person turns one on in the menu, under **Extensions…**,
 and then allows sites one at a time or all at once. Their own can be in any folder (see [developer mode](#developer-mode)).
 
 Each that opens something has a small icon on the bar, next to the Extensions button: in colour where it works, and grey and faint where it
@@ -25,11 +26,12 @@ chosen, and an extension that suggests one has none until the person picks (Bitw
 
 | Kept in | What |
 |---|---|
-| `~/.config/redstaros/online-extensions.json` | which are on, the sites allowed, icons kept off the bar, what was agreed to, keys chosen, and developer mode with its folders |
+| `~/.config/redstaros/online-extensions.json` | which are on, the sites allowed, icons kept off the bar, what was agreed to, keys chosen, developer mode with its folders, and whether and when Mozilla was asked for newer versions |
 | `~/.local/share/redstaros/online-extensions/` | what each one stores. Removing it deletes this |
 | `~/.local/share/redstaros/online-extensions/packages/` | the ones from the store or opened from a file. Removing one deletes it |
 
-If a new version asks for more than was agreed to, it stays off until the person agrees again. The same goes when a new version
+If a new version asks for more than was agreed to, it stays off until the person agrees again. One that Mozilla has isn't put in
+before that, so the older goes on. The same goes when a new version
 of the browser can do something the extension always asked for: it then says so and waits.
 
 ## What an extension can use
@@ -132,7 +134,8 @@ They don't make a dishonest extension safe on a site it was given, so review com
 | `src/extension-pages.vala` | its windows |
 | `src/cordon-panel.vala` | Cordon's panel |
 | `src/ext-catalogue.vala`, `data/catalogue.json` | the store's list, without GTK |
-| `src/ext-shop.vala` | fetching one from the store, and adding it |
+| `src/ext-shop.vala` | fetching one from the store, adding it, and keeping it up to date |
+| `src/ext-updates.vala` | reading what Mozilla says is newer, without GTK |
 | `src/pages.vala`, `data/shop.js`, `data/icons/` | the store's page |
 | `data/ext-shim.js` | the API as scripts see it |
 | `blocker/` | [Cordon](blocker/README.md): how it's made from uBlock Origin |
@@ -144,12 +147,37 @@ browser, so looking through it asks nobody anything and works offline.
 
 - **Add** fetches the extension from `addons.mozilla.org`, without cookies. Mozilla sees the computer's address and which
   file was asked for. We pass no copies on.
-- The list names one version, its size and its SHA-256. A file that differs in any way isn't used.
+- The list names one version, its size and its SHA-256. A file that differs in any way isn't used. That's the version tried here,
+  and the one a person agrees to. If Mozilla has a newer one, it follows at once.
 - It then asks for the same consent as any other, and where the extension may work, as adding Cordon does. Only the experimental ones need
   developer mode.
-- Nothing updates by itself. When a new version of the browser lists a newer one, the store offers **Update**. Until then a
-  fault fixed upstream stays, so look at the list before each release.
 - Free software comes first and can be shown alone. The licence is the one its maker states at Mozilla. Nobody has checked it.
+
+### Newer versions
+
+On 26 December 2026 the owner decided that extensions get their updates directly from Mozilla, so that a fault fixed there is
+fixed here without waiting for a new version of the browser. Once a day, while the browser is open, it asks Mozilla about each and
+puts in what's newer.
+
+- It asks `versioncheck.addons.mozilla.org`, as Firefox does, without cookies. Mozilla sees the computer's address and which
+  extensions are asked about, one by one.
+- A file is used only from `addons.mozilla.org`, only if it has the SHA-256 that Mozilla named, and never if it's older. The signature inside it isn't checked:
+  what vouches for it is the secure connection to Mozilla.
+- Newer versions weren't tried here. One may work less well than the version in the list.
+- One that asks for more than the person agreed to, or that can't be used here, isn't put in. The older one goes on, and the store
+  and the Extensions window offer **Update**.
+- **Update extensions from Mozilla**, in the Extensions window, turns this off. **Check for Updates** there asks at once.
+- Several say they need a later Firefox than the runner passes for (140), yet ran here. So Mozilla is asked for the newest, whichever Firefox it's for.
+- If Mozilla takes an extension down, nothing here says so or turns it off. Firefox has a list for that, which isn't read.
+
+| Which | Updated by |
+|---|---|
+| from the store, the experimental ones too | Mozilla |
+| an `.xpi` that has Mozilla's signature in it and names no other place for updates | Mozilla, while developer mode is on |
+| an `.xpi` whose maker gives out updates (`update_url`), or without a signature | the person, with a newer file. Mozilla's could be another edition |
+| a `.crx` or `.zip` made for Chrome | the person: they aren't at Mozilla |
+| a folder of the person's own | the person. It's never written to |
+| [Cordon](blocker/README.md) | the system's updates, as it's our own build of uBlock Origin. It fetches its lists itself |
 
 Only the browser's own pages can use its keys (`redstar:get?…`, `redstar:pin?…`), and only when pressed. A web page that opens
 such an address gets nothing.
@@ -208,7 +236,8 @@ One moves to the list for everyone when its `fault` is taken out, once it runs w
 
 To add one or take a newer version, try it first in developer mode as above. Then put it in `data/catalogue.json` with your own
 words for what it does, saying so if it needs an account or sends away what the person does. `tools/catalogue.py ID` fills in the
-newest version, size, checksum and icon, and without an ID says which are behind.
+newest version, size, checksum and icon, and without an ID says which are behind. The list decides only what's added first, but
+keep it recent: it's what was tried.
 
 ### Its covers
 
@@ -224,7 +253,7 @@ Once it's on, **Load a folder…** takes any folder with a `manifest.json`, and 
 and Chrome (`.crx`, `.zip`) use.
 
 - A file is unpacked into the browser's own folder. Nothing checks who made it: the signature Firefox or Chrome would look at
-  isn't checked. It isn't kept up to date either. Open a newer file to replace it, which asks first.
+  isn't checked. Those signed by Mozilla are [kept up to date](#newer-versions). For the rest, open a newer file to replace it, which asks first.
 - An extension is told it's in the browser it was made for, in its own pages only. Many look, to choose how they work.
 
 - The extension runs inside the same walls and asks for the same consent. The window marks it as not reviewed.

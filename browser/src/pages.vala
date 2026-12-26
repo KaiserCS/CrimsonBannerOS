@@ -277,7 +277,7 @@ a.key{margin-top:18px;text-decoration:none}code{word-break:break-all}:root{--acc
         }
         h.append_printf (DIAL, list.length - 1);
         h.append ("<div class=shelf><section class='pane about' aria-label='The one in front' aria-live=polite><dl></dl><p class=keys><a class='key main' role=button></a><a class=key target=_blank>About it at Mozilla</a></p>"
-            + "<p>" + (developer ? "Those marked experimental have known faults. The others" : "Each") + " ran here without faults. Nobody has reviewed their code. Ratings and users: Mozilla, " + html_escape (c.figures) + ".</p></section><section class='pane find' aria-label=Find><h2>Find</h2><input type=search placeholder='Name or use' aria-label='Name or use'>"
+            + "<p>" + (developer ? "Those marked experimental have known faults. The others" : "Each") + " ran here without faults, in the version shown. Newer ones come from Mozilla and weren't tried here. Nobody has reviewed their code. Ratings and users: Mozilla, " + html_escape (c.figures) + ".</p></section><section class='pane find' aria-label=Find><h2>Find</h2><input type=search placeholder='Name or use' aria-label='Name or use'>"
             + "<select aria-label=Kind><option value=''>Every kind</option>");
         foreach (var k in kinds) h.append (@"<option>$k</option>");
         h.append ("</select><label><input type=checkbox> Free software only</label>" + (developer ? "<label><input type=checkbox class=trial> Experimental only</label>" : "") + "<p class=count role=status></p><a class=key href='redstar:manage?all'>Your Extensions…</a></section></div><script>");
