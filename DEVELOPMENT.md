@@ -39,6 +39,11 @@ checks such as accessibility and portal integration. Its Vala programs run as pa
 picked by the same sections as `--changed`; `tools/ci-part.sh PART` runs one locally as CI does, its pictures in
 `screens/PART`, and CI keeps them as the run's `screens-PART` artifacts.
 
+Our optional apps need a few more packages each. `./check.sh --list` names every section
+that can't run on this machine, with the `pacman` line that would let it. Where valac
+can't build a component, `python3 tools/lint-vala.py DIR…` looks for some of the mistakes
+it would find. It takes over a minute on the whole tree, and a clean run proves little.
+
 Prepare the required packages before working offline. ISO construction can fetch
 packages and stable publication currently requires GitHub verification. See
 [the limits of offline verification](PRINCIPLES.md#4-build-and-verify-without-the-platforms).
@@ -70,7 +75,24 @@ and [ISO builds](iso/README.md). `tools/iso.sh all linux` targets the Linux reci
 - Name a new kind of file `.cb` and what it is, as `.cbdoc` and `.cbslides` are. Keep opening the names used before.
 - Record dependencies, licences, governance and alternatives in [Principles](PRINCIPLES.md).
 - Run affected checks locally and report skips. Review package and installation
-  changes, update instructions and verify documentation links.
+  changes, update instructions and check the guides' links with `tools/test-links.py`.
+
+### Adding an optional app
+
+An app is a folder in `apps/`, but the checks, CI and the catalogue learn of it from lists elsewhere.
+Copy a recent one, such as [Encyclopedia](apps/encyclopedia/README.md), and in the same change add the new app to
+
+- [check.sh](check.sh): a `section` line with the files it is built from, and its `sec_NAME` function
+- [tools/ci-part.sh](tools/ci-part.sh): the list of parts, in three places, and its own steps
+- [.github/scripts/changes.sh](.github/scripts/changes.sh): `PARTS`
+- [.github/workflows/check.yml](.github/workflows/check.yml): what the Vala job installs, and the step that packages and installs apps
+- [tools/test-check-selection.sh](tools/test-check-selection.sh): the `GTK` list, and a case of its own
+- `branding/src/app-NAME.svg`, [app-icons.py](branding/app-icons.py), [render.py](branding/render.py) and the [branding table](branding/README.md)
+- `.gitignore`, for its `build/` and `build-model/`
+- the app tables in [README.md](README.md) and [apps/README.md](apps/README.md), the [roadmap](ROADMAP.md) for what is still to try, and
+  the [dependency register](PRINCIPLES.md#dependency-register) for anything new it needs
+
+[apps/README.md](apps/README.md) covers `app.json`, the package and publishing.
 
 ## Project layout
 
@@ -84,11 +106,35 @@ and [ISO builds](iso/README.md). `tools/iso.sh all linux` targets the Linux reci
 | `packaging/` | the Arch packages (`arch/PKGBUILD`), sessions, login screen, PAM, the Firefox theme (`firefox/`), [crimson-hello and the Fish settings](packaging/fish/README.md) |
 | `installer/` | the installer: crimson-installer (GTK 4) and crimson-install-system, the part that runs as root, with their tests |
 | `iso/` | the installer ISOs: archiso profile, Calamares settings, the two variants, kernel recipes |
-| `apps/`, `software/` | our own apps for Software, and its catalogue and key |
+| `apps/`, `software/` | our own apps for Software (with `apps/exchange/`, the signed files Planner, Council and Resources pass between them, and `apps/learning/`, what Quizzes and Lessons share), and Software with its catalogue and key |
+| `branding/`, `icons/` | the scripts and drawings that the app icons, emoji, wallpapers and pointers are made from ([what makes what](branding/README.md)), and the icon and pointer themes |
+| `intranet/` | the [listing](intranet/README.md) behind Crimson Online's Intranet Hub |
 | `tools/` | releases, versions, the package repository, publishing apps |
+| `.github/` | the [Check](.github/workflows/check.yml) and [ISO](.github/workflows/iso.yml) workflows, and the scripts that pick CI's jobs and test ISOs |
 
 Internal names use the prefix `redstar`: `redstar-comp`, `redstar-online`, `redstaros-session`,
 `org.redstaros.Shell` and `~/.config/redstaros`.
+
+## Where things are written down
+
+Each kind of fact has one home. Change it there in the same change as the code, and link to it from elsewhere.
+
+| What | Where |
+|---|---|
+| Policy, the decision record, exceptions, layer scores and the dependency register | [Principles](PRINCIPLES.md) |
+| Open work in order of priority, with dated notes on what is done and what is still to try | [Roadmap](ROADMAP.md). Finished history goes to the [archive](ROADMAP-ARCHIVE.md) |
+| What a release changes for the people using it | [Changelog](CHANGELOG.md), in the section of the release not yet made |
+| How things look and are worded | [Design](DESIGN.md) |
+| How the desktop behaves now | [The desktop](DESKTOP-PLAN.md). Its history is in the [archive](DESKTOP-PLAN-ARCHIVE.md) |
+| Keys, screen readers, touch and screen sharing | [Accessibility](ACCESSIBILITY.md) |
+| What was tried on which computer | [Hardware](HARDWARE.md) |
+| Installing, updating, removing and recovering | [Installation](INSTALLATION.md), [Recovery](RECOVERY.md), the [installer](installer/README.md) and the [ISOs](iso/README.md) |
+| Keys, signatures and private reports | [Signing](SIGNING.md) and [Security](SECURITY.md) |
+| An app's guide, and its plan where it has one | its `README.md` and `PLAN.md` under `apps/`, with the [catalogue's rules](apps/README.md) and the [planning suite](apps/PLANNING-SUITE.md) |
+| A part of Crimson Online | the guides in `browser/`, listed in the [layout](#project-layout) |
+| Agreed designs still being built | [Resources](RESOURCES-PLAN.md), [encryption and backups](BACKUP-PLAN.md), [local AI](LOCAL-AI-PLAN.md) |
+| Building, checking and releasing | this page |
+| How assistants work here | [AGENTS.md](AGENTS.md) for all of them, [CLAUDE.md](CLAUDE.md) for Claude Code |
 
 ## Release maintainers
 

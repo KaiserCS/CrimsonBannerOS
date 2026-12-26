@@ -82,13 +82,15 @@ and the affected app’s `PLAN.md`. Treat unchecked work as proposals.
 
 ## Verification
 
-Run the narrowest existing checks that exercise the change, then broaden coverage
-for shared components. Keep required checks runnable locally on a prepared machine.
-Use the [development examples](DEVELOPMENT.md#building-and-testing) for component tests.
+Run the narrowest existing checks that exercise the change, especially for a small
+fix. Under the owner's rule of 26 Dec 2026, run broader checks only when the owner
+authorises them, and say which were left out. Keep required checks runnable locally
+on a prepared machine. Use the [development examples](DEVELOPMENT.md#building-and-testing)
+for component tests.
 
 | Change | Start with |
 | --- | --- |
-| Documentation or policy | Links, anchors, examples and `tools/test-principles.sh` for principles changes |
+| Documentation or policy | `tools/test-links.py` for links and anchors, examples, and `tools/test-principles.sh` for principles changes |
 | Scripts | Syntax check with the declared interpreter and relevant fixtures |
 | Vala model or file format | `python3 tools/lint-vala.py` on affected directories, compile and run targeted Meson tests |
 | Interface or shared theme | Affected builds, headless rendering, interaction and accessibility checks |
@@ -99,9 +101,12 @@ Use the [development examples](DEVELOPMENT.md#building-and-testing) for componen
 - Reuse a harness unless it cannot demonstrate the behaviour. Explain the gap
   before adding one. Prefer deterministic fixtures and bounded readiness checks.
   Keep regression coverage when reducing runtime. Never test on personal disks.
-- Run `./check.sh` for broad verification and `./check.sh --packages` when package
-  validation is needed on a suitable host. Inspect skips and additional CI jobs.
-  Group related fixes before an authorised push.
+- `./check.sh --list` shows what can run on this machine. `--app NAME` runs one
+  section and `--changed` those a branch touches, which for a shared component
+  can be most of them.
+- Once authorised, run `./check.sh` for broad verification and `./check.sh --packages`
+  when package validation is needed on a suitable host. Inspect skips and additional
+  CI jobs. Group related fixes before an authorised push.
 
 ## Before handing back
 
