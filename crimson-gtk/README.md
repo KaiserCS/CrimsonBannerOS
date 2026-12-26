@@ -51,7 +51,8 @@ Crimson.nav_menu (menu_button, Crimson.KeyFace.Sign.MENU, "Menu");
 ```
 
 `Crimson.icon_key` and `Crimson.icon_menu` make the same keys as pills or tiles, with a line icon, and `Crimson.KeyTray` is
-a tray of the plate's metal for a row of them. In a set where one is in use, such as Files' views, set that key's `((Crimson.KeyFace) key.child).chosen`.
+a tray of the plate's metal for a row of them. `Crimson.word_key`
+is the main one beside them, in words on glass in the accent. In a set where one is in use, such as Files' views, set that key's `((Crimson.KeyFace) key.child).chosen`.
 
 ## Printing
 

@@ -31,6 +31,17 @@ public Gtk.Button icon_key (string icon, string name, string? key = null, float 
     return b;
 }
 
+/// The main one beside such keys, in words: a pill of glass in the accent.
+public Gtk.Button word_key (string words) {
+    var b = new Gtk.Button ();
+    b.child = new KeyFace.with_words (b, words);
+    b.add_css_class ("flat");
+    b.add_css_class ("word-key");
+    label_key (b, words, null);
+    b.tooltip_text = null;                      // it says so itself
+    return b;
+}
+
 /// The same for a button that opens something.
 public void icon_menu (Gtk.MenuButton b, string icon, string name, string? key = null, float corner = 999) {
     b.child = new KeyFace.with_icon (b.get_first_child (), icon, corner);
@@ -62,6 +73,7 @@ public class KeyFace : Gtk.Widget {
     private unowned Gtk.Widget button;
     private Sign sign;
     private string? icon;
+    private Pango.Layout? words;
     private float corner = 999;
     private bool _chosen;
 
@@ -92,6 +104,23 @@ public class KeyFace : Gtk.Widget {
         this.corner = corner;
     }
 
+    public KeyFace.with_words (Gtk.Widget button, string words) {
+        this (button, Sign.CONTENTS);
+        this.words = create_pango_layout (words);
+    }
+
+    protected override void measure (Gtk.Orientation way, int for_size, out int least, out int natural, out int least_line, out int natural_line) {
+        int w = 0, h = 0;
+        if (words != null) words.get_pixel_size (out w, out h);
+        least = natural = way == Gtk.Orientation.HORIZONTAL ? w : h;
+        least_line = natural_line = -1;
+    }
+
+    protected override void css_changed (Gtk.CssStyleChange change) {
+        base.css_changed (change);
+        if (words != null) words.context_changed ();
+    }
+
     /// Reload is Stop while a page loads, and a star is filled once pressed.
     public void show_sign (Sign sign) {
         this.sign = sign;
@@ -103,7 +132,7 @@ public class KeyFace : Gtk.Widget {
         if (!button.compute_bounds (this, out all)) return;
         float x = all.origin.x + all.size.width / 2, y = all.origin.y + all.size.height / 2;
         float r = float.min (all.size.width, all.size.height) / 2;
-        if (icon == null) all = round_at (x, y, r);
+        if (icon == null && words == null) all = round_at (x, y, r);
         float wide = all.size.width / all.size.height;
         var state = button.get_state_flags ();
         bool off = (state & Gtk.StateFlags.INSENSITIVE) != 0, open = chosen || (state & Gtk.StateFlags.CHECKED) != 0;
@@ -129,6 +158,11 @@ public class KeyFace : Gtk.Widget {
         s.push_rounded_clip (shape);
         if (sign == Sign.MENU) turned (s, face, x, y, down); else {
             Gsk.ColorStop[] glass = { { 0, grey (off ? 0.15f : down ? 0.05f : 0.25f) }, { 1, grey (off ? 0.09f : down ? 0.13f : 0.06f) } };
+            if (words != null && !off) {            // in the accent, darker where it's pressed
+                var c = get_color ();
+                float k = down ? 0.55f : 0.92f;
+                glass = { { 0, { c.red * k, c.green * k, c.blue * k, 1 } }, { 1, { c.red * 0.52f, c.green * 0.52f, c.blue * 0.52f, 1 } } };
+            }
             s.append_linear_gradient (face, { x, y - inside }, { x, y + inside }, glass);
         }
         if (lit) glow (s, face, x, y + inside, inside, wide, get_color ());
@@ -193,6 +227,17 @@ public class KeyFace : Gtk.Widget {
     }
 
     private void draw_sign (Gtk.Snapshot s, float x, float y, float r, Gdk.RGBA above, Gdk.RGBA below) {
+        if (words != null) {
+            int w, h;
+            words.get_pixel_size (out w, out h);
+            s.save ();
+            s.translate ({ Math.roundf (x - w / 2f), Math.roundf (y - h / 2f) - 1 });
+            if (above.alpha == 1) s.append_layout (words, grey (0, 0.60f));
+            s.translate ({ 0, 1 });
+            s.append_layout (words, above);
+            s.restore ();
+            return;
+        }
         if (icon != null) {
             var picture = Gtk.IconTheme.get_for_display (get_display ()).lookup_icon (icon, null, ICON, get_scale_factor (), get_direction (), Gtk.IconLookupFlags.FORCE_SYMBOLIC);
             s.save ();

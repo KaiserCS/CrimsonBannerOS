@@ -58,8 +58,7 @@ public class PreviewWindow : Gtk.Window {
         steps.append (step_key ("go-previous-symbolic", "Previous file", "Left", -1));
         steps.append (step_key ("go-next-symbolic", "Next file", "Right", 1));
         foot.append (steps);
-        open_btn = Crimson.pill ("Open", true);
-        open_btn.valign = Gtk.Align.CENTER;
+        open_btn = Crimson.word_key ("Open");
         open_btn.clicked.connect (() => open_it ());
         foot.append (open_btn);
         page.append (foot);
