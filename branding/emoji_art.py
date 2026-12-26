@@ -333,12 +333,15 @@ def hammer(angle=45):
 
 
 def hammer_and_sickle():
+    # the classic emblem's proportions, on a grid of 612
     edge = "#5E3A0A"
-    grip = "M41 94 L17 117"
-    return (line(grip, 21, edge) + line(grip, 14, "#C98E2C") + line("M38 93 L16 114", 4, "#FFF0B0")
-            + path("M42 8 C90 2 121 32 119 67 C117 105 76 124 36 102 L45 87 C72 102 97 88 98 63 C99 39 78 18 42 8Z", "url(#brass)", edge, 4)
-            + line("M62 12 C92 16 112 38 112 66", 3.5, "#FFF6D2")
-            + turn(-45, rect(56.5, 34, 15, 88, 6, "url(#brass)", edge, 4), rect(36, 8, 56, 29, 6, "url(#brass)", edge, 4), rect(40, 12, 48, 9, 4, "url(#gloss)")))
+    blade = "M214 74 C330 48 440 82 500 160 C572 252 576 370 500 458 C428 542 310 556 224 508 C198 494 178 474 162 456 L178 427 C264 482 350 482 408 442 C430 428 442 418 452 404 C500 340 500 250 456 180 C408 106 318 78 214 74Z"
+    grip = "M114 406 L139 386 L156 400 C172 396 186 412 180 428 C174 446 160 460 150 476 C136 496 122 520 106 532 C82 548 50 524 56 494 C60 476 72 466 84 456 L130 422Z"
+    tool = "M108 246 L229 133 L313 139 L334 159 L270 223 L545 505 C552 522 520 552 504 543 L234 260 L176 314Z"
+    return at(-10.7, -10, 0.244, path(blade, "url(#brass)", edge, 17), path("M330 84 C440 110 520 200 524 300", "none", "#FFF6D2", 13),
+              path(grip, "url(#brass)", edge, 17), path("M128 440 C110 460 84 474 80 498", "none", "#FFF6D2", 12),
+              path(tool, "url(#brass)", edge, 17), path("M126 246 L234 146 L308 151 L318 160 L272 178 L150 270Z", "url(#gloss)"),
+              path("M262 240 L520 506", "none", "#FFF6D2", 9, ' stroke-opacity="0.7"'))
 
 
 def wrench():
