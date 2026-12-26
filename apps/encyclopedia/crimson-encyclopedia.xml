@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-zim">
+    <comment>ZIM encyclopedia</comment>
+    <generic-icon name="x-office-document"/>
+    <magic priority="60"><match type="little32" value="72173914" offset="0"/></magic>
+    <glob pattern="*.zim"/>
+  </mime-type>
+</mime-info>

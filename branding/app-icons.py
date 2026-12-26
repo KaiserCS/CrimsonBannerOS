@@ -349,6 +349,15 @@ APPS = {
         lines(76, [92, 118, 144], [44, 82, 82], 11, SOFT),
         path("M 126 164 L 156 164 L 156 226 L 141 212 L 126 226 Z", "url(#red)", RED_EDGE, 1.5))),
 
+    "app-encyclopedia": ("three volumes standing together, the middle one crimson", lift(
+        white(rect, 44, 60, 54, 152, 8),
+        rect(44, 82, 54, 8, 0, SOFT), rect(44, 182, 54, 8, 0, SOFT), rect(62, 108, 18, 52, 5, SOFT),
+        rect(101, 44, 54, 168, 8, "url(#red)", RED_EDGE, 1.5),
+        *[rect(101, y, 54, 8, 0, "#FFFFFF", extra=' fill-opacity="0.85"') for y in (68, 182)],
+        circle(128, 124, 15, "#FFFFFF", extra=' fill-opacity="0.92"'),
+        white(rect, 158, 60, 54, 152, 8),
+        rect(158, 82, 54, 8, 0, SOFT), rect(158, 182, 54, 8, 0, SOFT), rect(176, 108, 18, 52, 5, SOFT))),
+
     "app-quotes": ("a speech bubble, its quotation marks crimson", lift(
         white(path, "M 62 48 L 194 48 A 18 18 0 0 1 212 66 L 212 158 A 18 18 0 0 1 194 176 L 122 176 L 84 210 L 84 176 L 62 176 A 18 18 0 0 1 44 158 L 44 66 A 18 18 0 0 1 62 48 Z"),
         *[path(f"M {x} 112 A 20 20 0 1 0 {x + 20} 92 C {x + 20} 82 {x + 26} 76 {x + 36} 74 L {x + 33} 62 C {x + 10} 66 {x} 84 {x} 112 Z", "url(#red)", RED_EDGE, 1.5) for x in (78, 134)],

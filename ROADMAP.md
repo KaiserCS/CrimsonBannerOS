@@ -263,6 +263,11 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   built and tested in a headless session at the owner's request of 26 Dec 2026. It isn't on the ISO, so it can be published on
   its own (`tools/publish-app.sh apps/folio`). It doesn't wait for 27.1.0: the freeze is for
   the major system apps. Still open: publishing it, and trying it with scans, others' forms, a pen, a real printer and Orca.
+- [ ] **Encyclopedia.** An optional [offline encyclopedia](apps/encyclopedia/README.md) that downloads Wikipedia and its sister
+  projects from Kiwix, then searches and shows them without a network, built and tested in a headless session at the owner's
+  request of 26 Dec 2026. It isn't on the ISO, so it can be published on its own (`tools/publish-app.sh apps/encyclopedia`).
+  Still open: the register's proposed entries for Kiwix's library, Zstandard and Xapian, and trying it with a full-size
+  Wikipedia, on an installed system and with Orca.
 - [ ] **Theme packs and Firefox.** Check in release Firefox that the
   [signed 1.1 theme](packaging/firefox/README.md#checking-it) follows the default accent
   and another one. Try opening and sharing a [theme pack](crimson-gtk/THEME-PACKS.md) on

@@ -28,6 +28,7 @@ someone else's artwork, except the woodcut in News's masthead, which its maker g
 | `src/app-quizzes.svg` | Quizzes (`apps/quizzes`): a question card, the chosen answer crimson |
 | `src/app-whiteboard.svg` | Whiteboard (`apps/whiteboard`): a board on its stand with a crimson arrow |
 | `src/app-folio.svg` | Folio (`apps/folio`): two pages, a crimson ribbon on the one in front |
+| `src/app-encyclopedia.svg` | Encyclopedia (`apps/encyclopedia`): three volumes, the middle one crimson |
 | `src/app-quotes.svg` | Daily Quotes (`apps/quotes`): a speech bubble with crimson quotation marks |
 | `src/avatars/*.svg` | **Account pictures** to choose from in Settings → Account: each emblem on a disc of its own colour (`assets/avatars/`, installed to `/usr/share/crimson-banner/avatars` beside the default `avatar.png`) |
 | `src/wallpaper-banner.svg` | **Banner**, a wallpaper (`assets/wallpapers/crimson-banner-4k.jpg`) |
