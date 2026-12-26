@@ -38,7 +38,8 @@ any other, given by hand. It carries a copy of each site it lists, so whoever ha
 To put it out, on the computer whose Messenger key signs it:
 
 1. Copy the folder out of the source, for example to `~/Documents/Hub`, and keep that copy.
-2. Put the committee's contact in `publishing.html`, in place of the marked words. Write notices in `index.html`.
+2. Write notices in `index.html`, and see that the committee's contact in `publishing.html` is right. Words marked `<mark class="fill">` are still
+   to be filled in, and `check` below looks for them.
 3. List each site that's sent in. The fingerprint is the one its publisher told you, by some other way than the file came. The tool refuses a file
    signed with another key, or changed after it was signed.
 

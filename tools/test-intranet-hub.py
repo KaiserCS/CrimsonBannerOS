@@ -59,11 +59,10 @@ class Hub(unittest.TestCase):
     def page(self, name):
         return (self.hub / name).read_text()
 
-    def fill(self):
-        p = self.hub / "publishing.html"
-        p.write_text(p.read_text().replace(' class="fill"', ""))
-
-    def test_source_has_one_thing_to_fill_in(self):
+    def test_source_is_ready_and_words_to_fill_in_are_found(self):
+        self.assertEqual(self.run_hub("check"), (True, "The hub is ready to sign: 0 sites listed.\n"))
+        p = self.hub / "about.html"
+        p.write_text(p.read_text().replace("</main>", '<mark class="fill">the contact</mark></main>'))
         ok, said = self.run_hub("check")
         self.assertFalse(ok)
         self.assertEqual(said.count("\n  "), 1, said)
@@ -80,7 +79,6 @@ class Hub(unittest.TestCase):
         self.assertIn(self.fingerprint, self.page("sites.html"))
         self.assertNotIn("Ana", self.page("sites.html") + self.page("listing.json"))
         self.assertEqual((self.hub / s["Copy"]).read_bytes(), (self.dir / "it.crimsonsite").read_bytes())
-        self.fill()
         self.assertEqual(self.run_hub("check"), (True, "The hub is ready to sign: 1 site listed.\n"))
 
     def test_the_publisher_has_to_be_checked_first(self):
@@ -144,7 +142,6 @@ class Hub(unittest.TestCase):
 
     def test_check_finds_what_is_wrong(self):
         self.add(self.site())
-        self.fill()
         (self.hub / self.listed()[0]["Copy"]).write_bytes(self.site(made=1800000009).read_bytes())
         p = self.hub / "about.html"
         p.write_text(p.read_text().replace("reading.html", "gone.html").replace('id="main"', 'id="other"'))
