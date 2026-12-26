@@ -166,6 +166,10 @@ both before moving another application.
 - [ ] Define one application record using existing `app.json` and desktop entry
   conventions. Validate IDs, icons, file types, executables, dependencies, packages,
   catalogue entries, test targets and sample screens. Derive repeated lists from it.
+  *26 Dec 2026: for our optional apps, at the owner's request. An app's `app.json` and `checks.sh` are its record
+  ([how](apps/README.md#its-checks)): the local checks, CI's parts and the package checks are derived from them, and
+  `tools/test-apps.py` finds an app that is missing from a list or has names that disagree. Still open: file types,
+  and the programs in `utilities/`.*
 - [ ] Share document handling across Office and organizational apps. Cover autosave,
   crash recovery, external changes, older files, read-only fallback, recent files,
   overwrite confirmation and lossy imports. Test interrupted writes and full disks.
@@ -298,60 +302,21 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   layouts, presenter tools and reporting of unsupported objects. Preserve originals.
 - [ ] **Software.** Show package origin, trust, dependencies, space and duplicates
   across sources. Record installation history and explain interrupted operations.
-- [ ] **Crimson Online.** Check the rebuilt window with Orca and on real hardware. Recover interrupted
-  downloads. Improve the controls for remembered site permissions, browser data, keyboard
-  access and default application behavior.
-  *22 Dec 2026: the window is rebuilt in Vala on `crimson-gtk/`, keeping WebKitGTK and the
-  C code behind it, with its tabs in a rack that folds, a tuner for the address and numbered
-  presets on a new tab (the owner's decisions), since then a home page of covers to flip through. Open tabs are saved as they change, so they reopen after a crash
-  (`browser/test/run-selftest.sh`).*
-  *22 Dec 2026: it has a runner of its own for [extensions](browser/EXTENSIONS.md), at the owner's decision, until
-  WebKitGTK offers one. None ships yet: rules for what's listed and who reviews it are still to be adopted, and the
-  runner needs an independent security review first. Developer mode lets anyone load their own (the owner's decision).*
-  *23 Dec 2026: in developer mode it also runs extensions made for Firefox and Chrome, from a file, with cookies and
-  requests among what they may use once the person agrees (the owner's decision). The review has these to cover too.*
-  *23 Dec 2026: a [store](browser/EXTENSIONS.md#the-store) inside the browser lists 43 that ran without faults, at the owner's
-  request, and the home page has a pane of pinned sites beside the way to it. The store's extensions run without developer
-  mode, so the review of the runner, and rules for who reviews what's listed, matter more now.*
-  *23 Dec 2026: in developer mode the store lists 12 more, [experimental](browser/EXTENSIONS.md#experimental-ones), each with
-  its known faults (the owner's request). They stop when developer mode is turned off.*
-  *25 Dec 2026: the runner gained [what those 12 lacked](browser/EXTENSIONS.md#experimental-ones): keys, frames, strict sites, tabs of
-  their own, sign-in windows, and clearing the history and the cache (the owner's request). The review has these to cover too.
-  Any extension may also use [programs on the computer](browser/EXTENSIONS.md#programs-on-the-computer) that let it, once the
-  person agrees (the owner's decision).*
-  *23 Dec 2026: covers are made of what a page says of itself: its picture, icon, colour and description (the owner's
-  request, `browser/src/covers.vala`). A picture is fetched only for a bookmarked or pinned page, without cookies, and
-  drawn again in a process apart. **Pictures on Covers** in the menu's settings turns it off and deletes them.*
-  *23 Dec 2026: a [Library](browser/LIBRARY.md) keeps pages whole on the computer, finds them by any word from the address, and offers
-  the copy when a site is gone (the owner's decision, first of the plan for what sets the browser apart). Bookmarked pages are kept too, which can be turned off.*
-  *25 Dec 2026: pages built by scripts keep their layout, and a kept page's videos are [kept with it](browser/LIBRARY.md#videos), at the owner's request
-  (`browser/test/library-test.vala`, `browser/test/run-selftest.sh`). yt-dlp, which some need, is one of the browser's packages by the owner's decision. YouTube's own videos download (the owner's test); that they then play in the copy is still to be confirmed there.*
-  *24 Dec 2026: sign-ins last after the browser closes. Until then WebKit was never told where to keep cookies, and forgot them all
-  (`browser/test/run-selftest.sh`).*
-  *23 Dec 2026: [shelves](browser/SHELVES.md) of pages, with a note on each, can be signed and given to others as a file (`browser/test/shelf-test.vala`). They hold
-  links and notes. Whether they may hold whole copies of pages is a question of copyright for the committee head.*
-  *24 Dec 2026: [rooms](browser/ROOMS.md) are windows with sign-ins of their own, each in its own colour of glass (`browser/test/room-test.vala`,
-  `browser/test/run-selftest.sh`). Sending a site to its room by itself is left for later.*
-  *24 Dec 2026: Cordon's panel names the [sites a page reaches](browser/blocker/README.md#its-panel), says what each was for where its lists know, and
-  can stop one on that site (`browser/test/run-selftest.sh`). Tried with the real engine and lists on a test page.*
-  *23 Dec 2026: [downloads](browser/DOWNLOADS.md) can be paused, and go on after the network or the browser stops
-  (`browser/test/run-selftest.sh`). With Orca, sign-in pages no longer crash, Tab leaves a page, and every page can be read
-  (`browser/test/screen-reader.sh`). The crash is WebKitGTK's fault and is [worked round](ACCESSIBILITY.md#crimson-online-with-a-screen-reader):
-  it still has to be reported to them. Orca on real hardware is still to be tried.*
-  *23 Dec 2026: the scale under the address [turns back](browser/DIAL.md) to the tabs that were open earlier, for a week, at the owner's
-  request (`browser/test/dial-test.vala`, `browser/test/run-selftest.sh`). Still to be tried on real hardware, with touch too.*
-  *24 Dec 2026: a key beside the address [passes a page on](browser/PASSING-ON.md) to News, People's Archive or Theater Mode, at the
-  owner's request (`browser/test/run-selftest.sh`). A model on the computer can [explain or translate](browser/EXPLAINING.md) the page when it's asked to
-  (`browser/test/page-text-test.vala`). Tried with Gemma 4 E2B in a cloud machine. Still to be tried on real hardware, on public sites and with speakers of the languages.*
-  *23 Dec 2026: it saves [passwords](browser/PASSWORDS.md) in the desktop's keyring, at the owner's decision, and puts one in
-  only when it's chosen (`browser/test/run-selftest.sh`, `browser/test/keyring.sh`). The keyring opens with the sign-in password. Still open:
-  an independent security review, and trying it on an installed system. Bookmarks and passwords come in from the files other browsers
-  export (`browser/test/import-test.vala`). It [fills in names and addresses](browser/ADDRESSES.md) too (`browser/test/form-test.vala`).*
-  *22 Dec 2026: sites can use [security keys on USB](browser/SECURITY-KEYS.md), through a WebAuthn of our own, at the
-  owner's decision, as WebKitGTK has none. Tested with a pretend key (`browser/test/run-selftest.sh`). The owner tried
-  a YubiKey with Google on 23 Dec 2026, and it worked. Still open: other makes, and an independent security review.*
-  *23 Dec 2026: [passkeys can be kept on this computer](browser/SECURITY-KEYS.md#passkeys-on-this-computer) too, in the desktop's keyring (`browser/test/passkey-safe-test.vala`,
-  `browser/test/keyring.sh`). Still open: trying them on an installed system with real sites, and the same security review.*
+- [ ] **Crimson Online.** What was built from 22 to 25 Dec 2026 is in the
+  [archive](ROADMAP-ARCHIVE.md#crimson-online-2225-dec-2026). Still open:
+  - [ ] **Security review, by someone independent.** The [extension runner](browser/EXTENSIONS.md) comes first: the store's 43
+    extensions run in it without developer mode. It covers the extensions made for Firefox and Chrome with their cookies and
+    requests, what the runner gained for the experimental ones, and [programs on the computer](browser/EXTENSIONS.md#programs-on-the-computer).
+    Then [saved passwords](browser/PASSWORDS.md), and [security keys and passkeys](browser/SECURITY-KEYS.md).
+  - [ ] **For the committee head.** Adopt rules for which extensions are listed and who reviews them. Decide whether
+    [shelves](browser/SHELVES.md) may hold whole copies of pages, which is a question of copyright.
+  - [ ] **On an installed system and real hardware.** Try the rebuilt window with Orca, saved passwords, passkeys with real sites, security keys
+    of makes other than YubiKey, and the [dial](browser/DIAL.md), with touch too.
+  - [ ] **On public sites.** Try [explaining and translating](browser/EXPLAINING.md) a page, with speakers of the languages. Confirm that
+    YouTube's videos play in a [kept page](browser/LIBRARY.md#videos).
+  - [ ] Report to WebKitGTK the crash with a screen reader that the browser [works round](ACCESSIBILITY.md#crimson-online-with-a-screen-reader).
+  - [ ] Improve the controls for remembered site permissions, browser data, keyboard access and default application behavior.
+  - [ ] Later: send a site to its [room](browser/ROOMS.md) by itself.
 - [ ] **Taskbar feedback.** Adopted by the owner on 25 Dec 2026 after comparing the desktop with Windows 7.
   - [x] Show [progress on taskbar buttons](DESIGN.md#taskbar-buttons) for Files' copies and Crimson Online's downloads.
   - [ ] Show it for our other programs' long work, such as Software's installs.

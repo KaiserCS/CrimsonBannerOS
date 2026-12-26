@@ -192,23 +192,10 @@ def main():
     save(icon(128), "utilities", "data", "parts", "system.png")
 
     # our own apps in Software (apps/*): their icons
-    save(svg("app-planner.svg", 256), "apps", "planner", "icon.png")
-    save(svg("app-archive.svg", 256), "apps", "archive", "icon.png")
-    save(svg("app-atlas.svg", 256), "apps", "atlas", "icon.png")
-    save(svg("app-news.svg", 256), "apps", "news", "icon.png")
-    save(svg("app-council.svg", 256), "apps", "council", "icon.png")
-    save(svg("app-weather.svg", 256), "apps", "weather", "icon.png")
-    save(svg("app-theater.svg", 256), "apps", "theater", "icon.png")
-    save(svg("app-models.svg", 256), "apps", "models", "icon.png")
+    for name in sorted(os.listdir(os.path.join(ROOT, "apps"))):
+        if os.path.exists(os.path.join(ROOT, "apps", name, "app.json")):
+            save(svg(f"app-{name}.svg", 256), "apps", name, "icon.png")
     save(svg("app-assistant.svg", 256), "apps", "models", "assistant.png")
-    save(svg("app-resources.svg", 256), "apps", "resources", "icon.png")
-    save(svg("app-quizzes.svg", 256), "apps", "quizzes", "icon.png")
-    save(svg("app-lessons.svg", 256), "apps", "lessons", "icon.png")
-    save(svg("app-whiteboard.svg", 256), "apps", "whiteboard", "icon.png")
-    save(svg("app-folio.svg", 256), "apps", "folio", "icon.png")
-    save(svg("app-sitebuilder.svg", 256), "apps", "sitebuilder", "icon.png")
-    save(svg("app-encyclopedia.svg", 256), "apps", "encyclopedia", "icon.png")
-    save(svg("app-quotes.svg", 256), "apps", "quotes", "icon.png")
 
     # the installer ISO: the boot menu and Calamares
     save(splash(640, 480), "iso", "profile", "syslinux", "splash.png")

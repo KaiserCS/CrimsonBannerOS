@@ -2,7 +2,7 @@
 
 Crimson Banner OS looks like one well-made piece of equipment: graphite decks set into panes of smoked glass, lit from above, with a single crimson signal. It is quiet until it needs your attention, and written in plain words.
 
-This file is the guideline in the repository; the shared copy is a Claude doc kept in step with it. When the two differ, change both in the same change.
+This file is the only copy of the guideline. Change it in the same change as the design it describes.
 
 ## Principles
 

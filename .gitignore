@@ -31,10 +31,10 @@ packaging/arch/*.pkg.tar.*
 /out/
 /iso-repo/
 !/iso/profile/airootfs/usr/local/bin/
-apps/council/build/
-apps/council/build-model/
-apps/planner/build/
-apps/planner/build-model/
+
+# our own apps
+apps/*/build/
+apps/*/build-model/
 
 # Software (software/: tools/../build.sh, and the model-only build check.sh and CI make)
 software/build/
@@ -42,25 +42,5 @@ software/build-model/
 
 # ./check.sh: the last run's output and times
 /.check/
-apps/resources/build-model/
-apps/archive/build-model/
-apps/atlas/build-model/
-apps/news/build-model/
-apps/weather/build-model/
-apps/quizzes/build/
-apps/quizzes/build-model/
-apps/quotes/build/
-apps/quotes/build-model/
-apps/lessons/build/
-apps/lessons/build-model/
-apps/whiteboard/build/
-apps/whiteboard/build-model/
-apps/folio/build/
-apps/folio/build-model/
-apps/sitebuilder/build/
-apps/sitebuilder/build-model/
-apps/encyclopedia/build/
-apps/encyclopedia/build-model/
-apps/theater/build-model/
 # tools/ci-part.sh: the pictures a part draws
 /screens/

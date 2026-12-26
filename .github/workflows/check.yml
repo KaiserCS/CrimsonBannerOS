@@ -69,6 +69,8 @@ jobs:
         run: tools/test-principles.sh
       - name: The guides' links lead somewhere
         run: python3 tools/test-links.py
+      - name: Every app is in the lists that name it
+        run: python3 tools/test-apps.py
       - name: Release versions and mandatory project signatures
         run: tools/test-version.sh
       - name: Offline key recovery, signing subkeys and revocation with disposable keys
@@ -212,7 +214,7 @@ jobs:
     steps:
       - name: Vala, GTK 4 and build tools (and wlroots for the compositor it runs in)
         run: |
-          pacman -Syu --noconfirm --needed git gcc diffutils meson ninja pkgconf vala gtk4 gtk3 vte4 nettle gstreamer gst-plugins-base-libs gst-plugins-base json-glib libsoup3 webkitgtk-6.0 gst-plugins-good libxml2 libarchive poppler-glib qpdf bubblewrap zstd xapian-core libspelling hunspell hunspell-en_us gnupg polkit \
+          pacman -Syu --noconfirm --needed git gcc diffutils meson ninja pkgconf vala gtk4 gtk3 vte4 nettle gstreamer gst-plugins-base-libs gst-plugins-base json-glib libsoup3 webkitgtk-6.0 gst-plugins-good libxml2 libarchive poppler-glib bubblewrap libspelling hunspell hunspell-en_us gnupg polkit \
             wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman xorg-xwayland \
             mesa ttf-dejavu noto-fonts noto-fonts-emoji grim python-gobject xorg-server-xvfb xorg-xauth xdotool dbus diffutils
 
@@ -221,6 +223,12 @@ jobs:
       - name: What makes and plays Video's test DVD
         if: matrix.part == 'utilities'
         run: pacman -S --noconfirm --needed dvdauthor ffmpeg cdrtools python gst-plugins-bad gst-plugins-ugly gst-libav
+
+      - name: What only this app needs (PACMAN in its checks.sh)
+        run: |
+          PACMAN=
+          [ ! -f "apps/${{ matrix.part }}/checks.sh" ] || . "apps/${{ matrix.part }}/checks.sh"
+          [ -z "$PACMAN" ] || pacman -S --noconfirm --needed $PACMAN
 
       - name: Built, tested, driven and drawn (tools/ci-part.sh ${{ matrix.part }})
         run: tools/ci-part.sh "${{ matrix.part }}" screens
@@ -306,114 +314,8 @@ jobs:
           pacman -Sy --noconfirm ci-hello
           [ "$(ci-hello)" = "hello from ci-hello" ]
           pacman -Rns --noconfirm ci-hello
-          # Planner, the first of our own apps: built from the tree (it shares the shell's styles), signed into the
-          # same repository, listed in the catalogue, and installed as Software installs it
-          sudo -u builder -H tools/publish-app.sh --local apps/planner
-          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/planner/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='planner'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-planner'}] and a['license']=='GPL-3.0-or-later', a"
-          pacman -Sy --noconfirm crimson-planner
-          test -x /usr/bin/crimson-planner
-          test -f /usr/share/applications/crimson-planner.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-planner.png
-          pacman -Rns --noconfirm crimson-planner
-          # People's Archive, the same way
-          sudo -u builder -H tools/publish-app.sh --local apps/archive
-          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/archive/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='archive'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-archive'}], a"
-          pacman -Sy --noconfirm crimson-archive
-          test -x /usr/bin/crimson-archive && test -f /usr/share/applications/crimson-archive.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-archive.png
-          pacman -Rns --noconfirm crimson-archive
-          # Atlas, the same way
-          sudo -u builder -H tools/publish-app.sh --local apps/atlas
-          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/atlas/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='atlas'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-atlas'}], a"
-          pacman -Sy --noconfirm crimson-atlas
-          test -x /usr/bin/crimson-atlas && test -f /usr/share/applications/crimson-atlas.desktop
-          pacman -Rns --noconfirm crimson-atlas
-          # News, the same way
-          sudo -u builder -H tools/publish-app.sh --local apps/news
-          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/news/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='news'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-news'}], a"
-          pacman -Sy --noconfirm crimson-news
-          test -x /usr/bin/crimson-news && test -f /usr/share/applications/crimson-news.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-news.png
-          pacman -Rns --noconfirm crimson-news
-          # Weather, the same way
-          sudo -u builder -H tools/publish-app.sh --local apps/weather
-          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/weather/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='weather'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-weather'}], a"
-          pacman -Sy --noconfirm crimson-weather
-          test -x /usr/bin/crimson-weather && test -f /usr/share/applications/crimson-weather.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-weather.png
-          pacman -Rns --noconfirm crimson-weather
-          # Quizzes, the same way
-          sudo -u builder -H tools/publish-app.sh --local apps/quizzes
-          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/quizzes/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='quizzes'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-quizzes'}], a"
-          pacman -Sy --noconfirm crimson-quizzes
-          test -x /usr/bin/crimson-quizzes && test -f /usr/share/applications/crimson-quizzes.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-quizzes.png
-          pacman -Rns --noconfirm crimson-quizzes
-          # Lessons, the same way
-          sudo -u builder -H tools/publish-app.sh --local apps/lessons
-          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/lessons/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='lessons'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-lessons'}], a"
-          pacman -Sy --noconfirm crimson-lessons
-          test -x /usr/bin/crimson-lessons && test -f /usr/share/applications/crimson-lessons.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-lessons.png
-          pacman -Rns --noconfirm crimson-lessons
-          # Whiteboard, the same way
-          sudo -u builder -H tools/publish-app.sh --local apps/whiteboard
-          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/whiteboard/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='whiteboard'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-whiteboard'}], a"
-          pacman -Sy --noconfirm crimson-whiteboard
-          test -x /usr/bin/crimson-whiteboard && test -f /usr/share/applications/crimson-whiteboard.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-whiteboard.png
-          pacman -Rns --noconfirm crimson-whiteboard
-          # Folio, the same way
-          sudo -u builder -H tools/publish-app.sh --local apps/folio
-          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/folio/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='folio'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-folio'}], a"
-          pacman -Sy --noconfirm crimson-folio
-          test -x /usr/bin/crimson-folio && test -f /usr/share/applications/crimson-folio.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-folio.png
-          test -x /usr/lib/crimson-folio/crimson-folio-reader
-          pacman -Rns --noconfirm crimson-folio
-          # Site Builder, the same way
-          sudo -u builder -H tools/publish-app.sh --local apps/sitebuilder
-          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/sitebuilder/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='sitebuilder'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-sitebuilder'}], a"
-          pacman -Sy --noconfirm crimson-sitebuilder
-          test -x /usr/bin/crimson-sitebuilder && test -f /usr/share/applications/crimson-sitebuilder.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-sitebuilder.png
-          pacman -Rns --noconfirm crimson-sitebuilder
-          # Encyclopedia, the same way
-          sudo -u builder -H tools/publish-app.sh --local apps/encyclopedia
-          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/encyclopedia/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='encyclopedia'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-encyclopedia'}], a"
-          pacman -Sy --noconfirm crimson-encyclopedia
-          test -x /usr/bin/crimson-encyclopedia && test -f /usr/share/applications/crimson-encyclopedia.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-encyclopedia.png
-          pacman -Rns --noconfirm crimson-encyclopedia
-          # Daily Quotes, the same way
-          sudo -u builder -H tools/publish-app.sh --local apps/quotes
-          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/quotes/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='quotes'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-quotes'}], a"
-          pacman -Sy --noconfirm crimson-quotes
-          test -x /usr/bin/crimson-quotes && test -f /usr/share/applications/crimson-quotes.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-quotes.png
-          test -f /etc/xdg/autostart/crimson-quotes.desktop
-          pacman -Rns --noconfirm crimson-quotes
-          # Theater Mode, the same way (built with parts of utilities/ and browser/)
-          sudo -u builder -H tools/publish-app.sh --local apps/theater
-          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/theater/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='theater'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-theater'}], a"
-          pacman -Sy --noconfirm crimson-theater
-          test -x /usr/bin/crimson-theater && test -f /usr/share/applications/crimson-theater.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-theater.png
-          pacman -Rns --noconfirm crimson-theater
-          # Council (Vala + GTK 4): built from the tree (it's built on crimson-gtk), its tests run by makepkg
-          sudo -u builder -H tools/publish-app.sh --local apps/council
-          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/council/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='council'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-council'}], a"
-          pacman -Sy --noconfirm crimson-council
-          test -x /usr/bin/crimson-council && test -f /usr/share/applications/crimson-council.desktop && test -f /usr/share/icons/hicolor/256x256/apps/crimson-council.png
-          # published again at the same version: it's release 2 (a new file name, so no computer's pacman cache holds a
-          # stale copy), the first is gone, and it installs over the first
-          sudo -u builder -H tools/publish-app.sh --local apps/council
-          v=$(sed -n 's/^pkgver=//p' apps/council/PKGBUILD)
-          ls /srv/crimson-banner-apps/x86_64/crimson-council-$v-2-x86_64.pkg.tar.zst /srv/crimson-banner-apps/x86_64/crimson-council-$v-2-x86_64.pkg.tar.zst.sig
-          ! ls /srv/crimson-banner-apps/x86_64/crimson-council-$v-1-x86_64.pkg.tar.zst 2>/dev/null
-          pacman -Sy --noconfirm crimson-council
-          pacman -Q crimson-council | grep -q -- "$v-2"
-          pacman -Rns --noconfirm crimson-council
-          # Models (a Vala window over a Python helper): installed, its helper answers discover, and removing it
-          # leaves the person's models where they were (LOCAL-AI-PLAN.md, step 1)
-          sudo -u builder -H tools/publish-app.sh --local apps/models
-          python3 -c "import json; d=json.load(open('/srv/crimson-banner-apps/catalog/catalog.json')); import re; v=re.search(r'^pkgver=(.+)$', open('apps/models/PKGBUILD').read(), re.M).group(1); a=[x for x in d['software'] if x['id']=='models'][0]; assert a['version']==v and a['install']==[{'kind':'pacman','package':'crimson-models'}], a"
-          pacman -Sy --noconfirm crimson-models
-          test -x /usr/bin/crimson-models && test -x /usr/bin/crimson-models-helper && test -f /usr/share/applications/crimson-models.desktop
-          test -f /usr/share/icons/hicolor/256x256/apps/crimson-models.png && test -f /usr/share/icons/hicolor/256x256/apps/crimson-assistant.png
-          ! pacman -Ql crimson-models | grep -q models.py
-          mkdir -p /tmp/models-home/crimson-models && printf 'GGUF\003\0\0\0' > "/tmp/models-home/crimson-models/Local - kept.gguf"
-          echo '{"version":1,"id":"ci","task":"discover"}' | XDG_DATA_HOME=/tmp/models-home crimson-models-helper | python3 -c "import json,sys; e=json.loads(sys.stdin.readline()); assert e['event']=='done' and len(e['catalog'])==len(json.load(open('apps/models/catalog.json'))), e"
-          pacman -Rns --noconfirm crimson-models
-          test -f "/tmp/models-home/crimson-models/Local - kept.gguf"
+          # and our own apps, as Software installs them
+          .github/scripts/apps-install.sh
           crimson-apps-repo disable
           # leave the tree as it was (publishing writes the shell's copy of the catalogue and the key)
           sudo -u builder git checkout -- software/catalog.json software/crimson-banner.gpg

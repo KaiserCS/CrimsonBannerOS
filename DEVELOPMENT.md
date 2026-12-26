@@ -79,18 +79,15 @@ and [ISO builds](iso/README.md). `tools/iso.sh all linux` targets the Linux reci
 
 ### Adding an optional app
 
-An app is a folder in `apps/`, but the checks, CI and the catalogue learn of it from lists elsewhere.
-Copy a recent one, such as [Encyclopedia](apps/encyclopedia/README.md), and in the same change add the new app to
+An app is a folder in `apps/`. Its `app.json` and `checks.sh` tell the checks, CI and the catalogue
+[what they need](apps/README.md#its-checks). Copy a recent one, such as [Encyclopedia](apps/encyclopedia/README.md), then add
 
-- [check.sh](check.sh): a `section` line with the files it is built from, and its `sec_NAME` function
-- [tools/ci-part.sh](tools/ci-part.sh): the list of parts, in three places, and its own steps
-- [.github/scripts/changes.sh](.github/scripts/changes.sh): `PARTS`
-- [.github/workflows/check.yml](.github/workflows/check.yml): what the Vala job installs, and the step that packages and installs apps
-- [tools/test-check-selection.sh](tools/test-check-selection.sh): the `GTK` list, and a case of its own
-- `branding/src/app-NAME.svg`, [app-icons.py](branding/app-icons.py), [render.py](branding/render.py) and the [branding table](branding/README.md)
-- `.gitignore`, for its `build/` and `build-model/`
-- the app tables in [README.md](README.md) and [apps/README.md](apps/README.md), the [roadmap](ROADMAP.md) for what is still to try, and
-  the [dependency register](PRINCIPLES.md#dependency-register) for anything new it needs
+- its icon: `branding/src/app-NAME.svg`, drawn by [app-icons.py](branding/app-icons.py), and a line in the [branding table](branding/README.md)
+- a line in the app tables of [README.md](README.md) and [apps/README.md](apps/README.md)
+- what is still to try, in the [roadmap](ROADMAP.md)
+- anything new it needs, in the [dependency register](PRINCIPLES.md#dependency-register)
+
+`tools/test-apps.py` finds what was forgotten, except in the last two.
 
 [apps/README.md](apps/README.md) covers `app.json`, the package and publishing.
 
