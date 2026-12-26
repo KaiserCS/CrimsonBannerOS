@@ -5,12 +5,14 @@
     <comment>Shelf of web pages</comment>
     <sub-class-of type="application/json"/>
     <generic-icon name="x-office-document"/>
+    <glob pattern="*.cbshelf"/>
     <glob pattern="*.crimsonshelf"/>
   </mime-type>
   <mime-type type="application/x-crimson-site">
     <comment>Signed site</comment>
     <sub-class-of type="application/zip"/>
     <generic-icon name="x-office-document"/>
+    <glob pattern="*.cbsite"/>
     <glob pattern="*.crimsonsite"/>
   </mime-type>
 </mime-info>

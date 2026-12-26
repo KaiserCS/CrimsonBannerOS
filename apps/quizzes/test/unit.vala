@@ -46,13 +46,18 @@ int main (string[] args) {
             assert (back.to_text () == z.to_text ());
             assert (back.questions.length == 6 && back.questions[0].right == 1);
             assert (Quiz.free_path (scratch, "../a/b") != z.path);       // never over one that's there
+            // one from before .cbquiz opens, and its name is taken too
+            var old = Path.build_filename (scratch, "Old one.quiz");
+            z.write_to (old);
+            assert (Quiz.is_name (old) && Quiz.is_name (z.path) && !Quiz.is_name ("a.json") && Quiz.load (old).to_text () == z.to_text ());
+            assert (Path.get_basename (Quiz.free_path (scratch, "Old one")) == "Old one 2.cbquiz");
         } catch (Error e) { error ("%s", e.message); }
     });
 
     Test.add_func ("/file/long-name", () => {
         var name = Path.get_basename (Quiz.free_path (scratch, string.nfill (100, 'a') + "éééééééééééééééééééééééééééééé"));
         assert (name.validate () && name.length < 130);
-        assert (Path.get_basename (Quiz.free_path (scratch, " .. ")) == "Quiz.quiz");
+        assert (Path.get_basename (Quiz.free_path (scratch, " .. ")) == "Quiz.cbquiz");
     });
 
     Test.add_func ("/file/refused", () => {
@@ -78,7 +83,7 @@ int main (string[] args) {
 
     Test.add_func ("/file/failed-write", () => {
         var z = example ();
-        z.path = Path.build_filename (scratch, "no such folder", "a.quiz");
+        z.path = Path.build_filename (scratch, "no such folder", "a.cbquiz");
         bool refused = false;
         try { z.save (); } catch (Error e) { refused = true; }
         assert (refused);

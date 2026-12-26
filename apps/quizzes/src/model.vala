@@ -236,6 +236,12 @@ public class Quiz : Object {
         FileUtils.set_contents (to, to_text ());
     }
 
+    /// What a quiz's file's name ends in, and what it ended in before: those still open, and keep their names.
+    public const string EXTENSION = ".cbquiz";
+    public const string OLD_EXTENSION = ".quiz";
+
+    public static bool is_name (string name) { return name.has_suffix (EXTENSION) || name.has_suffix (OLD_EXTENSION); }
+
     /// A name for a new file in a folder, from the title: no slashes or leading dots, and never one that's taken.
     public static string free_path (string folder, string title) {
         var name = new StringBuilder ();
@@ -246,9 +252,13 @@ public class Quiz : Object {
         while (stem.has_prefix (".")) stem = stem.substring (1).strip ();
         while (stem.length > 120) stem = stem.substring (0, stem.index_of_nth_char (stem.char_count () - 1));
         if (stem == "") stem = "Quiz";
-        var path = Path.build_filename (folder, stem + ".quiz");
-        for (int n = 2; FileUtils.test (path, FileTest.EXISTS); n++) path = Path.build_filename (folder, "%s %d.quiz".printf (stem, n));
-        return path;
+        var path = Path.build_filename (folder, stem);
+        for (int n = 2; taken (path); n++) path = Path.build_filename (folder, "%s %d".printf (stem, n));
+        return path + EXTENSION;
+    }
+
+    private static bool taken (string path) {
+        return FileUtils.test (path + EXTENSION, FileTest.EXISTS) || FileUtils.test (path + OLD_EXTENSION, FileTest.EXISTS);
     }
 }
 

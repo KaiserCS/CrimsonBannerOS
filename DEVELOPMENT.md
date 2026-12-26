@@ -67,6 +67,7 @@ and [ISO builds](iso/README.md). `tools/iso.sh all linux` targets the Linux reci
 - Check keyboard access, appearance, offline use and failure states.
 - Protect existing files during upgrades, migration and removal. Review information
   leaving the machine and risks of identifying individual workers.
+- Name a new kind of file `.cb` and what it is, as `.cbdoc` and `.cbslides` are. Keep opening the names used before.
 - Record dependencies, licences, governance and alternatives in [Principles](PRINCIPLES.md).
 - Run affected checks locally and report skips. Review package and installation
   changes, update instructions and verify documentation links.

@@ -71,7 +71,7 @@ public class Shelves : Object {
             if (words == null) return;
             var d = new Gtk.FileDialog ();
             d.title = "Give a Shelf";
-            d.initial_name = LibraryShelf.file_name (s.name) + ".crimsonshelf";
+            d.initial_name = LibraryShelf.file_name (s.name) + ".cbshelf";
             File? f = null;
             try { f = yield d.save (w, null); } catch (Error e) { return; }     // cancelled
             yield f.replace_contents_async (words.data, null, false, FileCreateFlags.REPLACE_DESTINATION, null, null);
@@ -87,8 +87,9 @@ public class Shelves : Object {
         d.title = "Open a Shelf";
         var kinds = new GLib.ListStore (typeof (Gtk.FileFilter));
         var kind = new Gtk.FileFilter ();
-        kind.name = "Shelves (.crimsonshelf)";
-        kind.add_suffix ("crimsonshelf");
+        kind.name = "Shelves (.cbshelf)";
+        kind.add_suffix ("cbshelf");
+        kind.add_suffix ("crimsonshelf");      // before .cbshelf
         kinds.append (kind);
         d.filters = kinds;
         try { yield receive (w, yield d.open (w, null)); } catch (Error e) { }      // cancelled

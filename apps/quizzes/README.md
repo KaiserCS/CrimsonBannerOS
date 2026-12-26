@@ -41,7 +41,7 @@ can't be read are listed with their numbers before anything is added.
 
 ## The file
 
-A `.quiz` file is JSON in UTF-8 (`application/x-crimson-quiz`), kept in `Documents/Quizzes` unless you put it elsewhere:
+A `.cbquiz` file is JSON in UTF-8 (`application/x-crimson-quiz`; `.quiz` before, which still opens), kept in `Documents/Quizzes` unless you put it elsewhere:
 
 ```json
 {

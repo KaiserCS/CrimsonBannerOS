@@ -53,7 +53,7 @@ Crimson.ThemePack find (string what) throws Error {
     if (what.contains ("/") || FileUtils.test (what, FileTest.IS_REGULAR)) return Crimson.ThemePack.load (what);
     foreach (var p in Crimson.ThemePack.installed ())
         if (p.name.casefold () == what.casefold () || Path.get_basename (p.path) == what
-            || p.file_name () == what + Crimson.ThemePack.EXTENSION) return p;
+            || p.file_name () == Crimson.ThemePack.stem (what) + Crimson.ThemePack.EXTENSION) return p;
     throw new Crimson.ThemePackError.INVALID ("no theme pack called %s (crimson-theme list shows them)", what);
 }
 
@@ -251,9 +251,9 @@ int main (string[] args) {
                 else rest += args[i];
             }
             if (rest.length < 1 || rest.length > 2) break;
-            var name = rest.length == 2 ? rest[1] : Path.get_basename (rest[0]).replace (Crimson.ThemePack.EXTENSION, "");
+            var name = rest.length == 2 ? rest[1] : Crimson.ThemePack.stem (Path.get_basename (rest[0]));
             var p = Crimson.ThemePack.from_settings (name, current_settings (), with_mode);
-            var file = rest[0].has_suffix (Crimson.ThemePack.EXTENSION) ? rest[0] : rest[0] + Crimson.ThemePack.EXTENSION;
+            var file = Crimson.ThemePack.is_name (rest[0]) ? rest[0] : rest[0] + Crimson.ThemePack.EXTENSION;
             FileUtils.set_contents (file, p.to_text ());
             print ("%s\n", file);
             return 0;

@@ -8,7 +8,7 @@ nothing about them goes from one computer to another over a network. The hub's l
 
 - **Make one** with **Menu → Signed Sites → Make a Site…**. Choose a folder with an `index.html` in it, and give the site a name. It's signed with your
   Messenger key, so Messenger has to be set up first. The folder isn't changed.
-- **About This Site…**, over every page of a site, has the rest: **Give…** saves it as a `.crimsonsite` file to send in any way,
+- **About This Site…**, over every page of a site, has the rest: **Give…** saves it as a `.cbsite` file to send in any way,
   **New Edition…** makes it again from its folder, and **Remove…** takes it off this computer.
 - **Open one** from the Files app, or with **Menu → Signed Sites → Open a Site File…**. Crimson Online says who signed it before keeping it.
 - A later edition takes the place of an earlier one. An earlier one can't come back over it.
@@ -42,7 +42,8 @@ pass on to pages.
 check, make and list one. A banner on its front page is dyed when it has sites, plain when it has none, and says TBD when its section is still to be decided.
 
 It's installed with Crimson Online, and a new tab has it under the pinned sites. **Menu → Signed Sites → Intranet Hub** opens it too. Its address is
-`crimson-site://hub/`, which no signed site can have. **Save a copy** beside a site downloads its file from GitHub. Open that file to keep the site.
+`crimson-site://hub/`, which no signed site can have. **Save a copy** beside a site downloads its file from GitHub, named `.crimsonsite` so that
+earlier editions of Crimson Online open it too. Open that file to keep the site.
 
 **Newer listings.** The listing is a tree of folders in this repository, [`intranet/`](../intranet/README.md), which says how to change and publish it. The
 committee signs what's made of it with the project's key and puts it on GitHub. Crimson Online looks there:

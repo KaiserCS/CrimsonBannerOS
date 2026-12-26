@@ -36,7 +36,7 @@ Course kept () throws Error {
 
 /// A zip of name, text pairs; a name ending in "@" is a symbolic link to the text.
 string make_zip (string[] pairs) {
-    var path = place () + ".course";
+    var path = place () + ".cbcourse";
     var z = new Archive.Write ();
     z.set_format_zip ();
     assert (z.open_filename (path) == Archive.Result.OK);
@@ -134,7 +134,8 @@ int main (string[] args) {
             var big = new StringBuilder ();
             for (int i = 0; i < 20000; i++) big.append ("a line that goes on\n");
             c.add_file (c.sessions[2], put_file ("Größe ✓.txt", big.str));
-            var path = place () + ".course";
+            var path = place () + ".cbcourse";
+            assert (Pack.is_name (path) && Pack.is_name ("from before.course") && !Pack.is_name ("a.zip"));
             Pack.write (c, path, false);
             var parent = place ();
             var back = Course.load (Pack.open (path, parent));
@@ -153,7 +154,7 @@ int main (string[] args) {
     Test.add_func ("/pack/missing-file", () => {
         try {
             var c = kept ();
-            var path = place () + ".course";
+            var path = place () + ".cbcourse";
             Pack.write (c, path, false);
             var before = File.new_for_path (path).query_info ("standard::size", FileQueryInfoFlags.NONE).get_size ();
             FileUtils.remove (c.file_path ("Agenda.txt"));
@@ -169,8 +170,8 @@ int main (string[] args) {
 
     Test.add_func ("/pack/refused", () => {
         var index = example ().to_text ();
-        assert (not_opened (put_file ("not a zip.course", "words")).length > 0);
-        assert (not_opened (Path.build_filename (scratch, "none.course")).length > 0);
+        assert (not_opened (put_file ("not a zip.cbcourse", "words")).length > 0);
+        assert (not_opened (Path.build_filename (scratch, "none.cbcourse")).length > 0);
         assert (not_opened (make_zip ({ "files/a.txt", "x" })) == "It isn't a course pack");
         assert (not_opened (make_zip ({ "course.json", "{}" })).length > 0);
         foreach (var name in new string[] { "../out.txt", "files/../../out.txt", "/tmp/lessons-out.txt", "files/a/b.txt", "files/.hidden", "other.txt", "files/link@" })

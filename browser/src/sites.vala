@@ -318,7 +318,7 @@ public class Sites : Object {
     public async void give (Gtk.Window w, SignedSite s) {
         var d = new Gtk.FileDialog ();
         d.title = "Give a Site";
-        d.initial_name = LibraryShelf.file_name (s.name) + ".crimsonsite";
+        d.initial_name = LibraryShelf.file_name (s.name) + ".cbsite";
         File f;
         try { f = yield d.save (w, null); } catch (Error e) { return; }     // cancelled
         try {
@@ -334,8 +334,9 @@ public class Sites : Object {
         d.title = "Open a Site";
         var kinds = new GLib.ListStore (typeof (Gtk.FileFilter));
         var kind = new Gtk.FileFilter ();
-        kind.name = "Signed sites (.crimsonsite)";
-        kind.add_suffix ("crimsonsite");
+        kind.name = "Signed sites (.cbsite)";
+        kind.add_suffix ("cbsite");
+        kind.add_suffix ("crimsonsite");      // before .cbsite, and the hub's
         kinds.append (kind);
         d.filters = kinds;
         try { yield receive (w, yield d.open (w, null)); } catch (Error e) { }      // cancelled

@@ -414,7 +414,7 @@ public class LessonsWindow : Gtk.ApplicationWindow {
     }
 
     private async void open_pack () {
-        var f = yield choose ("Open a course pack", "Course packs", { "*.course" });
+        var f = yield choose ("Open a course pack", "Course packs", { "*" + Pack.EXTENSION, "*" + Pack.OLD_EXTENSION });
         if (f != null) yield unpack (f);
     }
 
@@ -957,10 +957,10 @@ public class LessonsWindow : Gtk.ApplicationWindow {
     }
 
     private async void make_pack () {
-        var path = yield choose_new ("Make a course pack", Course.clean (course.name, 100) + ".course");
+        var path = yield choose_new ("Make a course pack", Course.clean (course.name, 100) + Pack.EXTENSION);
         if (path == null) return;
         // it's known by its name; one that's there already is never written over without being asked about
-        if (!path.has_suffix (".course") && !FileUtils.test (path + ".course", FileTest.EXISTS)) path += ".course";
+        if (!Pack.is_name (path) && !FileUtils.test (path + Pack.EXTENSION, FileTest.EXISTS)) path += Pack.EXTENSION;
         var c = course;
         var with = dated;
         try {
