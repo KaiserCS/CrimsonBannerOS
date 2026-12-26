@@ -45,7 +45,7 @@ void change (string file, string name, string? words, string to) throws Error {
 }
 string inside (string file, string name) throws Error { var b = new Ext.ZipRead (file, 1 << 30).read (name); b += 0; return (string) b; }
 
-int main () {
+int main (string[] args) {
     try {
         dir = DirUtils.make_tmp ("sites-XXXXXX");
         var ana = person ("Ana", 'a');
@@ -146,6 +146,23 @@ int main () {
         refused = false;
         try { new SignedSite ().pack (at ("folder"), nobody); } catch (SiteTrouble.NO_KEY e) { refused = true; }
         check (nobody.key == "" && refused, "without a key nothing is signed");
+
+        // the homepage template (args[1]): all of it goes into a site, and its links lead somewhere in it
+        var home = new SignedSite ();
+        home.name = "Homepage";
+        int linked = 0;
+        var lost = "";
+        SignedSite.gather (args[1], out left_out, out size);
+        home = hers.publish (home, args[1], ana);
+        foreach (var p in home.parts) {
+            if (!p.path.has_suffix (".html")) continue;
+            var html = home.read (p);
+            html += 0;
+            MatchInfo m;
+            new Regex ("(?:href|src)=\"([^\"#:]+)[\"#]").match ((string) html, 0, out m);
+            for (; m.matches (); m.next ()) { linked++; if (home.at (m.fetch (1)) == null) lost += m.fetch (1) + " "; }
+        }
+        check (left_out == 0 && linked > 0 && lost == "", "the homepage template makes a whole site (%d links, lost: %s)".printf (linked, lost));
     } catch (Error e) { check (false, e.message); }
     print ("%d failed\n", failed);
     return failed > 0 ? 1 : 0;

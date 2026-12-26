@@ -16,6 +16,19 @@ them goes over a network.
 **Anybody who gets the file can read all of it**, and there's no taking it back. Look through the folder first. Photos can say where and when they
 were taken, and documents who wrote them.
 
+## Starting from the homepage template
+
+[`templates/homepage/`](templates/homepage/index.html) is a homepage for a branch or committee: the next meeting, notices, dates, decisions, papers, who
+to ask and other sites. It isn't installed with Crimson Online, so take the folder from the source.
+
+1. Copy the folder and open its `index.html` in a text editor. Everything in it is an example, with a note over each part.
+2. Copy `agenda.html` for each further page, and put documents in `files/`.
+3. Change `--cloth` and `--accent` at the top of `style.css` for other colours. White words have to show on both.
+4. Make a site from the folder as above, and a **New Edition…** when the next meeting has passed. A page can't tell what day it is.
+
+It follows light and dark, narrow windows and printing. It asks for high contrast through `prefers-contrast`, which Crimson Online doesn't yet
+pass on to pages.
+
 ## Whose it is
 
 | What it says | What's known |
@@ -64,8 +77,9 @@ are made from.
 | `src/sites.vala` | showing, making, giving and taking in |
 | `src/zip-read.vala` | reading a zip nobody has checked, shared with [extensions](EXTENSIONS.md) |
 | `src/softkey.c` | the signing, through OpenSSL |
+| `templates/homepage/` | the homepage template |
 
 A site's pages are shown under a content policy that allows only its own parts. WebKit calls a server named by `<link rel=preconnect>` in spite
 of such a policy, so a tab that shows a site also has that turned off, and scripts in pages with it.
 
-`test/site-test.vala` checks the file and which edition stays. `test/run-selftest.sh` makes a site full of ways to reach the web, and checks that none does.
+`test/site-test.vala` checks the file, which edition stays, and that the template makes a whole site. `test/run-selftest.sh` makes a site full of ways to reach the web, and checks that none does.

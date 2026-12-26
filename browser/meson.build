@@ -95,7 +95,7 @@ test('shelves: the file, its signature, and whose is whose', shelf_test)
 site_test = executable('online-site-test', 'test/site-test.vala', 'src/site-model.vala', 'src/zip-read.vala', 'src/epub.vala', link_with: softkey,
   dependencies: [glib, gio, json, soup, webkit, gtk, vala.find_library('posix'), vala.find_library('online', dirs: meson.current_source_dir() / 'vapi')],
   include_directories: include_directories('src'))
-test('signed sites: the file, its signature, and which edition stays', site_test)
+test('signed sites: the file, its signature, and which edition stays', site_test, args: [meson.current_source_dir() / 'templates/homepage'])
 room_test = executable('online-room-test', 'test/room-test.vala', 'src/room-model.vala', dependencies: [glib, gio, json, vala.find_library('posix')])
 test('rooms: names, colours and what is kept of them', room_test)
 import_test = executable('online-import-test', 'test/import-test.vala', 'src/import-model.vala', 'src/password-model.vala', 'src/passkey-model.vala',
