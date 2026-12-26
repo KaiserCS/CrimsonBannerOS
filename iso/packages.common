@@ -13,6 +13,11 @@ man-db
 less
 nano
 bash-completion
+# the Fish shell, for who chooses it (chsh -s /usr/bin/fish), and what our settings for it use (packaging/fish)
+fish
+eza
+bat
+fastfetch
 xdg-user-dirs
 xdg-utils
 # stack traces of crashes in the journal (systemd-coredump, coredumpctl)

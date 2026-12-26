@@ -80,7 +80,7 @@ and [ISO builds](iso/README.md). `tools/iso.sh all linux` targets the Linux reci
 | `greeter/`, `crimson-gtk/` | the login screen, and the GTK theme everything shares |
 | `compositor/`, `browser/` | redstar-comp in C, and Crimson Online (its window in Vala, its blocker and data file in C, its [extensions](browser/EXTENSIONS.md), its [Library](browser/LIBRARY.md), its [shelves](browser/SHELVES.md), its [signed sites](browser/SITES.md) and [rooms](browser/ROOMS.md), its [dial](browser/DIAL.md), what it [passes on](browser/PASSING-ON.md) to other apps, how it [explains and translates](browser/EXPLAINING.md) with a local model, its [downloads](browser/DOWNLOADS.md), its [blocker](browser/blocker/README.md), [security keys and passkeys](browser/SECURITY-KEYS.md), [saved passwords](browser/PASSWORDS.md) and [addresses](browser/ADDRESSES.md)), each with its tests |
 | `assets/` | the wallpapers, sounds, app pictures and the login screen's background |
-| `packaging/` | the Arch packages (`arch/PKGBUILD`), sessions, login screen, PAM, the Firefox theme (`firefox/`) |
+| `packaging/` | the Arch packages (`arch/PKGBUILD`), sessions, login screen, PAM, the Firefox theme (`firefox/`), [crimson-hello and the Fish settings](packaging/fish/README.md) |
 | `installer/` | the installer: crimson-installer (GTK 4) and crimson-install-system, the part that runs as root, with their tests |
 | `iso/` | the installer ISOs: archiso profile, Calamares settings, the two variants, kernel recipes |
 | `apps/`, `software/` | our own apps for Software, and its catalogue and key |

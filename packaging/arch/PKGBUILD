@@ -17,6 +17,7 @@ makedepends=(meson ninja pkgconf vala vte4 nettle gstreamer gst-plugins-base-lib
              wlroots0.20 wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman
              webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 openssl libsecret libxml2 gnupg gstreamer glib2
              polkit python librsvg)
+checkdepends=(fish)
 # Cordon, the blocker that comes with Crimson Online, is made from these (browser/blocker/README.md says how to take newer
 # ones): uBlock Origin 1.78.2, and its filter lists as they were on 23 December 2026
 _ublock=6e0acf8de00de87d8982f14ae58a4fdcab258b19
@@ -92,6 +93,8 @@ check() {
   meson test -C "$srcdir/utilities" --print-errorlogs
   meson test -C "$srcdir/software" --print-errorlogs
   meson test -C "$srcdir/newshell" --print-errorlogs
+  packaging/fish/test-hello.sh
+  fish --no-config packaging/fish/test.fish
 }
 
 package_crimson-banner() {
@@ -128,6 +131,10 @@ package_crimson-banner-shell() {
            dbus polkit pam libxcrypt systemd glibc pacman-contrib python pyalpm util-linux rsync)
   optdepends=("timeshift: optional pre-upgrade recovery points on ext4"
               'cups: printing'
+              'fish: a friendlier command line in Terminal, with settings of ours'
+              'eza: lists of files with icons, in Fish'
+              'bat: manuals in colour, in Fish'
+              'fastfetch: the computer at a glance when Fish opens'
               'poppler: seeing other programs'"'"' pages before they are printed'
               'bubblewrap: seeing other programs'"'"' pages before they are printed')
   backup=(etc/pam.d/crimson-banner)
@@ -140,6 +147,12 @@ package_crimson-banner-shell() {
   install -Dm644 packaging/crimson-pacman.conf "$pkgdir/usr/share/crimson-banner/pacman.conf"
   install -Dm755 packaging/crimson-update-space "$pkgdir/usr/bin/crimson-update-space"
   install -Dm755 packaging/crimson-hardware-report "$pkgdir/usr/bin/crimson-hardware-report"
+  # crimson-hello, repairs and settings in one command, and the settings for the Fish shell, given to accounts made from
+  # now on (both forked from CachyOS: packaging/fish/README.md)
+  install -Dm755 packaging/crimson-hello "$pkgdir/usr/bin/crimson-hello"
+  install -Dm644 -t "$pkgdir/usr/share/crimson-banner/fish" packaging/fish/crimson-banner.fish packaging/fish/done.fish
+  install -Dm644 packaging/fish/config.fish "$pkgdir/etc/skel/.config/fish/config.fish"
+  install -Dm644 packaging/fish/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE.fish"
   install -Dm644 HARDWARE.md "$pkgdir/usr/share/crimson-banner/HARDWARE.md"
   # Sort either side of 00-crimson-{ext4-recovery,update-snapshot}.
   local phase
