@@ -68,6 +68,9 @@ study circles joins the catalogue.
 - **Shelves.** Collect pages with a note on each, and give them to others as a signed file.
 - **Signed sites.** Turn a folder of web pages into one file signed with your Messenger key. Others can read it offline, see who
   signed it, and pass it on.
+  A site can be up to 2 GB, so it can carry video and sound.
+- **Intranet Hub.** The front page of the intranet, sponsored by the Workers Party of America, is on every new tab. It lists signed
+  sites by who publishes them and carries copies to save, without a network.
 - **Turn back the dial.** Reopen the tabs you had earlier, for up to a week.
 - **Cordon.** A blocker made from uBlock Origin, off until you add it. Its panel names every site a page reaches.
 - **Extensions.** The store offers 43 made for Firefox that ran here without faults. Developer mode opens others. Extensions can have keyboard

@@ -1,8 +1,8 @@
 # Signed sites in Crimson Online
 
 A signed site is a folder of web pages in one file that says whose it is. Whoever has the file can read it without a network and pass it on.
-It's the first step of the [intranet](../ROADMAP.md#later-work-and-dependencies). For now the files are given by hand, and nothing about
-them goes over a network.
+It's how the [intranet](../ROADMAP.md#later-work-and-dependencies) works. The files are given by hand or come with the [hub](#the-hub), and nothing
+about them goes over a network. Fetching them between computers isn't planned.
 
 ## Using them
 
@@ -32,13 +32,19 @@ pass on to pages.
 ## The hub
 
 [`hub/`](hub/index.html) is the intranet's central site, sponsored by the Workers Party of America: the sites that are listed, by who publishes them, and
-how to read, check, make and list one. A banner on its front page is dyed when it has sites, and plain when it has none. The hub is a signed site like
-any other, given by hand. It carries a copy of each site it lists, so whoever has the hub can read them all.
+how to read, check, make and list one. A banner on its front page is dyed when it has sites, and plain when it has none. It carries a copy of each site it lists, so whoever has the hub can read them all.
 
-To put it out, on the computer whose Messenger key signs it:
+It's installed with Crimson Online, and a new tab has it under the pinned sites, with a banner for each part. **Menu → Signed Sites → Intranet Hub** opens it
+too. Its address is `crimson-site://hub/`, which no signed site can have. The system's signed packages vouch for it, and a new listing comes with an update.
+To change what's installed, list sites in `browser/hub/` itself, as in step 3.
+
+It can also be signed and given as a file, like any other site, to people who don't have the update.
+
+To do that, on the computer whose Messenger key signs it:
 
 1. Copy the folder out of the source, for example to `~/Documents/Hub`, and keep that copy.
-2. Put the committee's contact in `publishing.html`, in place of the marked words. Write notices in `index.html`.
+2. Write notices in `index.html`, and see that the committee's contact in `publishing.html` is right. Words marked `<mark class="fill">` are still
+   to be filled in, and `check` below looks for them.
 3. List each site that's sent in. The fingerprint is the one its publisher told you, by some other way than the file came. The tool refuses a file
    signed with another key, or changed after it was signed.
 
@@ -74,7 +80,8 @@ Pages, styles, pictures, fonts, sound and video from its own file. Other files, 
 - load anything from the web, or call a server ahead of time. Links to the web are followed only when they're pressed;
 - be looked for by pages of the web, which can't tell what sites are on the computer.
 
-A site can have up to 2,000 files and 100 MB.
+A site can have up to 2,000 files and 2 GB, so video and sound fit. A big site takes a while to sign and to take in, as every byte is checked, and
+needs its size free on the disk. A USB stick formatted as FAT32 holds one too.
 
 ## What's in the file
 
@@ -86,7 +93,7 @@ A zip that stores its files as they are, so any program that opens zips can read
 
 A site's address, `crimson-site://` and 40 figures, is made of its publisher's key and its number (SHA-256, its first 160 bits). So whoever hands a site on,
 its address proves which publisher it's from. An edition with no files is one its publisher took down. The format has it and Crimson Online
-honours it. The button to make one comes with fetching between computers, as by hand it would reach few.
+honours it. There's no button to make one, as by hand it would reach few.
 
 **A new Messenger key means new addresses.** Readers have to be given the site again.
 
@@ -102,11 +109,12 @@ are made from.
 | `src/zip-read.vala` | reading a zip nobody has checked, shared with [extensions](EXTENSIONS.md) |
 | `src/softkey.c` | the signing, through OpenSSL |
 | `templates/homepage/` | the homepage template |
-| `hub/` | the hub's pages, with its listing in `listing.json` |
+| `hub/` | the hub's pages, with its listing in `listing.json`. `$REDSTAR_ONLINE_HUB` shows another folder in its place |
 | `../tools/intranet-hub.py` | checking a site and listing it in the hub |
 
 A site's pages are shown under a content policy that allows only its own parts. WebKit calls a server named by `<link rel=preconnect>` in spite
-of such a policy, so a tab that shows a site also has that turned off, and scripts in pages with it.
+of such a policy, so a tab that shows a site also has that turned off, and scripts in pages with it. It's told again whenever such a tab arrives
+somewhere, as Back and Forward can bring up a process that missed the change.
 
 `test/site-test.vala` checks the file, which edition stays, and that the template makes a whole site. `test/run-selftest.sh` makes a site full of ways to reach the web, and checks that none does.
 `tools/test-intranet-hub.py` checks the hub's listing.

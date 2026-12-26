@@ -8,24 +8,50 @@ public class ZipStore : Object {
     private ByteArray index = new ByteArray ();
     private uint16 count = 0;
     private static uint32[]? table = null;
+    private OutputStream? to = null;
+    private int64 gone = 0;                 // written to `to` already
+
+    /// One written to `to` as it's made, for what's too big to have in memory. What `finish` gives is the end of it, still to be written.
+    public ZipStore.into (OutputStream to) { this.to = to; }
 
     public void add (string name, uint8[] data) {
-        var start = all.len;
+        begin (name, crc (data), data.length);
+        all.append (data);
+    }
+
+    /// A file of this size and CRC, read from `from` (which is checked by the caller).
+    public void copy (string name, uint32 sum, int64 size, InputStream from, Checksum check) throws Error {
+        begin (name, sum, size);
+        to.write_all (all.data, null);
+        gone += all.len;
+        all.set_size (0);
+        var some = new uint8[1 << 18];
+        for (int64 left = size; left > 0;) {
+            var n = from.read (some[0:int64.min (left, some.length)]);
+            if (n <= 0) break;
+            check.update (some, n);
+            to.write_all (some[0:n], null);
+            gone += n;
+            left -= n;
+        }
+    }
+
+    private void begin (string name, uint32 sum, int64 size) {
+        var start = gone + all.len;
         var head = new ByteArray ();
         put (head, 20, 2);                  // the version that can read it
         put (head, 0x0800, 2);              // names are UTF-8
         put (head, 0, 2);                   // stored
         put (head, 0, 2);
         put (head, 0x21, 2);                // 1 January 1980: the book has its own date inside
-        put (head, crc (data), 4);
-        put (head, data.length, 4);
-        put (head, data.length, 4);
+        put (head, sum, 4);
+        put (head, size, 4);
+        put (head, size, 4);
         put (head, name.length, 2);
         put (head, 0, 2);
         put (all, 0x04034b50, 4);
         all.append (head.data);
         all.append (name.data);
-        all.append (data);
         put (index, 0x02014b50, 4);
         put (index, 20, 2);
         index.append (head.data);
@@ -39,7 +65,7 @@ public class ZipStore : Object {
     }
 
     public Bytes finish () {
-        var start = all.len;
+        var start = gone + all.len;
         all.append (index.data);
         put (all, 0x06054b50, 4);
         put (all, 0, 4);
@@ -55,7 +81,8 @@ public class ZipStore : Object {
         for (int i = 0; i < bytes; i++) to.append ({ (uint8) ((n >> (8 * i)) & 0xff) });
     }
 
-    public static uint32 crc (uint8[] data) {
+    /// `before`: of what came before `data`, to go on from.
+    public static uint32 crc (uint8[] data, uint32 before = 0) {
         if (table == null) {
             var t = new uint32[256];
             for (uint32 i = 0; i < 256; i++) {
@@ -65,7 +92,7 @@ public class ZipStore : Object {
             }
             table = t;
         }
-        uint32 r = 0xffffffffU;
+        uint32 r = before ^ 0xffffffffU;
         foreach (var b in data) r = table[(r ^ b) & 0xff] ^ (r >> 8);
         return r ^ 0xffffffffU;
     }

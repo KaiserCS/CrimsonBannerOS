@@ -439,6 +439,9 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         } else if (current != null && current.site != null) {
             icon = "folder-documents-symbolic";
             tip = "A signed site, from the file on this computer. " + app.sites.hand (current.site);
+        } else if (HubFolder.has (at)) {
+            icon = "folder-documents-symbolic";
+            tip = "The intranet's hub, which came with Crimson Online";
         } else if (at.has_prefix ("https://")) {
             bool good = current.encrypted;
             icon = good ? "channel-secure-symbolic" : "channel-insecure-symbolic";
@@ -678,6 +681,11 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         places.append_submenu ("Shelves", shelves);
         var sites = new Menu ();
         var held = new Menu ();
+        if (app.sites.hub.here) {
+            var hub = new MenuItem ("Intranet Hub", null);
+            hub.set_action_and_target_value ("win.open", new Variant.string (HubFolder.URI));
+            sites.append_item (hub);
+        }
         var stood = app.sites.stand.all ();
         for (int i = 0; i < int.min (stood.length, 20); i++) {
             var it = new MenuItem (menu_label (stood[i].name, "", 48), null);

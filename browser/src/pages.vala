@@ -103,7 +103,7 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
     /// The home page, which a new tab opens with: the bookmarks as covers to flip through, the first nine with a number
     /// (Alt and the number opens one from anywhere, the number alone from here), then, outside private windows, the pages
     /// visited last. The address bar is the search.
-    public string start (Store store, Covers covers, ShelfRack rack, bool private_window, Room? room, int in_store, int in_library) {
+    public string start (Store store, Covers covers, ShelfRack rack, bool private_window, Room? room, int in_store, int in_library, HubFolder hub) {
         var h = head ("Home");
         var marks = store.bookmarks ();
         int shown = int.min (marks.length, COVERS), count = shown;
@@ -128,6 +128,7 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
         h.append_printf ("</section><div class=ways><a class='pane store' href='%s'><span class='fan books' aria-hidden=true><i class='cover i3 s0'></i><i class='cover i0 s0'></i><i class='cover i1 s0'></i><i class='cover i2 s0'></i></span>"
             + "<span><strong>Library</strong><small>%s</small></span></a><a class='pane store' href='%s'><span class=fan aria-hidden=true><i class='cover i2 s0'><b class=art></b></i><i class='cover i1 s3'><b class=art></b></i><i class='cover i0 s2'><b class=art></b></i></span>"
             + "<span><strong>Extension Store</strong><small>%d that work here</small></span></a></div></div>", LIBRARY_URL, held, STORE_URL, in_store);
+        if (hub.here) hub_row (h, hub);
         foreach (var s in rack.all ()) shelf_row (h, s, covers);
         if (marks.length == 0) h.append ("<p class='note muted'>Your bookmarks go here. Press Ctrl+D on a page to add it.</p>");
         if (private_window) h.append ("<p class='note muted'>Private window. Pages, searches and permissions from here are forgotten when it closes. Files you download and pages you bookmark or pin are kept.</p>");
@@ -144,6 +145,20 @@ padding:8px 16px;border-radius:999px;background:ACCENT;color:white;text-decorati
         h.append (part ("home.js"));
         h.append ("</script></body></html>");
         return h.str;
+    }
+
+    /// The intranet's hub on the home page: its banner, and one for each part of its listing, dyed when there are sites in it. (A page of
+    /// the browser's own can't link to a site's address, so these are keys.)
+    private void hub_row (StringBuilder h, HubFolder hub) {
+        h.append ("<div class=shelf><nav class='pane hub' aria-label='Intranet Hub'><a class=lead href='redstar:hub?'><span class=flag aria-hidden=true>★</span>"
+            + "<span><strong>Intranet Hub</strong><small>Sponsored by the Workers Party of America</small></span></a><ul>");
+        foreach (var p in hub.parts ()) {
+            string held = "None yet";
+            if (p.sites > 0) held = p.sites == 1 ? "1 site" : @"$(p.sites) sites";
+            h.append_printf ("<li><a class='flag%s' href='redstar:hub?sites.html%%23%s'><strong>%s</strong><small>%s</small></a></li>", p.sites > 0 ? " dyed" : "",
+                Uri.escape_string (p.id), html_escape (p.name), held);
+        }
+        h.append ("</ul></nav></div>");
     }
 
     /// A shelf on the home page: its name, whose it is, and the first pages on it.

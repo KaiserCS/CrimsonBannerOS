@@ -368,11 +368,25 @@ private class SelfTest : Object {
         yield pause (300);
         check (app.store.pins ().length == 1 && (yield ask (w.current, "document.querySelectorAll('.pins li').length+document.querySelector('.now .pin').textContent")) == "1Unpin", "the key under the covers pins the one in front");
 
+        // the intranet's hub, which is on it when it's installed
+        check ((yield ask (w.current, "document.querySelectorAll('.hub li').length + '|' + document.querySelector('.hub li small').textContent")) == "5|None yet", "the hub is on the home page, with the parts of its listing");
+        expect ("loaded");
+        yield ask (w.current, "document.querySelectorAll('.hub li a')[1].click(); 1");
+        yield arrived ();
+        check ((yield titled (w, "All sites - Crimson Banner Intranet")) && w.current.shown_uri == HubFolder.URI + "sites.html#unions" && w.current.view.get_settings () != app.web_settings, "a banner opens its part of the hub, with the walls of a site (%s)".printf (w.current.shown_uri));
+        check ((yield ask (w.current, "getComputedStyle(document.querySelector('.star')).width")) == "44px", "in its own style");
+        expect ("loaded");
+        w.activate_action ("back", null);
+        yield arrived ();
+        yield titled (w, "Home");
+
+        // (the store's own scripts run after a site and Back, too: Sites.settle)
         expect ("loaded");
         yield ask (w.current, "document.querySelector('.store[href$=extensions]').click()");
         yield arrived ();
         check ((yield titled (w, "Extension Store")) && w.address.text == "" && !w.lookup_action ("pin").enabled, "beside it is the way to the store");
-        check ((yield ask (w.current, FIND)) == "true|true|true|true|true", "the store flips like home, says what the one in front is, and finds by name, kind and licence");
+        var found = yield ask (w.current, FIND);
+        check (found == "true|true|true|true|true", "the store flips like home, says what the one in front is, and finds by name, kind and licence (%s)".printf (found));
         expect ("loaded");
         w.activate_action ("back", null);
         yield arrived ();
@@ -1060,7 +1074,7 @@ private class SelfTest : Object {
         check ("5 files" in m.says && "Left out: 1" in m.says, "it says what's in the folder, and that scripts are left out (%s)".printf (m.says));
         m.write ("Bulletin", "News");
         expect ("loaded");
-        m.keep ();
+        m.keep.begin ();
         yield arrived ();
         yield pause (700);
         var t = w.current;

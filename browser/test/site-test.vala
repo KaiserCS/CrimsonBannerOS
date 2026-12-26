@@ -21,9 +21,23 @@ Members person (string name, char letter, string directory = "") throws Error {
     if (directory != "") put (name + "/directory.json", directory);
     return new Members (at (name));
 }
+SignedSite take (SiteStand stand, string file) throws Error {
+    var loop = new MainLoop ();
+    AsyncResult? done = null;
+    stand.take.begin (file, (o, r) => { done = r; loop.quit (); });
+    loop.run ();
+    return stand.take.end (done);
+}
+SignedSite publish (SiteStand stand, SignedSite s, string folder, Members me) throws Error {
+    var loop = new MainLoop ();
+    AsyncResult? done = null;
+    stand.publish.begin (s, folder, me, (o, r) => { done = r; loop.quit (); });
+    loop.run ();
+    return stand.publish.end (done);
+}
 /// Why a file isn't taken; "" when it is.
 string trouble (SiteStand stand, string file) {
-    try { stand.take (file); return ""; }
+    try { take (stand, file); return ""; }
     catch (SiteTrouble.FORGED e) { return "forged"; }
     catch (SiteTrouble.OLDER e) { return "older"; }
     catch (SiteTrouble.TOO_BIG e) { return "big"; }
@@ -70,7 +84,7 @@ int main (string[] args) {
         var s = new SignedSite ();
         s.name = "Bulletin";
         s.about = "News \"and\" notes";
-        s = hers.publish (s, at ("folder"), ana);
+        s = publish (hers, s, at ("folder"), ana);
         var first = at ("first.crimsonsite");
         FileUtils.set_contents (at ("x"), "");
         File.new_for_path (hers.file_of (s)).copy (File.new_for_path (first), FileCopyFlags.NONE);
@@ -81,10 +95,10 @@ int main (string[] args) {
         check (again.all ().length == 1 && again.all ()[0].about == s.about && again.folder_of (again.all ()[0]) == at ("folder"), "it's there the next time, with the folder it's made from");
 
         var his = new SiteStand (at ("his"));
-        var got = his.take (first);
+        var got = take (his, first);
         check (got.address == s.address && got.by == "Ana" && got.key == ana.key && got.address.length == 40 && his.folder_of (got) == null, "somebody else can take it in");
         var css = got.at ("/more/%C3%A9%20a.css");
-        check (css != null && (string) new Bytes (got.read (css)).get_data () != "" && got.read (css).length == 16, "a file is found by its address");
+        check (css != null && (string) Bytes.unref_to_data (got.read (css)) != "" && got.read (css).length == 16, "a file is found by its address");
         check (got.at ("/").path == "index.html" && got.at ("").path == "index.html" && got.at ("/more/").path == "more/index.html" && got.at ("/../outside") == null && got.at ("/nothing") == null, "so are a folder's front pages, and nothing else is");
 
         var bad = at ("bad.crimsonsite");
@@ -111,9 +125,9 @@ int main (string[] args) {
         check (files == 1, "with nothing left over beside it");
 
         put ("folder/index.html", "<title>Bulletin</title><p>Two");
-        var second = hers.publish (hers.all ()[0], at ("folder"), ana);
+        var second = publish (hers, hers.all ()[0], at ("folder"), ana);
         check (second.made > got.made && second.address == got.address, "a new edition is later, even in the same second");
-        var newer = his.take (hers.file_of (second));
+        var newer = take (his, hers.file_of (second));
         check (his.all ().length == 1 && newer.made == second.made, "it takes the older one's place");
         check (trouble (his, first) == "older", "and the older one can't come back");
 
@@ -121,15 +135,15 @@ int main (string[] args) {
         fake.id = s.id;
         fake.name = "Bulletin";
         var theirs = new SiteStand (at ("theirs"));
-        fake = theirs.publish (fake, at ("folder"), eve);
-        his.take (theirs.file_of (fake));
+        fake = publish (theirs, fake, at ("folder"), eve);
+        take (his, theirs.file_of (fake));
         check (fake.address != s.address && his.all ().length == 2, "another's with the same number and name has its own place");
 
         var gone = new SignedSite ();
         gone.id = s.id;
         gone.name = "Bulletin";
         gone.made = second.made + 5;
-        FileUtils.set_data (bad, gone.pack (null, ana).get_data ());
+        gone.pack (null, ana, bad);
         check (trouble (his, bad) == "" && his.find (s.address).withdrawn && trouble (his, hers.file_of (second)) == "older", "one its publisher takes down is emptied, and stays so");
 
         his.remove (his.find (s.address));
@@ -144,7 +158,7 @@ int main (string[] args) {
         check (ben.known (ana.key) == "Ana Ruiz" && ben.known (eve.key) == null && ben.taken ("ana ruiz", eve.key) && !ben.taken ("Ana Ruiz", ana.key), "the directory says whose key it is, and when a name is somebody else's");
         var nobody = new Members (at ("nowhere"));
         refused = false;
-        try { new SignedSite ().pack (at ("folder"), nobody); } catch (SiteTrouble.NO_KEY e) { refused = true; }
+        try { new SignedSite ().pack (at ("folder"), nobody, at ("nobody")); } catch (SiteTrouble.NO_KEY e) { refused = true; }
         check (nobody.key == "" && refused, "without a key nothing is signed");
 
         // the homepage template (args[1]): all of it goes into a site, and its links lead somewhere in it
@@ -153,16 +167,54 @@ int main (string[] args) {
         int linked = 0;
         var lost = "";
         SignedSite.gather (args[1], out left_out, out size);
-        home = hers.publish (home, args[1], ana);
+        home = publish (hers, home, args[1], ana);
         foreach (var p in home.parts) {
             if (!p.path.has_suffix (".html")) continue;
-            var html = home.read (p);
+            var html = Bytes.unref_to_data (home.read (p));
             html += 0;
             MatchInfo m;
             new Regex ("(?:href|src)=\"([^\"#:]+)[\"#]").match ((string) html, 0, out m);
             for (; m.matches (); m.next ()) { linked++; if (home.at (m.fetch (1)) == null) lost += m.fetch (1) + " "; }
         }
         check (left_out == 0 && linked > 0 && lost == "", "the homepage template makes a whole site (%d links, lost: %s)".printf (linked, lost));
+
+        // one too big to have in memory twice over: a sparse file, so it takes no room here before it's packed
+        put ("films/index.html", "<!doctype html><title>Films</title>");
+        var long = File.new_for_path (at ("films/long.mp4")).create (FileCreateFlags.NONE);
+        ((Seekable) long).seek ((300 << 20) - 3, SeekType.SET);
+        long.write_all ("end".data, null);
+        long.close ();
+        var films = new SignedSite ();
+        films.name = "Films";
+        films = publish (hers, films, at ("films"), ana);
+        films = take (his, hers.file_of (films));
+        var film = films.at ("long.mp4");
+        var end = films.read (film);
+        check (film.size == 300 << 20 && !films.slow (film) && end.length == film.size && ((string) Bytes.unref_to_data (end.slice (end.length - 3, end.length))).has_prefix ("end"), "a film of 300 MB goes in and comes out whole");
+        var opened = SignedSite.open (his.file_of (films));
+        check (opened.slow (opened.at ("long.mp4")) && !opened.slow (opened.at ("")), "a big part is looked through once, when it's first shown");
+        uint8[] one = { 7 };
+        var spoiled = File.new_for_path (at ("spoiled.crimsonsite"));
+        File.new_for_path (hers.file_of (films)).copy (spoiled, FileCopyFlags.OVERWRITE);
+        var io = spoiled.open_readwrite ();
+        io.seek (200 << 20, SeekType.SET);
+        io.output_stream.write_all (one, null);
+        io.close ();
+        check (trouble (his, spoiled.get_path ()) == "forged", "and one byte of it changed is found");
+        var left = Dir.open (at ("his"));
+        unowned string? each;
+        int coming = 0;
+        while ((each = left.read_name ()) != null) if (each.has_prefix (".coming")) coming++;
+        check (coming == 0, "nothing half done is left behind");
+
+        // the hub as it comes with the browser (args[2])
+        var hub = new HubFolder (args[2]);
+        check (hub.here && hub.at ("/sites.html") != null && hub.at ("/") == hub.at ("/index.html"), "the hub's pages are found");
+        check (hub.at ("/../meson.build") == null && hub.at ("/%2e%2e/meson.build") == null && hub.at ("//etc/passwd") == null && hub.at ("/gone.html") == null, "and nothing outside it is");
+        put ("hub/listing.json", "{\"Parts\":[{\"Id\":\"unions\",\"Name\":\"Unions\",\"Sites\":2},{\"Id\":\"x\"},7],\"Sites\":[]}");
+        var parts = new HubFolder (at ("hub")).parts ();
+        check (hub.parts ().length == 5 && parts.length == 1 && parts[0].name == "Unions" && parts[0].sites == 2, "with what's in each part of its listing");
+        check (!new HubFolder (at ("hub")).here && new HubFolder (at ("none")).parts ().length == 0, "without its pages it isn't there");
     } catch (Error e) { check (false, e.message); }
     print ("%d failed\n", failed);
     return failed > 0 ? 1 : 0;

@@ -30,6 +30,15 @@ public class ZipRead : Object {
     /// What one file holds.
     public uint8[] read (string name) throws Error { return contents (find (name)); }
 
+    /// The same without a copy of it, when it's stored as it is; null when it's packed. Its own checksum isn't looked at.
+    public Bytes? stored (string name) throws Error {
+        var f = find (name);
+        if (f.method != 0) return null;
+        if (f.packed != f.size) throw new PackageError.UNREADABLE ("the file is damaged");
+        var from = start_of (f);
+        return map.get_bytes ().slice ((size_t) from, (size_t) (from + f.packed));
+    }
+
     protected Entry? find_or_null (string name) {
         for (int i = 0; i < files.length; i++) if (files[i].name == name) return files[i];
         return null;
@@ -94,10 +103,15 @@ public class ZipRead : Object {
         return true;
     }
 
-    protected uint8[] contents (Entry f) throws Error {
+    private int64 start_of (Entry f) throws PackageError {
         if (number (f.at, 4) != 0x04034b50) throw new PackageError.UNREADABLE ("the file is damaged");
         int64 from = f.at + 30 + number (f.at + 26, 2) + number (f.at + 28, 2);
         if (f.packed > data.length || from + f.packed > data.length) throw new PackageError.UNREADABLE ("the file is damaged");
+        return from;
+    }
+
+    protected uint8[] contents (Entry f) throws Error {
+        var from = start_of (f);
         if (f.size > most) throw new PackageError.TOO_BIG ("there's too much in it");
         uint8[] got;
         if (f.method == 0) got = data[from:from + f.packed];
