@@ -209,7 +209,7 @@ public class DiskPage : Gtk.Box {
         }
         var d = chosen_disk ();
         if (d != null && d.esp.length == 0 && d.small_esp > 0)
-            box.append (Parts.text (("This disk's EFI partition is %s, and Install alongside needs 256 MiB. After making room, use " +
+            box.append (Parts.text (("This disk's EFI partition is %s, and Install alongside needs 96 MiB. After making room, use " +
                                      "Advanced partitioning, and make a new EFI partition of 512 MiB in it.").printf (Disk.human_size (d.small_esp)), "note", 66));
         var close = new Gtk.Button.with_label ("Close");
         close.add_css_class ("pill");
@@ -505,7 +505,7 @@ public class DiskPage : Gtk.Box {
         beside_choice.sensitive = uefi && d.esp.length == 1 && room;
         string beside = "Uses the largest space no partition has.";
         if (!uefi) beside = "Needs the USB stick started in UEFI mode.";
-        else if (d.esp.length == 0 && d.small_esp > 0) beside = "Needs a 256 MiB EFI partition. This disk's is %s.".printf (Disk.human_size (d.small_esp));
+        else if (d.esp.length == 0 && d.small_esp > 0) beside = "Needs a 96 MiB EFI partition. This disk's is %s.".printf (Disk.human_size (d.small_esp));
         else if (d.esp.length != 1) beside = "Needs exactly one EFI partition on this disk.";
         else if (!room) beside = "Needs 20 GiB that no partition has.";
         else if (d.measured) beside = "Uses the %s that no partition has.".printf (Disk.human_size (d.largest_free));

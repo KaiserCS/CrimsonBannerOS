@@ -34,9 +34,10 @@ Do this in Windows before installing beside it on the same disk.
    Windows doesn't fully close its drives, and they can't be opened safely from another system.
 4. Open **Disk Management**, right-click `C:` and choose **Shrink Volume**. Free at least 20 GiB (20480 MB), or
    60 GiB to be comfortable. Leave the space unallocated.
-5. Check the size of the **EFI System Partition** there. **Install alongside** needs 256 MiB, and Windows often
-   makes one of 100 MB. If yours is smaller, choose **Advanced partitioning** in the installer, and make a new
-   512 MiB EFI partition and a system partition in the free space. Leave the Windows partitions as they are.
+5. Check the size of the **EFI System Partition** there. **Install alongside** needs 96 MiB with 16 MiB free, and
+   the 100 MB one that Windows makes is enough. If yours is smaller, choose **Advanced partitioning** in the
+   installer, and make a new 512 MiB EFI partition and a system partition in the free space. Leave the Windows
+   partitions as they are.
 6. Choose **Restart**, not Shut down, start from the USB drive, and choose **Install alongside**.
 
 To start Windows afterwards, pick it in the start menu, or in the firmware's own boot menu if it isn't listed.

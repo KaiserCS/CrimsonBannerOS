@@ -107,6 +107,7 @@ study circles joins the catalogue.
 - **Installer.** It draws the disk as it is now and as it will be before you confirm, and a map sets your time zone.
   Install alongside can't be chosen without 20 GiB of free room. **Erase the disk is still the default choice**, except on a disk
   with Windows: there you choose first, and the page explains [how to keep Windows](INSTALLATION.md#keep-windows).
+  Install alongside now accepts the 100 MB EFI partition that Windows makes.
 - **Software.** Browse by category, open programs from their page, and confirm before removing one.
 
 ### Apps

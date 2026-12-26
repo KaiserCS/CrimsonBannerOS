@@ -92,7 +92,7 @@ public class Disk : Object {
 
 namespace Disks {
     public const uint64 MIN_SIZE = 20ULL << 30;
-    public const uint64 MIN_ESP = 256ULL << 20;
+    public const uint64 MIN_ESP = 96ULL << 20;     // Windows makes one of 100 MiB; GRUB puts under 1 there
 
     /// The disks in lsblk -J -b -o NAME,PATH,SIZE,MODEL,TYPE,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS,PARTTYPE,PARTUUID,DISK-SEQ,START output; the live one
     /// is the disk holding live_source (the device archiso booted from), if given.

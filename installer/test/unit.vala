@@ -151,11 +151,14 @@ void test_disks () {
     assert (sda.parts[1].system && sda.parts[1].data && sda.parts[1].reusable ());
     assert (sda.parts[1].path.has_prefix ("/dev/sda") && sda.parts[1].fstype == "ext4");
     // a disk with an LVM physical volume is left to the advanced installer
-    // Windows with the small EFI partition its own setup makes: seen, and not one to share
-    var win = Disks.parse ("""{"blockdevices": [{"name":"sda", "path":"/dev/sda", "size":256060514304, "type":"disk", "ro":false, "children": [
+    // Windows with the EFI partition its own setup makes, 100 MiB, and one too small to share
+    string windows = """{"blockdevices": [{"name":"sda", "path":"/dev/sda", "size":256060514304, "type":"disk", "ro":false, "children": [
         {"name":"sda1", "path":"/dev/sda1", "start":2048, "size":104857600, "type":"part", "fstype":"vfat", "parttype":"c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "partuuid":"11111111-1234-1234-1234-123456789abc"},
-        {"name":"sda2", "path":"/dev/sda2", "start":206848, "size":200000000000, "type":"part", "fstype":"BitLocker"}]}]}""")[0];
-    assert (win.windows && win.esp.length == 0 && win.small_esp == 104857600);
+        {"name":"sda2", "path":"/dev/sda2", "start":206848, "size":200000000000, "type":"part", "fstype":"BitLocker"}]}]}""";
+    var win = Disks.parse (windows)[0];
+    assert (win.windows && win.esp.length == 1 && win.small_esp == 0);
+    win = Disks.parse (windows.replace ("104857600", "52428800"))[0];
+    assert (win.windows && win.esp.length == 0 && win.small_esp == 52428800);
     var lvm = Disks.parse ("""{"blockdevices": [{"name":"sdc", "path":"/dev/sdc", "size":256060514304, "type":"disk", "ro":false,
         "children": [{"name":"sdc1", "path":"/dev/sdc1", "size":256059465728, "type":"part", "fstype":"LVM2_member",
                       "partuuid":"45678901-1234-1234-1234-123456789abc", "parttype":"e6d6d379-f507-44c2-a23c-238f2a3df928"}]}]}""");

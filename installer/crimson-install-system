@@ -236,11 +236,14 @@ else
   type=$(sfdisk --part-type "$disk" "$espn") || fail "cannot read EFI partition type"
   [ "${type,,}" = c12a7328-f81f-11d2-ba4b-00a0c93ec93b ] &&
     [ "$(blkid -p -s TYPE -o value "$ESP")" = vfat ] &&
-    [ "$(blockdev --getsize64 "$ESP")" -ge 268435456 ] || fail "invalid EFI system partition"
+    [ "$(blockdev --getsize64 "$ESP")" -ge 100663296 ] || fail "invalid EFI system partition"   # 96 MiB: Windows makes 100
   if [ "${CRIMSON_INSTALL_NO_ESP_MOUNT:-0}" != 1 ]; then
     T=$(mktemp -d /tmp/crimson-esp.XXXXXX) || fail "cannot check EFI files"
     mount -t vfat -o ro,nosuid,nodev,noexec "$ESP" "$T" || fail "cannot read EFI files"
     [ ! -e "$T/EFI/crimson-banner" ] || fail "Crimson boot files already exist, use advanced partitioning"
+    # GRUB's loader is under 1 MiB. The kernels are in /boot, on the system's own partition
+    room=$(df --output=avail -B1 "$T" | tail -n 1) || fail "cannot measure the EFI partition"
+    [ "$room" -ge 16777216 ] || fail "the EFI partition is full: it needs 16 MiB free"
     umount "$T" && rmdir "$T" || fail "cannot detach EFI partition"
     T=""
   fi

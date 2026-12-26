@@ -13,8 +13,9 @@ except on a disk with Windows, where nothing is selected until you choose.
 | Choose partitions | Formats the selected Linux root and any extra partitions explicitly marked for formatting. Reuses your chosen EFI partition | UEFI, GPT and a Linux partition of at least 20 GiB |
 | Advanced partitioning | Opens Calamares with its own choices and confirmation | Use to create, delete or resize partitions, set other mount points or encrypt a shared disk |
 
-Both shared layouts require a FAT EFI system partition of at least 256 MiB. Windows often makes one of 100 MB. The page
-says so when that is the reason, and [Keep Windows](../INSTALLATION.md#keep-windows) has the way around it.
+Both shared layouts require a FAT EFI system partition of at least 96 MiB with 16 MiB free. The
+100 MB one that Windows makes is enough, as the kernels are in `/boot` on the system partition. For a smaller one, see
+[Keep Windows](../INSTALLATION.md#keep-windows).
 Install alongside requires exactly one eligible EFI partition. **Choose partitions** lets you select one.
 They leave partition sizes, the EFI filesystem, other vendors' boot files and the fallback boot path intact.
 The installer refuses a conflicting EFI/crimson-banner directory. Use the firmware boot menu to choose another OS
