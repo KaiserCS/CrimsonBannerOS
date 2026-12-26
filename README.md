@@ -156,7 +156,7 @@ Erase the disk.** Check the target drive and every partition operation before co
 | --- | --- |
 | Hardware | The published desktop results cover a Ryzen 7 5700X and Radeon RX 7600. Older Intel and laptop testing remains open |
 | Processor and graphics | x86-64 with a KMS graphics driver for the desktop |
-| Storage | At least 20 GiB for the native target. Installing alongside another OS needs contiguous unallocated space |
+| Storage | At least 20 GiB for the native target. Installing alongside another OS needs contiguous unallocated space. [Keeping Windows](INSTALLATION.md#keep-windows) |
 | Memory | A tested minimum has yet to be published |
 | Boot | Leave Secure Boot off. The native shared-disk layouts require UEFI and GPT |
 | Network | The live installer works offline. Downloads, network services and online updates require connectivity |
@@ -185,7 +185,14 @@ Download the matching `.iso.sha256` from the same release into the same folder. 
 sha256sum -c crimson-banner-VERSION-x86_64.iso.sha256
 ```
 
-Require `OK`. If the check fails, download the image again and don't install from it.
+On Windows, run these in PowerShell, in the folder with both files:
+
+```powershell
+(Get-FileHash crimson-banner-VERSION-x86_64.iso).Hash
+Get-Content crimson-banner-VERSION-x86_64.iso.sha256
+```
+
+Require `OK`, or in PowerShell the same 64 letters and digits twice. Capitals don't matter. If the check fails, download the image again and don't install from it.
 
 The checksum detects a damaged or incomplete download. It can't prove who made the image, because anyone
 able to replace the ISO on the release page could replace its checksum too. Installer images

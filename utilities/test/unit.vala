@@ -257,8 +257,67 @@ async void files_on_disk (string tmp) throws Error {
     yes (found[0].place == Path.build_filename (a, "Drafts", "old") || found[0].place == Path.build_filename (b, "Drafts", "old"), "with the folder each is in");
 }
 
+/// A Windows drive's folders, found and copied.
+async void windows_drive (string tmp) throws Error {
+    string drive = Path.build_filename (tmp, "win dows"), here = Path.build_filename (tmp, "here");
+    string ana = Path.build_filename (drive, "Users", "Ana");
+    foreach (var d in new string[] { "Windows", "Users/Public/AppData", "Users/Ana/AppData", "Users/Ana/Documents/Letters", "Users/Ana/Music", "Users/Ana/OneDrive/Documents" })
+        DirUtils.create_with_parents (Path.build_filename (drive, d), 0755);
+    FileUtils.set_contents (ana + "/Documents/Letters/one.txt", "hello");
+    FileUtils.set_contents (ana + "/Documents/desktop.ini", "x");
+    FileUtils.set_contents (ana + "/Music/desktop.ini", "x");
+    FileUtils.set_contents (ana + "/OneDrive/Documents/two.txt", "cloud");
+    FileUtils.chmod (ana + "/Documents/Letters/one.txt", 0777);
+    FileUtils.symlink (ana + "/Music", ana + "/Documents/My Music");
+
+    var mounts = "/dev/sda1 / ext4 rw 0 0\n/dev/sda3 %s fuseblk ro 0 0\n/dev/sda4 /nowhere ntfs3 ro 0 0\n".printf (drive.replace (" ", "\\040"));
+    var roots = WindowsDrive.roots (mounts);
+    yes (roots.length == 1 && roots[0] == drive, "the Windows drive among the mounts, with a space in its name");
+    var people = WindowsDrive.people (drive);
+    yes (people.length == 1 && people[0].name == "Ana", "the people, without Public");
+    var folders = WindowsDrive.folders (people[0]);
+    yes (folders.length == 2 && folders[0].label == "Documents" && folders[1].label == "Documents in OneDrive", "folders with something in them");
+
+    bool guarded = Posix.getuid () != 0;                  // root reads everything
+    if (guarded) {
+        FileUtils.set_contents (ana + "/Documents/away.txt", "online only");
+        FileUtils.chmod (ana + "/Documents/away.txt", 0);
+    }
+    for (int round = 0; round < 2; round++) {
+        var copy = new WindowsDrive.Copy ();
+        yield copy.count (folders);
+        yes (copy.total > 0, "counted");
+        yield copy.run (folders, (place) => { return here; });
+        eq (copy.files.to_string (), "2", "files copied");
+        eq (copy.missed.to_string (), guarded ? "1" : "0", "one that can't be read is counted, and the rest still comes");
+    }
+    string text;
+    FileUtils.get_contents (here + "/From Windows/Letters/one.txt", out text);
+    eq (text, "hello", "what's in it");
+    yes (exists (here + "/From Windows (OneDrive)/two.txt"), "OneDrive's kept apart");
+    yes (!exists (here + "/From Windows/desktop.ini") && !exists (here + "/From Windows/My Music") && !exists (here + "/From Windows/away.txt"), "without Windows' notes and links, or half of a file");
+    yes (!FileUtils.test (here + "/From Windows/Letters/one.txt", FileTest.IS_EXECUTABLE), "a letter isn't a program");
+    yes (exists (here + "/From Windows (copy)/Letters/one.txt"), "a second time goes beside the first");
+
+    var stopped = new WindowsDrive.Copy ();
+    stopped.cancel.cancel ();
+    yield stopped.run (folders, (place) => { return here + "/none"; });
+    yes (stopped.files == 0 && stopped.missed == 0 && !exists (here + "/none"), "stopped before it began");
+}
+
 int main (string[] args) {
     Test.init (ref args);
+
+    Test.add_func ("/windows-drive", () => {
+        string tmp = "";
+        try { tmp = DirUtils.make_tmp ("windows-XXXXXX"); } catch (Error e) { error (e.message); }
+        var loop = new MainLoop ();
+        windows_drive.begin (tmp, (obj, res) => {
+            try { windows_drive.end (res); } catch (Error e) { error ("windows drive: %s", e.message); }
+            loop.quit ();
+        });
+        loop.run ();
+    });
 
     Test.add_func ("/calculator", () => {
         eq (keys ("12 + 30 =").display, "42", "12 + 30");

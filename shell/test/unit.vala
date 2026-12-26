@@ -1368,6 +1368,28 @@ void browser_and_diagnostics_tests () {
             {"type": "url", "name": "Local", "url": "chrome://flags"}]}}}""");
         var found = Session.BrowserImport.detect (home);
         yes (found.length == 1 && found[0].name == "Chromium" && found[0].kind == "chromium", "a browser found");
+        // a Windows drive: its people without Windows' own, their folders with files in them, their browsers
+        var win = Path.build_filename (dir, "win dows");
+        var ana = Path.build_filename (win, "Users", "Ana");
+        foreach (var d in new string[] { "Windows", "Users/Public/AppData", "Users/Default/AppData", "Users/Ana/Documents", "Users/Ana/Music",
+                                         "Users/Ana/OneDrive/Pictures", "Users/Ana/AppData/Local/Microsoft/Edge/User Data/Default",
+                                         "Users/Ana/AppData/Roaming/Mozilla/Firefox/Profiles/ab.default-release/bookmarkbackups" })
+            DirUtils.create_with_parents (Path.build_filename (win, d), 0755);
+        FileUtils.set_contents (Path.build_filename (ana, "Documents", "a.docx"), "x");
+        FileUtils.set_contents (Path.build_filename (ana, "Music", "desktop.ini"), "x");
+        FileUtils.set_contents (Path.build_filename (ana, "OneDrive", "Pictures", "a.jpg"), "x");
+        FileUtils.set_contents (Path.build_filename (ana, "AppData", "Local", "Microsoft", "Edge", "User Data", "Default", "Bookmarks"), "{}");
+        var mounts = "/dev/sda3 %s ntfs3 ro 0 0\n/dev/sda4 %s ext4 rw 0 0\n/dev/sda5 /nowhere ntfs3 ro 0 0\n".printf (win.replace (" ", "\\040"), dir);
+        var roots = WindowsDrive.roots (mounts);
+        yes (roots.length == 1 && roots[0] == win, "a Windows drive that is open, by its folders");
+        var people = WindowsDrive.people (win);
+        yes (people.length == 1 && people[0].name == "Ana", "its people, not Windows' own accounts");
+        string[] brought = {};
+        foreach (var f in WindowsDrive.folders (people[0])) brought += f.label;
+        yes (string.joinv (",", brought) == "Documents,Pictures in OneDrive", "their folders with files in them");
+        string[] browsers = {};
+        foreach (var s in Session.BrowserImport.detect_windows (win)) browsers += s.kind + ":" + s.name;
+        yes (string.joinv (";", browsers) == "firefox:Firefox, Ana on Windows;chromium:Microsoft Edge, Ana on Windows", "their browsers");
         var marks = Session.BrowserImport.chrome_bookmarks (Path.build_filename (chrome, "Bookmarks"));
         yes (marks.length == 2 && marks[1].url == "https://b.example/" && marks[1].time == 1655526400, "Chromium's bookmarks, its time");
         int nb, nh;

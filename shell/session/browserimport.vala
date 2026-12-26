@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Bookmarks and history from browsers already on this computer, into Crimson Online (the C# shell's
 // Services/BrowserImport.cs): Firefox and LibreWolf (places.sqlite, or the bookmark backups) and the Chromium family
-// (Bookmarks JSON, History). History needs the sqlite3 program; bookmarks work without it. Nothing already in
+// (Bookmarks JSON, History), and the same on a Windows drive that is open. History needs the sqlite3 program; bookmarks work without it. Nothing already in
 // Crimson Online is added twice.
 namespace Session.BrowserImport {
 
@@ -40,50 +40,75 @@ namespace Session.BrowserImport {
         return Posix.stat (f, out st) == 0 ? (int64) st.st_size : 0;
     }
 
-    /// The browser profiles found under a home folder.
+    // Firefox's profiles in a folder of them, the one with the most history first
+    private Source[] firefox_in (string name, string root) {
+        Source[] list = {};
+        var found = new GenericArray<string> ();
+        foreach (var n in subdirs (root)) {
+            var d = Path.build_filename (root, n);
+            if (exists (d, "places.sqlite") || FileUtils.test (Path.build_filename (d, "bookmarkbackups"), FileTest.IS_DIR)) found.add (d);
+        }
+        found.sort ((a, b) => {
+            var x = size_of (Path.build_filename (a, "places.sqlite")), y = size_of (Path.build_filename (b, "places.sqlite"));
+            return x < y ? 1 : x > y ? -1 : 0;
+        });
+        foreach (var d in found.data) {
+            var n = Path.get_basename (d);
+            int dot = n.index_of (".");
+            var profile = dot >= 0 && dot < n.length - 1 ? n.substring (dot + 1) : n;
+            list += new Source (found.length > 1 ? "%s — %s".printf (name, profile) : name, "firefox", d);
+        }
+        return list;
+    }
+
+    private Source[] chromium_in (string name, string root) {
+        Source[] list = {};
+        if (!FileUtils.test (root, FileTest.IS_DIR)) return list;
+        string[] profiles = {};
+        if (exists (root, "Bookmarks") || exists (root, "History")) profiles += root;      // Opera keeps it at the top
+        var names = subdirs (root);
+        qsort_names (ref names);
+        foreach (var n in names) {
+            var d = Path.build_filename (root, n);
+            if ((n == "Default" || n.has_prefix ("Profile ")) && (exists (d, "Bookmarks") || exists (d, "History"))) profiles += d;
+        }
+        foreach (var p in profiles)
+            list += new Source (profiles.length > 1 ? "%s — %s".printf (name, Path.get_basename (p)) : name, "chromium", p);
+        return list;
+    }
+
+    /// The browser profiles found under a home folder; with none given, the person's own and those on a Windows
+    /// drive that is open.
     public Source[] detect (string? home = null) {
         var h = home ?? Environment.get_home_dir ();
         Source[] list = {};
         string[] firefox = { "Firefox", ".mozilla/firefox", "Firefox (Snap)", "snap/firefox/common/.mozilla/firefox",
                              "Firefox (Flatpak)", ".var/app/org.mozilla.firefox/.mozilla/firefox", "LibreWolf", ".librewolf" };
-        for (int i = 0; i < firefox.length; i += 2) {
-            var root = Path.build_filename (h, firefox[i + 1]);
-            var found = new GenericArray<string> ();
-            foreach (var n in subdirs (root)) {
-                var d = Path.build_filename (root, n);
-                if (exists (d, "places.sqlite") || FileUtils.test (Path.build_filename (d, "bookmarkbackups"), FileTest.IS_DIR)) found.add (d);
-            }
-            // the profile with the most history first
-            found.sort ((a, b) => {
-                var x = size_of (Path.build_filename (a, "places.sqlite")), y = size_of (Path.build_filename (b, "places.sqlite"));
-                return x < y ? 1 : x > y ? -1 : 0;
-            });
-            foreach (var d in found.data) {
-                var n = Path.get_basename (d);
-                int dot = n.index_of (".");
-                var profile = dot >= 0 && dot < n.length - 1 ? n.substring (dot + 1) : n;
-                list += new Source (found.length > 1 ? "%s — %s".printf (firefox[i], profile) : firefox[i], "firefox", d);
-            }
-        }
+        for (int i = 0; i < firefox.length; i += 2) foreach (var s in firefox_in (firefox[i], Path.build_filename (h, firefox[i + 1]))) list += s;
         string[] chromium = { "Google Chrome", ".config/google-chrome", "Chromium", ".config/chromium",
                               "Chromium (Snap)", "snap/chromium/common/chromium", "Brave", ".config/BraveSoftware/Brave-Browser",
                               "Microsoft Edge", ".config/microsoft-edge", "Vivaldi", ".config/vivaldi", "Opera", ".config/opera",
                               "Google Chrome (Flatpak)", ".var/app/com.google.Chrome/config/google-chrome",
                               "Chromium (Flatpak)", ".var/app/org.chromium.Chromium/config/chromium",
                               "Brave (Flatpak)", ".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser" };
-        for (int i = 0; i < chromium.length; i += 2) {
-            var root = Path.build_filename (h, chromium[i + 1]);
-            if (!FileUtils.test (root, FileTest.IS_DIR)) continue;
-            string[] profiles = {};
-            if (exists (root, "Bookmarks") || exists (root, "History")) profiles += root;      // Opera keeps it at the top
-            var names = subdirs (root);
-            qsort_names (ref names);
-            foreach (var n in names) {
-                var d = Path.build_filename (root, n);
-                if ((n == "Default" || n.has_prefix ("Profile ")) && (exists (d, "Bookmarks") || exists (d, "History"))) profiles += d;
-            }
-            foreach (var p in profiles)
-                list += new Source (profiles.length > 1 ? "%s — %s".printf (chromium[i], Path.get_basename (p)) : chromium[i], "chromium", p);
+        for (int i = 0; i < chromium.length; i += 2) foreach (var s in chromium_in (chromium[i], Path.build_filename (h, chromium[i + 1]))) list += s;
+        if (home == null) foreach (var root in WindowsDrive.roots ()) foreach (var s in detect_windows (root)) list += s;
+        return list;
+    }
+
+    /// The browser profiles of the people on a Windows drive.
+    public Source[] detect_windows (string root) {
+        Source[] list = {};
+        string[] firefox = { "Firefox", "Mozilla/Firefox/Profiles", "LibreWolf", "librewolf/Profiles" };
+        string[] chromium = { "Google Chrome", "Google/Chrome", "Microsoft Edge", "Microsoft/Edge", "Brave", "BraveSoftware/Brave-Browser",
+                              "Vivaldi", "Vivaldi", "Chromium", "Chromium" };
+        foreach (var who in WindowsDrive.people (root)) {
+            var data = Path.build_filename (who.home, "AppData");
+            var whose = ", %s on Windows".printf (who.name);
+            for (int i = 0; i < firefox.length; i += 2) foreach (var s in firefox_in (firefox[i] + whose, Path.build_filename (data, "Roaming", firefox[i + 1]))) list += s;
+            for (int i = 0; i < chromium.length; i += 2)
+                foreach (var s in chromium_in (chromium[i] + whose, Path.build_filename (data, "Local", chromium[i + 1], "User Data"))) list += s;
+            foreach (var s in chromium_in ("Opera" + whose, Path.build_filename (data, "Roaming", "Opera Software", "Opera Stable"))) list += s;
         }
         return list;
     }

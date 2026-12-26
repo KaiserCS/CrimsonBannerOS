@@ -1,7 +1,8 @@
 # Crimson Banner OS installer
 
 This describes development on main. Check the version on your ISO before following these steps.
-Back up other systems and files before changing any partition. **Erase** is the default selection.
+Back up other systems and files before changing any partition. **Erase** is the default selection,
+except on a disk with Windows, where nothing is selected until you choose.
 
 ## Choosing a layout
 
@@ -12,14 +13,15 @@ Back up other systems and files before changing any partition. **Erase** is the 
 | Choose partitions | Formats the selected Linux root and any extra partitions explicitly marked for formatting. Reuses your chosen EFI partition | UEFI, GPT and a Linux partition of at least 20 GiB |
 | Advanced partitioning | Opens Calamares with its own choices and confirmation | Use to create, delete or resize partitions, set other mount points or encrypt a shared disk |
 
-Both shared layouts require a FAT EFI system partition of at least 256 MiB.
+Both shared layouts require a FAT EFI system partition of at least 256 MiB. Windows often makes one of 100 MB. The page
+says so when that is the reason, and [Keep Windows](../INSTALLATION.md#keep-windows) has the way around it.
 Install alongside requires exactly one eligible EFI partition. **Choose partitions** lets you select one.
 They leave partition sizes, the EFI filesystem, other vendors' boot files and the fallback boot path intact.
 The installer refuses a conflicting EFI/crimson-banner directory. Use the firmware boot menu to choose another OS
 if it does not appear in GRUB. Space available *inside* a filesystem is not unallocated space.
 
 The page draws the disk as it is now and as it will be. **Install alongside** says how much room no partition has, and
-can't be chosen when that is under 20 GiB.
+can't be chosen when that is under 20 GiB. When Windows is on the disk, **How to keep Windows** lists what to do there first.
 
 ## Choosing partitions on an existing GPT disk
 

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Welcome: the first-run tour. The look (theme, accent), comfort (size, contrast, motion, sounds), bringing bookmarks
-// and history from another browser, and the shortcuts worth knowing. Every choice is the shell's, made through it on
+// Welcome: the first-run tour. The look (theme, accent), comfort (size, contrast, motion, sounds), what Windows calls
+// things and what they're called here, bringing files from a Windows drive and bookmarks and history from another
+// browser, and the shortcuts worth knowing. Every choice is the shell's, made through it on
 // the session bus (SetSetting, checked there) and applied at once; all of it can be changed later in Settings.
-//   crimson-welcome [--shortcuts] [--sample [look|comfort|browser|shortcuts]] [--screenshot FILE] [--light]
+//   crimson-welcome [--shortcuts] [--sample [look|comfort|windows|browser|shortcuts]] [--screenshot FILE] [--light]
 using Utility;
 
 int main (string[] args) {
@@ -22,11 +23,14 @@ class WelcomeWindow : Gtk.ApplicationWindow {
     private Gtk.Box dots = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
     private Gtk.Button back;
     private Gtk.Button next;
-    private string[] steps = { "hello", "look", "comfort", "browser", "shortcuts" };
-    private string[] step_names = { "Welcome", "Look", "Comfort", "Your browser", "Shortcuts" };
+    private string[] steps = { "hello", "look", "comfort", "windows", "browser", "shortcuts" };
+    private string[] step_names = { "Welcome", "Look", "Comfort", "Coming from Windows", "Files and bookmarks", "Shortcuts" };
     private int step;
     private HashTable<string, string> settings = new HashTable<string, string> (str_hash, str_equal);
     private bool done;
+    private Gtk.Viewport bring_page = new Gtk.Viewport (null, null);     // made again when a Windows drive is opened
+    private DiskPart? opened;                    // the Windows drive we opened, closed again at the end
+    private WindowsDrive.Copy? copying;
 
     public WelcomeWindow (Gtk.Application app, bool sample, string start) {
         Object (application: app, title: "Welcome to Crimson Banner OS");
@@ -41,7 +45,9 @@ class WelcomeWindow : Gtk.ApplicationWindow {
         pages.add_named (scrolled (hello ()), "hello");
         pages.add_named (scrolled (look ()), "look");
         pages.add_named (scrolled (comfort ()), "comfort");
-        pages.add_named (scrolled (browser ()), "browser");
+        pages.add_named (scrolled (windows ()), "windows");
+        bring_page.child = browser ();
+        pages.add_named (scrolled (bring_page), "browser");
         pages.add_named (scrolled (shortcuts ()), "shortcuts");
 
         var footer = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
@@ -74,7 +80,13 @@ class WelcomeWindow : Gtk.ApplicationWindow {
             return false;
         });
         root.add_controller (keys);
-        close_request.connect (() => { mark_done (); return false; });
+        close_request.connect (() => {
+            if (copying != null) { ask_to_stop.begin (); return true; }
+            mark_done ();
+            if (opened == null) return false;
+            shut_drive.begin ();
+            return true;
+        });
         int first = 0;
         for (int i = 0; i < steps.length; i++) if (steps[i] == start) first = i;
         go (first);
@@ -424,10 +436,201 @@ class WelcomeWindow : Gtk.ApplicationWindow {
         return c;
     }
 
+    private Gtk.Widget windows () {
+        var p = page ("Coming from Windows?", "Most things work the way you know. A few have other names here. If you haven't used Windows, go on to the next page.");
+        string[,] names = {
+            { "File Explorer", "Files" }, { "Control Panel, Settings", "System Settings" },
+            { "Microsoft Store, Add or remove programs", "Software" }, { "Word, Excel, PowerPoint", "Writer, Sheets, Slides" },
+            { "Snipping Tool", "Screenshot" }, { "Recycle Bin", "Trash" }, { "Properties", "Details, in Files" },
+            { "Command Prompt, PowerShell", "Terminal" }, { "Disk Management", "Disks" }, { "Windows key", "Super" }
+        };
+        var g = new Gtk.Grid ();
+        g.column_spacing = 28;
+        g.row_spacing = 9;
+        g.attach (section ("On Windows"), 0, 0);
+        g.attach (section ("Here"), 1, 0);
+        for (int i = 0; i < names.length[0]; i++) {
+            var there = Crimson.muted (names[i, 0]);
+            there.xalign = 0;
+            there.wrap = true;
+            var here = new Gtk.Label (names[i, 1]);
+            here.add_css_class ("heading");
+            here.xalign = 0;
+            here.wrap = true;
+            g.attach (there, 0, i + 1);
+            g.attach (here, 1, i + 1);
+        }
+        p.append (g);
+        var more = Crimson.muted ("Word, Excel and PowerPoint files open in Writer, Sheets and Slides. Programs made for Windows (.exe) don't run by themselves: " +
+                                  "look in Software for the same program or a free one like it.");
+        more.xalign = 0;
+        more.wrap = true;
+        more.margin_top = 6;
+        p.append (more);
+        return p;
+    }
+
+    // ── files from a Windows drive ──
+
+    private void show_bring_page () { bring_page.child = browser (); }
+
+    private void windows_files (Gtk.Box p) {
+        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+        p.append (section ("Files from Windows"));
+        p.append (box);
+        if (sample) {
+            var home = "/run/media/ana/Windows/Users/Ana";
+            person_files (box, "Ana", { new WindowsDrive.Folder ("Documents", home + "/Documents", UserDirectory.DOCUMENTS),
+                                        new WindowsDrive.Folder ("Pictures", home + "/OneDrive/Pictures", UserDirectory.PICTURES, true) });
+            return;
+        }
+        bool any = false;
+        foreach (var root in WindowsDrive.roots ())
+            foreach (var who in WindowsDrive.people (root)) {
+                var folders = WindowsDrive.folders (who);
+                if (folders.length == 0) continue;
+                person_files (box, who.name, (owned) folders);
+                any = true;
+            }
+        if (any) return;
+        var looking = Crimson.muted ("Looking for a Windows drive…");
+        looking.xalign = 0;
+        looking.wrap = true;
+        box.append (looking);
+        offer_drives.begin (box, looking);
+    }
+
+    // the drives that may hold Windows and aren't open yet: opening one of the computer's own asks for the password
+    private async void offer_drives (Gtk.Box box, Gtk.Label said) {
+        bool locked = false;
+        int found = 0;
+        try {
+            var disks = yield list_disks ();
+            foreach (var d in disks) foreach (var part in d.parts) {
+                if (part.fs_type == "BitLocker") locked = true;
+                // recovery and reserved partitions are far smaller than any Windows
+                if (part.fs_type != "ntfs" || part.mount_point != null || part.size < 10000000000) continue;
+                var which = part;
+                var name = part.label != "" ? part.label : d.name;
+                var open = Crimson.pill ("Look on “%s” (%s)…".printf (name, drive_size (part.size)));
+                open.halign = Gtk.Align.START;
+                open.clicked.connect (() => {
+                    open.sensitive = false;
+                    open_drive.begin (which, said, (o, r) => open.sensitive = true);
+                });
+                box.append (open);
+                found++;
+            }
+        } catch (Error e) { message ("drives: %s", e.message); }
+        said.label = found > 0 ? "Opening a Windows drive only reads it: nothing on it is changed."
+                   : locked ? "The Windows drive here is locked with BitLocker. Turn BitLocker off in Windows to bring your files."
+                   : "No Windows drive was found. If your files are on another drive, connect it, then open this tour again from Settings.";
+    }
+
+    private async void open_drive (DiskPart part, Gtk.Label said) {
+        try {
+            if (opened != null) { var before = opened; opened = null; yield unmount (before); }
+            part.mount_point = yield Utility.mount (part, true);
+            opened = part;
+        } catch (Error e) { said.label = "Couldn't open it: %s".printf (e.message); return; }
+        foreach (var root in WindowsDrive.roots ())
+            foreach (var who in WindowsDrive.people (root)) if (WindowsDrive.folders (who).length > 0) { show_bring_page (); return; }
+        said.label = "There are no Windows accounts with files on it.";
+    }
+
+    private void person_files (Gtk.Box box, string name, owned WindowsDrive.Folder[] folders) {
+        var who = new Gtk.Label ("%s’s folders".printf (name));
+        who.add_css_class ("heading");
+        who.xalign = 0;
+        box.append (who);
+        var flow = new Gtk.FlowBox ();
+        flow.selection_mode = Gtk.SelectionMode.NONE;
+        flow.max_children_per_line = 3;
+        flow.column_spacing = 14;
+        Gtk.CheckButton[] picks = {};
+        foreach (var f in folders) {
+            var c = new Gtk.CheckButton.with_label (f.label);
+            c.active = f.place != UserDirectory.DOWNLOAD;
+            c.tooltip_text = f.path;
+            picks += c;
+            flow.append (c);
+        }
+        box.append (flow);
+        var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
+        var go = Crimson.pill ("Copy to this computer", true);
+        go.valign = Gtk.Align.START;
+        var stop = Crimson.pill ("Stop");
+        stop.valign = Gtk.Align.START;
+        stop.visible = false;
+        var status = Crimson.muted ("Each goes in a “From Windows” folder in the same place here. The originals stay where they are.");
+        status.xalign = 0;
+        status.wrap = true;
+        status.hexpand = true;
+        row.append (go);
+        row.append (stop);
+        row.append (status);
+        box.append (row);
+        stop.clicked.connect (() => { if (copying != null) copying.cancel.cancel (); });
+        go.clicked.connect (() => {
+            WindowsDrive.Folder[] chosen = {};
+            for (int i = 0; i < picks.length; i++) if (picks[i].active) chosen += folders[i];
+            if (chosen.length == 0) { status.label = "Pick at least one folder."; return; }
+            if (sample || copying != null) return;
+            go.sensitive = false;
+            stop.visible = true;
+            copy_folders.begin ((owned) chosen, status, (o, r) => { go.sensitive = true; stop.visible = false; });
+        });
+    }
+
+    private async void copy_folders (owned WindowsDrive.Folder[] chosen, Gtk.Label status) {
+        var copy = new WindowsDrive.Copy ();
+        copying = copy;                                   // from here, closing the window asks
+        status.label = "Counting the files…";
+        try {
+            yield copy.count (chosen);
+            var room = File.new_for_path (Environment.get_home_dir ()).query_filesystem_info ("filesystem::free").get_attribute_uint64 ("filesystem::free");
+            if ((uint64) copy.total + 1000000000 > room) {
+                copying = null;
+                status.label = "There isn't room: the files take %s and %s is free. Pick fewer folders.".printf (drive_size (copy.total), drive_size (room));
+                return;
+            }
+        } catch (Error e) {
+            copying = null;
+            if (e is IOError.CANCELLED) status.label = "Stopped. Nothing was copied.";
+            else status.label = "Couldn't read the files: %s".printf (e.message);
+            return;
+        }
+        copy.progress.connect (() => {
+            status.label = "Copying %s… %s of %s".printf (copy.current, drive_size (int64.min (copy.done, copy.total)), drive_size (copy.total));
+        });
+        yield copy.run (chosen, (place) => { return Environment.get_user_special_dir (place) ?? Environment.get_home_dir (); });
+        copying = null;
+        var files = "%d file%s".printf (copy.files, copy.files == 1 ? "" : "s");
+        if (copy.cancel.is_cancelled ()) status.label = "Stopped after %s. Look for “From Windows” in each folder.".printf (files);
+        else if (copy.missed > 0) status.label = "Copied %s. %d couldn't be copied, the first being %s. Files that OneDrive keeps online have to be downloaded in Windows first.".printf (files, copy.missed, copy.first_missed);
+        else status.label = "Copied %s. Look for “From Windows” in each folder.".printf (files);
+    }
+
+    private async void ask_to_stop () {
+        if ((yield Crimson.ask (this, "Stop copying your files?", "What has been copied so far stays.", { "Keep copying", "Stop" }, 0, 1, true)) != 1) return;
+        if (copying != null) copying.cancel.cancel ();
+        while (copying != null) { Timeout.add (50, ask_to_stop.callback); yield; }
+        close ();
+    }
+
+    private async void shut_drive () {
+        var part = opened;
+        opened = null;
+        try { yield unmount (part); } catch (Error e) { message ("the Windows drive stays open: %s", e.message); }
+        close ();
+    }
+
     private Gtk.Widget browser () {
-        var p = page ("Bring your bookmarks", "Crimson Online can copy bookmarks and history from browsers already on this computer. Nothing is removed from the other browser.");
-        var found = sample ? new string[] { "Firefox\tfirefox\t/home/ana/.mozilla/firefox/x1.default-release", "Chromium\tchromium\t/home/ana/.config/chromium/Default" }
+        var p = page ("Bring your files and bookmarks", "Copy your files from a Windows drive, and bookmarks and history from browsers there or on this computer. The originals stay as they are.");
+        windows_files (p);
+        var found = sample ? new string[] { "Firefox\tfirefox\t/home/ana/.mozilla/firefox/x1.default-release", "Microsoft Edge, Ana on Windows\tchromium\t/run/media/ana/Windows/Users/Ana/AppData/Local/Microsoft/Edge/User Data/Default" }
                            : ask_list ("BrowserSources");
+        p.append (section ("Bookmarks and history"));
         if (found.length == 0) {
             var none = Crimson.muted ("No other browsers were found. You can import later from Crimson Online → Settings.");
             none.xalign = 0;
@@ -435,7 +638,6 @@ class WelcomeWindow : Gtk.ApplicationWindow {
             p.append (none);
             return p;
         }
-        p.append (section ("Found on this computer"));
         Gtk.CheckButton[] picks = {};
         string[] dirs = {};
         foreach (var line in found) {
@@ -448,7 +650,6 @@ class WelcomeWindow : Gtk.ApplicationWindow {
             dirs += parts[2];
             p.append (c);
         }
-        p.append (section ("What to bring"));
         var what = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 18);
         var marks = new Gtk.CheckButton.with_label ("Bookmarks");
         marks.active = true;
@@ -469,7 +670,7 @@ class WelcomeWindow : Gtk.ApplicationWindow {
             if (chosen.length == 0) { status.label = "Pick at least one browser."; return; }
             go.sensitive = false;
             status.label = "Importing…";
-            import_all.begin (chosen, marks.active, history.active, (o, r) => {
+            import_all.begin ((owned) chosen, marks.active, history.active, (o, r) => {
                 status.label = import_all.end (r);
                 go.sensitive = true;
             });
@@ -479,7 +680,7 @@ class WelcomeWindow : Gtk.ApplicationWindow {
         return p;
     }
 
-    private async string import_all (string[] dirs, bool marks, bool history) {
+    private async string import_all (owned string[] dirs, bool marks, bool history) {
         if (sample) return "Imported 214 bookmarks and 1,862 history entries.";
         int b = 0, h = 0;
         string notes = "";

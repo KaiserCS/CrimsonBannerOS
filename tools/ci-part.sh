@@ -84,7 +84,7 @@ installer)
   installer/build.sh
   meson test -C installer/build --print-errorlogs
   installer/test/ui-flow.sh installer/build
-  for page in region disk alongside encrypted manual manual-review manual-change account review installing done failed; do
+  for page in region disk keep-windows alongside encrypted manual manual-review manual-change account review installing done failed; do
     draw installer-$page installer/build/crimson-installer --sample $page
   done
   ;;
@@ -137,7 +137,7 @@ utilities)
     dbus-run-session -- python utilities/test/now-playing.py $U/crimson-panels "$OUT/panels-now-playing.png"
   draw polkit $U/crimson-polkit-agent --sample
   # Welcome: each of its pages
-  for s in hello look comfort browser shortcuts; do draw welcome-$s $U/crimson-welcome --sample $s; done
+  for s in hello look comfort windows browser shortcuts; do draw welcome-$s $U/crimson-welcome --sample $s; done
   # Files: its views, the Trash, a search, renaming many, connecting, narrow, and light
   for s in list grid columns split trash search rename connect narrow ask preview; do draw files-$s $U/crimson-files --sample $s; done
   draw files-light $U/crimson-files --sample list --light

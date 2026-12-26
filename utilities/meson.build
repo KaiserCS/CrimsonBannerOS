@@ -20,7 +20,7 @@ model = files('src/model.vala', 'src/calcmodel.vala', 'src/media.vala', 'src/hol
               'src/filesmodel.vala', 'src/studiomodel.vala', 'src/wallpapermodel.vala',
               'src/messengermodel.vala', 'src/videomodel.vala', 'src/dvd.vala',
               'src/musicmodel.vala', 'src/podcastmodel.vala', 'src/writermodel.vala', 'src/writerformats.vala',
-              'src/panelsmodel.vala', 'src/emojimodel.vala', 'src/vpnmodel.vala')
+              'src/panelsmodel.vala', 'src/emojimodel.vala', 'src/vpnmodel.vala', 'src/windowsdrive.vala', 'src/windowscopy.vala')
 # compiled once, and linked into every program and test below (each used to compile all of it again)
 model_lib = static_library('utilities-model', model, dependencies: base)
 
@@ -29,7 +29,7 @@ unit = executable('utilities-unit', 'test/unit.vala', link_with: model_lib,
 test('the calculator, the clock, notes, voice memos, pictures, screenshots, recordings, the calendar, the games, the running programs, the drives, the terminal, files, studio, wallpapers, messenger, video, music and podcasts', unit, env: {'EMOJI_TSV': meson.current_source_dir() / 'data/emoji.tsv'})
 
 # Sheets' model is tested independently of GTK and the legacy shell.
-sheets_model = files('src/sheetsmodel.vala', 'src/sheetsformula.vala', 'src/sheetsformats.vala', 'src/sheetsxlsx.vala', 'src/sheetschartmodel.vala')
+sheets_model = files('src/sheetsmodel.vala', 'src/sheetsformula.vala', 'src/sheetsformats.vala', 'src/sheetsxlsx.vala', 'src/sheetsods.vala', 'src/sheetschartmodel.vala')
 sheets_unit = executable('sheets-unit', sheets_model, 'test/sheets-unit.vala', link_with: model_lib, dependencies: base)
 test('native Sheets model and formulas', sheets_unit)
 
@@ -224,7 +224,7 @@ if get_option('app')
   install_data('../assets/apps/slides.png', install_dir: get_option('datadir') / 'icons/hicolor/128x128/apps',
     rename: 'crimson-slides.png')
   install_data('crimson-slides.xml', install_dir: get_option('datadir') / 'mime/packages')
-  # Sheets: native GTK spreadsheet editor, supporting XLSX, CSV and TSV.
+  # Sheets: native GTK spreadsheet editor, for XLSX, CSV and TSV, and opening ODS.
   executable('crimson-sheets', common, sheets_model, 'src/office.vala', 'src/sheetsgrid.vala', 'src/sheetschart.vala', 'src/sheets.vala',
     link_with: shared, dependencies: base + [gtk] + pixbuf, install: true)
   install_data('crimson-sheets.desktop', install_dir: get_option('datadir') / 'applications')

@@ -38,6 +38,8 @@ study circles joins the catalogue.
   find Bottles, a free program that runs many of them. If you have Bottles or Wine, the file opens there.
 - **Windows shares and Word's fonts.** New installations open shared folders of Windows computers in Files, and come with free
   fonts as wide as Arial, Times New Roman, Courier New, Calibri and Cambria, so documents from Word break their lines alike.
+- **Welcome for people from Windows.** Welcome has a page with the names of things here, and copies your documents, pictures
+  and other folders from a Windows drive. The drive is only read. Bookmarks and history come from the browsers there too.
 - **Emoji.** Super+. opens a panel of every emoji, with search, skin tones and the ones you used lately. The one you pick is
   typed into the window you were in. Over a hundred are our own drawings: brass faces, enamel hearts, a raised fist, a red
   flag, the hammer and sickle. They show wherever this desktop shows emoji, and other people see their own.
@@ -103,7 +105,8 @@ study circles joins the catalogue.
 ### Installing and finding programs
 
 - **Installer.** It draws the disk as it is now and as it will be before you confirm, and a map sets your time zone.
-  Install alongside can't be chosen without 20 GiB of free room. **Erase the disk is still the default choice.**
+  Install alongside can't be chosen without 20 GiB of free room. **Erase the disk is still the default choice**, except on a disk
+  with Windows: there you choose first, and the page explains [how to keep Windows](INSTALLATION.md#keep-windows).
 - **Software.** Browse by category, open programs from their page, and confirm before removing one.
 
 ### Apps
@@ -269,7 +272,7 @@ Tagged, but its ISOs weren't published: 26.12.4 is the same, with the installer 
 - **Settings, in Vala:** all twenty-one pages, each with a line saying what it's for. Wi-Fi, Bluetooth, printers,
   screens (undone after 15 seconds unless kept), users and passwords, and "Tell the committee" in About.
 - **Slides, Sheets and Paint are native programs.** Sheets has charts that stay live in the sheet and are kept in
-  XLSX files. Paint has shapes, text, selections and turning and resizing pictures.
+  XLSX files. It opens OpenDocument spreadsheets (`.ods`) from LibreOffice, and saves them as XLSX. Paint has shapes, text, selections and turning and resizing pictures.
 - **Clocks:** a 12-hour clock by default, and dates written out ("Thursday, the 10th of December").
 - **A new signing key.** Updates, Software's catalogue of our apps and the Messenger directory are signed with
   `8BCE A98F E6BB 2144 80D1 3B7B 566D CBDB 8C51 87D4` from this release on. The first key

@@ -60,6 +60,58 @@ int main (string[] args) {
         }catch(Error e){Test.message("%s",e.message);Test.fail();}
         finally{if(dir!=null){FileUtils.remove(Path.build_filename(dir,"roundtrip.xlsx"));DirUtils.remove(dir);}}
     });
+    Test.add_func ("/sheets/ods", () => {
+        assert (SheetsOds.convert ("of:=SUM([.A1:.B$2];3)", "S") == "=SUM(A1:B$2,3)");
+        assert (SheetsOds.convert ("of:=[$S.A1]&\"a;[b]\"", "S") == "=A1&\"a;[b]\"");
+        assert (SheetsOds.convert ("of:=[$Other.A1]", "S") == null && SheetsOds.convert ("of:={1;2}", "S") == null);
+        string? dir = null;
+        try {
+            dir = DirUtils.make_tmp ("crimson-ods-test-XXXXXX");
+            var path = Path.build_filename (dir, "budget.ods");
+            string head = """<o:document-content xmlns:o="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:t="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:x="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:s="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:f="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:n="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0"><o:automatic-styles>
+                <n:currency-style n:name="E"><n:number n:decimal-places="2" n:grouping="true"/><n:currency-symbol>€</n:currency-symbol></n:currency-style>
+                <s:style s:name="base" s:family="table-cell"><s:text-properties f:font-weight="bold" f:color="#000000"/></s:style>
+                <s:style s:name="money" s:family="table-cell" s:parent-style-name="base" s:data-style-name="E"><s:table-cell-properties f:background-color="#112233" f:border-top="0.06pt solid #000000"/></s:style>
+                <s:style s:name="wide" s:family="table-column"><s:table-column-properties s:column-width="2in"/></s:style></o:automatic-styles><o:body><o:spreadsheet>""";
+            string foot = "</o:spreadsheet></o:body></o:document-content>";
+            string first = """<t:table t:name="Costs"><t:table-column t:style-name="wide"/><t:table-column t:number-columns-repeated="1023"/>
+                <t:table-row><t:table-cell o:value-type="string"><x:p>Paper<x:s x:c="2"/>A4</x:p></t:table-cell><t:table-cell t:style-name="money" o:value-type="currency" o:value="1200.5"><x:p>1.200,50 €</x:p></t:table-cell><t:table-cell o:value-type="date" o:date-value="2024-02-29"/><t:table-cell t:number-columns-repeated="1021"/></t:table-row>
+                <t:table-row t:number-rows-repeated="2" t:visibility="filter"><t:table-cell/><t:table-cell o:value-type="float" o:value="10"/></t:table-row>
+                <t:table-row><t:table-cell/><t:table-cell t:formula="of:=SUM([.B1:.B3])" o:value-type="float" o:value="1220.5"/><t:table-cell t:formula="of:=NOSUCH([.B1])" o:value-type="float" o:value="7"/><t:table-cell o:value-type="string"><x:p>007</x:p></t:table-cell><t:table-cell t:formula="of:=[$Other.A1]" o:value-type="string"><x:p>there</x:p></t:table-cell></t:table-row>
+                <t:table-row t:number-rows-repeated="1048572"><t:table-cell t:style-name="money" t:number-columns-repeated="1024"/></t:table-row></t:table>""";
+            var content = head + first + "<t:table t:name=\"Other\"/>" + foot;
+            var zip = new WZip (path);
+            zip.add ("mimetype", "application/vnd.oasis.opendocument.spreadsheet".data, true);
+            zip.add ("content.xml", content.data);
+            zip.close ();
+            var d = SheetsOds.open (path);
+            assert (d.sheet_name == "Costs" && d.used_rows == 4 && d.column_width (0) == 192);
+            assert (d.raw (0, 0) == "Paper  A4" && d.raw (0, 1) == "1200.5" && d.raw (0, 2) == "45351");
+            var f = d.cell (0, 1).format;
+            assert (f.bold && f.color == 0 && f.fill == 0xff112233U && f.borders == 2 && f.number_format == SheetNumberFormat.THOUSANDS && f.decimals == 2);
+            assert (d.cell (0, 2).format.number_format == SheetNumberFormat.DATE);
+            assert (d.raw (2, 1) == "10" && d.row_hidden (1) && d.row_hidden (2) && !d.row_hidden (3));
+            assert (d.raw (3, 1) == "=SUM(B1:B3)" && new SheetsFormula (d).evaluate (3, 1).number == 1220.5);
+            assert (d.raw (3, 2) == "7" && d.raw (3, 3) == "'007" && d.raw (3, 4) == "there");      // what it can't work out, as it was
+            assert (d.requires_save_as && d.import_notice.contains ("first of its 2") && d.import_notice.contains ("formulas"));
+
+            zip = new WZip (path);
+            zip.add ("META-INF/manifest.xml", "<manifest><encryption-data/></manifest>".data);
+            zip.close ();
+            bool refused = false;
+            try { SheetsOds.open (path); } catch (SheetsFileError e) { refused = e.message.contains ("password"); }
+            assert (refused);
+            content = head + "<t:table><t:table-row t:number-rows-repeated=\"200000\"><t:table-cell o:value-type=\"float\" o:value=\"1\"/></t:table-row></t:table>" + foot;
+            zip = new WZip (path);
+            zip.add ("content.xml", content.data);
+            zip.close ();
+            refused = false;
+            try { SheetsOds.open (path); } catch (SheetsFileError.TOO_LARGE e) { refused = true; }
+            assert (refused);
+            FileUtils.remove (path);
+        } catch (Error e) { Test.message ("%s", e.message); Test.fail (); }
+        if (dir != null) DirUtils.remove (dir);
+    });
     Test.add_func ("/sheets/lazy-logic", () => {
         var d=new SheetDocument();var e=new SheetsFormula(d);
         d.set_raw(0,0,"=IF(TRUE,42,1/0)");assert(e.evaluate(0,0).number==42);

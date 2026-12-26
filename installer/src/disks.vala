@@ -51,6 +51,7 @@ public class Disk : Object {
     public bool live = false;      // holds the installer itself
     public bool in_use = false;    // something on it is mounted
     public bool lvm = false;       // holds an LVM physical volume: left to the advanced installer
+    public uint64 small_esp = 0;   // the size of an EFI partition too small to share, 0 for none
     public string[] holds = {};    // what's on it now: "Windows", "Linux (ext4)", "other partitions"
 
     public static string human_size (uint64 bytes) {
@@ -66,6 +67,8 @@ public class Disk : Object {
         if (m == "") m = transport == "usb" ? "USB drive" : transport == "nvme" ? "NVMe drive" : transport == "mmc" ? "Memory card" : "Disk";
         return m;
     }
+
+    public bool windows { get { return "Windows" in holds; } }
 
     /// "Samsung SSD 870, 500 GB (sda)"; a USB stick says so.
     public string label () {
@@ -89,6 +92,7 @@ public class Disk : Object {
 
 namespace Disks {
     public const uint64 MIN_SIZE = 20ULL << 30;
+    public const uint64 MIN_ESP = 256ULL << 20;
 
     /// The disks in lsblk -J -b -o NAME,PATH,SIZE,MODEL,TYPE,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS,PARTTYPE,PARTUUID,DISK-SEQ,START output; the live one
     /// is the disk holding live_source (the device archiso booted from), if given.
@@ -147,7 +151,8 @@ namespace Disks {
             part.data = d.data_parts.length > 0 && d.data_parts[d.data_parts.length - 1].id == id;
             switch (type) {
             case "c12a7328-f81f-11d2-ba4b-00a0c93ec93b":
-                part.esp = fstype == "vfat" && size >= 256ULL << 20;
+                part.esp = fstype == "vfat" && size >= MIN_ESP;
+                if (!part.esp) d.small_esp = size;
                 if (part.esp) d.esp.add (new Choice (id, title));
                 break;
             case "0fc63daf-8483-4772-8e79-3d69d8477de4":
