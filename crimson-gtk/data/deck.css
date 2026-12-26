@@ -116,6 +116,6 @@ window.high-contrast.deck-look button.nav.on, window.high-contrast.deck-look but
 window.high-contrast.deck-look button.deck-key.on, window.high-contrast.deck-look button.deck-key:checked,
 window.high-contrast.deck-look button.pill.latched, window.high-contrast.deck-look button.deck-key.latched,
 window.high-contrast.deck-look .deck-tab.on, window.high-contrast.deck-look .deck-seg > button.on, window.high-contrast.deck-look .deck-seg > button:checked,
-window.high-contrast.deck-look menubutton.pill.on > button, window.high-contrast.deck-look menubutton.pill > button:checked {
+window.high-contrast.deck-look button.nav-key.on, window.high-contrast.deck-look menubutton.pill.on > button, window.high-contrast.deck-look menubutton.pill > button:checked {
     border: 2px solid #FFD700;
 }

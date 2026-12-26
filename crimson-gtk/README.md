@@ -40,7 +40,7 @@ Pass pill labels in sentence case. The helper preserves their spelling.
 
 ## Round keys
 
-`navkeys.vala` has the glass keys along the top of Crimson Online and Encyclopedia. A program that has them compiles it beside
+`navkeys.vala` has the glass keys along the top of Crimson Online, Encyclopedia and Files. A program that has them compiles it beside
 `theme.vala`:
 
 ```vala
@@ -49,6 +49,8 @@ var forward = Crimson.nav_key (Crimson.KeyFace.Sign.FORWARD, "Forward", "Alt+Rig
 bar.append (new Crimson.NavPlate (back, forward));
 Crimson.nav_menu (menu_button, Crimson.KeyFace.Sign.MENU, "Menu");
 ```
+
+In a set where one is in use, such as Files' views, set that key's `((Crimson.KeyFace) key.child).chosen`.
 
 ## Printing
 

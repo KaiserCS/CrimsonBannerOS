@@ -43,11 +43,6 @@ public void files_css () {
         .fm-tabs box.deck-tab button.tab-select { border: none; background: none; box-shadow: none; padding: 5px 6px 5px 14px;
                                              min-height: 0; color: inherit; }
         .fm-tabs box.deck-tab button.tab-close { padding: 1px; margin-right: 6px; min-height: 0; min-width: 0; }
-        .fm-tools .deck-seg > button { padding: 4px 8px; min-height: 0; }
-        button.circle, menubutton.circle > button { border-radius: 8px; padding: 6px; min-width: 18px; min-height: 18px;
-                                                    background: none; border: 1px solid transparent; box-shadow: none; }
-        button.circle:hover, menubutton.circle > button:hover { background-color: @hover; }
-        button.circle:disabled { opacity: 0.45; }
         .crumbs button { border: none; background: none; box-shadow: none; border-radius: 6px; padding: 4px 6px; min-height: 0;
                          font-size: 13px; font-weight: normal; }
         .crumbs button.here { font-weight: 600; }
@@ -133,9 +128,9 @@ public void files_css () {
         .pkg-name { font-family: monospace; font-weight: 600; }
 
         /* Files' deck (DESIGN.md, "Deck keys"), made of the theme's own backdrop like the other restyled apps' keys so
-           it follows dark and light: the tabs as raised pills with the open one pressed in, the toolbar and the
-           filters as raised keys in a sunk tray, the chosen ones pressed in with an accent edge, the place in use
-           pressed in the same way, folders and files as raised cards in the grid and pictures as prints, the Shelf a
+           it follows dark and light: the tabs as raised pills with the open one pressed in, the toolbar's
+           keys Crimson Online's (navkeys.vala), the filters raised keys, the chosen ones pressed in with an accent
+           edge, the place in use pressed in the same way, folders and files as raised cards in the grid and pictures as prints, the Shelf a
            sunk tray and the status under glass in a bezel. High contrast flattens it to black and white. */
         /* Keep the spacing around the tab controls on the controls themselves. */
         window.files-window .fm-tabs { padding: 0; }
@@ -148,25 +143,24 @@ public void files_css () {
         window.files-window .fm-tabs box.deck-tab:only-child button.tab-select { padding: 4px 11px; }
         window.files-window .fm-tabs box.deck-tab button.tab-close { border-radius: 999px; margin-right: 8px; }
         window.files-window .fm-tabs box.deck-tab button.tab-select { font-weight: 600; }
-        window.files-window .fm-tools { padding: 12px 14px 8px 14px; }
+        window.files-window .fm-tools { padding: 7px 14px 8px 14px; }
 
-        window.files-window button.circle, window.files-window menubutton.circle > button, window.files-window button.kchip,
+        window.files-window button.kchip,
         window.files-window .fm-shelf button.pill, window.files-window .fm-details button.pill, window.files-window .fm-details menubutton.pill > button {
             border: none; color: @fg; text-shadow: 0 1px alpha(@backdrop_top, 0.7);
             background-color: mix(@backdrop_top, @fg, 0.04);
             background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
-        window.files-window button.circle { margin: 0 2px; }
-        window.files-window button.circle:hover, window.files-window menubutton.circle > button:hover, window.files-window button.kchip:hover,
+        window.files-window button.kchip:hover,
         window.files-window .fm-shelf button.pill:hover, window.files-window .fm-details button.pill:hover, window.files-window .fm-details menubutton.pill > button:hover {
             color: @fg; background-color: mix(@backdrop_top, @fg, 0.04); background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.06)); }
         window.files-window button.kchip.on { color: @fg; background-color: mix(@backdrop_top, @fg, 0.04);
             background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.05));
             box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), inset 0 0 0 1px alpha(@accent, 0.70), 0 0 8px alpha(@accent, 0.30); }
-        window.files-window button.circle:active, window.files-window button.kchip:active, window.files-window .fm-shelf button.pill:active,
+        window.files-window button.kchip:active, window.files-window .fm-shelf button.pill:active,
         window.files-window .fm-details button.pill:active { background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.04));
             box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(0, 0, 0, 0.38); transform: translateY(1px); }
-        window.files-window button.circle:disabled, window.files-window .fm-details button.pill:disabled { opacity: 0.45; }
+        window.files-window .fm-details button.pill:disabled { opacity: 0.45; }
         window.files-window button.kchip { border-radius: 999px; padding: 2px 12px; margin: 2px 1px 4px 1px; color: @muted; }
         window.files-window .fm-shelf button.pill.accent, window.files-window .fm-details button.pill.accent { background-color: @accent; color: #FFFFFF;
             text-shadow: 0 -1px rgba(0, 0, 0, 0.45);
@@ -229,8 +223,7 @@ public void files_css () {
         window.files-window .fm-details .preview { border: none; background-color: alpha(@fg, 0.035);
             box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.30), inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px alpha(@fg, 0.07); }
 
-        window.high-contrast.files-window button.kchip,
-        window.high-contrast.files-window button.circle, window.high-contrast.files-window menubutton.circle > button, window.high-contrast.files-window .fm-shelf,
+        window.high-contrast.files-window button.kchip, window.high-contrast.files-window .fm-shelf,
         window.high-contrast.files-window .fm-shelf .shelf-item, window.high-contrast.files-window .fm-shelf button.pill, window.high-contrast.files-window .fm-details button.pill,
         window.high-contrast.files-window .fm-details menubutton.pill > button, window.high-contrast.files-window .fm-side button.nav.on, window.high-contrast.files-window .tile-pic,
         window.high-contrast.files-window .fm-details .preview, window.high-contrast.files-window .fm-status {

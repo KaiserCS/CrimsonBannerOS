@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The keys along the top of Crimson Online and Encyclopedia, as those of a good radio (DESIGN.md, "Crimson Online"): dark
+// The keys along the top of Crimson Online, Encyclopedia and Files, as those of a good radio (DESIGN.md, "Crimson Online"): dark
 // glass in chrome rims, Back and Forward set in one plate, and Menu a knob of turned metal. The buttons are ordinary ones; this
 // is only their faces. A program that has them compiles this beside theme.vala; their sizes are in data/deck.css.
 namespace Crimson {
@@ -32,10 +32,21 @@ private Gdk.RGBA grey (float v, float alpha = 1) { return { v, v, v, alpha }; }
 
 /// A key's face, drawn over the whole of its button. Its `color`, from deck.css, is the light in it.
 public class KeyFace : Gtk.Widget {
-    public enum Sign { BACK, FORWARD, RELOAD, STOP, HOME, MENU, CONTENTS, STAR, STARRED, LETTERS, UP, DOWN, PLUS, MINUS }
+    public enum Sign { BACK, FORWARD, RELOAD, STOP, HOME, MENU, CONTENTS, STAR, STARRED, LETTERS, UP, DOWN, PLUS, MINUS, GRID, COLUMNS, SPLIT }
     private const Gtk.StateFlags SHOWN = Gtk.StateFlags.PRELIGHT | Gtk.StateFlags.ACTIVE | Gtk.StateFlags.CHECKED | Gtk.StateFlags.INSENSITIVE;
     private unowned Gtk.Widget button;
     private Sign sign;
+    private bool _chosen;
+
+    /// The one in use of a set, such as Files' views: pressed in and lit for as long as it is.
+    public bool chosen {
+        get { return _chosen; }
+        set {
+            _chosen = value;
+            if (value) button.add_css_class ("on"); else button.remove_css_class ("on");
+            queue_draw ();
+        }
+    }
 
     static construct { set_css_name ("keyface"); }
 
@@ -60,7 +71,7 @@ public class KeyFace : Gtk.Widget {
         float x = all.origin.x + all.size.width / 2, y = all.origin.y + all.size.height / 2;
         float r = float.min (all.size.width, all.size.height) / 2;
         var state = button.get_state_flags ();
-        bool off = (state & Gtk.StateFlags.INSENSITIVE) != 0, open = (state & Gtk.StateFlags.CHECKED) != 0;
+        bool off = (state & Gtk.StateFlags.INSENSITIVE) != 0, open = chosen || (state & Gtk.StateFlags.CHECKED) != 0;
         bool down = (state & Gtk.StateFlags.ACTIVE) != 0 || open, lit = !off && ((state & Gtk.StateFlags.PRELIGHT) != 0 || open);
         var window = get_root () as Gtk.Widget;
         if (window != null && window.has_css_class ("high-contrast")) {         // the button has its own edge there
@@ -141,6 +152,9 @@ public class KeyFace : Gtk.Widget {
         case Sign.DOWN: return "M 0 5.4 L 7.6 -2.2 L 5 -4.8 L 0 0.2 L -5 -4.8 L -7.6 -2.2 Z";
         case Sign.PLUS: return "M -1.4 -7 H 1.4 V -1.4 H 7 V 1.4 H 1.4 V 7 H -1.4 V 1.4 H -7 V -1.4 H -1.4 Z";
         case Sign.MINUS: return "M -7 -1.4 H 7 V 1.4 H -7 Z";
+        case Sign.GRID: return "M -7.2 -7.2 H -1.2 V -1.2 H -7.2 Z M 1.2 -7.2 H 7.2 V -1.2 H 1.2 Z M -7.2 1.2 H -1.2 V 7.2 H -7.2 Z M 1.2 1.2 H 7.2 V 7.2 H 1.2 Z";
+        case Sign.COLUMNS: return "M -8 -6.8 H -3.8 V 6.8 H -8 Z M -2.1 -6.8 H 2.1 V 6.8 H -2.1 Z M 3.8 -6.8 H 8 V 6.8 H 3.8 Z";
+        case Sign.SPLIT: return "M -8 -6.8 H -1.1 V 6.8 H -8 Z M 1.1 -6.8 H 8 V 6.8 H 1.1 Z";
         default: return "M -8.6 0 L -1.4 -7.2 L 1.2 -4.6 L -1.5 -1.9 H 7.6 V 1.9 H -1.5 L 1.2 4.6 L -1.4 7.2 Z";
         }
     }

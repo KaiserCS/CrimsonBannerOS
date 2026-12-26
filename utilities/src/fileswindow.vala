@@ -80,7 +80,6 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         Crimson.glass_window (this);
         files_css ();
         files_icons ();
-        Gtk.IconTheme.get_for_display (get_display ()).add_resource_path ("/org/redstaros/files/icons");
         build ();
         actions ();
         notify["default-width"].connect (() => fit_to (default_width));
@@ -238,16 +237,11 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
     private Gtk.Widget toolbar () {
         var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         row.add_css_class ("fm-tools");
-        back_btn = new Gtk.Button.from_icon_name ("go-previous-symbolic");
-        back_btn.add_css_class ("circle");
-        back_btn.tooltip_text = "Back (Alt+Left)";
+        back_btn = Crimson.nav_key (Crimson.KeyFace.Sign.BACK, "Back", "Alt+Left");
         back_btn.action_name = "win.back";
-        row.append (back_btn);
-        fwd_btn = new Gtk.Button.from_icon_name ("go-next-symbolic");
-        fwd_btn.add_css_class ("circle");
-        fwd_btn.tooltip_text = "Forward (Alt+Right)";
+        fwd_btn = Crimson.nav_key (Crimson.KeyFace.Sign.FORWARD, "Forward", "Alt+Right");
         fwd_btn.action_name = "win.forward";
-        row.append (fwd_btn);
+        row.append (new Crimson.NavPlate (back_btn, fwd_btn));
 
         crumbs_box.add_css_class ("crumbs");
         var edit = new Gtk.GestureClick ();
@@ -300,34 +294,27 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         search.stop_search.connect (() => { search.text = ""; });
         row.append (search);
 
-        var seg = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 2);
-        seg.add_css_class ("deck-seg");
-        seg.valign = Gtk.Align.CENTER;
-        // icons, so the path keeps the room; the words are in the tooltips and for screen readers
+        // signs, so the path keeps the room; the words are in the tooltips and for screen readers
+        var views = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 4);
+        views.valign = Gtk.Align.CENTER;
         string[] labels = { "List", "Grid", "Columns" };
         string[] ids = { "list", "grid", "columns" };
-        string[] keys = { "Ctrl+1", "Ctrl+2", "Ctrl+3" };
+        Crimson.KeyFace.Sign[] signs = { Crimson.KeyFace.Sign.CONTENTS, Crimson.KeyFace.Sign.GRID, Crimson.KeyFace.Sign.COLUMNS };
         for (int i = 0; i < 3; i++) {
-            var b = new Gtk.Button.from_icon_name ("crimson-files-%s-symbolic".printf (ids[i]));
-            b.tooltip_text = "%s (%s)".printf (labels[i], keys[i]);
-            b.update_property (Gtk.AccessibleProperty.LABEL, labels[i], -1);
+            var b = Crimson.nav_key (signs[i], labels[i], "Ctrl+%d".printf (i + 1));
             b.action_name = "win.view";
             b.action_target = new Variant.string (ids[i]);
-            seg.append (b);
+            views.append (b);
             view_btns += b;
         }
-        split_btn = new Gtk.Button.from_icon_name ("crimson-files-split-symbolic");
+        split_btn = Crimson.nav_key (Crimson.KeyFace.Sign.SPLIT, "Side by side", "F3");
         split_btn.tooltip_text = "Two folders side by side (F3)";
-        split_btn.update_property (Gtk.AccessibleProperty.LABEL, "Side by side", -1);
         split_btn.action_name = "win.split";
-        seg.append (split_btn);
-        row.append (seg);
+        views.append (split_btn);
+        row.append (views);
 
         var menu = new Gtk.MenuButton ();
-        menu.icon_name = "open-menu-symbolic";
-        menu.add_css_class ("circle");
-        menu.tooltip_text = "More";
-        menu.valign = Gtk.Align.CENTER;
+        Crimson.nav_menu (menu, Crimson.KeyFace.Sign.MENU, "Menu");
         menu.menu_model = main_menu ();
         row.append (menu);
         return row;
@@ -682,10 +669,9 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         search.tooltip_text = p.folder != null ? "Search %s and the folders in it (Ctrl+F)".printf (p.title) : (p.location == SEARCH ? "Search %s and the folders in it (Ctrl+F)".printf (Path.get_basename (p.search_root)) : null);
         search.sensitive = p.folder != null || p.location == SEARCH;
         for (int i = 0; i < view_btns.length; i++) {
-            if (view_id (p.mode) == (i == 0 ? "list" : (i == 1 ? "grid" : "columns"))) view_btns[i].add_css_class ("on");
-            else view_btns[i].remove_css_class ("on");
+            ((Crimson.KeyFace) view_btns[i].child).chosen = view_id (p.mode) == (i == 0 ? "list" : (i == 1 ? "grid" : "columns"));
         }
-        if (tab.split) split_btn.add_css_class ("on"); else split_btn.remove_css_class ("on");
+        ((Crimson.KeyFace) split_btn.child).chosen = tab.split;
         refresh_chips (p);
         highlight_place ();
         update_shelf_buttons ();

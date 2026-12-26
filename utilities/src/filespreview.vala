@@ -53,8 +53,8 @@ public class PreviewWindow : Gtk.Window {
             words.append (l);
         }
         foot.append (words);
-        foot.append (step_button ("go-previous-symbolic", "Previous file (Left)", -1));
-        foot.append (step_button ("go-next-symbolic", "Next file (Right)", 1));
+        foot.append (new Crimson.NavPlate (step_key (Crimson.KeyFace.Sign.BACK, "Previous file", "Left", -1),
+            step_key (Crimson.KeyFace.Sign.FORWARD, "Next file", "Right", 1)));
         open_btn = Crimson.pill ("Open", true);
         open_btn.valign = Gtk.Align.CENTER;
         open_btn.clicked.connect (() => open_it ());
@@ -84,12 +84,8 @@ public class PreviewWindow : Gtk.Window {
         if (chosen.length > 0) show_entry (chosen[0]);
     }
 
-    private Gtk.Button step_button (string icon, string tip, int way) {
-        var b = new Gtk.Button.from_icon_name (icon);
-        b.add_css_class ("circle");
-        b.valign = Gtk.Align.CENTER;
-        b.tooltip_text = tip;
-        b.update_property (Gtk.AccessibleProperty.LABEL, tip, -1);
+    private Gtk.Button step_key (Crimson.KeyFace.Sign sign, string name, string key, int way) {
+        var b = Crimson.nav_key (sign, name, key);
         b.clicked.connect (() => step (way));
         return b;
     }
