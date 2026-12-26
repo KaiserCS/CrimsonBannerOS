@@ -277,9 +277,12 @@ and the [release guide](DEVELOPMENT.md#versions). Optional apps are versioned in
 
 ## Documentation
 
-- [Development priorities](ROADMAP.md) · [Historical decisions](ROADMAP-ARCHIVE.md) · [Design guide](DESIGN.md)
+- [Principles](PRINCIPLES.md) · [Development priorities](ROADMAP.md) · [Historical decisions](ROADMAP-ARCHIVE.md) · [Changes by release](CHANGELOG.md)
 - [Installation and removal](INSTALLATION.md) · [Hardware reports](HARDWARE.md) · [Recovery](RECOVERY.md)
+- [Keyboard access and screen sharing](ACCESSIBILITY.md) · [Messenger privacy and identity](MESSENGER.md)
 - [Application catalogue](apps/README.md) · [Signing and key rotation](SIGNING.md) · [Security policy](SECURITY.md)
+- [Development guide](DEVELOPMENT.md) · [Design guide](DESIGN.md) · [How the desktop works](DESKTOP-PLAN.md) ·
+  [every guide and what it covers](DEVELOPMENT.md#where-things-are-written-down)
 
 ## Licence
 
