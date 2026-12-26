@@ -41,7 +41,7 @@ pass on to pages.
 [`hub/`](hub/index.html) is the intranet's central site, sponsored by the Workers Party of America: the sites that are listed, by who publishes them, and
 how to read, check, make and list one. A banner on its front page is dyed when it has sites, and plain when it has none. It carries a copy of each site it lists, so whoever has the hub can read them all.
 
-It's installed with Crimson Online, and a new tab has it under the pinned sites, with a banner for each part. **Menu → Signed Sites → Intranet Hub** opens it
+It's installed with Crimson Online, and a new tab has it under the pinned sites, with a banner for each part. Those still to be decided say TBD. **Menu → Signed Sites → Intranet Hub** opens it
 too. Its address is `crimson-site://hub/`, which no signed site can have. The system's signed packages vouch for it, and a new listing comes with an update.
 To change what's installed, list sites in `browser/hub/` itself, as in step 3.
 
@@ -56,10 +56,11 @@ To do that, on the computer whose Messenger key signs it:
    signed with another key, or changed after it was signed.
 
    ```sh
-   tools/intranet-hub.py ~/Documents/Hub add hall.crimsonsite --from "Mill Street Tenants" --in tenants --fingerprint "1A2B 3C4D 5E6F 7A8B"
+   tools/intranet-hub.py ~/Documents/Hub add hall.crimsonsite --from "Mill Street Branch" --in party --fingerprint "1A2B 3C4D 5E6F 7A8B"
    ```
 
-   The parts are `party`, `unions`, `cooperatives`, `tenants` and `schools`. A newer edition needs only `add` and its file. `remove` takes a site off, by
+   The only part so far is `party`. The other four are placeholders that say TBD, open nothing and take no sites. To name one, add it to `SECTIONS` in the
+   tool. A newer edition needs only `add` and its file. `remove` takes a site off, by
    its address, and `--no-copy` lists one too big to carry.
 4. Run `tools/intranet-hub.py ~/Documents/Hub check`. It says what's missing or doesn't match.
 5. Make a site from the folder, and a **New Edition…** after each change.

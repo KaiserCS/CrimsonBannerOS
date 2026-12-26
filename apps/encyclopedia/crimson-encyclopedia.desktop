@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Encyclopedia
+GenericName=Offline encyclopedia
+Comment=Read and search Wikipedia without the network
+Exec=crimson-encyclopedia %f
+Icon=crimson-encyclopedia
+Terminal=false
+Categories=Education;Literature;
+MimeType=application/x-zim;
+Keywords=wikipedia;encyclopaedia;offline;kiwix;zim;reference;dictionary;articles;
+StartupWMClass=crimson-encyclopedia
+X-CrimsonBanner-App=true

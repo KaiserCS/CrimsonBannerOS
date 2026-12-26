@@ -207,6 +207,7 @@ def main():
     save(svg("app-whiteboard.svg", 256), "apps", "whiteboard", "icon.png")
     save(svg("app-folio.svg", 256), "apps", "folio", "icon.png")
     save(svg("app-sitebuilder.svg", 256), "apps", "sitebuilder", "icon.png")
+    save(svg("app-encyclopedia.svg", 256), "apps", "encyclopedia", "icon.png")
     save(svg("app-quotes.svg", 256), "apps", "quotes", "icon.png")
 
     # the installer ISO: the boot menu and Calamares

@@ -59,6 +59,8 @@ apps/folio/build/
 apps/folio/build-model/
 apps/sitebuilder/build/
 apps/sitebuilder/build-model/
+apps/encyclopedia/build/
+apps/encyclopedia/build-model/
 apps/theater/build-model/
 # tools/ci-part.sh: the pictures a part draws
 /screens/

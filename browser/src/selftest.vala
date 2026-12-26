@@ -370,11 +370,11 @@ private class SelfTest : Object {
         check (app.store.pins ().length == 1 && (yield ask (w.current, "document.querySelectorAll('.pins li').length+document.querySelector('.now .pin').textContent")) == "1Unpin", "the key under the covers pins the one in front");
 
         // the intranet's hub, which is on it when it's installed
-        check ((yield ask (w.current, "document.querySelectorAll('.hub li').length + '|' + document.querySelector('.hub li small').textContent")) == "5|None yet", "the hub is on the home page, with the parts of its listing");
+        check ((yield ask (w.current, "document.querySelectorAll('.hub li').length + '|' + document.querySelector('.hub li small').textContent + '|' + document.querySelectorAll('.hub li a').length")) == "5|None yet|1", "the hub is on the home page, with the parts of its listing, and those to be decided open nothing");
         expect ("loaded");
-        yield ask (w.current, "document.querySelectorAll('.hub li a')[1].click(); 1");
+        yield ask (w.current, "document.querySelector('.hub li a').click(); 1");
         yield arrived ();
-        check ((yield titled (w, "All sites - Crimson Banner Intranet")) && w.current.shown_uri == HubFolder.URI + "sites.html#unions" && w.current.view.get_settings () != app.web_settings, "a banner opens its part of the hub, with the walls of a site (%s)".printf (w.current.shown_uri));
+        check ((yield titled (w, "All sites - Crimson Banner Intranet")) && w.current.shown_uri == HubFolder.URI + "sites.html#party" && w.current.view.get_settings () != app.web_settings, "a banner opens its part of the hub, with the walls of a site (%s)".printf (w.current.shown_uri));
         check ((yield ask (w.current, "getComputedStyle(document.querySelector('.star')).width")) == "44px", "in its own style");
         expect ("loaded");
         w.activate_action ("back", null);

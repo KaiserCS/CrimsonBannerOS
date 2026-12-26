@@ -38,6 +38,18 @@ own sources (see `greeter/meson.build`). `crimson-gtk-gallery` shows every part 
 Use `--as-other-program` to check the installed theme without the app-specific deck styles.
 Pass pill labels in sentence case. The helper preserves their spelling.
 
+## Round keys
+
+`navkeys.vala` has the glass keys along the top of Crimson Online and Encyclopedia. A program that has them compiles it beside
+`theme.vala`:
+
+```vala
+var back = Crimson.nav_key (Crimson.KeyFace.Sign.BACK, "Back", "Alt+Left");
+var forward = Crimson.nav_key (Crimson.KeyFace.Sign.FORWARD, "Forward", "Alt+Right");
+bar.append (new Crimson.NavPlate (back, forward));
+Crimson.nav_menu (menu_button, Crimson.KeyFace.Sign.MENU, "Menu");
+```
+
 ## Printing
 
 The print prompt is ours: `print.vala` (the window, and what's printed) and `printmodel.vala` (paper, pages, what CUPS's

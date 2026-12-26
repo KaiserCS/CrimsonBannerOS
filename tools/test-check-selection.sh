@@ -5,7 +5,7 @@
 # Run by ./check.sh.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-GTK="gtk browser installer utilities shell council resources planner archive atlas news weather quizzes lessons whiteboard folio sitebuilder quotes theater software models"
+GTK="gtk browser installer utilities shell council resources planner archive atlas news weather quizzes lessons whiteboard folio sitebuilder encyclopedia quotes theater software models"
 fails=0
 
 expect() {  # expect WHAT "FILES..." "SECTIONS..."
@@ -60,6 +60,7 @@ expect "one app: Site Builder's pages" "apps/sitebuilder/src/writer.vala" "siteb
 expect "the homepage template, which Site Builder takes its look from" "browser/templates/homepage/style.css" "browser sitebuilder"
 expect "what plays sound and video in a site, which Site Builder shares" "browser/data/site-media.js" "browser sitebuilder theater"
 expect "and where it gets them" "browser/src/media-door.vala" "browser sitebuilder"
+expect "one app: Encyclopedia's reader" "apps/encyclopedia/src/zim.vala" "encyclopedia"
 expect "one app: Daily Quotes' quotations" "apps/quotes/data/quotes.json" "quotes"
 expect "Daily Quotes' choice of the day, on its live tile too" "apps/quotes/src/quotes.vala" "quotes shell"
 expect "the pages the learning apps print on" "apps/learning/pages.vala" "quizzes lessons"

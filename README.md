@@ -46,6 +46,7 @@ They have their own release schedules. Availability depends on the published cat
 | [Whiteboard](apps/whiteboard/README.md) | Draw and write with a group on pages without edges, with a large timer |
 | [Folio](apps/folio/README.md) | Read, comment on, fill in, sign, redact and arrange PDFs |
 | [Site Builder](apps/sitebuilder/README.md) | Make a site for the intranet by typing on its pages, without knowing HTML |
+| [Encyclopedia](apps/encyclopedia/README.md) | Download Wikipedia or its sister projects once, then search and read them without a network |
 | [Daily Quotes](apps/quotes/README.md) | Meet a quotation a day from the Marxist-Leninist tradition when you sign in |
 | [Theater Mode](apps/theater/README.md) | Watch films and shows, play music and browse websites from the couch |
 | [Models](apps/models/README.md) | Download AI models and ask them questions on your own computer |

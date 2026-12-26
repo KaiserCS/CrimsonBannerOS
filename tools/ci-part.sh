@@ -5,11 +5,11 @@
 # is a check.sh section; .github/scripts/changes.sh picks the parts a push touched, and they run side by side.
 #   tools/ci-part.sh PART [FOLDER]     FOLDER defaults to screens/PART
 # Parts: gtk (the theme, the login screen, the gallery, redstar-comp's window frames), installer, utilities, shell,
-# software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, whiteboard, folio, sitebuilder, quotes, theater, models. Needs what CI's Arch container installs, and builds
+# software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, whiteboard, folio, sitebuilder, encyclopedia, quotes, theater, models. Needs what CI's Arch container installs, and builds
 # redstar-comp first if it isn't built.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PART="${1:?which part (gtk, installer, utilities, shell, software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, whiteboard, folio, sitebuilder, quotes, theater, models)}"
+PART="${1:?which part (gtk, installer, utilities, shell, software, council, resources, planner, exchange, archive, atlas, news, weather, quizzes, lessons, whiteboard, folio, sitebuilder, encyclopedia, quotes, theater, models)}"
 OUT="${2:-screens/$PART}"
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
@@ -41,7 +41,7 @@ key_presser() {
 }
 
 case "$PART" in
-  gtk|installer|utilities|shell|software|council|resources|planner|exchange|archive|atlas|news|weather|quizzes|lessons|whiteboard|folio|sitebuilder|quotes|theater|models) ;;
+  gtk|installer|utilities|shell|software|council|resources|planner|exchange|archive|atlas|news|weather|quizzes|lessons|whiteboard|folio|sitebuilder|encyclopedia|quotes|theater|models) ;;
   *) echo "ci-part.sh: no part $PART" >&2; exit 2 ;;
 esac
 # every part but the signed exchange is drawn inside redstar-comp
@@ -325,6 +325,22 @@ sitebuilder)
   for page in part site page2 new try publish; do draw sitebuilder-$page $B --example --page $page; done
   draw sitebuilder-light $B --example --page part --light
   draw sitebuilder-narrow $B --example --page part --size 420x760
+  ;;
+
+encyclopedia)
+  # WebKit's own sandbox needs user namespaces, which CI's container may not allow
+  export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
+  model apps/encyclopedia
+  apps/encyclopedia/build.sh
+  crimson-gtk/test/in-compositor.sh apps/encyclopedia/build/view-test
+  apps/encyclopedia/build/make-example "$OUT/example.zim"
+  E="apps/encyclopedia/build/crimson-encyclopedia --sample $OUT/example.zim"
+  for page in home saved get about none; do draw encyclopedia-$page $E --page $page; done
+  draw encyclopedia-article $E --page article --article Printing_press
+  draw encyclopedia-search $E --page search --search paper
+  draw encyclopedia-light $E --page article --article Printing_press --light
+  draw encyclopedia-narrow $E --page article --article Printing_press --size 420x760
+  rm "$OUT/example.zim"
   ;;
 
 quotes)
