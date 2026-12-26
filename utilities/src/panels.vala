@@ -1050,7 +1050,6 @@ class PanelWindow : Gtk.ApplicationWindow {
         next.tooltip_text = "Next";
         next.clicked.connect (() => player_call ("Next"));
         foreach (var b in new Gtk.Button[] { prev, play, next }) {
-            b.add_css_class ("flat");
             b.add_css_class ("media");
             b.valign = Gtk.Align.CENTER;
             card.append (b);

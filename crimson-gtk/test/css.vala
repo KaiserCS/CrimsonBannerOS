@@ -131,8 +131,12 @@ int main (string[] args) {
                 var problems = 0;
                 var p = new Gtk.CssProvider ();
                 p.parsing_error.connect ((section, error) => { printerr ("%s: %s\n", section.to_string (), error.message); problems++; });
-                p.load_from_string (Crimson.Theme.glass_sheet (r, g, b, opacity));
+                var sheet = Crimson.Theme.glass_sheet (r, g, b, opacity);
+                p.load_from_string (sheet);
                 assert (problems == 0);
+                // every stand-in in keys.css written out: one left over would be read as a widget nobody has
+                foreach (var word in new string[] { "KEY", "QUIET", "PLAIN", "RECESS" }) assert (!sheet.contains (word));
+                assert (sheet.contains ("button.pill") && sheet.contains ("switch:checked"));
             }
     });
     // the theme folder other programs use, read by GTK 4 itself: it needs a display, for GTK's own theme to start from
@@ -159,8 +163,9 @@ int main (string[] args) {
             Crimson.Theme.apply_mode (mode, "#0078D4");
             var words = item.get_color ();
             assert (words.red == 1 && words.green == 1 && words.blue == 1);
+            // a key that is on is lit at its foot: its words are white in both themes (DESIGN.md, "Glass and chrome keys")
             var colour = key.get_color ();
-            assert (colour.blue > colour.red && colour.blue > colour.green);
+            assert (colour.red == 1 && colour.green == 1 && colour.blue == 1);
             window.add_css_class ("high-contrast");
             colour = key.get_color ();
             assert (colour.red == 1 && colour.green == 1 && colour.blue == 1);

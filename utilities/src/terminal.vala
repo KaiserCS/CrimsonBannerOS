@@ -432,6 +432,7 @@ public class TermWindow : Gtk.ApplicationWindow {
         head.append (t.label);
         var x = new Gtk.Button.from_icon_name ("window-close-symbolic");
         x.add_css_class ("flat");
+        x.add_css_class ("tab-close");
         x.tooltip_text = "Close the tab";
         x.clicked.connect (() => close_tab.begin (t));
         head.append (x);

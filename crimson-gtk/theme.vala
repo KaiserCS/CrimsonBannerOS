@@ -417,7 +417,61 @@ public class Theme : Object {
     public static string glass_sheet (int r, int g, int b, int opacity) {
         var css = resource ("glass.css");
         return "@define-color glass_pane %s;\n".printf (window_glass_colour (r, g, b, opacity)) + css
-            + css.replace ("window.glass-look .on-glass", "popover.background:not(.own-glass)") + resource ("glass-menus.css");
+            + css.replace ("window.glass-look .on-glass", "popover.background:not(.own-glass)") + resource ("glass-menus.css") + key_sheet ();
+    }
+
+    // the buttons that are keys (keys.css): any with only words or an icon, and those with a class that says so. One marked
+    // .flat, a sidebar's place, a drop-down field, a card with more on it, a game's tile and a key with a face of its own
+    // (navkeys.vala, which marks it .flat) aren't among them
+    private const string[] KEYS = { "button.text-button%s", "button.image-button%s", "button.pill%s", "button.deck-key%s", "button.raised-key%s",
+        "button.primary%s", "button.danger%s", "menubutton.pill > button%s", "button.glass-key%s", "menubutton.glass-key > button%s" };
+    private const string CROSSES = ":not(.tab-close):not(.tab-select):not(.toast-close):not(.wcard-close):not(.cardclose)";
+    private const string PLAIN = ":not(.flat):not(.nav):not(.tool):not(.tile):not(.mine-tile):not(.up):not(.down)" + CROSSES;
+    // on glass, in a menu and in a tray
+    private const string[] DARK_PLACES = { "window .on-glass ", "popover.background ", "window .deck-seg ", "window .key-tray ", "window stackswitcher " };
+    // a choice that isn't chosen, one of a pad or a toolbar's row, a plain icon on the glass and a document that isn't in
+    // front are quiet
+    private const string[] CHOICES = { "window button.lit-pill%s", "window button.pill.flat", "window menubutton.pill.quiet > button%s", "window button.tool", "window menubutton.tool > button%s",
+        "window dropdown > button%s", "window combobox > button%s", "window menubutton.deck-dropdown > button%s",
+        "window spinbutton > button.up", "window spinbutton > button.down",
+        "window calendar > header > button%s" };
+    private const string[] DARK_CHOICES = { "window .on-glass button.lit-pill%s", "window .deck-seg > button%s", "window .deck-seg > button.text-button%s",
+        "window stackswitcher.deck-tabs > button.text-button%s", "window .key-tray button.raised-key%s", "window .on-glass button.pill.flat", "popover.background menubutton.pill.quiet > button%s",
+        "window .on-glass button.image-button.flat:not(.nav)%x", "window .on-glass button.tool", "window .on-glass menubutton.tool > button%s",
+        "window .on-glass dropdown > button%s", "popover.background dropdown > button%s",
+        "window .on-glass spinbutton > button.up", "window .on-glass spinbutton > button.down", "popover.background spinbutton > button.up", "popover.background spinbutton > button.down", "window .on-glass menubutton.deck-dropdown > button%s", "window .on-glass .deck-tab:not(.key-box)",
+        "window notebook.on-glass > header > tabs > tab", "window notebook > header.on-glass > tabs > tab" };
+
+    /// keys.css with KEY, QUIET and RECESS written out: the glass and chrome for every button of ours.
+    private static string key_sheet () {
+        const string RECESS = "0 -1px 0 3px @key_recess_shade, 0 1px 0 3px @key_recess_light, 0 0 0 3px @key_recess, ";
+        var css = resource ("keys.css");
+        for (int from = css.index_of ("/*"); from >= 0; from = css.index_of ("/*")) css = css.splice (from, css.index_of ("*/", from) + 2);
+        var keys = new StringBuilder (), rest = new StringBuilder ();
+        foreach (var dark in new bool[] { false, true }) {
+            string[] every = {}, quiet = {};
+            foreach (var place in dark ? DARK_PLACES : new string[] { "window " })
+                foreach (var k in KEYS) every += place + k.replace ("%s", PLAIN);
+            foreach (var k in every) { quiet += k + ".quiet"; quiet += k + ".mini"; }
+            foreach (var k in dark ? DARK_CHOICES : CHOICES) { var one = k.replace ("%s", PLAIN).replace ("%x", CROSSES); quiet += one; every += one; }
+            foreach (var rule in css.split ("}")) {
+                int at = rule.index_of ("{");
+                if (at < 0) continue;
+                var who = rule.substring (0, at);
+                if (!who.contains ("KEY") && !who.contains ("QUIET")) {
+                    if (!dark) rest.append (rule.replace ("PLAIN", PLAIN) + "}");
+                    continue;
+                }
+                string[] all = {};
+                foreach (var one in who.strip ().split (", ")) {
+                    var part = one.strip ();
+                    if (part.has_prefix ("QUIET")) foreach (var k in quiet) all += k + part.substring (5);
+                    else foreach (var k in every) all += k + part.substring (3);
+                }
+                keys.append (string.joinv (",\n", all) + rule.substring (at).replace ("RECESS", dark ? "" : RECESS) + "}\n");
+            }
+        }
+        return keys.str + rest.str;
     }
 
     /// Puts the pane's sheet above the programs' own (they load theirs at APPLICATION + 1 to + 3), so what sits on the
@@ -715,6 +769,14 @@ public Gtk.Button pill (string text, bool accent = false) {
     var b = new Gtk.Button.with_label (text);
     b.add_css_class ("pill");
     if (accent) b.add_css_class ("accent");
+    return b;
+}
+
+/// One of a set to choose from, lit while it's the one chosen (class "on").
+public Gtk.Button pill_choice (string text, bool on) {
+    var b = pill (text);
+    b.add_css_class ("quiet");
+    if (on) b.add_css_class ("on");
     return b;
 }
 

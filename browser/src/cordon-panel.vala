@@ -80,7 +80,6 @@ public class CordonPanel : Gtk.Box {
         power.update_property (Gtk.AccessibleProperty.LABEL, "Block on this site", -1);
         power.notify["active"].connect (() => { if (!filling) trust.begin (); });
         by_space (power);
-        Crimson.glass_switch (power);
         top.append (power);
         append (top);
 
@@ -127,7 +126,6 @@ public class CordonPanel : Gtk.Box {
             int n = i;
             s.notify["active"].connect (() => { if (!filling) turn.begin (n); });
             by_space (s);
-            Crimson.glass_switch (s);
             kinds += s;
             line.append (l);
             line.append (s);

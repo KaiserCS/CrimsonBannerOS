@@ -593,23 +593,19 @@ namespace Look {
                front is brighter, with the accent's light at its foot */
             window:not(.high-contrast) .taskbar button.task.running {
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.07) 48%, rgba(255, 255, 255, 0.02) 52%, rgba(255, 255, 255, 0.06));
-                box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.10), 0 0 0 1px rgba(0, 0, 0, 0.40); }
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), inset 0 0 0 1px rgba(255, 255, 255, 0.24), 0 0 0 1px rgba(0, 0, 0, 0.70); }
             window:not(.high-contrast) .taskbar button.task.running.many {
-                box-shadow: inset 0 1px rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.10), 3px 0 rgba(255, 255, 255, 0.30), 1px 0 rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(0, 0, 0, 0.40); }
+                box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), inset 0 0 0 1px rgba(255, 255, 255, 0.24), 3px 0 rgba(255, 255, 255, 0.30), 1px 0 rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(0, 0, 0, 0.70); }
             window:not(.high-contrast) .taskbar button.task.running.active { background-color: rgba(255, 255, 255, 0.05);
                 background-image: radial-gradient(ellipse 68% 50% at 50% 100%, alpha(@accent, 0.95), alpha(@accent, 0.35) 55%, alpha(@accent, 0.0)),
-                    linear-gradient(to bottom, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.14) 48%, rgba(255, 255, 255, 0.06) 52%, rgba(255, 255, 255, 0.10));
-                box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), inset 0 -1px alpha(mix(@accent, white, 0.45), 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.45); }
+                    linear-gradient(to bottom, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.08) 48%, rgba(0, 0, 0, 0.20) 52%, rgba(0, 0, 0, 0.30));
+                box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.55), inset 0 0 0 1px #9E9E9E, inset 0 1px #F5F5F5, inset 0 -1px #CCCCCC, 0 0 0 1px rgba(0, 0, 0, 0.75); }
             window:not(.high-contrast) .taskbar button.task.running.many.active {
-                box-shadow: inset 0 1px rgba(255, 255, 255, 0.40), inset 0 -1px alpha(mix(@accent, white, 0.45), 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.18),
-                    3px 0 rgba(255, 255, 255, 0.45), 1px 0 rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(0, 0, 0, 0.45); }
+                box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.55), inset 0 0 0 1px #9E9E9E, inset 0 1px #F5F5F5, inset 0 -1px #CCCCCC,
+                    3px 0 rgba(255, 255, 255, 0.45), 1px 0 rgba(0, 0, 0, 0.60), 0 0 0 1px rgba(0, 0, 0, 0.75); }
             /* Task View's glyph on a glazed plate the size of the apps' icons */
             .voice-panel .voice-status { font-size: 19px; font-weight: 700; font-feature-settings: "tnum"; }
             .voice-panel scrolledwindow { padding: 12px; border-radius: 8px; background-color: @field; }
-            window .voice-panel.start-panel .start-foot button.footer.voice-action {
-                background-color: @accent;
-                background-image: linear-gradient(to bottom, alpha(white, 0.32), alpha(white, 0.04) 48%, alpha(black, 0.14) 52%, alpha(black, 0.02)); }
-            window .voice-panel.start-panel .start-foot button.footer.voice-action:hover { background-color: shade(@accent, 1.15); }
             .taskbar .tv-plate { padding: 3px; border-radius: 7px; background-color: #34343C;
                 background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.0) 50%, rgba(0, 0, 0, 0.22));
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.24), 0 0 0 1px rgba(0, 0, 0, 0.50), 0 2px 2px rgba(0, 0, 0, 0.40); }

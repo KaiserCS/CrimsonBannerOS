@@ -490,7 +490,7 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
         pills.halign = Gtk.Align.START;
         for (int i = 0; i < sources.length; i++) {
             int k = i;
-            var p = Crimson.pill (sources[i].name, i == source_index);
+            var p = Crimson.pill_choice (sources[i].name, i == source_index);
             p.clicked.connect (() => {
                 if (source_index == k) return;
                 source_index = k; results = null; shown = new GenericArray<Listing> ();

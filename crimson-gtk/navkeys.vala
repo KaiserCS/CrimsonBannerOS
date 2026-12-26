@@ -95,9 +95,6 @@ public void icon_menu (Gtk.MenuButton b, string icon, string name, string? key =
     label_key (b, name, key);
 }
 
-/// A switch of the same glass and chrome, with a knob of turned metal.
-public void glass_switch (Gtk.Switch s) { s.add_css_class ("glass-switch"); }
-
 /// What a key does, and the keys that do it too.
 public void label_key (Gtk.Widget b, string name, string? key) {
     b.add_css_class ("nav-key");

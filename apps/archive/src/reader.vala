@@ -100,13 +100,13 @@ public class ReaderWindow : Gtk.ApplicationWindow {
         string[] tone_names = { "paper", "Paper", "sepia", "Sepia", "night", "Night" };
         for (int i = 0; i < tone_names.length; i += 2) {
             var id = tone_names[i];
-            var b = Crimson.pill (tone_names[i + 1], settings.tone == id);
+            var b = Crimson.pill_choice (tone_names[i + 1], settings.tone == id);
             b.set_data<string> ("tone", id);
             b.clicked.connect (() => {
                 settings.tone = id;
                 settings.save ();
                 for (var x = tones.get_first_child (); x != null; x = x.get_next_sibling ())
-                    if (x.get_data<string> ("tone") == id) x.add_css_class ("accent"); else x.remove_css_class ("accent");
+                    if (x.get_data<string> ("tone") == id) x.add_css_class ("on"); else x.remove_css_class ("on");
                 draw (true);
             });
             tones.append (b);
@@ -312,7 +312,7 @@ public class ReaderWindow : Gtk.ApplicationWindow {
 
     private void show_mark () {
         mark.label = entry.has_bookmark (chapter) ? "Bookmarked" : "Bookmark";
-        if (entry.has_bookmark (chapter)) mark.add_css_class ("accent"); else mark.remove_css_class ("accent");
+        if (entry.has_bookmark (chapter)) mark.add_css_class ("on"); else mark.remove_css_class ("on");
     }
 
     /// Draws the chapter (again, after a change of type or paper; then at the same place).
