@@ -99,6 +99,12 @@ already created are kept.
 
 See [live ISO recovery](RECOVERY.md) for permanent Btrfs and ext4 restores from a text console.
 
+## Repairs from the command line
+
+`crimson-hello` gathers common repairs: a package lock left behind, a broken
+pacman keyring, slow mirrors, packages nothing needs. Run `crimson-hello --help`
+for the list. [Its notes](packaging/fish/README.md) cover the Fish shell too.
+
 ## Recovery for an existing ext4 installation
 
 Once the update containing `crimson-ext4-recovery` is installed, you can enable

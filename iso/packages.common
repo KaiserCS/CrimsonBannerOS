@@ -13,6 +13,11 @@ man-db
 less
 nano
 bash-completion
+# the Fish shell, which accounts start with (root keeps Bash), and what our settings for it use (packaging/fish)
+fish
+eza
+bat
+fastfetch
 xdg-user-dirs
 xdg-utils
 # stack traces of crashes in the journal (systemd-coredump, coredumpctl)

@@ -2623,6 +2623,8 @@ static void xwayland_ready(struct wl_listener *l, void *data)
  *   shell → compositor
  *     hello [all]                                    answered with every window, then active and stack; with
  *                                                    "all", X11 windows are told too (crimson-shell reads no X11)
+ *     focused                                        answered "focused <id>", the active window as in active (0 while
+ *                                                    locked): for a program that asks once, as the Fish settings do
  *     shortcuts on|off                               take Super / Alt+Tab / Ctrl+Alt+T for the shell (whatever has
  *                                                    the keyboard, X11 or Wayland)
  *     activate|close|minimize|maximize|restore|left|right|top-left|top-right|bottom-left|bottom-right <id>
@@ -3179,6 +3181,11 @@ static void ipc_command(struct ipc_client *c, char *line)
 		return;
 	}
 	if (strcmp(line, "thumb") == 0) { thumb_command(s, c, arg); return; }
+	if (strcmp(line, "focused") == 0) {        /* asks only: "hello" would also reset what the shell was last told */
+		uint64_t active = !s->locked && s->focused && stack_listed(s->focused) ? view_shell_id(s->focused) : 0;
+		ipc_send(s, c, "focused\t%llu", (unsigned long long)active);
+		return;
+	}
 	if (s->locked && !c->session_owner && strcmp(line, "outputs") != 0) return;
 	if (strcmp(line, "shortcuts") == 0) {
 		s->shell_shortcuts = arg && strcmp(arg, "on") == 0;

@@ -1,0 +1,15 @@
+// The greeting's star and facts (style.fish). The star's red is style.fish's; the rest are the terminal's own colours.
+{
+  "logo": { "type": "file", "color": { "1": "38;2;227;38;63" }, "padding": { "top": 1, "left": 1, "right": 3 } },
+  "display": { "brightColor": false, "separator": "  ", "color": { "keys": "red" }, "key": { "width": 11 } },
+  "modules": [
+    "break",
+    { "type": "title", "color": { "user": "bold_red", "at": "light_black", "host": "bold_red" } },
+    { "type": "os", "key": "System", "format": "{pretty-name}" },
+    { "type": "kernel", "key": "Kernel", "format": "{release}" },
+    { "type": "uptime", "key": "Up" },
+    { "type": "packages", "key": "Packages" },
+    { "type": "memory", "key": "Memory" },
+    { "type": "disk", "key": "Disk", "folders": "/" }
+  ]
+}

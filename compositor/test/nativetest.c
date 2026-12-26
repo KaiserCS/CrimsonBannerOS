@@ -273,6 +273,9 @@ int main(void)
 	cmd("activate", id);
 	snprintf(line, sizeof line, "active\t%llu", id);
 	check(wait_line(line, NULL, 0, 2000), "activating it brings it back as the active window");
+	if (write(ipc, "focused\n", 8) < 0) return 1;
+	snprintf(line, sizeof line, "focused\t%llu", id);
+	check(wait_line(line, NULL, 0, 2000), "a program that asks which window is active is told");
 	cmd("maximize", id);
 	check(wait_line("\tM\t", NULL, 0, 2000), "the taskbar's maximise is reported (flag M)");
 	check(wait_for(&maximized_state, true, 2000), "the window itself is told it's maximised");

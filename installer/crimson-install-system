@@ -542,7 +542,10 @@ rm -rf "$T/home/liveuser"
 for g in users lp video network storage wheel audio; do
   in_target getent group "$g" >/dev/null 2>&1 || run "couldn't make the group $g" in_target groupadd -r "$g"
 done
-run "couldn't make the account $user" in_target useradd -m -s /bin/bash -c "$fullname" \
+# Fish, in our style (packaging/fish); root keeps Bash, which repairs count on
+usershell=/usr/bin/fish
+[ -x "$T$usershell" ] || usershell=/bin/bash
+run "couldn't make the account $user" in_target useradd -m -s "$usershell" -c "$fullname" \
   -G users,lp,video,network,storage,wheel,audio "$user"
 chmod 700 "$T/home/$user"
 # the password, for the account and for root, through standard input, never a command line

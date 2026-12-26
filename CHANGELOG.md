@@ -53,6 +53,13 @@ study circles joins the catalogue.
   the picture, on two lines when it's long.
 - **Less work while idle.** The taskbar waits to be told that the volume changed, where it used to ask every 8 seconds.
 
+- **Repairs in one command.** `crimson-hello`, forked from CachyOS Hello, removes a package lock left behind, makes pacman's
+  keyring anew, finds the fastest mirrors, clears unneeded packages and sets a DNS server, encrypted if you like.
+- **Fish** is the command line of new installations, with a look of our own: a red star at the prompt, the git
+  branch, how long a command took, and a greeting with the computer at a glance. It follows Terminal's colour scheme. The settings
+  are forked from CachyOS's: short names for common commands, and a notice when a long command ends behind another window.
+  Accounts you already have keep Bash. [How to switch](packaging/fish/README.md#using-fish).
+
 ### Crimson Online
 
 - **A new window.** Tabs sit down the side or across the top, and come back after a crash. The home page has covers of your
