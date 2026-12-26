@@ -29,6 +29,9 @@ study circles joins the catalogue.
   brighter and lit in your accent, and a second edge shows that a program has several windows.
 - **Taskbar buttons** fill as Files copies and Crimson Online downloads, and show when that's paused or has failed. The button
   under the pointer glows in its icon's own colour.
+- **Windows shortcuts.** Super+I opens Settings, Super+X a menu on Start, Super+A Quick Settings, Super+R Start's search,
+  Super+P the display settings and Ctrl+Shift+Esc Task Manager. Super+M minimises every window, and Super+Shift+S copies and
+  saves an area of the screen. In Files, F5 now reloads the folder, and Shift+F5 copies to the other side.
 - **Theme packs.** Save your accent, glass and title bars in one `.crimson-theme` file, share it, or start from one of four.
 - **Wallpapers.** The Cone Nebula leads a new collection and is on the login screen too. Wallpapers shows each picture's
   credit. Seven of them follow your accent.

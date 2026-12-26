@@ -448,6 +448,24 @@ public class Desk : Gtk.Application {
         Timeout.add (400, () => { start_program ({ "crimson-switch-user" }); return Source.REMOVE; });
     }
 
+    /// What Start's Power and Start's menu (Super+X) offer: a name, then what power_act takes, and so on.
+    /// Sleep as on Windows, only as the session: in a window on another desktop the computer isn't ours to stop.
+    public string[] power_acts () {
+        string[] acts = { "Lock", "lock" };
+        // Switch user with Crimson Banner's login screen, to let someone else sign in while this stays signed in
+        if (can_switch_user ()) { acts += "Switch user"; acts += "switchuser"; }
+        acts += "Log off"; acts += "logoff";
+        if (Session.ShellSettings.is_session ()) { acts += "Sleep"; acts += "sleep"; }
+        foreach (var a in new string[] { "Restart", "restart", "Shut down", "shutdown" }) acts += a;
+        return acts;
+    }
+
+    public void power_act (string what) {
+        if (what == "sleep") suspend ();
+        else if (what == "switchuser") switch_user ();
+        else session_action (what);
+    }
+
     public void suspend () {
         bool lock_first = settings.get_bool ("LockOnScreenOff", true);
         if (lock_first) session_action ("lock");
@@ -542,13 +560,17 @@ public class Desk : Gtk.Application {
     }
 
     /// One of the panels (crimson-panels): its right edge by the screen's right, above the taskbar (the one it was
-    /// opened from, else the one on the active window's screen).
-    public void panel (string name, Taskbar? from = null) {
+    /// opened from, else the one on the active window's screen). quick: the sidebar with the keyboard on Quick Settings.
+    public void panel (string name, Taskbar? from = null, bool quick = false) {
         int anchor, height;
         (from ?? here ()).panel_place (out anchor, out height);
         // the sidebar lists what the pop-up shows: it goes
         if (name == "sidebar" && toast_window != null) toast_window.hide_toast ();
-        if (name == "sidebar") start_program ({ "crimson-panels", name, "--at", anchor.to_string (), "--height", height.to_string () });
+        if (name == "sidebar") {
+            string[] argv = { "crimson-panels", name, "--at", anchor.to_string (), "--height", height.to_string () };
+            if (quick) argv += "--quick";
+            start_program (argv);
+        }
         else if (name == "power") start_program ({ "crimson-panels", name, "--at", "0" });
         else start_program ({ "crimson-panels", name, "--at", anchor.to_string () });
     }
@@ -590,11 +612,17 @@ public class Desk : Gtk.Application {
             hidden_by_show_desktop = {};
             return;
         }
+        minimise_all ();
+    }
+
+    /// Super+M: every window on this desktop minimised, and Show desktop then brings them all back.
+    private void minimise_all () {
         uint64[] hid = {};
         foreach (var w in comp.windows.by_use ())
             if (!w.minimized && comp.desktops.on_current (w.id)) { comp.snap (w.id, "minimize"); hid += w.id; }
         // the one used last comes back last, on top
         uint64[] back = {};
+        foreach (var id in hidden_by_show_desktop) if (!(id in hid)) back += id;
         for (int i = hid.length - 1; i >= 0; i--) back += hid[i];
         hidden_by_show_desktop = back;
     }
@@ -628,12 +656,19 @@ public class Desk : Gtk.Application {
             case "focus-tray": if (taskbar != null) taskbar.focus_bar (true); break;
             case "focus-taskbar": here ().focus_bar (); break;
             case "sidebar": panel ("sidebar"); break;
+            case "quick-settings": panel ("sidebar", null, true); break;
+            case "quick-menu": here ().toggle_quick_menu (); break;
+            case "settings": open_app ("settings"); break;
+            case "displays": open_settings ("Displays"); break;
+            case "task-manager": open_app ("taskmgr"); break;
             case "clipboard": panel ("clipboard"); break;
             case "power-menu": panel ("power"); break;
             case "desktop": show_desktop_toggle (); break;
+            case "minimize-all": minimise_all (); break;
             case "files": open_app ("files"); break;
             case "terminal": open_app ("terminal"); break;
             case "screenshot": screenshot_now (null); break;
+            case "screenshot-area": start_program ({ "crimson-screenshot", "--area" }); break;
             case "screenshot-window": screenshot_now (detail != "" ? detail : null); break;
             case "volume-up": step_volume (5); break;
             case "volume-down": step_volume (-5); break;

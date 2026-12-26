@@ -3979,10 +3979,21 @@ static bool shell_shortcut(struct server *s, xkb_keysym_t sym, bool pressed, uin
 		case XKB_KEY_space: name = "search"; break;
 		default: break;
 		}
+		if (lower == XKB_KEY_s && shift && !ctrl && !alt) name = "screenshot-area";
+		if (!name && !ctrl && !alt && !shift) switch (lower) {      /* the rest of Windows' that have a place here */
+		case XKB_KEY_i: name = "settings"; break;
+		case XKB_KEY_x: name = "quick-menu"; break;
+		case XKB_KEY_a: name = "quick-settings"; break;
+		case XKB_KEY_r: name = "search"; break;            /* Run: Start's search starts programs by name */
+		case XKB_KEY_m: name = "minimize-all"; break;
+		case XKB_KEY_p: name = "displays"; break;
+		default: break;
+		}
 		if (name) shell_key(s, name);
 		return true;                         /* like the X11 keyboard grab: Super+anything stays with the shell */
 	}
 	if (pressed && ctrl && alt && lower == XKB_KEY_t) { shell_key(s, "terminal"); return true; }
+	if (pressed && ctrl && shift && !alt && sym == XKB_KEY_Escape) { shell_key(s, "task-manager"); return true; }
 	/* Ctrl+Alt+Delete: the shell's Lock / Log off / Restart / Shut down / Task Manager menu */
 	if (ctrl && alt && (sym == XKB_KEY_Delete || sym == XKB_KEY_KP_Delete)) {
 		if (pressed) shell_key(s, "power-menu");

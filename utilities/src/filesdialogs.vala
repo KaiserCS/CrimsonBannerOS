@@ -406,7 +406,7 @@ private const string FILES_SHORTCUTS =
     "Alt+Left / Right  Back and forward     Alt+Up or Backspace  The folder above\n" +
     "Ctrl+L  Type a path        Ctrl+F  Search here and below\n" +
     "Ctrl+1 / 2 / 3  List, grid, columns      F3  Side by side\n" +
-    "F5 / F6  Copy / move to the other side\n\n" +
+    "Shift+F5 / F6  Copy / move to the other side\n\n" +
     "Enter  Open                Ctrl+Enter  Open in a new tab\n" +
     "F2  Rename (several: rename them all at once)\n" +
     "Ctrl+C / X / V  Copy, cut, paste      Ctrl+Z / Ctrl+Shift+Z  Undo, redo\n" +
@@ -416,7 +416,7 @@ private const string FILES_SHORTCUTS =
     "Ctrl+Shift+N  New folder   Ctrl+Shift+C  Copy the path\n" +
     "Ctrl+A  Select all         Escape  Select none\n" +
     "Ctrl+H  Show hidden files  F9  Details   F4  Terminal here\n" +
-    "Ctrl+R  Reload             F1  This list\n\n" +
+    "F5 or Ctrl+R  Reload       F1  This list\n\n" +
     "Drag to move within a drive and copy to another; hold Ctrl to copy, Shift to move.\n" +
     "Drop files on the Shelf to gather them from several folders, then Move here or Copy here.";
 
