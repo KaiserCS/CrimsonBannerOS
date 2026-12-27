@@ -4,19 +4,6 @@
 
 namespace Online.Ext {
 
-/// One question to Cordon, as from a page of its own.
-private async Json.Object? ask_cordon (Extension x, string js, VariantDict v) throws Error {
-    if (x.background == null) throw new IOError.CLOSED ("Cordon isn't running");
-    var got = yield x.background.call_async_javascript_function ("""
-        if (typeof vAPI !== 'object' || !vAPI.messaging) return null;       // still starting
-        const ask = msg => vAPI.messaging.onDispatch({ channel: 'popupPanel', msg }, { origin: location.origin, url: location.href });
-        """ + js, -1, v.end (), null, null, null);
-    if (!got.is_string ()) return null;
-    var p = new Json.Parser ();
-    p.load_from_data (got.to_string ());
-    return Manifest.as_object (p.get_root ());
-}
-
 public class CordonPanel : Gtk.Box {
     /// The switches: uBlock Origin's name for each, ours, and whether on means the same as there.
     private const string[,] KINDS = {
@@ -242,15 +229,20 @@ public class CordonPanel : Gtk.Box {
         state.label = !web ? "Nothing to block on this page" : on ? "Blocking on this site" : "Off on this site";
         power.active = on;
         can (web, on);
-        tools[1].sensitive = on && o.get_boolean_member ("own");
+        bool secret = tab != null && tab.in_private;            // what's chosen for a site is saved with its name
+        power.sensitive = web && !secret;
+        power.has_tooltip = secret;
+        if (secret) power.tooltip_text = "Which sites it's off on is saved, so that can't be changed from a private window";
+        tools[1].sensitive = on && !secret && o.get_boolean_member ("own");
         int64 blocked = o.get_int_member ("blocked"), all = o.get_int_member ("all");
         figures[0].label = blocked > 9999 ? "9999+" : blocked.to_string ();
         figures[1].label = "%d%%".printf (all > 0 ? (int) (blocked * 100 / all) : 0);
         figures[2].label = "%d/%d".printf ((int) o.get_int_member ("reached"), (int) o.get_int_member ("sites"));
-        total.label = "%'lld blocked since it was added".printf (o.get_int_member ("ever"));
+        total.label = "%'lld blocked so far".printf (o.get_int_member ("ever"));
         var had = o.get_array_member ("on");
         for (int i = 0; i < kinds.length; i++) kinds[i].active = had.get_boolean_element (i) == (KINDS[i, 2] != "");
         has_rules = o.get_boolean_member ("rules");
+        if (secret) has_rules = false;
         more.visible = has_rules && front.visible;
         reached.sensitive = web;
         if (sites.visible) sites.look.begin ();
@@ -281,6 +273,7 @@ public class CordonPanel : Gtk.Box {
         v.insert ("page", "s", page);
         v.insert ("off", "s", power.active ? "" : "yes");           // (it takes no booleans)
         if (tab != null) tab.seat.stale = !tab.seat.stale;
+        if (tab == null || !tab.in_private) app.set_blocking (host, power.active);       // and the browser's own list (cordon.vala)
         yield tell ("await ask({ what: 'toggleTrustedStatus', url: page, scope: '', state: off !== '', tabId: tab });", v);
         yield look ();
     }
@@ -290,9 +283,10 @@ public class CordonPanel : Gtk.Box {
         v.insert ("name", "s", KINDS[i, 0]);
         v.insert ("host", "s", host);
         v.insert ("on", "s", kinds[i].active == (KINDS[i, 2] != "") ? "yes" : "");
+        v.insert ("brief", "s", tab != null && tab.in_private ? "yes" : "");        // until the browser closes, and not saved
         // hiding follows at once
         if (i > 0 && tab != null) tab.seat.stale = true;
-        yield tell ("await ask({ what: 'toggleHostnameSwitch', name, hostname: host, state: on !== '', tabId: tab, persist: true });", v);
+        yield tell ("await ask({ what: 'toggleHostnameSwitch', name, hostname: host, state: on !== '', tabId: tab, persist: brief === '' });", v);
         yield look ();
     }
 

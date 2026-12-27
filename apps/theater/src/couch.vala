@@ -2,7 +2,7 @@
 // The web from the couch, after Jolicloud's desktop: sites are keys on a wall, each opens over the whole screen with no
 // browser round it, and stays open at the top of the wall while the person does something else. data/couch.js goes
 // round a page with the arrows. WebKitGTK shows the pages; Crimson Online's ad blocker and settings (browser/src) apply
-// here too, but cookies and sign-ins are Theater Mode's own, apart from the desk's, and no history is kept.
+// here too, Cordon with them (cordon.vala), but cookies and sign-ins are Theater Mode's own, apart from the desk's, and no history is kept.
 namespace Theater {
 
 [CCode (cname = "g_object_run_dispose")]
@@ -12,6 +12,7 @@ private extern void run_dispose (Object o);
 public class OpenSite : Object {
     public WebKit.WebView view;
     public Site site;
+    internal Online.Tab? tab;           // to Cordon
     public Gdk.Texture? shot;           // the page as it was left
     public string? problem;
     public string name { owned get { return view.title != null && view.title != "" ? view.title : site.title; } }
@@ -42,6 +43,9 @@ public class Couch : Layers {
     private WebKit.NetworkSession session;
     private WebKit.Settings settings;
     private Online.Filters filters;
+    private Cordon? cordon;
+    private bool cordon_wanted;
+    private string cache;
     private string script;
     /// The page's own focus is in a box, where a real keyboard's letters go.
     public bool in_box { get; private set; }
@@ -69,7 +73,7 @@ public class Couch : Layers {
 
         online = new Online.Store (Path.build_filename (Utility.config_dir (), "browser-data.json"));
         script = (string) resources_lookup_data_quiet ("/org/redstaros/Theater/couch.js");
-        var cache = Path.build_filename (Environment.get_user_cache_dir (), "redstaros", "theater");
+        cache = Path.build_filename (Environment.get_user_cache_dir (), "redstaros", "theater");
         DirUtils.create_with_parents (cache, 0700);
         if (sample) session = new WebKit.NetworkSession.ephemeral ();
         else {
@@ -87,21 +91,48 @@ public class Couch : Layers {
         settings.media_playback_requires_user_gesture = false;
         Online.Playback.begin (settings);
         filters = new Online.Filters (cache);
-        if (!sample) {
-            filters.apply (online.settings ().block_trackers, online.settings ().allow_sites, null);
-            // (the lists are asked for when a first site is opened, not for watching films)
-        }
+        // (both are only got ready, and ask for their lists, when a first site is opened, not for watching films)
+        cordon_wanted = !sample && Cordon.wanted (online);
+        if (!sample && !cordon_wanted) filters.apply (online.settings ().block_trackers, online.settings ().allow_sites, null);
     }
-    private bool filters_asked;
+    private bool blocker_asked;
+
+    private void start_blocker () {
+        if (blocker_asked) return;
+        blocker_asked = true;
+        if (cordon_wanted) cordon = Cordon.begin (online, filters, session, cache);
+        if (cordon != null) {
+            cordon.app.extensions.changed.connect (() => { if (!cordon.blocks) use_filters (); });
+            cordon.app.unwanted.connect ((t) => { foreach (var o in open_sites) if (o.tab == t) { bool here = current == o; close_site (o); if (here) left (); return; } });
+            cordon.app.refused.connect ((t) => {
+                foreach (var o in open_sites) if (o.tab == t) show_problem (o, o.view.uri ?? o.site.url, "Cordon didn't open this page",
+                    "It's on a list of advertising, tracking or harmful sites. If you trust it, choose Open in Crimson Online in the options, where it can be let through.");
+            });
+        } else if (cordon_wanted) use_filters (); else if (online.settings ().block_trackers) filters.update (false);
+    }
+
+    /// WebKit's own blocker, when Cordon can't start or keeps crashing.
+    private void use_filters () {
+        if (!cordon_wanted) return;
+        cordon_wanted = false;
+        filters.apply (true, online.settings ().allow_sites, null);
+        filters.update (false);
+    }
 
     public OpenSite open (Site site, WebKit.WebView? related = null) {
         foreach (var o in open_sites) if (related == null && same_page (o.site.url, site.url)) { bring (o); return o; }
-        if (!filters_asked) { filters_asked = true; if (online.settings ().block_trackers) filters.update (false); }
-        var ucm = new WebKit.UserContentManager ();
+        start_blocker ();
+        var seat = cordon != null ? cordon.seat () : null;
+        var ucm = seat != null ? seat.seat.ucm : new WebKit.UserContentManager ();
         filters.follow (ucm);
         // couch.js draws the ring: the page's own round the same thing would be a second one
-        ucm.add_style_sheet (new WebKit.UserStyleSheet (":focus { outline: none !important; }", WebKit.UserContentInjectedFrames.TOP_FRAME, WebKit.UserStyleLevel.USER, null, null));
-        ucm.add_script (new WebKit.UserScript.for_world (script, WebKit.UserContentInjectedFrames.TOP_FRAME, WebKit.UserScriptInjectionTime.END, WORLD, null, null));
+        var ring = new WebKit.UserStyleSheet (":focus { outline: none !important; }", WebKit.UserContentInjectedFrames.TOP_FRAME, WebKit.UserStyleLevel.USER, null, null);
+        var rounds = new WebKit.UserScript.for_world (script, WebKit.UserContentInjectedFrames.TOP_FRAME, WebKit.UserScriptInjectionTime.END, WORLD, null, null);
+        if (seat != null) {             // Cordon's go in with these, and again whenever its own change
+            seat.seat.sheets.add (ring);
+            seat.seat.scripts.add (rounds);
+            cordon.app.extensions.settle (seat.seat, false);
+        } else { ucm.add_style_sheet (ring); ucm.add_script (rounds); }
         ucm.register_script_message_handler ("couch", WORLD);
         var o = new OpenSite ();
         o.site = site;
@@ -118,6 +149,7 @@ public class Couch : Layers {
                 run.begin (o, "couch.cursor (%s)".printf (cursor.to_string ()));
             } else if (current == o) in_box = v.is_boolean () && v.to_boolean ();
         });
+        if (seat != null) { o.tab = seat; cordon.opened (seat, o.view); }
         follow (o);
         open_sites.insert (0, o);
         stack.add_child (o.view);
@@ -130,6 +162,7 @@ public class Couch : Layers {
     public void bring (OpenSite o) {
         let_go ();
         current = o;
+        if (cordon != null) cordon.front (o.tab);
         in_box = false;
         stack.visible_child = o.view;
         o.view.zoom_level = page_size * Look.factor;
@@ -142,6 +175,7 @@ public class Couch : Layers {
 
     public void close_site (OpenSite o) {
         open_sites.remove (o);
+        if (o.tab != null) cordon.closed (o.tab);
         if (current == o) current = null;
         stack.remove (o.view);
         // its handlers hold it and it holds them, so it's ended by hand: its page, and any sound, stop now
@@ -205,7 +239,10 @@ public class Couch : Layers {
             }
             var uri = ((WebKit.NavigationPolicyDecision) d).get_navigation_action ().get_request ().get_uri ();
             var scheme = Uri.parse_scheme (uri) ?? "";
-            if (scheme in new string[] { "https", "http", "about", "blob", "data" }) return false;
+            if (scheme in new string[] { "https", "http", "about", "blob", "data" }) {
+                if (o.tab != null && type == WebKit.PolicyDecisionType.NAVIGATION_ACTION) o.tab.seat.going = uri.split ("#")[0];
+                return false;
+            }
             d.ignore ();                // mailto:, other programs' links
             return true;
         });

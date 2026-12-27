@@ -132,10 +132,8 @@ public class App : Gtk.Application {
         add_action_entries (ACTIONS, this);
         set_keys ();
         sync_actions ();
-        if (!self_test && !plain ("filters")) {
-            apply_filters ();
-            filters.update (false);
-        }
+        extensions.changed.connect (tend_filters);
+        if (!self_test && !plain ("filters")) apply_filters ();
         if (!self_test) sites.look_for_hub.begin (24 * 3600);
         if (!self_test) shop.keep_looking ();
     }
@@ -337,10 +335,8 @@ public class App : Gtk.Application {
         browsers.prepend (w);
         if (store.refresh ()) {
             bookmarks_changed ();
-            if (filters_applied != null && filters_key () != filters_applied) {
-                apply_filters ();
-                if (store.settings ().block_trackers) filters.update (false);
-            }
+            extensions.rest_cordon ();
+            tend_filters ();
         }
         w.update ();
     }
@@ -537,14 +533,35 @@ public class App : Gtk.Application {
 
     // ── the blocker, and what's cleared ──
 
+    // Cordon does it (cordon.vala). WebKit's own blocker (filters.c) stands by for the windows where Cordon doesn't work, and
+    // while there are none its lists are neither loaded nor fetched.
+
+    private bool filters_needed { get { return store.settings ().block_trackers && !(extensions.cordon_blocks (false) && extensions.cordon_blocks (true)); } }
+
     private string filters_key () {
         unowned var s = store.settings ();
+        if (!filters_needed) return "";
         return s.block_trackers.to_string () + "\n" + (s.allow_sites != null ? string.joinv ("\n", s.allow_sites) : "");
     }
 
     public void apply_filters () {
         filters_applied = filters_key ();
-        filters.apply (store.settings ().block_trackers, store.settings ().allow_sites, null);
+        filters.apply (filters_needed, store.settings ().allow_sites, null);
+        if (!self_test) filters.update (false);
+    }
+
+    /// Blocking on or off on a site, in the browser's own list. Cordon has another, which whoever calls this tells as well.
+    /// On, it's on there whichever part of the name it was off for, as in Cordon.
+    public void set_blocking (string host, bool on) {
+        store.set_site_blocking (host, on);
+        for (int i = host.index_of_char ('.'); on && i >= 0; i = host.index_of_char ('.', i + 1))
+            if (!store.site_blocking (host.substring (i + 1))) store.set_site_blocking (host.substring (i + 1), true);
+    }
+
+    /// What may block has changed: Cordon was taken off or allowed elsewhere, or the desktop's Settings changed something.
+    private void tend_filters () {
+        set_state ("block-ads", store.settings ().block_trackers);
+        if (filters_applied != null && filters_key () != filters_applied) apply_filters ();
     }
 
     /// Site data and the cache, for all time or that of the last `ago` microseconds (Settings → Crimson Online).
@@ -625,8 +642,8 @@ public class App : Gtk.Application {
     private void turn (SimpleAction a, string setting, Variant? on) { store.set_flag (setting, on.get_boolean ()); a.set_state (on); }
     private void act_block_ads (SimpleAction a, Variant? on) {
         turn (a, "BlockTrackers", on);
+        extensions.rest_cordon ();
         apply_filters ();
-        if (on.get_boolean ()) filters.update (false);
         foreach (var w in browsers) w.update ();
     }
     private void act_show_bar (SimpleAction a, Variant? on) { turn (a, "ShowBookmarksBar", on); foreach (var w in browsers) w.rebuild_bookmarks (); }

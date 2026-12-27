@@ -5,7 +5,7 @@ browser.runtime.onMessage.addListener(async (code, { tab, frameId }) => {
 });
 
 // what Cordon's panel asks (src/cordon-panel.vala), answered as uBlock Origin does
-const told = globalThis.told = { trusted: false, switches: {}, filters: '! mine' }, count = any => ({ any });
+const told = globalThis.told = { trusted: false, off: new Set(), switches: {}, filters: '! mine' }, count = any => ({ any });
 globalThis.vAPI = { messaging: { async onDispatch({ channel, msg }, { origin }) {
   if (channel !== 'popupPanel' || origin !== location.origin) throw new Error('Not from here');
   if (msg.what === 'toggleTrustedStatus') told.trusted = msg.state;

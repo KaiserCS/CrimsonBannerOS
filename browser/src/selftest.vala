@@ -1320,6 +1320,9 @@ private class SelfTest : Object {
         check (style == "1|rgb(1, 2, 3)|true|0", "its style works on a page whose rules turn styles away");
         check ((yield left_on (w.current, "changed")) == "rgb(4, 5, 6)" && (yield left_on (w.current, "taken")) == "true", "and follows what it does with it");
         check ((yield ask (w.current, "getComputedStyle(document.querySelector('p')).color")) == "rgb(9, 8, 7)" && (yield left_on (w.current, "registered")) == "object", "text it registers as a script or a style goes into pages, among its own");
+        string disk = "";
+        try { FileUtils.get_contents (Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-extensions", x.id, "kept.json"), out disk); } catch (Error e) { }
+        check (!disk.contains ("registered-") && x.kept ("scripts").length > 0, "and isn't written to the disk, as it names sites and goes when its background does");
         check ((yield ask (w.current, "String(window.among)")) == "1" && (yield left_on (w.current, "among")) == "load", "a script it opens to pages runs once among theirs, where the page's rules turn it away");
         check ((yield left_on (w.current, "own")) == "error", "and one it doesn't open stays out");
         string trip = "";
@@ -1373,6 +1376,28 @@ private class SelfTest : Object {
         var x = runner.find ("blocker");
         check (x != null && x.problem == null, "the stand-in for Cordon is found");
         if (x == null) return;
+        // nobody has chosen yet: it takes the place of WebKit's own, and knows where blocking was off
+        const string OFF = "[...told.off].join(' ')";
+        app.store.set_site_blocking ("off.example", false);
+        check (runner.stand_in () && x.running && x.choice.everywhere && x.choice.in_private && saved_choices ().contains ("\"Blocker\" : 1"), "someone who has yet to choose has Cordon, in private windows too");
+        app.store.set_flag ("BlockTrackers", false);
+        runner.rest_cordon ();
+        check (!x.running && x.choice.on && x.background == null && !runner.cordon_blocks (false), "with blocking off nothing of it runs");
+        app.store.set_flag ("BlockTrackers", true);
+        runner.rest_cordon ();
+        for (int i = 0; i < 100 && runner.choices.blocker != 2; i++) yield pause (100);
+        check (runner.choices.blocker == 2 && (yield x.background.evaluate_javascript (OFF, -1, null, null)).to_string () == "https://off.example/", "back on, it's told of the sites where blocking was off");
+        yield go (w.current, here + "/visit");
+        w.lookup_action ("block-site").activate (null);
+        for (int i = 0; i < 50 && !(yield x.background.evaluate_javascript (OFF, -1, null, null)).to_string ().contains ("127.0.0.1"); i++) yield pause (100);
+        check ((yield x.background.evaluate_javascript (OFF, -1, null, null)).to_string ().contains ("https://127.0.0.1/") && !app.store.site_blocking ("127.0.0.1"), "“Block on This Site” reaches it");
+        app.set_blocking ("a.off.example", true);
+        app.set_blocking ("127.0.0.1", true);
+        check (app.store.site_blocking ("off.example") && app.store.site_blocking ("127.0.0.1"), "blocking again on part of a site is for all of it, as Cordon has it");
+        runner.remove (x);
+        check (!runner.stand_in () && !x.running, "taken off, it stays off");
+        yield pause (500);          // WebKit's own rules are made ready again
+
         const string ADVERT = "(() => { document.body.insertAdjacentHTML('beforeend', '<div class=ad-box>advert</div>'); return getComputedStyle(document.querySelector('.ad-box')).display; })()";
         runner.add (x);
         runner.allow_site (x, "127.0.0.1", true);

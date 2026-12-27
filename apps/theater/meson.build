@@ -42,14 +42,20 @@ if get_option('app')
   online_resources = gnome.compile_resources('online-resources', tree / 'browser/data/online.gresource.xml',
     source_dir: tree / 'browser/data', c_name: 'online')
   playback = configure_file(input: online_src / 'playback.vala', output: 'online-playback.vala', copy: true)
+  # and what runs Cordon there, the blocker that comes with it. src/cordon.vala stands in for the rest of the browser
+  cordon = []
+  foreach f : ['ext-model', 'ext-turns', 'zip-read', 'ext-package', 'ext-ports', 'ext-frames', 'ext-shortcuts', 'ext-programs', 'ext-cookies', 'ext-requests',
+      'ext-catalogue', 'extensions', 'cordon']
+    cordon += configure_file(input: online_src / f + '.vala', output: 'online-' + f + '.vala', copy: true)
+  endforeach
   face = 'NotoSans-ExtraCondensedBold.ttf'
   face_args = ['-DINSTALLED_FACE="@0@"'.format(get_option('prefix') / get_option('datadir') / 'crimson-theater' / face),
     '-DSOURCE_FACE="@0@"'.format(meson.current_source_dir() / 'data/fonts' / face)]
   # (by itself: fontconfig has no Vala bindings to look for)
   face_part = static_library('face', 'src/face.c', c_args: face_args, dependencies: [base[0], dependency('fontconfig')])
-  executable('crimson-theater', model, theme, theme_resources, resources, playing, playback, online, online_resources, 'src/pad.c',
-    'vapi/pad.vapi', files(tree / 'browser/vapi/online.vapi'),
-    'src/look.vala', 'src/room.vala', 'src/marquee.vala', 'src/wall.vala', 'src/sheets.vala', 'src/keyboard.vala', 'src/screens.vala', 'src/pictures.vala', 'src/couch.vala', 'src/pages.vala',
+  executable('crimson-theater', model, theme, theme_resources, resources, playing, playback, cordon, online, online_resources, 'src/pad.c',
+    'vapi/pad.vapi', files(tree / 'browser/vapi/online.vapi', tree / 'browser/vapi/webkit-more.vapi'),
+    'src/look.vala', 'src/room.vala', 'src/marquee.vala', 'src/wall.vala', 'src/sheets.vala', 'src/keyboard.vala', 'src/screens.vala', 'src/pictures.vala', 'src/cordon.vala', 'src/couch.vala', 'src/pages.vala',
     'src/window.vala', 'src/sample.vala', 'src/main.vala',
     include_directories: include_directories('src', tree / 'browser/src'),
     dependencies: base + [gtk, webkit, dependency('libsoup-3.0'), dependency('cairo'), dependency('pangocairo'), dependency('gdk-pixbuf-2.0'),

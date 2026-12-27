@@ -116,7 +116,8 @@ def panel(out):
         'js/messaging.js': ["name: 'popupPanel'", *(f"case '{w}'" for w in ('getPopupData', 'toggleTrustedStatus', 'toggleHostnameSwitch', 'dismissUnprocessedRequest', 'launchElementPicker')),
                             'hostnameDict', 'r.pageCounts', 'isTrustedSite', 'globalBlockedRequestCount', 'r.hasUnprocessedRequest', 'userFiltersAreEnabled',
                             'r.noCosmeticFiltering', 'r.noPopups', 'r.noLargeMedia', 'r.noRemoteFonts', 'r.noScripting'],
-        'js/ublock.js': ['details.persist'],
+        'js/ublock.js': ['details.persist', 'µb.toggleTrustedStatus = function(url, scope, state)', 'µb.isTrustedSite = '],
+        'js/start.js': ['µb.isReadyPromise = '],
         # and the sites a page reached (src/cordon-sites.vala)
         'js/background.js': ['export default µBlock', 'µBlock.filteringContext = '],
         'js/storage.js': [f'µb.{w} = ' for w in ('appendUserFilters', 'saveUserFilters', 'loadUserFilters', 'loadFilterLists')],
@@ -128,7 +129,7 @@ def panel(out):
         text = (out / name).read_text(encoding='utf-8')
         for part in parts:
             if part not in text:
-                sys.exit(f'{name}: no longer has {part!r}, which src/cordon-panel.vala needs')
+                sys.exit(f'{name}: no longer has {part!r}, which src/cordon.vala and src/cordon-panel.vala need')
 
 
 def icons(out):

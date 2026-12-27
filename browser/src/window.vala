@@ -227,6 +227,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
 
         new_tab = nav_key (Crimson.KeyFace.Sign.PLUS, "New tab", "Ctrl+T", "win.new-tab");
         toolbar.append (new_tab);
+        menu.notify["active"].connect (() => { if (menu.active) look_at_site.begin (); });
         extensions = new Ext.Tray (this);
         toolbar.append (extensions);
         Crimson.nav_menu (downloads, Crimson.KeyFace.Sign.DOWNLOAD, "Downloads", "Ctrl+J");
@@ -911,10 +912,25 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         if (current == null) return;
         var site = host (current.view.uri);
         if (site == "") return;
-        app.store.set_site_blocking (site, on.get_boolean ());
+        app.set_blocking (site, on.get_boolean ());
         a.set_state (on);
         app.apply_filters ();
-        current.view.reload ();
+        follow_site.begin (current, site, on.get_boolean ());
+    }
+
+    /// The page is loaded again once Cordon knows too.
+    private async void follow_site (Tab t, string site, bool on) {
+        if (app.extensions.cordon_blocks (private_window) && !(yield Ext.cordon_told (app.extensions.find (Ext.BLOCKER), { site }, !on)))
+            yield Crimson.tell (this, "Cordon didn't do that", "It may still be starting. Try again in a moment.");
+        if (!t.gone) t.view.reload ();
+    }
+
+    /// Cordon has a list of its own, which its settings can change: the menu shows what's so there.
+    private async void look_at_site () {
+        var t = current;
+        if (t == null || private_window || !app.extensions.cordon_blocks (false) || host (t.view.uri) == "") return;
+        bool? off = yield Ext.cordon_off_on (app.extensions.find (Ext.BLOCKER), t.view.uri);
+        if (off != null && current == t) ((SimpleAction) lookup_action ("block-site")).set_state (off == false);
     }
 }
 

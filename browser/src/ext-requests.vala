@@ -10,6 +10,22 @@
 // WebKit doesn't tell the browser which process a page is in.
 namespace Online.Ext {
 
+/// A few of a page's requests to one place, to look up what it's for. They're kept while the page is open, and only in memory.
+public class Asked : Object {
+    public const int MOST = 6;
+    public GenericArray<string> kinds = new GenericArray<string> ();        // of all of them
+    public GenericArray<string> urls = new GenericArray<string> ();
+    public GenericArray<string> types = new GenericArray<string> ();        // one for each of urls
+
+    public bool has_kind (string type) { return kinds.find_with_equal_func (type, str_equal); }
+    public void add (string url, string type) {
+        if (!has_kind (type)) kinds.add (type);
+        if (urls.length >= MOST || url.length > 2000 || urls.find_with_equal_func (url, str_equal)) return;
+        urls.add (url);
+        types.add (type);
+    }
+}
+
 private class Requests : Object {
     private const string FOLDER = "/usr/lib/crimson-online";
     private const int MOST = 4 << 20;

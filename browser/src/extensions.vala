@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Crimson Online's own runner for extensions in the standard format, until WebKitGTK has one that a browser can use. What
-// ships with the system is in EXTENSIONS_DIR, one folder each, and does nothing until the person adds it. In developer mode
+// ships with the system is in EXTENSIONS_DIR, one folder each. Cordon, the blocker, is on from the start (cordon.vala), and
+// any other does nothing until the person adds it. In developer mode
 // the person's own, from any folder, run too, inside the same walls.
 //
 // How they're kept apart:
@@ -18,6 +19,9 @@ public const string SCHEME = "crimson-extension";
 private const string EXTENSIONS_DIR = "/usr/share/crimson-online/extensions";
 /// Cordon, the blocker that comes with the system (blocker/). An own one's id can't be this.
 internal const string BLOCKER = "blocker";
+/// Where each has a folder for what it keeps, in ~/.local/share/redstaros. Theater Mode's Cordon has another: two programs
+/// writing to one would undo each other's. (Not in a class: Vala would set it back as the class is first used.)
+internal unowned string kept_in = "online-extensions";
 private const string BACKGROUND = "_crimson_background.html";
 private const string FRAME_DOOR = "_crimson_door";
 
@@ -43,6 +47,10 @@ public class Extension : Object {
     public string title = "";
     public WebKit.WebView? background;
     public int crashes;
+    /// It crashed too often, and is left stopped.
+    public bool given_up { get { return crashes > 3; } }
+    /// Cordon, while blocking is off altogether: it's on, but nothing of it runs.
+    public bool resting;
     /// All its own pages that are open, the background too.
     public GenericArray<WebKit.WebView> pages = new GenericArray<WebKit.WebView> ();
     public GenericArray<WebKit.UserContentFilter> filters = new GenericArray<WebKit.UserContentFilter> ();
@@ -163,8 +171,16 @@ public class Extension : Object {
         }
     }
 
+    /// Scripts named so last as long as the background that added them (data/ext-shim.js). They're only kept in memory:
+    /// Cordon's name the sites they're for, and a private window's sites are written nowhere.
+    public const string PASSING = "registered-";
     public GenericArray<Json.Object> kept (string kind) {
-        try { return Manifest.objects (shelf ("kept").read ({ kind }), kind); } catch (Error e) { return new GenericArray<Json.Object> (); }
+        var list = new GenericArray<Json.Object> ();
+        foreach (unowned string area in new string[] { "kept", "session-kept" }) {
+            if (area == "session-kept" && kind != "scripts") continue;
+            try { var some = Manifest.objects (shelf (area).read ({ kind }), kind); for (int i = 0; i < some.length; i++) list.add (some[i]); } catch (Error e) { }
+        }
+        return list;
     }
 
     /// The key for one of its commands as the person chose it, or its maker did; "" for none. The browser's own come first
@@ -200,12 +216,12 @@ public class Extension : Object {
     }
 
     /// Added, usable, and what it asks for is what the person agreed to.
-    public bool running { get { return problem == null && choice.on && choice.covers (manifest); } }
+    public bool running { get { return problem == null && choice.on && !resting && choice.covers (manifest); } }
     public bool waiting { get { return problem == null && choice.on && !choice.covers (manifest); } }
     public string name { owned get { if (manifest != null) return manifest.name; return own ? Path.get_basename (root) : id; } }
     public string? icon_file () { return manifest != null && manifest.icon != null ? file_in (root, Uri.escape_string (manifest.icon, "/")) : null; }
 
-    private static string data_dir (string id) { return Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-extensions", id); }
+    internal static string data_dir (string id) { return Path.build_filename (Environment.get_user_data_dir (), "redstaros", kept_in, id); }
 
     public Shelf shelf (string area) {
         if (!shelves.contains (area))
@@ -349,6 +365,7 @@ public class Seat : Object {
     public HashTable<string, string> lent = new HashTable<string, string> (str_hash, str_equal);
     /// The browser's own scripts for pages (security keys): no extension's, and always there.
     public GenericArray<WebKit.UserScript> scripts = new GenericArray<WebKit.UserScript> ();
+    public GenericArray<WebKit.UserStyleSheet> sheets = new GenericArray<WebKit.UserStyleSheet> ();
     /// Requests that haven't ended, by address: "id type method" (ext-requests.vala).
     internal HashTable<string, string> requests = new HashTable<string, string> (str_hash, str_equal);
     /// Keys given to extensions' own pages in frames of this page, each for one extension.
@@ -440,10 +457,22 @@ public class Runner : Object {
         try { return resources_lookup_data (path, ResourceLookupFlags.NONE); } catch (Error e) { error ("%s", e.message); }
     }
 
-    /// Finds what's on this computer and starts what's on. REDSTAR_ONLINE_EXTENSIONS is another folder, for writing and
-    /// testing them.
+    /// REDSTAR_ONLINE_EXTENSIONS is another folder, for writing and testing them.
+    internal static string shipped () { return Environment.get_variable ("REDSTAR_ONLINE_EXTENSIONS") ?? EXTENSIONS_DIR; }
+
+    /// Cordon and no other, as chosen in `c`, for Theater Mode (apps/theater/src/cordon.vala).
+    internal bool start_cordon (Choice c) {
+        var x = new Extension (BLOCKER, Path.build_filename (shipped (), BLOCKER), c);
+        if (!x.running) return false;
+        all.add (x);
+        wake (x, "startup");
+        requests.look ();
+        return true;
+    }
+
+    /// Finds what's on this computer and starts what's on.
     public void start () {
-        var dir = Environment.get_variable ("REDSTAR_ONLINE_EXTENSIONS") ?? EXTENSIONS_DIR;
+        var dir = shipped ();
         var names = new GenericArray<string> ();
         try {
             var d = Dir.open (dir);
@@ -458,9 +487,74 @@ public class Runner : Object {
             all.add (x);
         }
         list_own ();
-        for (int i = 0; i < all.length; i++) if (all[i].running) wake (all[i], "startup");
+        bool first = !app.self_test && stand_in ();
+        for (int i = 0; i < all.length; i++) if (all[i].running) wake (all[i], first && all[i].id == BLOCKER ? "installed" : "startup", first && all[i].id == BLOCKER ? "{\"reason\":\"install\"}" : "");
         requests.look ();
+        carry_sites.begin ();
     }
+
+    // ── Cordon, in place of WebKit's own blocker ──
+
+    /// Cordon does the blocking in this kind of window. Where it doesn't, WebKit's own blocker (filters.c) does.
+    public bool cordon_blocks (bool private_window) {
+        var x = find (BLOCKER);
+        return x != null && x.choice.everywhere && !x.given_up && shown_in (x, private_window);
+    }
+
+    /// Turns Cordon on for someone who has yet to choose, on every site and in private windows too, as the blocker before it
+    /// was. True when it did. Once only: if they take it off, it stays off.
+    internal bool stand_in () {
+        var x = find (BLOCKER);
+        if (x == null) return false;
+        x.resting = !app.store.settings ().block_trackers;
+        if (choices.blocker > 0 || x.problem != null) return false;
+        var c = x.choice;
+        bool fresh = !c.on;
+        var before = c.agreed;
+        if (fresh) {
+            c.on = c.everywhere = c.in_private = true;
+            c.agreed = x.manifest.asks ();
+        }
+        choices.blocker = 1;
+        try { choices.save (); } catch (Error e) {      // (without the file, every start would undo what they choose)
+            choices.blocker = 0;
+            if (fresh) { c.on = c.everywhere = c.in_private = false; c.agreed = before; }
+            printerr ("online: Cordon can't be turned on: %s\n", e.message);
+            return false;
+        }
+        return fresh;
+    }
+
+    /// “Block Ads and Trackers” was turned on or off: Cordon stops or goes on, with all it keeps.
+    public void rest_cordon () {
+        var x = find (BLOCKER);
+        bool rest = !app.store.settings ().block_trackers;
+        if (x == null || x.resting == rest) return;
+        if (rest && x.running) stop (x);
+        x.resting = rest;
+        x.crashes = 0;
+        if (x.running) wake (x, "startup");
+        settle_all ();
+        carry_sites.begin ();
+    }
+
+    /// The sites where the person had blocking off before Cordon was the blocker, told to it once.
+    internal async void carry_sites () {
+        var x = find (BLOCKER);
+        if (x == null || !x.running || choices.blocker != 1 || carrying) return;
+        carrying = true;
+        for (int i = 0; i < 120 && x.running; i++) {
+            if (yield cordon_told (x, app.store.settings ().allow_sites ?? new string[0], true)) {
+                choices.blocker = 2;
+                try { choices.save (); } catch (Error e) { choices.blocker = 1; printerr ("online: %s\n", e.message); }
+                break;
+            }
+            Timeout.add (500, carry_sites.callback);        // it's still starting
+            yield;
+        }
+        carrying = false;
+    }
+    private bool carrying;
 
     /// Those from the store, and in developer mode the experimental ones and the rest.
     private void list_own () {
@@ -610,6 +704,7 @@ public class Runner : Object {
         bool update = x.waiting, fresh = find (x.id) == null;
         if (x.own && !x.listed && !choices.developer) throw new IOError.PERMISSION_DENIED ("Developer mode is off");
         var before = x.choice.agreed;
+        if (x.id == BLOCKER) { app.store.set_flag ("BlockTrackers", true); x.resting = false; choices.blocker = 1; }     // adding it is asking for it to block
         x.choice.on = true;
         x.choice.agreed = x.manifest.asks ();
         if (fresh) choices.put (x.id, x.choice);
@@ -623,6 +718,7 @@ public class Runner : Object {
         if (!update) x.told_no = false;
         wake (x, "installed", update ? "{\"reason\":\"update\"}" : "{\"reason\":\"install\"}");
         settle_all ();
+        carry_sites.begin ();
     }
 
     /// Takes it off, with all it kept. The person's own leaves the list too. Their folder isn't touched.
@@ -713,9 +809,9 @@ public class Runner : Object {
         ucm.remove_all_scripts ();
         for (int i = 0; i < seat.scripts.length; i++) ucm.add_script (seat.scripts[i]);
         ucm.remove_all_style_sheets ();
+        for (int i = 0; i < seat.sheets.length; i++) ucm.add_style_sheet (seat.sheets[i]);
         // two blockers at once get in each other's way, and Cordon has the same lists
-        var cordon = find (BLOCKER);
-        app.filters.set_aside (ucm, cordon != null && cordon.choice.everywhere && shown_in (cordon, private_window));
+        app.filters.set_aside (ucm, cordon_blocks (private_window));
         // one that stays keeps its door: a page that's open has scripts holding on to it
         for (int i = seat.doors.length - 1; i >= 0; i--) {
             var d = seat.doors[i];
@@ -1181,7 +1277,11 @@ public class Runner : Object {
             var it = owner (v);
             if (it == null || it.background != v || why == WebKit.WebProcessTerminationReason.TERMINATED_BY_API) return;
             forget (v);
-            if (++it.crashes <= 3) v.reload (); else printerr ("online: extension %s keeps crashing; left stopped\n", it.id);
+            it.crashes++;
+            if (!it.given_up) { v.reload (); return; }
+            printerr ("online: extension %s keeps crashing; left stopped\n", it.id);
+            it.watches = it.starting = false;           // pages don't wait for it any more
+            settle_all ();
         });
     }
 
@@ -1584,8 +1684,13 @@ public class Runner : Object {
                 n.set_array (on);
                 return Json.to_string (n, false);
             }
-            var o = shelf.read ({ kind });
-            return o.has_member (kind) ? Json.to_string (o.get_member (kind), false) : "[]";
+            var all = new Json.Array ();
+            if (kind == "session") { var o = shelf.read ({ kind }); return o.has_member (kind) ? Json.to_string (o.get_member (kind), false) : "[]"; }
+            var had = x.kept (kind);
+            for (int i = 0; i < had.length; i++) all.add_object_element (had[i]);
+            var node = new Json.Node (Json.NodeType.ARRAY);
+            node.set_array (all);
+            return Json.to_string (node, false);
         }
         var list = a.node (1);
         if (name != "kept.set" || list == null || list.get_node_type () != Json.NodeType.ARRAY) throw new IOError.INVALID_ARGUMENT ("Not a list");
@@ -1593,7 +1698,17 @@ public class Runner : Object {
         var set = new Json.Object ();
         set.set_member (kind, list.copy ());
         if (kind == "scripts" || kind == "user") foreach (var c in Manifest.objects (set, kind)) Injection.read (c);       // refuses what can't be read
-        if (shelf.change (set, {}, false).get_size () == 0) return null;
+        uint changes = 0;
+        if (kind == "scripts") {
+            var passing = new Json.Array ();
+            var stay = new Json.Array ();
+            foreach (var c in Manifest.objects (set, kind)) if ((Manifest.member_text (c, "id") ?? "").has_prefix (Extension.PASSING)) passing.add_object_element (c); else stay.add_object_element (c);
+            set.set_array_member (kind, stay);
+            var brief = new Json.Object ();
+            brief.set_array_member (kind, passing);
+            changes = x.shelf ("session-kept").change (brief, {}, false).get_size ();
+        }
+        if (shelf.change (set, {}, false).get_size () + changes == 0) return null;
         if (kind == "scripts" || kind == "user") { x.read_added (); settle_all (); } else make_rules.begin (x);
         return null;
     }

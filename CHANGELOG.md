@@ -96,7 +96,9 @@ study circles joins the catalogue.
 - **Intranet Hub.** The front page of the intranet, sponsored by the Workers Party of America, is on every new tab. It lists signed
   sites by section, looks once a day for a newer listing signed by the committee, and works without a network.
 - **Turn back the dial.** Reopen the tabs you had earlier, for up to a week.
-- **Cordon.** A blocker made from uBlock Origin, off until you add it. Its panel names every site a page reaches.
+- **Cordon.** A blocker made from uBlock Origin. It blocks ads and trackers from the start, in private windows and Theater Mode too, and
+  its panel names every site a page reaches. The sites where you had blocking off stay that way. The simpler blocker from before
+  works if you take Cordon off.
 - **Extensions.** The store offers 118 made for Firefox that were tried here. Developer mode opens others. Extensions can save files,
   search, have a panel in a window, and send requests elsewhere by rules. Extensions can have keyboard
   shortcuts, which you can change in the Extensions window, and work in frames and on sites with strict rules. Once a day they

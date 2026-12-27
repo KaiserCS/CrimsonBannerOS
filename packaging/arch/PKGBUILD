@@ -284,7 +284,7 @@ package_crimson-online() {
               'gst-libav: sound and video in pages')
   cd "$pkgbase-$pkgver"
   meson install -C "$srcdir/online" --destdir "$pkgdir" --no-rebuild
-  # Cordon, which does nothing until somebody adds it
+  # Cordon, the blocker it uses from the start, and Theater Mode too
   install -d "$pkgdir/usr/share/crimson-online/extensions"
   cp -R "$srcdir/blocker" "$pkgdir/usr/share/crimson-online/extensions/blocker"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
