@@ -8,7 +8,7 @@ Two things forked from [CachyOS](https://cachyos.org) on 26 Dec 2026:
 | `crimson-banner.fish` | the settings for the Fish shell | [cachyos-fish-config](https://github.com/CachyOS/cachyos-fish-config), commit `cc78c7f`, MIT (see [LICENSE](LICENSE)) |
 | `style.fish`, `star.txt`, `fastfetch.jsonc` | [the look](#the-look) | our own |
 | `done.fish` | a notice when a long command ends out of sight | [done](https://github.com/franciscolourenco/done) 1.19.1, unchanged, MIT |
-| `config.fish` | given to new accounts, reads the settings above | cachyos-fish-config |
+| `config.fish` | given to new accounts by the ISO (`tools/iso.sh`), reads the settings above. The package keeps it out of `/etc/skel`, where cachyos-fish-config has its own | cachyos-fish-config |
 
 `crimson-banner-shell` installs all of it. `test-hello.sh` and `test.fish` check it, and run as the package is built.
 

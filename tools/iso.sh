@@ -139,6 +139,8 @@ cmd_image() {
     rm -rf "$P" "$WORK/work-$v"
     cp -a iso/profile "$P"
     install -Dm644 RECOVERY.md "$P/airootfs/usr/share/doc/crimson-banner/RECOVERY.md"
+    # what new accounts, and the live one, start Fish with. The ISO's own file, as no package may own it (PKGBUILD)
+    install -Dm644 packaging/fish/config.fish "$P/airootfs/etc/skel/.config/fish/config.fish"
     { cat iso/packages.common; echo; cat "iso/variants/$v/packages"; } > "$P/packages.x86_64"
     [ ! -d "iso/variants/$v/airootfs" ] || cp -a "iso/variants/$v/airootfs/." "$P/airootfs/"
     mkdir -p "$P/airootfs/etc/calamares"
