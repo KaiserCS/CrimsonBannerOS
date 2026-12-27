@@ -178,6 +178,8 @@ public class Manifest : Object {
     public string? options { get; private set; }
     /// Its settings are made for a tab.
     public bool options_in_tab { get; private set; }
+    /// What it shows beside the page elsewhere. Here it has a window of its own.
+    public string? panel { get; private set; }
     /// What it does by a key.
     public GenericArray<Command> commands = new GenericArray<Command> ();
     /// The name its maker gave it for Firefox, "" when there's none.
@@ -222,7 +224,8 @@ public class Manifest : Object {
     /// What the runner gives an extension.
     public const string[] KNOWN = { "storage", "unlimitedStorage", "tabs", "activeTab", "scripting", "alarms", "declarativeNetRequest",
         "declarativeNetRequestWithHostAccess", "contextMenus", "menus", "webNavigation", "notifications", "offscreen", "clipboardWrite",
-        "cookies", "webRequest", "webRequestBlocking", "userScripts", "identity", "history", "browsingData", "clipboardRead", "idle", "nativeMessaging" };
+        "cookies", "webRequest", "webRequestBlocking", "userScripts", "identity", "history", "browsingData", "clipboardRead", "idle", "nativeMessaging",
+        "downloads", "search", "dns", "sidePanel" };
 
     /// What sets those names apart among what the person has let it do.
     public const string SEND = "send:";
@@ -257,10 +260,9 @@ public class Manifest : Object {
 
     /// What won't work, in plain words, for the commonest. The rest are named as they are.
     private const string[,] MISSING = {
-        { "downloads", "Saving files by itself" },
         { "bookmarks", "Using your bookmarks" }, { "topSites", "Using your history" }, { "sessions", "Bringing back closed tabs" },
         { "privacy", "Changing the browser's privacy settings" }, { "browserSettings", "Changing the browser's settings" }, { "theme", "Changing how the browser looks" },
-        { "sidePanel", "A panel at the side" }, { "tabGroups", "Groups of tabs" }, { "management", "Seeing your other extensions" }, { "search", "Searching for you" },
+        { "tabGroups", "Groups of tabs" }, { "management", "Seeing your other extensions" },
         { "webRequestFilterResponse", "Changing pages as they arrive" }, { "tabCapture", "Recording a tab" },
         { "contextualIdentities", "Keeping sites apart in containers" },
         { "tts", "Reading aloud with the browser's voice" }, { "fontSettings", "Changing fonts" },
@@ -301,6 +303,9 @@ public class Manifest : Object {
         if (action != null) popup = member_path (action, "default_popup");
         var ui = member_object (o, "options_ui");
         options = ui != null ? member_path (ui, "page") : member_path (o, "options_page");
+        var side = member_object (o, "sidebar_action");
+        var beside = member_object (o, "side_panel");
+        panel = side != null ? member_path (side, "default_panel") : beside != null ? member_path (beside, "default_path") : null;
         options_in_tab = ui != null && flag (ui, "open_in_tab");
         commands = Shortcuts.from_manifest (member_object (o, "commands"));
         for (int i = 0; i < commands.length; i++) commands[i].description = local (commands[i].description);
@@ -320,8 +325,8 @@ public class Manifest : Object {
         read_rules (o);
         read_open_files (o);
         // (version 3 keeps this in an object, by the kind of page)
-        wasm = o.has_member ("content_security_policy") && "wasm-unsafe-eval" in Json.to_string (o.get_member ("content_security_policy"), false)
-            || version_two && o.has_member ("content_security_policy") && "unsafe-eval" in (member_text (o, "content_security_policy") ?? "");
+        // Version 2 has it whatever it says, as in Firefox.
+        wasm = version_two || o.has_member ("content_security_policy") && "wasm-unsafe-eval" in Json.to_string (o.get_member ("content_security_policy"), false);
         string[] later = {};
         foreach (unowned string name in new string[] { "optional_permissions", "optional_host_permissions" })
             foreach (var p in texts (o, name)) if (p in KNOWN || Pattern.read (p) != null) later += p;
@@ -407,6 +412,12 @@ public class Manifest : Object {
         o.set_array_member (to, places);
     }
 
+    /// It asks for the place `url` is at.
+    public bool reaches (string url) {
+        for (int i = 0; i < hosts.length; i++) if (hosts[i].matches (url)) return true;
+        return false;
+    }
+
     public bool has (string permission) {
         for (int i = 0; i < permissions.length; i++) if (permissions[i] == permission) return true;
         return false;
@@ -424,7 +435,8 @@ public class Manifest : Object {
     /// All it asks for, sorted: what the person agrees to, and what a new version's is compared with.
     public string[] asks () {
         var list = new GenericArray<string> ();
-        for (int i = 0; i < permissions.length; i++) list.add (permissions[i]);
+        // (once it was the cache alone: those who agreed to that are asked again)
+        for (int i = 0; i < permissions.length; i++) list.add (permissions[i] == "browsingData" ? "browsingData:cookies" : permissions[i]);
         foreach (var kind in sends) list.add (SEND + kind);
         var places = sites ();
         for (int i = 0; i < places.length; i++) list.add (places[i].to_text ());
@@ -460,7 +472,8 @@ public class Manifest : Object {
         if (has ("webNavigation") && !has ("tabs")) list += "See when tabs on those sites go to another page";
         if (has ("nativeMessaging")) list += "Start programs on this computer that accept it, and talk to them. They can do whatever you can, beyond the browser";
         if (has ("history")) list += "Add to your history, take pages out of it, and clear all of it. It can't read it";
-        if (has ("browsingData")) list += "Clear the browser's cache";
+        if (has ("browsingData")) list += "Clear the browser's cache and history, and everything sites keep here. That signs you out of them";
+        if (has ("downloads")) list += "Save files in your Downloads folder. It never writes over one, and can't open them";
         if (has ("clipboardRead")) list += "Read what you've copied";
         if (has ("identity")) list += "Open a window for you to sign in to another service";
         if (has ("idle")) list += "See when the screen is locked";
@@ -842,8 +855,9 @@ public string guess_type (string url, string takes, bool whole_page) {
 }
 
 /// The standard's blocking rules (declarativeNetRequest) as the ad blocker's own language, which adblock.c turns into
-/// WebKit's. Blocking and exceptions come across; what redirects or changes headers doesn't, and is counted.
-public string rules_as_filters (string json, out int left_out) throws Error {
+/// WebKit's. Blocking and exceptions come across. What redirects, changes headers or looks at more than the address goes into
+/// `turns` (ext-turns.vala), and what neither can do is counted.
+public string rules_as_filters (string json, out int left_out, Turns? turns = null) throws Error {
     left_out = 0;
     var parser = new Json.Parser ();
     parser.load_from_data (json);
@@ -854,7 +868,10 @@ public string rules_as_filters (string json, out int left_out) throws Error {
     for (uint i = 0; i < list.get_length (); i++) {
         var r = Manifest.as_object (list.get_element (i));
         var lines = r != null ? rule_lines (r) : null;
-        if (lines == null) left_out++; else text.append (lines);
+        if (lines != null) text.append (lines);
+        if (r != null && turns != null) turns.add (r, lines != null);
+        var said = r != null ? Json.to_string (r.get_member ("action") ?? new Json.Node (Json.NodeType.NULL), false) : "";
+        if (lines == null && (turns == null || !Turns.takes (r) || "\"responseHeaders\"" in said)) left_out++;
     }
     return text.str;
 }

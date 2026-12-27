@@ -29,8 +29,14 @@ public class Extension : Object {
     /// Why it can't be used, for the person; null when it can.
     public string? problem;
     public Choice choice;
-    /// Its pages' address: new each time the browser starts, so a site can't tell who has it.
+    /// Its pages' address: new each time the browser starts, so a site can't tell who has it. Only one that keeps things in its
+    /// pages' own storage has the same each time, as what's kept there goes by the address.
     public string house = Uuid.string_random ();
+    /// Where those are kept, for such a one.
+    public WebKit.NetworkSession? session;
+    /// What it hasn't been told yet for certain: that it was added or is new, with the details.
+    public string? untold;
+    public string untold_more = "";
     public string base_uri { owned get { return SCHEME + "://" + house + "/"; } }
     public string world { owned get { return "crimson-" + id; } }
     public string badge = "";
@@ -54,10 +60,45 @@ public class Extension : Object {
     public bool session_open;
     /// It's listening for requests.
     public bool watches;
+    /// Its rules that send requests elsewhere or change their headers.
+    public Turns turns = new Turns ();
     /// Its background has begun and may be about to: pages that open wait for it a moment (ext-requests.vala).
     public bool starting;
     /// The person said no to more, so it doesn't ask again until the browser starts afresh.
     public bool told_no;
+    /// It changed what its panel shows, or that its button opens it.
+    public string? panel_now;
+    public bool panel_by_button;
+    /// Its panel, while it's open.
+    public unowned Gtk.Window? panel_window;
+    /// Its pages use its background's window. Only then do they share a process with it (ext-windows.c).
+    public bool joins { get { look_through (); return uses_window; } }
+    private bool looked;
+    private bool uses_window;
+    private bool uses_storage;
+    private void look_through () {
+        if (looked) return;
+        looked = true;
+        uses_window = uses_storage = false;
+        look_in (File.new_for_path (root), 0);
+    }
+
+    /// Before it starts: the address it had last, if it keeps things by it.
+    public void move_in () {
+        look_through ();
+        if (!uses_storage || session != null) return;
+        var dir = Path.build_filename (data_dir (id), "pages"), file = Path.build_filename (dir, "address");
+        string at;
+        try {
+            if (FileUtils.get_contents (file, out at) && Uuid.string_is_valid (at)) house = at;
+        } catch (Error e) {
+            DirUtils.create_with_parents (dir, 0700);
+            try { FileUtils.set_contents_full (file, house, -1, FileSetContentsFlags.CONSISTENT, 0600); } catch (Error f) { printerr ("online: extension %s: %s\n", id, f.message); }
+        }
+        // (cookies stay in memory. Without ITP, which would clear what isn't a site's it saw the person use)
+        session = new WebKit.NetworkSession (dir, Path.build_filename (dir, "cache"));
+    }
+    public string? panel { owned get { var p = panel_now ?? manifest.panel; return p == "" ? null : p; } }
     private HashTable<string, Shelf> shelves = new HashTable<string, Shelf> (str_hash, str_equal);
 
     public Extension (string id, string root, Choice choice) {
@@ -77,10 +118,30 @@ public class Extension : Object {
         problem = null;
         filters.length = 0;
         filters_made++;
+        looked = false;
         crashes = 0;
         rest ();
         try { manifest = new Manifest (root); manifest.also (choice.granted); title = manifest.name; read_added (); }
         catch (Error e) { problem = e.message; }
+    }
+
+    /// Which of these its scripts and pages mention. Mentioning isn't using, but it's near enough.
+    private void look_in (File folder, int deep) {
+        if (deep > 12 || uses_window && uses_storage) return;
+        try {
+            var all = folder.enumerate_children ("standard::name,standard::type,standard::size", FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+            FileInfo? i;
+            while ((i = all.next_file ()) != null) {
+                var f = folder.get_child (i.get_name ());
+                if (i.get_file_type () == FileType.DIRECTORY) { look_in (f, deep + 1); continue; }
+                var name = i.get_name ();
+                if (i.get_file_type () != FileType.REGULAR || i.get_size () > 20000000 || !(name.has_suffix (".js") || name.has_suffix (".mjs") || name.has_suffix (".html"))) continue;
+                string text;
+                FileUtils.get_contents (f.get_path (), out text);
+                if ("getBackgroundPage(" in text) uses_window = true;
+                if ("indexedDB" in text || "localStorage" in text) uses_storage = true;
+            }
+        } catch (Error e) { }
     }
 
     /// What only lasts while it runs.
@@ -88,7 +149,8 @@ public class Extension : Object {
         badge = "";
         menu.length = 0;
         hidden = null;
-        popup_now = null;
+        popup_now = panel_now = null;
+        panel_by_button = false;
         session_open = watches = starting = false;
     }
 
@@ -154,6 +216,10 @@ public class Extension : Object {
     public void forget_data () {
         shelves.remove_all ();
         foreach (unowned string area in new string[] { "local", "sync", "kept" }) FileUtils.unlink (Path.build_filename (data_dir (id), area + ".json"));
+        session = null;
+        untold = null;
+        house = Uuid.string_random ();
+        delete_folder (Path.build_filename (data_dir (id), "pages"));
         DirUtils.remove (data_dir (id));
     }
 
@@ -564,6 +630,7 @@ public class Runner : Object {
         x.choice.on = false;
         try { choices.save (); } catch (Error e) { x.choice.on = true; throw e; }
         stop (x);
+        extras.saves.forget (x);
         x.choice.everywhere = x.choice.in_private = false;
         x.choice.agreed = {};
         x.choice.granted = {};
@@ -610,7 +677,27 @@ public class Runner : Object {
     /// The person opened it from the toolbar over `t`.
     public void opened_on (Extension x, Tab t) {
         lend (x, t);
-        if (x.popup == null) tell (x, "clicked", "[" + object_text (tab_info (x, t)) + "]");
+        if (x.popup != null) return;
+        if (x.panel != null && (x.panel_by_button || !x.manifest.has_action)) show_panel (x, x.panel_window == null);
+        else tell (x, "clicked", "[" + object_text (tab_info (x, t)) + ",{\"modifiers\":[],\"button\":0}]");
+    }
+
+    /// What it would show beside the page, in a small window of its own.
+    private void show_panel (Extension x, bool on) {
+        if (x.panel_window != null) { var old = x.panel_window; if (on) old.present (); else old.close (); return; }
+        if (!on || x.panel == null) return;
+        var w = new PageWindow (app, x, x.panel, 380, 640);
+        x.panel_window = w;
+        w.close_request.connect (() => { x.panel_window = null; return false; });
+        w.present ();
+    }
+
+    /// The person pressed a notification of `id`'s.
+    public void notice_pressed (string id, string notice) {
+        var x = find (id);
+        if (x == null || !x.running) return;
+        tell (x, "notifications.clicked", "[" + quoted (notice) + "]");
+        tell (x, "notifications.closed", "[" + quoted (notice) + ",true]");
     }
 
     private static void lend (Extension x, Tab t) {
@@ -849,14 +936,16 @@ public class Runner : Object {
 
     /// A page of its own for the popup and the settings window. close_page () when it's done with.
     public WebKit.WebView open_page (Extension x, string path, string kind = "page", bool in_window = false) {
-        if (session == null) {
+        if (x.session == null && session == null) {
             session = new WebKit.NetworkSession.ephemeral ();
             session.set_itp_enabled (true);
             app.downloads.follow (session);         // what it hands over to be saved
         }
         var ucm = new WebKit.UserContentManager ();
         ucm.add_script (new WebKit.UserScript (shim_for (x, kind), WebKit.UserContentInjectedFrames.ALL_FRAMES, WebKit.UserScriptInjectionTime.START, null, null));
-        var view = (WebKit.WebView) Object.new (typeof (WebKit.WebView), "network-session", session, "user-content-manager", ucm, "settings", settings_for (x));
+        bool join = kind == "page" && x.background != null && x.joins;
+        var view = join ? (WebKit.WebView) Object.new (typeof (WebKit.WebView), "related-view", x.background, "user-content-manager", ucm, "settings", settings_for (x))
+            : (WebKit.WebView) Object.new (typeof (WebKit.WebView), "network-session", x.session ?? session, "user-content-manager", ucm, "settings", settings_for (x));
         view.set_cors_allowlist (x.choice.narrowed (x.manifest.hosts));
         // (it's asked for with the rest, before the extension is added)
         view.permission_request.connect ((v, req) => {
@@ -869,6 +958,11 @@ public class Runner : Object {
         view.set_data<Door> ("door", door);
         view.decide_policy.connect (keep_home);
         x.pages.add (view);
+        if (join) {
+            view.set_data<bool> ("joined", true);
+            // the background's process went, and this with it: it comes back alone
+            view.web_process_terminated.connect ((v, why) => { if (owner (v) != null) v.load_uri (v.uri); });
+        }
         view.load_uri (x.base_uri + path);
         return view;
     }
@@ -881,7 +975,8 @@ public class Runner : Object {
         if (!x.pages.remove (view)) return;
         last.get_data<Door> ("door").shut ();
         forget (last);
-        last.terminate_web_process ();
+        // (one that shares its background's leaves that be)
+        if (last.get_data<bool> ("joined")) last.try_close (); else last.terminate_web_process ();
     }
 
     /// Its pages stay its own: they go nowhere else, in a frame either. A link opens in a tab.
@@ -1033,7 +1128,7 @@ public class Runner : Object {
     }
 
     private static string type_of (string file) {
-        string[,] types = { { ".html", "text/html" }, { ".htm", "text/html" }, { ".js", "text/javascript" }, { ".mjs", "text/javascript" }, { ".css", "text/css" },
+        string[,] types = { { ".html", "text/html" }, { ".htm", "text/html" }, { ".js", "text/javascript" }, { ".mjs", "text/javascript" }, { ".jsm", "text/javascript" }, { ".css", "text/css" },
             { ".json", "application/json" }, { ".svg", "image/svg+xml" }, { ".png", "image/png" }, { ".jpg", "image/jpeg" }, { ".gif", "image/gif" },
             { ".webp", "image/webp" }, { ".woff2", "font/woff2" }, { ".woff", "font/woff" }, { ".ttf", "font/ttf" }, { ".wasm", "application/wasm" }, { ".mp4", "video/mp4" }, { ".webm", "video/webm" }, { ".mp3", "audio/mpeg" }, { ".ogg", "audio/ogg" } };
         for (int i = 0; i < types.length[0]; i++) if (file.down ().has_suffix (types[i, 0])) return types[i, 1];
@@ -1041,7 +1136,7 @@ public class Runner : Object {
     }
 
     private static string background_page (Extension x) {
-        var h = new StringBuilder ("<!doctype html><meta charset=utf-8>");
+        var h = new StringBuilder ("<!doctype html><meta charset=utf-8><body>");
         for (int i = 0; i < x.manifest.background.length; i++)
             h.append_printf ("<script%s src=\"/%s\"></script>", x.manifest.background_module ? " type=module" : "", html_escape (x.manifest.background[i]));
         return h.str;
@@ -1049,6 +1144,9 @@ public class Runner : Object {
 
     /// Starts its background afresh, and tells it `first` once it's listening.
     private void wake (Extension x, string? first, string arg = "") {
+        bool new_here = x.session == null;
+        x.move_in ();
+        if (new_here && x.session != null) app.downloads.follow (x.session);
         make_rules.begin (x);
         if (x.manifest.has ("idle")) extras.watch.begin ();
         x.watches = x.starting = false;
@@ -1067,13 +1165,16 @@ public class Runner : Object {
                 return Source.REMOVE;
             });
         });
-        if (first != null) {
+        // one that starts again before it had time for what it was told hears it once more: many set themselves up then
+        if (first != null) { x.untold = first; x.untold_more = arg; }
+        if (x.untold != null) {
             ulong once = 0;
-            var name = first;
+            string name = x.untold, more = x.untold_more;
             once = view.load_changed.connect ((v, ev) => {
                 if (ev != WebKit.LoadEvent.FINISHED) return;
                 v.disconnect (once);
-                say.begin (v, null, name, "[" + arg + "]");
+                say.begin (v, null, name, "[" + more + "]");
+                Timeout.add (2000, () => { var it = owner (v); if (it != null && it.background == v) it.untold = null; return Source.REMOVE; });
             });
         }
         view.web_process_terminated.connect ((v, why) => {
@@ -1102,6 +1203,7 @@ public class Runner : Object {
     /// Its rules, from the package and those it added, made into what WebKit takes.
     private async void make_rules (Extension x) {
         int mine = ++x.filters_made;
+        x.turns = new Turns ();
         if (!x.manifest.blocks) return;
         string[] names = {}, texts = {};
         var on = x.sets_on ();
@@ -1124,12 +1226,23 @@ public class Runner : Object {
             texts += Json.to_string (n, false);
         }
         var made = new GenericArray<WebKit.UserContentFilter> ();
-        string[] used = {};
+        var turns = new Turns ();
+        string[] used = {}, lists = {};
         for (int i = 0; i < names.length; i++) {
+            lists += "";
             try {
                 int left_out;
-                var rules = filters_to_webkit (rules_as_filters (texts[i], out left_out), null, false, null);
+                lists[i] = rules_as_filters (texts[i], out left_out, turns);
                 if (left_out > 0) printerr ("online: extension %s: %d of its blocking rules can't be used here\n", x.id, left_out);
+            } catch (Error e) { printerr ("online: extension %s: %s\n", x.id, e.message); }
+        }
+        // at once: WebKit takes its time over the rest
+        x.turns = turns;
+        requests.look ();
+        for (int i = 0; i < names.length; i++) {
+            if (lists[i] == "") continue;
+            try {
+                var rules = filters_to_webkit (lists[i], null, false, null);
                 var name = "%s-%s-%s".printf (x.id, names[i], Checksum.compute_for_string (ChecksumType.SHA256, rules).substring (0, 16));
                 WebKit.UserContentFilter? f = null;
                 try { f = yield rule_store.load (name); } catch (Error e) { }       // compiled before
@@ -1267,6 +1380,7 @@ public class Runner : Object {
             if (to != null && !web (to) && !to.has_prefix (x.base_uri)) throw new IOError.PERMISSION_DENIED ("Only web pages can be opened");
             if (to != null) t.load (to);
             if (o.get_boolean_member_with_default ("active", false)) t.come_forward ();
+            if (o.has_member ("muted")) t.view.is_muted = o.get_boolean_member_with_default ("muted", false);
             return object_text (tab_info (x, t));
         }
         case "tabs.reload":
@@ -1298,6 +1412,34 @@ public class Runner : Object {
             found.come_forward ();
             return null;
         }
+        case "tabs.duplicate": {
+            var t = tab_of (x, a.number (0));
+            return object_text (tab_info (x, t.again ()));
+        }
+        case "tabs.back":
+            tab_of (x, a.number (0)).view.go_back ();
+            return null;
+        case "tabs.forward":
+            tab_of (x, a.number (0)).view.go_forward ();
+            return null;
+        case "tabs.enlarge": {
+            var t = tab_of (x, a.number (0));
+            var to = a.object (1).get_double_member_with_default ("to", 1);
+            t.zoom_by (to <= 0 ? 0 : to / t.view.zoom_level);
+            return null;
+        }
+        case "panel.show":
+            if (x.manifest.panel == null && x.panel_now == null) throw new IOError.NOT_FOUND ("It has no panel");
+            show_panel (x, a.node (0) == null ? x.panel_window == null : a.yes (0));
+            return null;
+        case "panel.is":
+            return x.panel_window != null ? "true" : "false";
+        case "panel.set":
+            x.panel_now = a.text (0);
+            return null;
+        case "panel.button":
+            x.panel_by_button = a.yes (0);
+            return null;
         case "tabs.zoom": {
             var b = new char[double.DTOSTR_BUF_SIZE];
             return tab_of (x, a.number (0)).view.zoom_level.to_str (b);
@@ -1356,6 +1498,7 @@ public class Runner : Object {
             var n = new Notification (shorten (Manifest.member_text (a.object (0), "title") ?? x.name, 100));
             // whose it is, whatever it says
             n.set_body (shorten (Manifest.member_text (a.object (0), "message") ?? "", 400) + "\n" + x.name);
+            n.set_default_action_and_target_value ("app.extension-notice", new Variant ("(ss)", x.id, a.text (1) ?? ""));
             app.send_notification ("extension-" + x.id + "-" + (a.text (1) ?? ""), n);
             return null;
         }
@@ -1625,6 +1768,14 @@ public class Runner : Object {
         o.set_boolean_member ("active", t.in_front);
         o.set_boolean_member ("incognito", t.in_private);
         o.set_string_member ("status", t.view.is_loading ? "loading" : "complete");
+        o.set_boolean_member ("highlighted", t.in_front);
+        foreach (unowned string never in new string[] { "pinned", "discarded", "hidden" }) o.set_boolean_member (never, false);
+        o.set_boolean_member ("audible", t.view.is_playing_audio);
+        var muted = new Json.Object ();
+        muted.set_boolean_member ("muted", t.view.is_muted);
+        o.set_object_member ("mutedInfo", muted);
+        o.set_int_member ("width", t.view.get_width ());
+        o.set_int_member ("height", t.view.get_height ());
         // where it is only with leave
         if (t.guest == x || t.guest == null && (x.manifest.has ("tabs") || may_see (x, t))) {
             o.set_string_member ("url", t.shown_uri);

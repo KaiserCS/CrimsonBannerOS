@@ -16,6 +16,12 @@ browser.runtime.onMessage.addListener(async ({ port }) => {
   await attempt('history it didn\'t ask for', () => raw('history.clear').then(() => 'done'));
   await attempt('the cache it didn\'t ask for', () => raw('cache.clear').then(() => 'done'));
   await attempt('a sign-in window it didn\'t ask for', () => raw('identity.flow', `http://127.0.0.1:${port}/page`, true).then(() => 'opened'));
+  await attempt('a file it didn\'t ask to save', () => raw('downloads.put', 'aGk=', { filename: 'climber.txt' }).then(() => 'saved'));
+  await attempt('one from a site', () => raw('downloads.start', `http://127.0.0.1:${port}/page`, {}).then(() => 'saved'));
+  await attempt('what others save', () => raw('downloads.all'));
+  await attempt('a search it didn\'t ask for', () => raw('search.now', 'walls').then(() => 'searched'));
+  await attempt('cookies it didn\'t ask to clear', () => raw('data.clear', ['cookies'], {}).then(() => 'cleared'));
+  await attempt('an address it didn\'t ask to look up', () => raw('dns.resolve', 'localhost'));
   await attempt('the lock it didn\'t ask for', () => raw('idle.state'));
   await attempt('alarms it didn\'t ask for', () => raw('alarms.getAll'));
   await attempt('sending what its manifest doesn\'t list', () => raw('permissions.ask', { data_collection: ['browsingActivity'] }));

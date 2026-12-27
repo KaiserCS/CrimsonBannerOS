@@ -1,0 +1,10 @@
+{
+  "manifest_version": 2,
+  "name": "Saver",
+  "version": "1.0",
+  "description": "Saves files, opens a panel, searches, keeps things in its pages' own storage, and turns requests by rules. For testing.",
+  "applications": { "gecko": { "id": "saver@example.org" } },
+  "permissions": ["downloads", "search", "dns", "notifications", "browsingData", "tabs", "declarativeNetRequest", "http://127.0.0.1/*"],
+  "background": { "scripts": ["background.js"] },
+  "sidebar_action": { "default_panel": "panel.html" }
+}

@@ -512,6 +512,9 @@ public class Tab : Gtk.Box {
         return false;
     }
 
+    /// The same page in another tab, just after it.
+    public Tab again () { return win.add_tab_after (this); }
+
     public void zoom_by (double factor) {
         double z = factor == 0 ? 1.0 : (view.zoom_level * factor).clamp (0.3, 5.0);
         view.zoom_level = z;

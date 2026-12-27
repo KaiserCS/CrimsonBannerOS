@@ -75,6 +75,15 @@ int main () {
     } catch (Error e) { }
     new UnfinishedList (file).load ();
     check (FileUtils.test (dir + "/precious", FileTest.EXISTS), "a list that's been tampered with deletes nothing else");
+    // a name an extension wants
+    string[] outs = { "/etc/x", "../x", "a/../../x", "a/./b", "a/", "/" };
+    foreach (var bad in outs) { bool no = false; try { Wish.clean (bad); } catch (Error e) { no = true; } check (no, "\"%s\" isn't a name in the folder".printf (bad)); }
+    try {
+        check (Wish.clean ("a//b.txt") == "a/b.txt" && Wish.clean (null) == "", "a folder of its own is");
+        check (Wish.clean (".x/.y") == "_x/_y" && Wish.clean ("a\\b\n") == "a_b_", "nothing is hidden or unreadable");
+        var long = Wish.clean (string.nfill (400, 'a') + ".webm");
+        check (long.length < 200 && long.has_suffix (".webm"), "a long one keeps its kind");
+    } catch (Error e) { check (false, e.message); }
     // the browser's button on the taskbar
     var none = add_up ({ Going.OVER, Going.OVER }, { 1, -1 });
     check (none.state == Going.OVER && none.words == "", "nothing under way shows nothing");

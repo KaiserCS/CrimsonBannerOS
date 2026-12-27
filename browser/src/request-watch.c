@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * The part of Crimson Online that runs beside each page, in WebKit's web process, and asks the browser about every request
  * the page is about to make, so that an extension can stop, turn aside or change it (ext-requests.vala decides). WebKit
- * offers this only here, and the request waits for the answer. It asks nothing while no extension is watching, and when the
- * browser doesn't answer the request goes ahead. It decides nothing itself, and nothing here is secret from the page.
+ * offers this only here, and the request waits for the answer. Once a new page has come it asks nothing while no
+ * extension is watching, and when the browser doesn't answer the request goes ahead. It decides nothing itself, and nothing
+ * here is secret from the page.
  *
  * Over a socket in the person's runtime folder, each way: a 32-bit length, then a serialised GVariant.
  *   to the browser    (stssba(ss))  its password, the page's id, method, address, was it turned here, headers
@@ -12,6 +13,7 @@
 #include <webkit/webkit-web-process-extension.h>
 #include "screen-reader.h"
 #include "selection.h"
+#include "ext-windows.h"
 
 #define ANSWER_LIMIT (1 << 20)
 #define WAIT_SECONDS 6
@@ -89,6 +91,7 @@ static gboolean told (WebKitWebPage *page, WebKitUserMessage *message, gpointer 
 }
 
 static void page_created (WebKitWebProcessExtension *process, WebKitWebPage *page, gpointer data) {
+  watching = TRUE;    /* WebKit keeps processes to use again, and one without a page isn't told. It's told once this page has come */
   g_signal_connect (page, "send-request", G_CALLBACK (send_request), NULL);
   g_signal_connect (page, "user-message-received", G_CALLBACK (told), NULL);
   online_selection_follow (page);
@@ -97,7 +100,8 @@ static void page_created (WebKitWebProcessExtension *process, WebKitWebPage *pag
 G_MODULE_EXPORT void webkit_web_process_extension_initialize_with_user_data (WebKitWebProcessExtension *process, const GVariant *data);
 void webkit_web_process_extension_initialize_with_user_data (WebKitWebProcessExtension *process, const GVariant *data) {
   online_screen_reader_guard ();
-  if (!data || !g_variant_is_of_type ((GVariant *) data, G_VARIANT_TYPE ("(ssb)"))) return;
-  g_variant_get ((GVariant *) data, "(ssb)", &address, &password, &watching);
+  online_ext_windows_follow ();
+  if (!data || !g_variant_is_of_type ((GVariant *) data, G_VARIANT_TYPE ("(ss)"))) return;
+  g_variant_get ((GVariant *) data, "(ss)", &address, &password);
   g_signal_connect (process, "page-created", G_CALLBACK (page_created), NULL);
 }

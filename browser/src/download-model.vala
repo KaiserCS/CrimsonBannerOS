@@ -41,6 +41,44 @@ public class Unfinished : Object {
     public bool whole () { return total <= 0 || have == total; }
 }
 
+/// What an extension asked for with a file it saves (ext-saves.vala).
+public class Wish : Object {
+    /// Under the Downloads folder, with folders of its own or without. "" for whatever the site calls it.
+    public string name = "";
+    /// Its maker's name for itself.
+    public string by = "";
+    /// The person is asked where it goes.
+    public bool ask;
+    /// Its row in the browser's list is there.
+    public signal void row_made (Object row);
+
+    /// A name it may have there, or an error: never a way out of the folder, and never a hidden file.
+    public static string clean (string? wanted) throws Error {
+        if (wanted == null || wanted == "") return "";
+        if (!wanted.validate () || wanted.has_prefix ("/")) throw new IOError.INVALID_FILENAME ("filename must be a relative path");
+        string[] parts = {};
+        foreach (var part in wanted.split ("/")) {
+            if (part == "") continue;
+            if (part == ".." || part == ".") throw new IOError.INVALID_FILENAME ("filename must not contain back-references (..)");
+            var b = new StringBuilder ();
+            unichar c;
+            for (int i = 0; part.get_next_char (ref i, out c);) {
+                if (b.len > 180) break;
+                b.append_unichar (c.iscntrl () || c == '\\' ? '_' : c);
+            }
+            // a long name keeps what says its kind
+            var dot = part.last_index_of (".");
+            if (b.len > 180 && dot > 0 && part.length - dot <= 12 && part.substring (dot).validate ()) b.append (part.substring (dot));
+            var clean = b.str.strip ();
+            if (clean.has_prefix (".")) clean = "_" + clean.substring (1);
+            if (clean == "") clean = "_";
+            parts += clean;
+        }
+        if (parts.length == 0 || parts.length > 12 || wanted.has_suffix ("/")) throw new IOError.INVALID_FILENAME ("filename must name a file");
+        return string.joinv ("/", parts);
+    }
+}
+
 /// How one download stands, for the browser's button on the taskbar. OVER: done, cancelled, or not started again since last time.
 public enum Going { OVER, UNDER_WAY, PAUSED, FAILED }
 

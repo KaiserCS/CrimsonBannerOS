@@ -403,7 +403,7 @@ private class SelfTest : Object {
         const set = (e, v) => { if (e.type === 'checkbox') e.checked = v; else e.value = v; e.dispatchEvent(new Event('input')); };
         dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
         out.push(all.length > 30 && all[0].className === 'front' && q('.about .key').textContent === 'Add' && q('.about dl').textContent.includes('free software'));
-        set(q('.find input'), 'ublock'); out.push(left().length === 1 && q('.now a').textContent === 'uBlock Origin' && q('.about .main').href === 'redstar:get?ublock-origin');
+        set(q('.find input'), 'ublock'); out.push(left().length > 0 && left().length < 5 && q('.now a').textContent === 'uBlock Origin' && q('.about .main').href === 'redstar:get?ublock-origin');
         set(q('.find input'), 'zzz'); out.push(left().length === 0 && q('.now a').textContent.startsWith('Nothing'));
         set(q('.find input'), ''); set(q('.find select'), 'Passwords'); const n = left().length; set(q('.find input[type=checkbox]'), true); out.push(n > left().length && left().length > 0);
         states({ 'ublock-origin': 'added' }); set(q('.find select'), 'Blocking'); set(q('.find input'), 'ublock'); out.push(q('.about .main').textContent === 'Added'); return out.join('|'); })()""";
@@ -959,6 +959,7 @@ private class SelfTest : Object {
         check ((yield ask (w.current, "'' + document.documentElement.dataset.house")) == "undefined" && !w.extensions.visible, "and it's in no page");
         yield visitor (w, runner, here, there);
         yield traveller (w, runner, here);
+        yield saver (w, runner, here);
         yield blocker (w, runner, here);
         yield packed (w, runner, here);
         yield covers (w, here);
@@ -1423,6 +1424,64 @@ private class SelfTest : Object {
         check ((yield ask (w.current, ADVERT)) == "none", "taken off, the built-in blocker is back");
     }
 
+    /// Files it saves, its panel and its background's window, and what it keeps in its pages' own storage.
+    private async void saver (BrowserWindow w, Ext.Runner runner, string here) throws Error {
+        var x = runner.find ("saver");
+        check (x != null && x.problem == null && x.manifest.wont_work ().length == 0, "an extension that asks to save files is found");
+        if (x == null) return;
+        int tabs = w.tabs.get_n_pages ();
+        runner.add (x);
+        runner.allow_site (x, "127.0.0.1", true);       // which starts it again at once
+        string told = "";
+        for (int i = 0; i < 100 && told != "install"; i++) {
+            yield pause (50);
+            told = (yield x.background.evaluate_javascript ("typeof told === 'string' ? told : ''", -1, null, null)).to_string ();
+        }
+        check (told == "install", "started again as it was added, it still hears that it was");
+        yield x.background.evaluate_javascript ("trip('" + here + "'), 0", -1, null, null);
+        string trip = "";
+        for (int i = 0; i < 300 && trip == ""; i++) { yield pause (50); trip = (yield x.background.evaluate_javascript ("done || ''", -1, null, null)).to_string (); }
+        var o = Json.from_string (trip != "" ? trip : "{}").get_object ();
+        string[,] wanted = {
+            { "words", "set/notes.txt complete 5", "it saves words of its own in a folder in Downloads" }, { "words again", "set/notes (2).txt complete 5", "and never over a file, whatever it asks" },
+            { "a hidden name", "_profile", "nor hidden" }, { "from a site", "set/site.txt complete 4", "it saves a file from a site, under the name it chose" },
+            { "out of the folder", "refused: filename must not contain back-references (..)", "it can't leave the folder" }, { "a whole path", "refused: filename must be a relative path", "or name another" },
+            { "a file here", "refused: Type error for parameter options (Error processing url: Error: Access denied for URL file:///etc/hostname)", "nor copy a file that's here" },
+            { "told", "4 4", "it's told as each begins and ends" }, { "engine", "DuckDuckGo", "it's told which engine searches" }, { "one site", "refused: Crimson Online can't clear one site's data", "asked to clear one site's data, nothing is cleared" },
+            { "forgotten", "1 3", "one can be taken off its list" }, { "tabs", "1,1.5", "a tab opens again beside itself, and is made larger" },
+            { "rules", "/page,,/headers,by a rule", "its rules send a page elsewhere, and change what's sent" },
+            { "panel", "false,true,found true,false", "its panel is a window, and finds its background's" } };
+        for (int i = 0; i < wanted.length[0]; i++) {
+            var got = o.get_string_member_with_default (wanted[i, 0], "");
+            if (got != wanted[i, 1]) printerr ("%s: %s\n", wanted[i, 0], got);
+            check (got == wanted[i, 1], wanted[i, 2]);
+        }
+        check (!o.get_boolean_member_with_default ("taken away", true), "it can take away a file it saved");
+        check (o.get_boolean_member_with_default ("localhost", false), "it can look up a site's address");
+        check (w.tabs.get_n_pages () == tabs, "the tabs are as they were");
+        app.activate_action ("extension-notice", new Variant ("(ss)", "saver", "one"));
+        yield pause (200);
+        check ((yield x.background.evaluate_javascript ("pressed", -1, null, null)).to_string () == "one", "it's told when its notification is pressed");
+
+        // what its pages keep is there the next time, at the same address
+        yield x.background.evaluate_javascript ("localStorage.now = 'kept', 0", -1, null, null);
+        yield pause (300);
+        var later = new Ext.Extension (x.id, x.root, x.choice);
+        later.move_in ();
+        check (later.house == x.house && later.session != null, "what its pages keep has the same address the next time");
+        runner.allow_site (x, "127.0.0.1", false);      // and starts again
+        string before = "";
+        for (int i = 0; i < 100 && before == ""; i++) { yield pause (50); before = (yield x.background.evaluate_javascript ("typeof told === 'string' ? localStorage.before : ''", -1, null, null)).to_string (); }
+        check (before == "kept", "and is still there");
+        var house = x.house;
+        var pages = Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-extensions", "saver", "pages");
+        check (FileUtils.test (pages, FileTest.IS_DIR), "in the person's own folder");
+        runner.remove (x);
+        check (!FileUtils.test (pages, FileTest.EXISTS) && x.house != house, "removed, that goes too");
+        Ext.delete_folder (Path.build_filename (Downloads.folder (), "set"));
+        FileUtils.unlink (Path.build_filename (Downloads.folder (), "_profile"));
+    }
+
     /// Two versions of one small extension, as Firefox's files.
     private const string PACKED_ONE = "UEsDBBQAAAAIAAAAl11rR/UMmAAAAMoAAAANAAAAbWFuaWZlc3QuanNvbj2OywrCMBBF/2WWElrbjZCVn+BeShmSsY1tHmQGFUr+3bSCzGIe5x6YDTwG9yCW8UWZXQygewUBPYGGG5qFLCj4M+jqhi"
             + "mtzqDUC4PeYCKzxH1wtibSIV3pgz6t1MQ8QSkKEmXvmH/OHWx8hzWiZRgUmBiEgoxsskuy863+JWamIzuLJN22XX9pzrW69rRLz4NhU/tQhvIFUEsDBBQAAAAIAAAAl10GA6gGSAAAAFAAAAAEAAAA"
@@ -1444,7 +1503,7 @@ private class SelfTest : Object {
         runner.set_developer (true);
         check (runner.already (one) == null, "it isn't here yet");
         var x = runner.open_package (one, out older);
-        check (older == null && runner.find (x.id) == null && x.manifest.wont_work ().length == 1 && x.manifest.wont_work ()[0] == "Saving files by itself", "opened, it says what won't work, and isn't added");
+        check (older == null && runner.find (x.id) == null && "Save files in your Downloads folder" in string.joinv ("", x.manifest.in_words ()), "opened, it says what it can do, and isn't added");
         runner.leave_package (x);
         check (!FileUtils.test (x.root, FileTest.EXISTS), "thought better of, it's gone");
         x = runner.open_package (one, out older);

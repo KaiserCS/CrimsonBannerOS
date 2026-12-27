@@ -117,8 +117,8 @@ void manifests (string tests) throws Error {
     check (m.in_words ()[0] == "Read and change pages on any site you allow", "in plain words, pages first");
 
     check ("vpn" in refusal ("{\"manifest_version\":3,\"name\":\"a\",\"version\":\"1\",\"permissions\":[\"proxy\"]}").down (), "one that can't do its job without what isn't offered is refused, saying so");
-    var some = new Manifest (made ("some", "{\"manifest_version\":3,\"name\":\"a\",\"version\":\"1\",\"permissions\":[\"downloads\",\"storage\",\"madeUp\"]}"));
-    check (!some.has ("downloads") && some.has ("storage") && some.wont_work ().length == 2 && some.wont_work ()[0].has_prefix ("Saving files"), "one that may do without is told of first");
+    var some = new Manifest (made ("some", "{\"manifest_version\":3,\"name\":\"a\",\"version\":\"1\",\"permissions\":[\"bookmarks\",\"storage\",\"madeUp\"]}"));
+    check (!some.has ("bookmarks") && some.has ("storage") && some.wont_work ().length == 2 && some.wont_work ()[0].has_prefix ("Using your bookmarks"), "one that may do without is told of first");
     check (refusal ("{\"manifest_version\":3,\"version\":\"1\"}") != "" && refusal ("[]") != "" && refusal ("{") != "", "and one that's broken");
     check (refusal ("{\"manifest_version\":3,\"name\":5,\"version\":{},\"permissions\":\"x\",\"background\":[],\"action\":7}") != "", "wrong types don't crash it");
 }
@@ -413,6 +413,61 @@ void rules () throws Error {
     check (rule ("modifyHeaders", "{\"urlFilter\":\"a\"}", out left) == "" && left == 1, "so is anything but blocking");
 }
 
+string turned (string rules, string url, string page, string kind, string method = "get", bool reaches = true) throws Error {
+    int left;
+    var t = new Turns ();
+    rules_as_filters (rules, out left, t);
+    var q = new Asking (url, page, kind, method);
+    q.reaches = reaches;
+    q.tab = 7;
+    var a = t.look (q, "crimson-extension://x/");
+    if (a.stop) return "stopped";
+    var said = a.to;
+    var names = a.set.get_keys ();
+    names.sort (strcmp);
+    foreach (unowned string n in names) said += " +" + n + "=" + a.set[n];
+    for (int i = 0; i < a.gone.length; i++) said += " -" + a.gone[i];
+    return said;
+}
+
+string one (string action, string condition, int rank = 1) { return "{\"id\":1,\"priority\":%d,\"action\":%s,\"condition\":%s}".printf (rank, action, condition); }
+
+/// Rules that WebKit's filter can't carry out.
+void turns () throws Error {
+    const string PAGE = "https://site.org/";
+    int left;
+    var old = one ("{\"type\":\"redirect\",\"redirect\":{\"transform\":{\"host\":\"old.site.org\"}}}", "{\"urlFilter\":\"||www.site.org/r/\",\"resourceTypes\":[\"main_frame\"]}");
+    check (turned ("[" + old + "]", "https://www.site.org/r/a?b=1#c", "https://www.site.org/r/a?b=1#c", "main_frame") == "https://old.site.org/r/a?b=1#c", "a rule sends a page to another host, and keeps the rest");
+    check (turned ("[" + old + "]", "https://www.site.org/r/a", PAGE, "image") == "" && turned ("[" + old + "]", "https://notwww.site.org/r/a", PAGE, "main_frame") == "", "only for what it names");
+    check (turned ("[" + old + "]", "https://www.site.org/r/a", PAGE, "main_frame", "get", false) == "", "and only at places it asked for");
+    var spare = one ("{\"type\":\"allow\"}", "{\"urlFilter\":\"/r/keep\",\"resourceTypes\":[\"main_frame\"]}");
+    check (turned ("[" + old + "," + spare + "]", "https://www.site.org/r/keep", PAGE, "main_frame") == "", "an exception of the same rank wins");
+    var strip = one ("{\"type\":\"redirect\",\"redirect\":{\"transform\":{\"queryTransform\":{\"removeParams\":[\"utm_source\"],\"addOrReplaceParams\":[{\"key\":\"udm\",\"value\":\"1 4\"},{\"key\":\"no\",\"value\":\"x\",\"replaceOnly\":true}]}}}}", "{\"requestDomains\":[\"site.org\"]}");
+    check (turned ("[" + strip + "]", "https://a.site.org/s?q=x&utm_source=y&udm=2", PAGE, "script") == "https://a.site.org/s?q=x&udm=1%204", "parts of a question are taken out and put in");
+    check (turned ("[" + strip + "]", "https://a.site.org/s?q=x&udm=1%204", PAGE, "script") == "", "where nothing changes, it goes ahead");
+    var sub = one ("{\"type\":\"redirect\",\"redirect\":{\"regexSubstitution\":\"https://b.net/\\\\2/\\\\1\"}}", "{\"regexFilter\":\"^https://a\\\\.net/(\\\\w+)/(\\\\w+)$\"}");
+    check (turned ("[" + sub + "]", "https://a.net/one/two", PAGE, "image") == "https://b.net/two/one", "parts of the address put in a new one");
+    var file = one ("{\"type\":\"redirect\",\"redirect\":{\"extensionPath\":\"/none.js\"}}", "{\"urlFilter\":\"ads.js|\"}");
+    check (turned ("[" + file + "]", "https://a.net/ads.js", PAGE, "script") == "crimson-extension://x/none.js" && turned ("[" + file + "]", "https://a.net/ads.json", PAGE, "script") == "", "a file of its own instead");
+    var bad = one ("{\"type\":\"redirect\",\"redirect\":{\"url\":\"file:///etc/passwd\"}}", "{\"urlFilter\":\"*\"}");
+    check (turned ("[" + bad + "]", "https://a.net/", PAGE, "script") == "", "never to a file of the person's");
+    check (turned ("[" + one ("{\"type\":\"upgradeScheme\"}", "{\"urlFilter\":\"|http://\"}") + "]", "http://a.net/x", PAGE, "image") == "https://a.net/x", "a rule makes it secure");
+    var heads = one ("{\"type\":\"modifyHeaders\",\"requestHeaders\":[{\"header\":\"User-Agent\",\"operation\":\"set\",\"value\":\"Low\"},{\"header\":\"Bad\",\"operation\":\"set\",\"value\":\"a\\r\\nb: c\"}]}", "{}");
+    var more = one ("{\"type\":\"modifyHeaders\",\"requestHeaders\":[{\"header\":\"user-agent\",\"operation\":\"set\",\"value\":\"High\"},{\"header\":\"referer\",\"operation\":\"remove\"}]}", "{\"tabIds\":[7]}", 5);
+    check (turned ("[" + heads + "," + more + "]", "https://a.net/", PAGE, "script") == " +user-agent=High -referer", "headers are set and taken out, by rank, and none slips in another");
+    check (turned ("[" + more.replace ("[7]", "[8]") + "]", "https://a.net/", PAGE, "script") == "", "in the tabs it names");
+    var post = one ("{\"type\":\"block\"}", "{\"urlFilter\":\"||a.net^\",\"requestMethods\":[\"post\"],\"excludedInitiatorDomains\":[\"good.org\"]}");
+    check (turned ("[" + post + "]", "https://a.net/", PAGE, "script", "POST") == "stopped" && turned ("[" + post + "]", "https://a.net/", PAGE, "script") == "" && turned ("[" + post + "]", "https://a.net/", "https://www.good.org/", "script", "post") == "",
+        "stopping by what the filter can't look at");
+    var whole = one ("{\"type\":\"block\"}", "{\"urlFilter\":\"||a.net^\",\"resourceTypes\":[\"main_frame\",\"script\"]}");
+    check (turned ("[" + whole + "]", "https://a.net/", "https://a.net/", "main_frame") == "stopped" && turned ("[" + whole + "]", "https://a.net/", PAGE, "script") == "", "a page is stopped here, and the rest by the filter");
+    var all = one ("{\"type\":\"allowAllRequests\"}", "{\"urlFilter\":\"||site.org^\",\"resourceTypes\":[\"main_frame\"]}", 9);
+    check (turned ("[" + post + "," + all + "]", "https://a.net/", PAGE, "script", "post") == "", "a page can be spared as a whole");
+    check (turned ("[" + one ("{\"type\":\"block\"}", "{\"regexFilter\":\"^https://(a+)+$\"}") + "]", "https://" + string.nfill (3000, 'a') + "!", PAGE, "script") == "", "a pattern that would take for ever is given up");
+    rules_as_filters ("[" + one ("{\"type\":\"modifyHeaders\",\"responseHeaders\":[{\"header\":\"x\",\"operation\":\"remove\"}]}", "{}") + "]", out left, new Turns ());
+    check (left == 1, "changing what comes back is left out, and counted");
+}
+
 void kinds () {
     string[,] cases = { { "http://a.org/x", "text/html,*/*;q=0.8", "sub_frame" }, { "http://a.org/lib.JS?v=1.css", "*/*", "script" }, { "http://a.org/a", "text/css,*/*;q=0.1", "stylesheet" },
         { "http://a.org/pixel", "image/webp,*/*;q=0.8", "image" }, { "http://a.org/f.woff2#x", "*/*", "font" }, { "http://a.org/v/clip.mp4", "*/*", "media" },
@@ -438,6 +493,7 @@ int main (string[] args) {
         chosen ();
         data ();
         rules ();
+        turns ();
         kinds ();
     } catch (Error e) { check (false, e.message); }
     try { Process.spawn_sync (null, { "rm", "-rf", dir }, null, SpawnFlags.SEARCH_PATH, null); } catch (Error e) { }

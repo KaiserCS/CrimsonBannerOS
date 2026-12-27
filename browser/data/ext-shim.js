@@ -12,6 +12,8 @@
   for (const n of ['dispose', 'asyncDispose']) if (!Symbol[n]) Object.defineProperty(Symbol, n, { value: Symbol('Symbol.' + n) });
   const framed = info.kind === 'frame', content = framed || info.kind === 'content';
   const handler = framed ? null : webkit.messageHandlers[door], get = framed && fetch.bind(globalThis);
+  // (one of them shuts these off from its own scripts once it has begun)
+  const { URL, FileReader, fetch: fetch_it, crypto, setTimeout, clearTimeout, console } = globalThis;
   let lastError, request = async () => '{}';
   const ask = async (api, ...args) => {
     let text;
@@ -144,7 +146,8 @@
     getPlatformInfo: both(async () => ({ os: 'linux', arch: 'x86-64', nacl_arch: 'x86-64' })),
     // (id, message) as well as (message): only to itself
     sendMessage: both((...a) => {
-      if (a.length > 1 && typeof a[0] === 'string' || a.length > 2) { if (a[0] && a[0] !== info.id) throw new Error('Extensions can\'t message each other'); a.shift(); }
+      if (a.length > 1 && a[0] == null) a.shift();
+      else if (a.length > 1 && typeof a[0] === 'string' || a.length > 2) { if (a[0] && a[0] !== info.id) throw new Error('Extensions can\'t message each other'); a.shift(); }
       return ask('runtime.send', a[0], where());
     }),
     onMessage: event('message'), onInstalled: event('installed'), onStartup: event('startup'),
@@ -204,9 +207,12 @@
         p.postMessage(message);
       })),
     });
+    // its window, when its pages use that (ext-windows.c)
+    const backing = globalThis.__crimson_window && __crimson_window(info.kind === 'background' ? globalThis : undefined);
+    delete globalThis.__crimson_window;
     if (info.firefox) runtime.getBrowserInfo = nothing({ name: 'Firefox', vendor: 'Mozilla', version: '140.0', buildID: '20250101000000' });
     Object.assign(api.extension, { getViews: () => [globalThis], isAllowedIncognitoAccess: nothing(false), isAllowedFileSchemeAccess: nothing(false),
-      getBackgroundPage: () => { if (info.kind === 'background') return globalThis; lacking('the background\'s window'); return null; } });
+      getBackgroundPage: () => { if (info.kind === 'background') return globalThis; if (backing) return backing; lacking('the background\'s window'); return null; } });
     runtime.getBackgroundPage = both(() => api.extension.getBackgroundPage());
     // one frame by its number, or null for the page and all of them
     const one_frame = o => o && typeof o.frameId === 'number' ? o.frameId : null;
@@ -221,7 +227,8 @@
       highlight: both(async o => { await ask('tabs.highlight', [].concat(o.tabs)[0]); return a_window(); }),
       move: both(async (ids, o) => { const moved = []; for (const id of [].concat(ids)) moved.push(await ask('tabs.move', id, o.index)); return Array.isArray(ids) ? moved : moved[0]; }),
       getZoom: both(id => ask('tabs.zoom', id === undefined ? null : id)),
-      getCurrent: both(() => ask('tabs.current')), TAB_INDEX_NONE: -1, TabStatus: { LOADING: 'loading', COMPLETE: 'complete', UNLOADED: 'unloaded' },
+      getCurrent: both(() => ask('tabs.current')), TAB_INDEX_NONE: -1, TabStatus: { LOADING: 'loading', COMPLETE: 'complete', UNLOADED: 'unloaded' }, MutedInfoReason: { USER: 'user', CAPTURE: 'capture', EXTENSION: 'extension' },
+      UpdatePropertyName: { ATTENTION: 'attention', AUDIBLE: 'audible', DISCARDED: 'discarded', FAVICONURL: 'favIconUrl', HIDDEN: 'hidden', ISARTICLE: 'isarticle', MUTEDINFO: 'mutedInfo', PINNED: 'pinned', SHARINGSTATE: 'sharingState', STATUS: 'status', TITLE: 'title', URL: 'url' },
       getSelected: both(async () => (await ask('tabs.query', { active: true, currentWindow: true }))[0]),
       connect: (id, o) => port(ask('port.open', o && o.name || '', id, {}, one_frame(o)), o && o.name),
       update: both((id, o) => { if (o === undefined) [id, o] = [null, id]; return ask('tabs.update', id, { ...o, ...o.url && { url: url_of(o.url) } }); }),
@@ -231,7 +238,11 @@
       onCreated: event('tabs.created'),
       onUpdated: event('tabs.updated'), onActivated: event('tabs.activated'), onRemoved: event('tabs.removed'),
     };
-    for (const n of ['duplicate', 'group', 'ungroup', 'discard', 'detectLanguage', 'setZoom', 'goBack', 'goForward']) api.tabs[n] = refuses('tabs.' + n);
+    const which = id => typeof id === 'number' ? id : null;
+    Object.assign(api.tabs, { duplicate: both(id => ask('tabs.duplicate', id)), goBack: both(id => ask('tabs.back', which(id))), goForward: both(id => ask('tabs.forward', which(id))),
+      setZoom: both((...a) => ask('tabs.enlarge', which(a.length > 1 ? a[0] : null), { to: +a[a.length - 1] })), getZoomSettings: nothing({ mode: 'automatic', scope: 'per-origin', defaultZoomFactor: 1 }),
+      discard: nothing(), detectLanguage: nothing('und') });       // (the system decides what a tab at rest gives back)
+    for (const n of ['group', 'ungroup']) api.tabs[n] = refuses('tabs.' + n);
     for (const n of ['onReplaced', 'onMoved', 'onAttached', 'onDetached', 'onHighlighted', 'onZoomChange']) api.tabs[n] = never('tabs.' + n);
     api.permissions = {
       contains: both((p = {}) => ask('permissions.contains', p)),
@@ -314,7 +325,8 @@
         for (const u of [].concat(o.url || [])) { const at = url_of(u); opened.push(await (small && at.startsWith(info.base) ? ask('page.window', at.slice(info.base.length), o.width || 0, o.height || 0) : ask('tabs.create', { url: at }))); }
         return { ...await window_of(), tabs: opened };
       }),
-      update: both(window_of), remove: refuses('windows.remove') };
+      update: both(window_of), remove: refuses('windows.remove'),
+      WindowType: { NORMAL: 'normal', POPUP: 'popup', PANEL: 'panel', APP: 'app', DEVTOOLS: 'devtools' }, CreateType: { NORMAL: 'normal', POPUP: 'popup', PANEL: 'panel' }, WindowState: { NORMAL: 'normal', MINIMIZED: 'minimized', MAXIMIZED: 'maximized', FULLSCREEN: 'fullscreen' } };
     for (const n of ['onCreated', 'onRemoved', 'onFocusChanged', 'onBoundsChanged']) api.windows[n] = never('windows.' + n);
     api.commands = { getAll: both(() => ask('commands.all')), update: both(o => o.shortcut === undefined ? undefined : ask('commands.set', o.name, o.shortcut)), reset: both(name => ask('commands.set', name, null)),
       openShortcutSettings: both(() => ask('commands.open')), onCommand: event('command') };
@@ -362,7 +374,8 @@
       api.notifications = { create: both(async (id, o) => { if (typeof id !== 'string') { o = id; id = crypto.randomUUID(); } await ask('notify', { title: o.title, message: o.message }, id); shown[id] = true; return id; }),
         update: both(async (id, o) => { await ask('notify', { title: o.title, message: o.message }, id); return true; }), clear: both(async id => { await ask('notify.clear', id); return delete shown[id]; }), getAll: both(() => ({ ...shown })), getPermissionLevel: nothing('granted'),
         TemplateType: { BASIC: 'basic', IMAGE: 'image', LIST: 'list', PROGRESS: 'progress' }, PermissionLevel: { GRANTED: 'granted', DENIED: 'denied' } };
-      for (const n of ['onClicked', 'onClosed', 'onButtonClicked', 'onShown']) api.notifications[n] = never('notifications.' + n);
+      Object.assign(api.notifications, { onClicked: event('notifications.clicked'), onClosed: event('notifications.closed'), onShown: listeners([]), onButtonClicked: never('notifications.onButtonClicked') });
+      api.notifications.onClosed.addListener(id => { delete shown[id]; });
     }
     if (has('offscreen')) api.offscreen = { createDocument: both(o => ask('hidden.open', url_of(o.url).slice(info.base.length))), closeDocument: both(() => ask('hidden.close')), hasDocument: both(() => ask('hidden.is')),
       Reason: Object.fromEntries(['TESTING', 'AUDIO_PLAYBACK', 'IFRAME_SCRIPTING', 'DOM_SCRAPING', 'BLOBS', 'DOM_PARSER', 'USER_MEDIA', 'DISPLAY_MEDIA', 'WEB_RTC', 'CLIPBOARD', 'LOCAL_STORAGE', 'WORKERS', 'BATTERY_STATUS', 'MATCH_MEDIA', 'GEOLOCATION'].map(k => [k, k])) };
@@ -375,8 +388,8 @@
         updateDynamicRules: change('dynamic'), getDynamicRules: rules('dynamic'), updateSessionRules: change('session'), getSessionRules: rules('session'),
         getEnabledRulesets: both(async () => (await turn, await ask('kept.get', 'sets'))),
         updateEnabledRulesets: both((o = {}) => keep('sets', on => [...new Set([...on.filter(i => !(o.disableRulesetIds || []).includes(i)), ...o.enableRulesetIds || []])])),
-        getAvailableStaticRuleCount: nothing(300000), isRegexSupported: nothing({ isSupported: false, reason: 'syntaxError' }), getMatchedRules: nothing({ rulesMatchedInfo: [] }), setExtensionActionOptions: nothing(), testMatchOutcome: refuses('declarativeNetRequest.testMatchOutcome'),
-        DYNAMIC_RULESET_ID: '_dynamic', SESSION_RULESET_ID: '_session', MAX_NUMBER_OF_STATIC_RULESETS: 100, MAX_NUMBER_OF_ENABLED_STATIC_RULESETS: 50, MAX_NUMBER_OF_REGEX_RULES: 0,
+        getAvailableStaticRuleCount: nothing(300000), isRegexSupported: both(async o => { try { new RegExp(o.regex); return { isSupported: true }; } catch { return { isSupported: false, reason: 'syntaxError' }; } }), getMatchedRules: nothing({ rulesMatchedInfo: [] }), setExtensionActionOptions: nothing(), testMatchOutcome: refuses('declarativeNetRequest.testMatchOutcome'),
+        DYNAMIC_RULESET_ID: '_dynamic', SESSION_RULESET_ID: '_session', MAX_NUMBER_OF_STATIC_RULESETS: 100, MAX_NUMBER_OF_ENABLED_STATIC_RULESETS: 50, MAX_NUMBER_OF_REGEX_RULES: 1000,
         MAX_NUMBER_OF_DYNAMIC_RULES: 30000, MAX_NUMBER_OF_UNSAFE_DYNAMIC_RULES: 5000, MAX_NUMBER_OF_SESSION_RULES: 5000, MAX_NUMBER_OF_UNSAFE_SESSION_RULES: 5000, MAX_NUMBER_OF_DYNAMIC_AND_SESSION_RULES: 30000, GUARANTEED_MINIMUM_STATIC_RULES: 30000,
         RuleActionType: words(['block', 'redirect', 'allow', 'upgradeScheme', 'modifyHeaders', 'allowAllRequests']), HeaderOperation: words(['append', 'set', 'remove']), DomainType: words(['firstParty', 'thirdParty']),
         RequestMethod: words(['connect', 'delete', 'get', 'head', 'options', 'patch', 'post', 'put', 'other']),
@@ -397,42 +410,106 @@
       for (const n of ['onVisited', 'onVisitRemoved', 'onTitleChanged']) api.history[n] = never('history.' + n);
     }
     if (may.has('browsingData')) {
-      api.browsingData = { removeCache: both(() => ask('cache.clear')) };
-      for (const n of ['remove', 'settings', 'removeCookies', 'removeHistory', 'removeLocalStorage', 'removeDownloads', 'removeFormData', 'removePasswords']) api.browsingData[n] = refuses('browsingData.' + n);
+      const kinds = ['cache', 'cookies', 'history', 'indexedDB', 'localStorage', 'serviceWorkers'], yes = list => Object.fromEntries(list.map(k => [k, true]));
+      const clear = (o, what) => {
+        // one site's alone can't be cleared: better nothing than everything
+        if (o && (o.hostnames || o.origins || o.excludeOrigins || o.cookieStoreId)) { lacking('clearing one site\'s data (browsingData)'); throw new Error('Crimson Online can\'t clear one site\'s data'); }
+        for (const k in what) if (what[k] && !kinds.includes(k)) lacking('browsingData for ' + k);
+        const from = o && o.since && +new Date(o.since) || 0;
+        return ask('data.clear', kinds.filter(k => what[k]), { ago: from ? Math.max(1, Date.now() - from) : 0 });
+      };
+      api.browsingData = { remove: both(clear), removeCache: both(() => ask('cache.clear')), settings: nothing({ options: { since: 0 }, dataToRemove: {}, dataRemovalPermitted: yes(kinds) }) };
+      for (const [n, k] of [['Cookies', 'cookies'], ['History', 'history'], ['LocalStorage', 'localStorage'], ['IndexedDB', 'indexedDB'], ['ServiceWorkers', 'serviceWorkers']]) api.browsingData['remove' + n] = both(o => clear(o, { [k]: true }));
+      for (const n of ['removeDownloads', 'removeFormData', 'removePasswords']) api.browsingData[n] = refuses('browsingData.' + n);
     }
     if (may.has('identity')) api.identity = {
       getRedirectURL: (p = '') => { if (!info.redirect) throw new Error('It has no id to come back to'); return info.redirect + String(p).replace(/^\/+/, ''); },
       launchWebAuthFlow: both(o => ask('identity.flow', o.url, !!o.interactive)), getAuthToken: refuses('identity.getAuthToken'), getProfileUserInfo: nothing({ email: '', id: '' }), onSignInChanged: listeners([]) };
     if (may.has('idle')) api.idle = { queryState: both(() => ask('idle.state')), setDetectionInterval() {}, onStateChanged: event('idle'), IdleState: { ACTIVE: 'active', IDLE: 'idle', LOCKED: 'locked' } };
 
+    if (has('downloads')) {
+      const all = () => ask('downloads.all');
+      const base64 = blob => new Promise((yes, no) => { const r = new FileReader(); r.onload = () => yes(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
+      const kinds = { 'text/plain': 'txt', 'text/html': 'html', 'text/csv': 'csv', 'application/json': 'json', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg', 'application/pdf': 'pdf', 'application/zip': 'zip', 'video/mp4': 'mp4', 'audio/mpeg': 'mp3' };
+      const suits = (d, q) => {
+        if (q.id !== undefined && d.id !== q.id) return false;
+        for (const k of ['state', 'paused', 'url', 'filename', 'mime', 'exists', 'error']) if (q[k] !== undefined && d[k] !== q[k]) return false;
+        for (const [k, v] of [['urlRegex', d.url], ['filenameRegex', d.filename]]) if (q[k] && !new RegExp(q[k]).test(v)) return false;
+        if (q.startedAfter && !(new Date(d.startTime) > new Date(q.startedAfter)) || q.startedBefore && !(new Date(d.startTime) < new Date(q.startedBefore))) return false;
+        return [].concat(q.query || []).every(w => w[0] === '-' ? !(d.url + d.filename).includes(w.slice(1)) : (d.url + d.filename).includes(w));
+      };
+      const found = async (q = {}) => {
+        const by = [].concat(q.orderBy || '-startTime')[0], down = by[0] === '-', key = down ? by.slice(1) : by;
+        const list = (await all()).filter(d => suits(d, q)).sort((a, b) => (a[key] > b[key] ? 1 : a[key] < b[key] ? -1 : a.id - b.id) * (down ? -1 : 1));
+        return q.limit ? list.slice(0, q.limit) : list;
+      };
+      api.downloads = {
+        // what it made itself is handed over whole; what's on the web the browser fetches, as if the person had asked
+        download: both(async o => {
+          const at = url_of(o.url), wish = { ...o.filename && { filename: String(o.filename) }, saveAs: !!o.saveAs };
+          if (/^https?:/.test(at)) {
+            if (o.method && o.method !== 'GET' || o.body) { lacking('downloads sent with POST'); throw new Error('Crimson Online can\'t send a form to download a file'); }
+            return ask('downloads.start', at, wish);
+          }
+          if (!/^(blob|data):/.test(at) && !at.startsWith(info.base)) throw new Error('Type error for parameter options (Error processing url: Error: Access denied for URL ' + at + ')');
+          const blob = await (await fetch_it(at)).blob();
+          if (!wish.filename) wish.filename = at.startsWith(info.base) ? at.split(/[?#]/)[0].split('/').pop() : 'download' + (kinds[blob.type.split(';')[0]] ? '.' + kinds[blob.type.split(';')[0]] : '');
+          return ask('downloads.put', await base64(blob), { ...wish, url: at.slice(0, 2000) });
+        }),
+        search: both(found), erase: both(async q => { const ids = (await found(q)).map(d => d.id); for (const id of ids) await ask('downloads.erase', id); return ids; }),
+        pause: both(id => ask('downloads.pause', id)), resume: both(id => ask('downloads.resume', id)), cancel: both(id => ask('downloads.cancel', id)), removeFile: both(id => ask('downloads.remove', id)),
+        // the person opens them, from the browser's own list
+        show: both(async () => { await ask('downloads.show'); return true; }), showDefaultFolder: () => { ask('downloads.show').catch(() => {}); }, open: both(() => ask('downloads.show')),
+        getFileIcon: nothing(''), acceptDanger: nothing(), setShelfEnabled() {}, setUiOptions: nothing(), drag() {},
+        onCreated: event('downloads.created'), onChanged: event('downloads.changed'), onErased: event('downloads.erased'), onDeterminingFilename: never('downloads.onDeterminingFilename'),
+        State: { IN_PROGRESS: 'in_progress', INTERRUPTED: 'interrupted', COMPLETE: 'complete' }, FilenameConflictAction: { UNIQUIFY: 'uniquify', OVERWRITE: 'overwrite', PROMPT: 'prompt' }, DangerType: { SAFE: 'safe' }, InterruptReason: { USER_CANCELED: 'USER_CANCELED', NETWORK_FAILED: 'NETWORK_FAILED' },
+      };
+    }
+    if (has('search')) {
+      const engine = async () => ({ name: await ask('search.engine'), isDefault: true, alias: '', favIconUrl: '' });
+      // whichever engine it names, it's the person's own
+      api.search = { get: both(async () => [await engine()]), search: both(o => ask('search.now', o && o.query)), query: both(o => ask('search.now', o && o.text)), Disposition: { CURRENT_TAB: 'CURRENT_TAB', NEW_TAB: 'NEW_TAB', NEW_WINDOW: 'NEW_WINDOW' } };
+    }
+    if (has('dns')) api.dns = { resolve: both(async name => ({ addresses: await ask('dns.resolve', name), isTRR: false })) };
+
     // other names it asked for: there, so that the rest of the extension can go on, and refusing
     const others = {
-      downloads: ['onCreated', 'onChanged', 'onErased', 'onDeterminingFilename', '-download', '-search', '-cancel', '-open', '-show', '-erase', '-removeFile', '-pause', '-resume'],
       bookmarks: ['onCreated', 'onRemoved', 'onChanged', 'onMoved', '-search', '-getTree', '-getRecent', '-create', '-get'],
       sessions: ['onChanged', '-getRecentlyClosed', '-restore', '-setTabValue', '-getTabValue', '-removeTabValue', '-setWindowValue', '-getWindowValue', '-removeWindowValue'],
       contextualIdentities: ['onCreated', 'onRemoved', 'onUpdated', '-query', '-get', '-create', '-update', '-remove'],
-      search: ['-query', '-search', '-get'], tabGroups: ['onUpdated', 'onCreated', 'onRemoved', 'onMoved', '-query', '-get', '-update', '-move'], sidePanel: ['-open', '-setOptions', '-setPanelBehavior', '-getOptions', '-getPanelBehavior'],
-      theme: ['onUpdated', '-getCurrent', '-update', '-reset'], topSites: ['-get'], dns: ['-resolve'], tts: ['-speak', '-stop', '-getVoices'],
-      management: ['onInstalled', 'onUninstalled', 'onEnabled', 'onDisabled', '-getAll', '-get', '-setEnabled', '-uninstallSelf'], pageCapture: ['-saveAsMHTML'], tabCapture: ['-capture', '-getMediaStreamId'],
+      tabGroups: ['onUpdated', 'onCreated', 'onRemoved', 'onMoved', '-query', '-get', '-update', '-move'],
+      theme: ['onUpdated', '-getCurrent', '-update', '-reset'], topSites: ['-get'], tts: ['-speak', '-stop', '-getVoices'],
+      management: ['onInstalled', 'onUninstalled', 'onEnabled', 'onDisabled', '-setEnabled', '-uninstallSelf'], pageCapture: ['-saveAsMHTML'], tabCapture: ['-capture', '-getMediaStreamId'],
     };
     for (const ns in others) if (lacks.has(ns) || ns === 'management') {
       const o = api[ns] = {};
       for (const n of others[ns]) if (n[0] === '-') o[n.slice(1)] = refuses(ns + '.' + n.slice(1)); else o[n] = never(ns + '.' + n);
     }
-    api.management.getSelf = both(() => { const m = runtime.getManifest(); return { id: info.id, name: m.name, version: m.version, description: m.description || '', installType: 'development', enabled: true, type: 'extension', mayDisable: true, permissions: info.may, hostPermissions: [] }; });
+    api.management.ExtensionInstallType = { ADMIN: 'admin', DEVELOPMENT: 'development', NORMAL: 'normal', SIDELOAD: 'sideload', OTHER: 'other' };
+    api.management.getSelf = both(() => { const m = runtime.getManifest(), options = (m.options_ui || {}).page || m.options_page; return { id: info.id, name: m.name, version: m.version, description: m.description || '', installType: 'normal', shortName: m.short_name || m.name, homepageUrl: m.homepage_url || '', optionsUrl: options ? url(options) : '', enabled: true, type: 'extension', mayDisable: true, permissions: info.may, hostPermissions: [] }; });
+    // the others are the person's business: it knows of itself
+    api.management.getAll = both(async () => [await api.management.getSelf()]);
+    api.management.get = both(async id => { if (id !== info.id) throw new Error('No such extension: ' + id); return api.management.getSelf(); });
     if (lacks.has('fontSettings')) api.fontSettings = { getFontList: nothing([]) };
     if (info.firefox) api.theme = { ...api.theme, getCurrent: nothing({}), onUpdated: never('theme.onUpdated') };
     if (api.tabGroups) api.tabGroups.query = nothing([]);
-    if (api.search) api.search.get = nothing([]);
     // a setting that can be looked at and not changed
     const setting = name => ({ get: nothing({ value: undefined, levelOfControl: 'not_controllable' }), set: both(() => { lacking(name); return false; }), clear: nothing(false), onChange: listeners([]) });
-    const settings = (ns, names) => Object.fromEntries(names.map(n => [n, setting(ns + '.' + n)]));
+    const settings = (ns, names) => new Proxy(Object.fromEntries(names.map(n => [n, setting(ns + '.' + n)])), { get: (o, n) => typeof n === 'string' && n !== 'then' && !(n in o) ? o[n] = setting(ns + '.' + n) : o[n] });
     if (lacks.has('privacy')) api.privacy = {
       network: settings('privacy.network', ['networkPredictionEnabled', 'webRTCIPHandlingPolicy', 'peerConnectionEnabled', 'httpsOnlyMode', 'globalPrivacyControl']),
       services: settings('privacy.services', ['passwordSavingEnabled', 'autofillAddressEnabled', 'autofillCreditCardEnabled', 'autofillEnabled', 'searchSuggestEnabled', 'alternateErrorPagesEnabled', 'safeBrowsingEnabled']),
       websites: settings('privacy.websites', ['hyperlinkAuditingEnabled', 'referrersEnabled', 'thirdPartyCookiesAllowed', 'doNotTrackEnabled', 'resistFingerprinting', 'firstPartyIsolate', 'cookieConfig', 'trackingProtectionMode', 'topicsEnabled', 'fledgeEnabled', 'adMeasurementEnabled', 'relatedWebsiteSetsEnabled', 'protectedContentEnabled']) };
     if (lacks.has('browserSettings')) api.browserSettings = settings('browserSettings', ['newTabPageOverride', 'homepageOverride', 'cacheEnabled', 'allowPopupsForUserEvents', 'colorManagement', 'contextMenuShowEvent', 'imageAnimationBehavior', 'openBookmarksInNewTabs', 'openSearchResultsInNewTabs', 'openUrlbarResultsInNewTabs', 'webNotificationsDisabled', 'overrideDocumentColors', 'useDocumentFonts', 'zoomFullPage', 'zoomSiteSpecific']);
-    if (info.manifest.sidebar_action) { api.sidebarAction = {}; for (const n of ['open', 'close', 'toggle', 'setPanel', 'getPanel', 'setTitle', 'setIcon']) api.sidebarAction[n] = refuses('a panel at the side'); api.sidebarAction.isOpen = nothing(false); }
+    // a panel at the side is a small window here
+    const own = p => p ? url_of(p).slice(info.base.length) : '', panel = (info.manifest.sidebar_action || {}).default_panel || (info.manifest.side_panel || {}).default_path || '';
+    let shown_there = panel, by_button = false;
+    if (info.manifest.omnibox) { api.omnibox = { setDefaultSuggestion() {} }; for (const n of ['onInputStarted', 'onInputChanged', 'onInputEntered', 'onInputCancelled', 'onDeleteSuggestion']) api.omnibox[n] = never('words in the address box (omnibox)'); }
+    if (info.manifest.sidebar_action) api.sidebarAction = { open: both(() => ask('panel.show', true)), close: both(() => ask('panel.show', false)), toggle: both(() => ask('panel.show', null)), isOpen: both(() => ask('panel.is')),
+      setPanel: both(o => { shown_there = o && o.panel || panel; return ask('panel.set', own(shown_there)); }), getPanel: both(() => shown_there && url_of(shown_there)), setTitle: nothing(), getTitle: both(() => runtime.getManifest().name), setIcon: nothing() };
+    if (has('sidePanel')) api.sidePanel = { open: both(() => ask('panel.show', true)), close: both(() => ask('panel.show', false)),
+      setOptions: both(o => { if (o && o.path) { shown_there = o.path; return ask('panel.set', own(o.path)); } }), getOptions: both(() => ({ enabled: true, path: shown_there })),
+      setPanelBehavior: both(o => ask('panel.button', by_button = !!(o && o.openPanelOnActionClick))), getPanelBehavior: both(() => ({ openPanelOnActionClick: by_button })) };
     // the background keeps them, so they outlast the page that sets them
     if (may.has('alarms') && info.kind !== 'background') { api.alarms = { onAlarm: event('alarm') }; for (const n of ['create', 'clear', 'clearAll', 'get', 'getAll']) api.alarms[n] = both((...args) => ask('alarms.' + n, ...args)); }
     if (may.has('alarms') && info.kind === 'background') {
@@ -458,6 +535,20 @@
         get: both((name = '') => plain(set.get(name))), getAll: both(() => [...set.values()].map(plain)), onAlarm: ring,
       };
     }
+  }
+  // Firefox leaves out what may be asked for later until it's given, and some take its being there for leave to use it
+  if (!content) {
+    const later = [['cookies'], ['webRequest'], ['webNavigation'], ['notifications'], ['downloads'], ['contextMenus', 'contextMenus', 'menus'], ['menus', 'menus', 'contextMenus'], ['search'], ['dns'], ['offscreen'], ['userScripts'], ['declarativeNetRequest', 'declarativeNetRequest', 'declarativeNetRequestWithHostAccess']];
+    const now = new Set(info.may), optional = info.manifest.optional_permissions || [];
+    const given = p => { for (const n of p && p.permissions || []) now.add(n); };
+    for (const [name, ...of] of later) {
+      const it = api[name], needs = of.length ? of : [name];
+      if (!it || !needs.some(n => optional.includes(n)) || needs.some(n => now.has(n)) || name === 'userScripts' && 'user_scripts' in info.manifest) continue;
+      Object.defineProperty(api, name, { configurable: true, enumerable: true, get: () => needs.some(n => now.has(n)) ? it : undefined });
+    }
+    api.permissions.onAdded.addListener(given);
+    const ask_for = api.permissions.request;
+    api.permissions.request = (...a) => { const cb = typeof a[a.length - 1] === 'function' && a.pop(), p = ask_for(...a).then(ok => { if (ok) given(a[0]); return ok; }); if (!cb) return p; p.then(cb, () => cb(false)); };
   }
   // ── what a service worker has that a page hasn't: the background was written for one ──
   function as_worker(api) {
@@ -491,7 +582,7 @@
       const m = /^(\*|https?|wss?|ftp|file):\/\/([^/]*)(\/.*)$/.exec(p);
       if (!m) return /^(?!)/;
       const plain = t => t.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
-      const host = m[2] === '*' ? '[^/]*' : m[2].startsWith('*.') ? '([^/]*\\.)?' + plain(m[2].slice(2)) + '(:\\d+)?' : plain(m[2]) + '(:\\d+)?';
+      const host = m[2] === '*' ? '[^/]*' : m[2].startsWith('*.') ? '([^/]*\\.)?' + plain(m[2].slice(2)).replace(/\*/g, '[^/]*') + '(:\\d+)?' : plain(m[2]).replace(/\*/g, '[^/]*') + '(:\\d+)?';
       return new RegExp('^' + (m[1] === '*' ? 'https?' : m[1]) + '://' + host + plain(m[3]).replace(/\*/g, '.*') + '$');
     };
     let told = false;

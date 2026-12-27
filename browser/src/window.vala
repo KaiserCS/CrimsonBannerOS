@@ -527,13 +527,14 @@ public class BrowserWindow : Gtk.ApplicationWindow {
     }
 
     /// The same page again, beside it.
-    public void add_tab_after (Tab t) {
-        add_tab_beside (t, t.to_reopen ());
+    public Tab add_tab_after (Tab t) {
+        return add_tab_beside (t, t.to_reopen ());
     }
 
-    public void add_tab_beside (Tab t, string to) {
+    public Tab add_tab_beside (Tab t, string to) {
         var n = add_tab (to, true);
         tabs.reorder_child (n, tabs.page_num (t) + 1);
+        return n;
     }
 
     /// Every tab from the place `first` on but `keep`, which comes forward if the one in front goes.
