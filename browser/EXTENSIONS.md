@@ -5,7 +5,8 @@ WebKitGTK can read that format but offers browsers no way to run it yet, so the 
 standard's names and behaviour, so that WebKit's can replace it later without changes to the extensions.
 
 The [store](#the-store) offers 118 made for Firefox that were tried here, and 12 more in developer mode. One ships with the
-system: [Cordon](blocker/README.md), a blocker made from uBlock Origin, off until a person adds it. Nobody has reviewed the
+system: [Cordon](blocker/README.md), a blocker made from uBlock Origin, which has been on by default since
+26 December 2026. Nobody has reviewed the
 code of those listed or of uBlock Origin: who does is for the committee head to decide. Anyone may
 run their own in developer mode, and any made for Firefox and Chrome with them.
 
@@ -152,7 +153,7 @@ They don't make a dishonest extension safe on a site it was given, so review com
 | `src/ext-requests.vala`, `src/request-watch.c` | requests: the browser's side, and the side in the page's process |
 | `src/ext-turns.vala` | rules that send requests elsewhere or change their headers, without GTK |
 | `src/extension-pages.vala` | its windows |
-| `src/cordon-panel.vala` | Cordon's panel |
+| `src/cordon.vala`, `src/cordon-panel.vala` | Cordon as the browser's own blocker, and its panel |
 | `src/ext-catalogue.vala`, `data/catalogue.json` | the store's list, without GTK |
 | `src/ext-shop.vala` | fetching one from the store, adding it, and keeping it up to date |
 | `src/ext-updates.vala` | reading what Mozilla says is newer, without GTK |

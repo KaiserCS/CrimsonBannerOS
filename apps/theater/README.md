@@ -108,14 +108,18 @@ Some things don't work from the couch:
 - A part of a page that belongs to another site, such as an embedded player, can't be moved around in. Pressing it opens
   it by itself.
 
+[Cordon](../../browser/blocker/README.md), the blocker that comes with Crimson Online, works here too, with the filters and settings you
+gave it there and off on the same sites. It starts with the first site you open, which takes a few seconds longer for it. A page that's
+on its lists isn't opened. Without Crimson Online, or if you took Cordon off there, the simpler blocker built on WebKit's filters works.
+
 ## What leaves the computer, and when
 
 - **The sites you open.**
 - **The sites on your wall, for their pictures**, when you open **Web** or add one. Each is asked once for its first page
   and the picture that page names, without cookies, and again after three days if it had none. **Settings → Ask sites
   for their pictures** turns this off.
-- **The ad blocker's lists**, when you open the first site and the lists are over four days old. This follows Crimson
-  Online's setting: with its blocker off, Theater Mode doesn't block or fetch lists either.
+- **The ad blocker's lists**, after you open the first site and when they're some days old. [Cordon's page](../../browser/blocker/README.md#what-it-fetches)
+  says where from. This follows Crimson Online's setting: with **Block Ads and Trackers** off there, Theater Mode doesn't block or fetch lists either.
 
 There's no telemetry, no account and no history of the pages you visit. Cookies and sign-ins are Theater Mode's own,
 apart from Crimson Online's, so signing out of one doesn't sign you out of the other. Local films, shows, music and
@@ -129,13 +133,17 @@ pictures never cause a request.
 | `~/.config/redstaros/video.json` | where films were stopped, shared with Video |
 | `~/.config/redstaros/browser-data.json` | Crimson Online's bookmarks and settings, only read |
 | `~/.local/share/redstaros/theater` | the sites' cookies and storage |
+| `~/.config/redstaros/online-extensions.json` | whether Cordon is on in Crimson Online, only read |
+| `~/.local/share/redstaros/theater-extensions` | Cordon's settings and lists, copied from Crimson Online's when those change |
 | `~/.cache/redstaros/theater` | the sites' cache and pictures, and the ad blocker's lists |
 | `~/.config/autostart/crimson-theater.desktop` | there while it opens at sign-in |
 
 ## Building and testing
 
 `./build.sh` builds it into `build/`. It's compiled with parts of the tree: the theme (`crimson-gtk/`), Video's player
-and Music's media keys (`utilities/src/videoplayer.vala`, `dvdplayer.vala`, `dvd.vala`, `mpris.vala`), and Crimson Online's ad blocker (`browser/src`).
+and Music's media keys (`utilities/src/videoplayer.vala`, `dvdplayer.vala`, `dvd.vala`, `mpris.vala`), and Crimson Online's ad blockers
+with the part that runs extensions (`browser/src`). To try Cordon from a build, `REDSTAR_ONLINE_EXTENSIONS` is the folder that `browser/blocker/build.sh` made it in,
+and `REDSTAR_ONLINE_MODULES` is `browser/build`.
 
 ```sh
 meson setup apps/theater/build-model apps/theater -Dapp=false   # the model alone, without GTK
@@ -154,6 +162,7 @@ apps/theater/build/crimson-theater --sample home                # an example lib
 | `src/pictures.vala`, `src/icons.vala` | the pictures on the sites' keys: which a page names, asking for them, and drawing the key |
 | `src/keyboard.vala`, `src/keys.vala` | the on-screen keyboard, and its keys, editing and offers without GTK |
 | `src/couch.vala`, `data/couch.js` | the websites, and moving around inside a page |
+| `src/cordon.vala` | Cordon here: the tabs and windows that the browser's code for extensions expects, and following Crimson Online's choice |
 | `data/sites.json` | the directory |
 | `data/fonts/` | the marquee's typeface, Noto Sans ExtraCondensed Bold, under the SIL Open Font License |
 

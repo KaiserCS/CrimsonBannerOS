@@ -12,7 +12,8 @@ url='https://github.com/KaiserCS/CrimsonBannerOS'
 license=(GPL-3.0-or-later OFL-1.1)   # OFL: the marquee's typeface
 depends=(gtk4 webkitgtk-6.0 json-glib glib2 libsoup3 cairo pango gdk-pixbuf2 fontconfig noto-fonts
   gstreamer gst-plugins-base-libs gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav libdvdcss)
-optdepends=('udisks2: DVDs in the drive')
+optdepends=('udisks2: DVDs in the drive'
+  'crimson-online: Cordon, the ad blocker, in place of the simpler one built in')
 makedepends=(vala meson ninja)
 
 prepare() {

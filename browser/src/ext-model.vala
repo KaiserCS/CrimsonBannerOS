@@ -645,7 +645,7 @@ public class Choice : Object {
 }
 
 public class Choices : Object {
-    private string path;
+    private string? path;
     private HashTable<string, Choice> all = new HashTable<string, Choice> (str_hash, str_equal);
     /// The file is there but can't be read: it's left alone, nothing is on, and nothing is saved over it.
     public bool damaged { get; private set; }
@@ -654,10 +654,14 @@ public class Choices : Object {
     /// Newer versions are fetched from Mozilla without being asked for, and when it was last asked (seconds since 1970).
     public bool updates = true;
     public int64 checked;
+    /// How far Cordon has come as the blocker everyone starts with (Runner.stand_in): 0 not yet, 1 it's on, 2 it also knows
+    /// where the person had blocking off. Kept, so that taking it off later stays done.
+    public int blocker;
 
-    public Choices (string path) {
+    /// With no path they're only kept in memory (Theater Mode).
+    public Choices (string? path) {
         this.path = path;
-        if (!FileUtils.test (path, FileTest.EXISTS)) return;
+        if (path == null || !FileUtils.test (path, FileTest.EXISTS)) return;
         try {
             var p = new Json.Parser ();
             p.load_from_file (path);
@@ -666,6 +670,7 @@ public class Choices : Object {
             developer = o.get_boolean_member_with_default ("Developer", false);
             updates = o.get_boolean_member_with_default ("Updates", true);
             checked = o.get_int_member_with_default ("Checked", 0);
+            blocker = (int) o.get_int_member_with_default ("Blocker", 0);
             var list = Manifest.as_object (o.get_member ("Extensions"));
             if (list == null) return;
             foreach (var id in list.get_members ()) {
@@ -711,10 +716,12 @@ public class Choices : Object {
     public void forget (string id) { all.remove (id); }
 
     public void save () throws Error {
+        if (path == null) return;
         if (damaged) throw new FileError.INVAL ("%s can't be read, so it was left as it is", path);
         var b = new Json.Builder ();
         b.begin_object ().set_member_name ("Format").add_int_value (1).set_member_name ("Developer").add_boolean_value (developer)
-            .set_member_name ("Updates").add_boolean_value (updates).set_member_name ("Checked").add_int_value (checked).set_member_name ("Extensions").begin_object ();
+            .set_member_name ("Updates").add_boolean_value (updates).set_member_name ("Checked").add_int_value (checked)
+            .set_member_name ("Blocker").add_int_value (blocker).set_member_name ("Extensions").begin_object ();
         var ids = all.get_keys ();
         ids.sort (strcmp);
         foreach (unowned string id in ids) {

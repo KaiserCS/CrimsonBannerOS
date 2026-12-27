@@ -76,6 +76,7 @@ expect "the pages the learning apps print on" "apps/learning/pages.vala" "quizze
 expect "Theater Mode's web page control" "apps/theater/data/couch.js" "theater"
 expect "Video's player, which Theater Mode plays through too" "utilities/src/videoplayer.vala" "utilities shell theater"
 expect "Crimson Online's ad blocker, which Theater Mode uses too" "browser/src/adblock.c" "browser theater"
+expect "what runs Cordon, there too" "browser/src/extensions.vala" "browser theater"
 expect "Crimson Online's window alone" "browser/src/window.vala" "browser"
 expect "Weather's package" "apps/weather/PKGBUILD" "weather publishing apps"
 expect "how one app is checked" "apps/news/checks.sh" "news apps checks"

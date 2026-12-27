@@ -434,7 +434,7 @@ public class Manager : Gtk.Window {
         Gtk.Widget? old;
         while ((old = list.get_first_child ()) != null) list.remove (old);
         list.append (Crimson.display ("Extensions"));
-        list.append (Crimson.muted ("An extension does nothing until you add it, and then sees only the sites you allow."));
+        list.append (Crimson.muted ("Cordon, the ad blocker, is on from the start. Any other extension does nothing until you add it, and then sees only the sites you allow."));
         var store = Crimson.pill ("Open the Store");
         store.halign = Gtk.Align.START;
         store.clicked.connect (() => { app.open_store (); close (); });
@@ -585,9 +585,11 @@ public class Manager : Gtk.Window {
         var act = Crimson.pill (does, !x.choice.on || x.waiting);
         act.valign = Gtk.Align.CENTER;
         act.update_property (Gtk.AccessibleProperty.LABEL, does + " " + x.name, -1);
-        act.clicked.connect (() => { if (x.running) take_off.begin (x); else bring.begin (x); });
+        act.clicked.connect (() => { if (x.choice.on && !x.waiting) take_off.begin (x); else bring.begin (x); });
         top.append (act);
         if (x.waiting) p.append (Crimson.muted ("Off: this version asks for more than you agreed to."));
+        if (x.resting && x.choice.on) p.append (Crimson.muted ("Not blocking now: “Block Ads and Trackers” is off in the browser's menu."));
+        if (x.given_up) p.append (Crimson.muted ("It kept crashing, so it was stopped until the browser starts again."));
         if (!x.running) return p;
 
         p.append (Crimson.kicker ("What it can do"));
@@ -667,7 +669,8 @@ public class Manager : Gtk.Window {
     }
 
     private async void take_off (Extension x) {
-        if ((yield Crimson.ask (this, "Remove %s?".printf (x.name), app.extensions.from_file (x) ? "It's deleted from this computer, with its settings and data." : x.own ? "Its settings and data are deleted. Your folder isn't touched." : "Its settings and data are deleted. You can add it again from here.", { "Cancel", "Remove" }, 0, 1, true)) != 1) return;
+        if ((yield Crimson.ask (this, "Remove %s?".printf (x.name), app.extensions.from_file (x) ? "It's deleted from this computer, with its settings and data." : x.own ? "Its settings and data are deleted. Your folder isn't touched."
+            : x.id == BLOCKER ? "Its settings and data are deleted. A simpler blocker, built into the browser, works in its place. You can add Cordon again from here." : "Its settings and data are deleted. You can add it again from here.", { "Cancel", "Remove" }, 0, 1, true)) != 1) return;
         try { app.extensions.remove (x); } catch (Error e) { said.begin (this, e); }
     }
 }

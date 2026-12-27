@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // crimson-theater: Theater Mode, the person's films, shows, music, pictures and sites from the couch. It goes online
-// only for the sites they open, and then for the ad blocker's lists; no telemetry, no looking films up.
+// only for the sites they open, and then for the ad blocker's lists (Cordon's, src/cordon.vala); no telemetry, no looking films up.
 //   crimson-theater                      open it, over the whole screen
 //   crimson-theater --site ADDRESS       go to a web page, in the Theater Mode that's open or a new one (Crimson Online)
 //   crimson-theater --window             in a window (F11 changes it)

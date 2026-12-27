@@ -5,7 +5,10 @@ The blocker that comes with Crimson Online, and the first extension that comes w
 engine and its filter lists are theirs, unchanged, so what they fix reaches us with each new version we take.
 
 On 23 December 2026 the owner chose this over a deeper fork. The name and icon are ours because theirs stand for what they
-make and support. Cordon does nothing until a person adds it, under **Extensions…** in the browser's menu, which then asks where it may work.
+make and support.
+
+On 26 December 2026 the owner decided that Cordon blocks by default in place of the blocker built on WebKit's own filters, in
+Crimson Online and in [Theater Mode](../../apps/theater/README.md#the-web). See [As the blocker everyone starts with](#as-the-blocker-everyone-starts-with).
 
 | File | What |
 |---|---|
@@ -13,6 +16,7 @@ make and support. Cordon does nothing until a person adds it, under **Extensions
 | `make.py` | our changes. It stops if uBlock Origin has something else where a change goes |
 | `layer.js` | what this browser can't do and Firefox can, added to uBlock Origin's own file for Firefox |
 | `early.js` | has a site's scriptlets there before its first page is, added to its file that puts them in pages |
+| `../src/cordon.vala` | what the browser asks and tells it as its own blocker |
 | `../src/cordon-panel.vala` | its panel in the browser, in place of uBlock Origin's popup |
 | `../src/cordon-sites.vala` | the sites a page reached, in that panel |
 | `about.html`, `support.html`, `icon.svg` | our pages and icon |
@@ -78,20 +82,40 @@ scripts: they come before the page's first script by a link, by a redirect and a
 Not tried yet: YouTube itself and other big sites, long use, and slow computers. In the test, 300 small requests took 0.7 to 0.8 seconds
 with it on.
 
-## With the built-in blocker
+## As the blocker everyone starts with
 
-Two blockers at once get in each other's way: one stops a request that the other would have answered with a stand-in. So where
-Cordon may work on every site, the built-in one makes way for it, with EasyList, EasyPrivacy and Peter Lowe's list in both. It
-stays on in private windows unless Cordon is allowed there, and when Cordon is allowed on single sites only. The browser's own
-list of sites where blocking is off doesn't count for Cordon, which has its own: the switch at the top of its panel.
+Cordon is on from the first start, on every site, in rooms and in private windows. That happens once, also for people who had the
+browser before. If they take it off or change where it works, it stays that way. Someone who already had it on keeps the choices they made.
+
+- **Block Ads and Trackers**, in the browser's menu and in Settings, stops Cordon altogether and starts it again. It keeps its settings.
+- **Block on This Site**, in the same menu, and the switch at the top of its panel do the same thing. The browser keeps its own list of
+  the sites where blocking is off as well, for the blocker that stands by. Sites that were on it before are told to Cordon once.
+- **In a private window** nothing is written about a site: the switch for the site, **Always Hide** and the rules for each site can't be
+  used there, and the other switches last until the browser closes. The scriptlets Cordon registers for a site are kept in memory only.
+
+Two blockers at once get in each other's way: one stops a request that the other would have answered with a stand-in. So the
+built-in one (`../src/filters.c`) stands by, and its lists are neither loaded nor fetched. It works where Cordon doesn't:
+
+- when Cordon was taken off, isn't installed, or is allowed on single sites only
+- in private windows, when Cordon isn't allowed there
+- when Cordon has crashed four times, until the browser starts again
+- when a new version of Cordon asks for more than was agreed to, until the person agrees
+
+A page that opens as the browser starts waits for Cordon to be ready, five seconds at most. On the test computer, which draws without a graphics
+card, the first page took about 3 seconds on the very first start and 1.7 on later ones, against 0.3 with the built-in blocker.
+Pages after that took as long as before.
+
+**Theater Mode** runs Cordon with the browser's own code (`../../apps/theater/src/cordon.vala`), from the first site opened there. It
+follows what was chosen in Crimson Online. Both may be open at once, so it has a copy of Cordon's settings, filters and lists, taken
+again whenever they have changed. There's no panel in Theater Mode: Cordon is set up at the desk.
 
 ## What it fetches
 
-Nothing until it's added. After that it fetches its lists when it starts for the first time and then every few days, as uBlock
+It fetches its lists when it starts for the first time and then every few days, as uBlock
 Origin does, from `ublockorigin.github.io`, `cdn.jsdelivr.net`, `pgl.yoyo.org`, `publicsuffix.org`, `raw.githubusercontent.com`,
 `malware-filter.gitlab.io` and their mirrors. They see the computer's address and which list was asked for, and get nothing about
 the pages a person opens. Without a network it uses the lists in the package, which is all but Peter Lowe's. **Auto-update filter lists**, under Filter lists in
-its settings, turns this off.
+its settings, turns this off, and so does turning off **Block Ads and Trackers**.
 
 ## Taking a new version
 
