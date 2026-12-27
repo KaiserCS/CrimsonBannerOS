@@ -69,7 +69,7 @@ public void files_css () {
         columnview > listview > row:selected, columnview > listview > row.banded, gridview > child:selected, gridview > child.banded, listview.miller > row:selected, listview.miller > row.banded {
             background-color: @accent_soft; box-shadow: inset 0 0 0 1px alpha(@accent, 0.55); color: @fg; }
         columnview > listview > row:selected .muted { color: @fg; }
-        gridview > child { border-radius: 12px; padding: 10px 6px; }
+        gridview > child { border-radius: 12px; padding: 6px; }
         gridview > child:hover:not(:selected):not(.banded), listview.miller > row:hover:not(:selected):not(.banded) { background-color: @hover; }
         listview.miller > row { border-radius: 6px; padding: 5px 8px; }
         .miller-col { border-right: 1px solid @rule; }
@@ -103,11 +103,13 @@ public void files_css () {
         .fm-status .words { color: @lcd_text; font-size: 12.5px; }
         .fm-status .lcd-digits { font-size: 17px; }
         .fm-status .lcd-rule { min-width: 1px; min-height: 18px; background-color: alpha(@lcd_text, 0.12); }
-        .fm-status progressbar > trough { background-color: alpha(@lcd_text, 0.12); min-width: 60px; }
-        .fm-status progressbar > trough > progress { background-color: @lcd_digit; }
+        .fm-status progressbar > trough { min-width: 60px; }
+        .fm-side progressbar > trough { min-width: 114px; }
         .dot { font-size: 10px; }
         .dot.ready { color: alpha(@lcd_text, 0.35); } .dot.busy { color: @warning; } .dot.problem { color: @danger; }
         .fm-details { border-left: 1px solid @rule; }
+        window.files-window overlay > .fm-details { background-color: @backdrop_top; }
+        window.high-contrast.files-window overlay > .fm-details { background-color: black; border-color: white; }
         .preview:focus { outline: none; }
         .preview { border-radius: 12px; background-color: @field; border: 1px solid @panel_border; }
         .preview-text { font-family: monospace; font-size: 10.5px; color: alpha(@fg, 0.8); }
@@ -136,22 +138,14 @@ public void files_css () {
         window.files-window .fm-tabs box.deck-tab button.tab-select { font-weight: 600; }
         window.files-window .fm-tools { padding: 7px 14px 8px 14px; }
 
-        /* how full a drive is: a groove sunk in the glass, as the fields are, filled with the glossy accent of the keys,
-           or the warning colour when it's nearly full. High contrast uses the shared flat bars. */
-        window.files-window:not(.high-contrast) .fm-side progressbar.fill > trough {
-            min-height: 8px; border: none; border-radius: 999px; background-color: rgba(0, 0, 0, 0.35);
-            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.55), 0 1px rgba(255, 255, 255, 0.10); }
-        window.files-window:not(.high-contrast) .fm-side progressbar.fill > trough > progress {
-            min-height: 8px; border-radius: 999px; background-color: @accent;
-            background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.10) 50%, rgba(0, 0, 0, 0.18));
-            box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), 0 0 6px alpha(@accent, 0.35); }
-        window.files-window:not(.high-contrast) .fm-side progressbar.fill.full > trough > progress {
-            background-color: @warning; box-shadow: inset 0 1px rgba(255, 255, 255, 0.30), 0 0 6px alpha(@warning, 0.35); }
+        /* Both bars use the shared glass groove and glossy fill. */
+        window.files-window:not(.high-contrast) progressbar.fill > trough,
+        window.files-window:not(.high-contrast) progressbar.fill > trough > progress { min-height: 8px; }
         window.files-window columnview > listview > row:selected, window.files-window columnview > listview > row.banded, window.files-window listview.miller > row:selected, window.files-window listview.miller > row.banded {
             background-image: linear-gradient(to bottom, alpha(white, 0.10), alpha(white, 0.0) 55%, alpha(black, 0.08)); }
 
         /* in the grid, files are raised cards, pictures are prints, and folders stand on their own */
-        window.files-window .tile-pic { border-radius: 10px; margin: 2px 2px 6px 2px; background-color: mix(@backdrop_top, @fg, 0.04);
+        window.files-window .tile-pic { border-radius: 10px; margin: 2px; background-color: mix(@backdrop_top, @fg, 0.04);
             background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.10));
             box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), 0 0 0 1px rgba(0, 0, 0, 0.38), 0 2px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.22); }
         window.files-window .tile-pic.photo { border-radius: 2px; background-image: none; background-color: #FFFFFF;
@@ -511,8 +505,12 @@ public class Pane : Object {
     private Cancellable? loading;
     private HashTable<string, Entry> by_path = new HashTable<string, Entry> (str_hash, str_equal);
     private bool setting_sort;
-    private bool splitting;
+    private bool fitting;
     private bool split_now;
+    private int kind_width;
+    private int size_width;
+    private int modified_width;
+    private uint fit_id;
     private uint width_id;
     private Gtk.ScrolledWindow list_scroll = new Gtk.ScrolledWindow ();
     public signal void changed ();
@@ -586,7 +584,7 @@ public class Pane : Object {
         empty.append (empty_body);
 
         list_scroll.child = list;
-        list_scroll.hadjustment.notify["page-size"].connect (() => fit_columns ());
+        list_scroll.hadjustment.notify["page-size"].connect (fit_columns);
         var grid_scroll = new Gtk.ScrolledWindow ();
         grid_scroll.child = grid;
         stack.add_named (list_scroll, "list");
@@ -885,6 +883,7 @@ public class Pane : Object {
             if (loc == SEARCH || loc == RECENT || loc == STARRED || loc.has_prefix (TAG)) { col_kind.title = "In"; col_mod.title = loc == RECENT ? "Used" : "Modified"; }
             else if (loc == TRASH) { col_kind.title = "Was in"; col_mod.title = "Deleted"; }
             else { col_kind.title = "Kind"; col_mod.title = "Modified"; }
+            fit_columns ();
         }
         load.begin (select);
     }
@@ -1167,28 +1166,45 @@ public class Pane : Object {
     public void set_split (bool split) {
         head.visible = split;
         split_now = split;
-        splitting = true;
-        col_name.fixed_width = split ? int.min (hub.store.name_width, 260) : hub.store.name_width;
-        splitting = false;
-        col_kind.visible = !split;
-        col_mod.fixed_width = split ? 130 : 150;
-        col_size.fixed_width = split ? 84 : 100;
         fit_columns ();
         if (split) widget.add_css_class ("split"); else widget.remove_css_class ("split");
     }
 
-    /// The name keeps the width it was dragged to while everything fits; in less room it gives way, so the other
-    /// columns stay in sight.
+    /// Wait until GTK has allocated the pane. Setting widths inside the adjustment's
+    /// notification leaves the columns one allocation behind when the details close.
     private void fit_columns () {
-        int page = (int) list_scroll.hadjustment.page_size;
-        if (page <= 0) return;
-        int others = (col_kind.visible ? col_kind.fixed_width : 0) + col_size.fixed_width + col_mod.fixed_width + 30;
-        int want = split_now ? int.min (hub.store.name_width, 260) : hub.store.name_width;
-        int w = int.max (140, int.min (want, page - others));
-        if (w == col_name.fixed_width) return;
-        splitting = true;
-        col_name.fixed_width = w;
-        splitting = false;
+        if (fit_id != 0) return;
+        fit_id = Idle.add (() => {
+            fit_id = 0;
+            int page = (int) list_scroll.hadjustment.page_size;
+            if (page > 0) size_columns (page);
+            return GLib.Source.REMOVE;
+        });
+    }
+
+    private void size_columns (int page) {
+        // A search result's location matters more than its size. In a folder
+        // give up Kind first. Equal split panes use the same breakpoints.
+        bool places = !is_folder_place (location);
+        bool compact = split_now || page < 720;
+        fitting = true;
+        col_kind.visible = places ? page >= 440 : !split_now && page >= 640;
+        col_mod.visible = page >= (places ? 580 : 440);
+        col_size.visible = page >= (places ? 760 : 300);
+        int kind = places ? (page / 3).clamp (170, 340) : (compact ? 138 : 170);
+        col_mod.fixed_width = modified_width > 0 ? modified_width : (compact ? 130 : 150);
+        col_size.fixed_width = size_width > 0 ? size_width : (compact ? 84 : 100);
+        col_kind.fixed_width = kind_width > 0 ? kind_width : kind;
+        int room = page;
+        foreach (var col in new Gtk.ColumnViewColumn[] { col_kind, col_size, col_mod })
+            if (col.visible) room -= col.fixed_width;
+        // A temporary fit never replaces the width the person last dragged to.
+        int want = hub.store.name_width;
+        if (want == FilesStore.DEFAULT_NAME_WIDTH || split_now) want = room;
+        col_mod.expand = col_mod.visible;
+        col_name.expand = !col_mod.visible;
+        col_name.fixed_width = int.max (80, int.min (want, room));
+        fitting = false;
     }
 
     public void set_active (bool on) {
@@ -1251,7 +1267,6 @@ public class Pane : Object {
                 row.append (img);
                 var l = new Gtk.Label ("");
                 l.xalign = 0;
-                l.ellipsize = Pango.EllipsizeMode.END;
                 l.hexpand = true;
                 l.width_chars = 6;
                 row.append (l);
@@ -1269,6 +1284,7 @@ public class Pane : Object {
                 if (e.place != null && location != SEARCH) l.label = place_text (e.place, hub.home);
                 else if (e.place != null) l.label = e.place == search_root ? "Here" : e.place.substring (int.min (search_root.length + 1, e.place.length)).replace ("/", " › ");
                 else l.label = kind_name (e.kind) + (e.is_link ? " (link)" : "");
+                l.tooltip_text = e.place;
             });
         col_size = column ("Size", new Gtk.CustomSorter ((a, b) => compare_entries ((Entry) a, (Entry) b, SortBy.SIZE)), false,
             () => muted_label (true), (w, e) => {
@@ -1286,15 +1302,19 @@ public class Pane : Object {
         col_kind.fixed_width = 170;
         col_size.fixed_width = 100;
         col_mod.fixed_width = 150;
-        // the name has a width of its own, dragged and kept; the last column takes what's left
+        // Only Name is saved across sessions. Keep the other drags in this pane.
+        col_kind.notify["fixed-width"].connect (() => { if (!fitting) kind_width = col_kind.fixed_width; });
+        col_size.notify["fixed-width"].connect (() => { if (!fitting) size_width = col_size.fixed_width; });
+        col_mod.notify["fixed-width"].connect (() => { if (!fitting) modified_width = col_mod.fixed_width; });
         col_name.fixed_width = hub.store.name_width;
         col_mod.expand = true;
         col_name.notify["fixed-width"].connect (() => {
-            if (splitting || col_name.fixed_width <= 0) return;
+            if (fitting || col_name.fixed_width <= 0 || split_now) return;
+            int dragged = col_name.fixed_width;
             if (width_id != 0) GLib.Source.remove (width_id);
             width_id = Timeout.add (400, () => {
                 width_id = 0;
-                if (hub.store.name_width != col_name.fixed_width && !split_now) { hub.store.name_width = col_name.fixed_width; hub.store.save (); }
+                if (hub.store.name_width != dragged) { hub.store.name_width = dragged; hub.store.save (); }
                 return GLib.Source.REMOVE;
             });
         });
@@ -1325,6 +1345,8 @@ public class Pane : Object {
         icon_into (img, e);
         img.pixel_size = size;
         l.label = e.name;
+        l.ellipsize = e.is_dir ? Pango.EllipsizeMode.END : Pango.EllipsizeMode.MIDDLE;
+        l.tooltip_text = e.name;
         if (e.hidden) l.add_css_class ("dim"); else l.remove_css_class ("dim");
         var c = tags.get_first_child ();
         while (c != null) { var n = c.get_next_sibling (); tags.remove (c); c = n; }
@@ -1354,7 +1376,7 @@ public class Pane : Object {
         var f = new Gtk.SignalListItemFactory ();
         f.setup.connect ((o) => {
             var li = (Gtk.ListItem) o;
-            var b = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+            var b = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
             var frame = new Gtk.Overlay ();
             frame.add_css_class ("tile-pic");
             frame.set_size_request (96, 84);

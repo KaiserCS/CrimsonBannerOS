@@ -104,6 +104,8 @@ scale:not(.paint-brightness) > trough, progressbar > trough { background-color: 
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.70), 0 1px 0 1px rgba(255, 255, 255, 0.18), 0 0 0 1px #77777B; }
 scale:not(.paint-brightness) > trough > highlight, progressbar > trough > progress { background-color: @accent;
     background-image: linear-gradient(to bottom, alpha(mix(@accent, white, 0.5), 0.75), alpha(@accent, 0.0) 60%, rgba(0, 0, 0, 0.25)); box-shadow: none; }
+progressbar.nearly-full > trough > progress { background-color: @warning;
+    background-image: linear-gradient(to bottom, alpha(mix(@warning, white, 0.5), 0.75), alpha(@warning, 0.0) 60%, rgba(0, 0, 0, 0.25)); }
 scale:not(.paint-brightness) > trough > slider { background-color: #B4B4B8;
     background-image: conic-gradient(#F4F4F6, #8C8C90 12%, #C8C8CC 25%, #77777B 38%, #DADADD 50%, #77777B 62%, #C8C8CC 75%, #8C8C90 88%, #F4F4F6);
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.80), inset 0 0 0 1px rgba(0, 0, 0, 0.25), 0 2px 3px rgba(0, 0, 0, 0.60), 0 0 0 1px #050505; }
