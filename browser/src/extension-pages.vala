@@ -439,6 +439,12 @@ public class Manager : Gtk.Window {
         store.halign = Gtk.Align.START;
         store.clicked.connect (() => { app.open_store (); close (); });
         list.append (store);
+        list.append (tick ("Update extensions from Mozilla", app.extensions.choices.updates, (on) => app.shop.set_updates (on)));
+        list.append (Crimson.muted ("Once a day, for those from the store and files that Mozilla signed. Mozilla sees this computer's address and which extensions are asked about. A version that asks for more than you agreed to waits for you."));
+        var now = Crimson.pill ("Check for Updates");
+        now.halign = Gtk.Align.START;
+        now.clicked.connect (() => app.shop.ask_now.begin (this));
+        list.append (now);
         if (app.extensions.choices.damaged)
             list.append (Crimson.muted ("Your choices couldn't be read, so no extension is on. The file is online-extensions.json, in ~/.config/redstaros."));
         var all = app.extensions.all;
@@ -516,6 +522,11 @@ public class Manager : Gtk.Window {
         } catch (Error e) { yield Crimson.tell (this, "That extension can't be opened", e.message); }
     }
 
+    private static string version_of (Extension x) {
+        if (x.manifest == null) return "";
+        return ". Version " + x.manifest.version;
+    }
+
     private Gtk.Widget panel (Extension x) {
         var p = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
         var top = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
@@ -529,12 +540,24 @@ public class Manager : Gtk.Window {
         words.append (name);
         if (x.choice.listing != null) {
             var l = app.shop.catalogue.find (x.choice.listing);
-            words.append (Crimson.muted (l != null && app.shop.state_of (l) == "update" ? "From the store, which has version %s now".printf (l.version) : "From the store"));
+            words.append (Crimson.muted ("From the store" + version_of (x)));
             if (l != null && l.experimental) words.append (Crimson.muted ("Experimental. " + l.fault));
-        } else if (x.own) words.append (Crimson.muted (app.extensions.from_file (x) ? "From a file" : x.root));
+        } else if (x.own && app.extensions.from_file (x)) {
+            unowned string how = app.shop.follows (x) ? "From a file, updated from Mozilla" : "From a file, not updated by itself";
+            words.append (Crimson.muted (how + version_of (x)));
+        } else if (x.own) words.append (Crimson.muted (x.root));
         words.append (Crimson.muted (x.problem != null ? "It can't be used: %s.".printf (x.problem) : x.manifest.description));
         top.append (words);
         p.append (top);
+        var newer = app.shop.newer_of (x);
+        if (newer != "") {
+            p.append (Crimson.muted ("Mozilla has version %s. It asks for more than you agreed to, or can't be used here, so it wasn't put in by itself.".printf (newer)));
+            var get = Crimson.pill ("Update…");
+            get.halign = Gtk.Align.START;
+            get.update_property (Gtk.AccessibleProperty.LABEL, "Update " + x.name, -1);
+            get.clicked.connect (() => app.shop.renew.begin (this, x));
+            p.append (get);
+        }
         if (x.own && (!x.listed || x.problem != null)) {
             var tools = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
             var again = Crimson.pill ("Reload");

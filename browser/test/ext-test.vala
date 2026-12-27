@@ -47,7 +47,7 @@ void catalogue (string file) throws Error {
     int free = 0, trials = 0;
     for (int i = 0; i < c.all.length; i++) {
         var x = c.all[i];
-        if (x.name == "" || x.by == "" || x.kind == "" || x.about == "" || x.version == "" || x.size <= 0 || !Regex.match_simple ("^[0-9a-f]{64}$", x.sha256)
+        if (x.guid == "" || x.name == "" || x.by == "" || x.kind == "" || x.about == "" || x.version == "" || x.size <= 0 || !Regex.match_simple ("^[0-9a-f]{64}$", x.sha256)
             || !x.file.has_prefix ("https://addons.mozilla.org/firefox/downloads/file/") || !x.file.has_suffix (x.version + ".xpi")) { whole = false; print ("  not right: %s\n", x.id); }
         if (x.rating < 1 || x.rating > 5 || x.users <= 0 || !Regex.match_simple ("^#[0-9a-f]{6}$", x.paper) || !Regex.match_simple ("^#[0-9a-f]{6}$", x.shape)
             || (x.icon != "") != x.free || x.icon != "" && !FileUtils.test (Path.build_filename (Path.get_dirname (file), "icons", x.icon), FileTest.EXISTS)) { whole = false; print ("  no cover for: %s\n", x.id); }
@@ -68,6 +68,44 @@ void catalogue (string file) throws Error {
     l.size = 3;
     l.sha256 = Checksum.compute_for_string (ChecksumType.SHA256, "abc");
     check (l.is_this ({ 'a', 'b', 'c' }) && !l.is_this ({ 'a', 'b', 'd' }) && !l.is_this ({ 'a', 'b' }), "a file with one byte changed isn't it");
+}
+
+string newest (string updates, string have) {
+    try {
+        var u = Update.read ("{\"addons\":{\"a@b.org\":{\"updates\":[" + updates + "]}}}", "a@b.org", have, "https://addons.mozilla.org/firefox/downloads/file/");
+        return u != null ? u.version + " " + u.file.substring (u.file.last_index_of_char ('/') + 1) : "none";
+    } catch (Error e) { return "unreadable"; }
+}
+
+/// What Mozilla says is newer.
+void updates () throws Error {
+    foreach (var pair in new string[] { "1.9 1.10", "1.0 1.0.1", "1.0b2 1.0", "1.0a1 1.0b1", "3.0.3.4 3.0.4", "2.0.136 2.0.136.1", "2026.9.15 2026.11.2", "1.0b2 1.0b10" }) {
+        var two = pair.split (" ");
+        check (compare_versions (two[0], two[1]) < 0 && compare_versions (two[1], two[0]) > 0, "%s is newer than %s".printf (two[1], two[0]));
+    }
+    check (compare_versions ("1.0", "1") == 0 && compare_versions ("4.14", "4.14") == 0, "1.0 and 1 are the same");
+    var row = "{\"version\":\"%s\",\"update_link\":\"%s/a.xpi\",\"update_hash\":\"%s\"}";
+    string there = "https://addons.mozilla.org/firefox/downloads/file/1", sum = "sha256:" + string.nfill (64, 'a');
+    var two = row.printf ("2", there, sum);
+    check (newest (two, "1") == "2 a.xpi" && newest (two + "," + row.printf ("1.5", there, sum), "1") == "2 a.xpi", "the newest that Mozilla names is taken");
+    check (newest (two, "2") == "none" && newest (two, "3") == "none" && newest ("", "1") == "none", "never the same or an older one");
+    check (newest (row.printf ("2", "https://example.org/file", sum), "1") == "none" && newest (row.printf ("2", "http://addons.mozilla.org/firefox/downloads/file/1", sum), "1") == "none", "nor one from anywhere else");
+    check (newest (row.printf ("2", there, ""), "1") == "none" && newest (row.printf ("2", there, "sha1:abc"), "1") == "none", "nor one without its checksum");
+    check (newest ("]", "1") == "unreadable" && Update.read ("{}", "a@b.org", "1", there) == null, "an answer that's broken says so, and one it doesn't list has none");
+
+    var gecko = "{\"manifest_version\":3,\"name\":\"One\",\"version\":\"1\",\"browser_specific_settings\":{\"gecko\":{\"id\":\"a@b.org\"%s}}}";
+    var plain = new Manifest (made ("unsigned", gecko.printf (""))), own = new Manifest (made ("elsewhere", gecko.printf (",\"update_url\":\"https://example.org/u.json\"")));
+    check (!plain.signed && !plain.updates_elsewhere && own.updates_elsewhere, "it's known which its maker updates");
+    var path = Path.build_filename (dir, "config", "updates.json");
+    var c = new Choices (path);
+    check (c.updates && c.checked == 0, "newer versions are looked for unless that's turned off");
+    c.updates = false;
+    c.checked = 1798329600;
+    c.of ("own-0123456789abcdef").folder = "/x";
+    c.of ("own-0123456789abcdef").newer = "2";
+    c.save ();
+    var again = new Choices (path);
+    check (!again.updates && again.checked == 1798329600 && again.of ("own-0123456789abcdef").newer == "2", "which is kept, with when it was and what waits");
 }
 
 void manifests (string tests) throws Error {
@@ -390,6 +428,7 @@ int main (string[] args) {
         patterns ();
         manifests (args[1]);
         catalogue (args[2]);
+        updates ();
         older ();
         sending ();
         keys ();

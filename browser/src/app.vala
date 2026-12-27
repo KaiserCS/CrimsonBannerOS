@@ -137,6 +137,7 @@ public class App : Gtk.Application {
             filters.update (false);
         }
         if (!self_test) sites.look_for_hub.begin (24 * 3600);
+        if (!self_test) shop.keep_looking ();
     }
 
     /// Where sites keep what's theirs, for the ordinary windows or for a room.

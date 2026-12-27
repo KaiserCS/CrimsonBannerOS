@@ -600,6 +600,7 @@ private class SelfTest : Object {
                 return;
             }
             else if (path == "/headers") { type = "text/plain"; body = msg.get_request_headers ().get_one ("X-Visitor") ?? "none"; }
+            else if (path == "/newest") { type = "application/json"; body = newest_says; }
             else if (path == "/script.js") { type = "text/javascript"; body = "window.told = 1"; }
             else if (path.has_suffix (".png") || path.has_suffix (".xpi")) {
                 bool png = path.has_suffix (".png");
@@ -616,6 +617,7 @@ private class SelfTest : Object {
     }
     private bool site_gone;
     private string asked_for = "";
+    private string newest_says = "{}";
     private string picture_cookies = "";
     private string film_from = "";
 
@@ -1465,8 +1467,10 @@ private class SelfTest : Object {
         var one = Base64.decode (PACKED_ONE), two = Base64.decode (PACKED_TWO);
         FileUtils.set_data (Path.build_filename (dir, "one.xpi"), one);
         FileUtils.set_data (Path.build_filename (dir, "two.xpi"), two);
-        var row = "{\"from\":\"" + here + "/\",\"page\":\"\",\"extensions\":[{\"id\":\"packed\",\"name\":\"Packed\",\"by\":\"\",\"kind\":\"\",\"about\":\"\",\"fault\":\"%s\",\"licence\":\"\",\"version\":\"%s\",\"size\":%d,\"sha256\":\"%s\",\"file\":\"%s\",\"rating\":4.5,\"users\":10,\"colours\":[\"#101010\",\"#202020\"],\"icon\":\"\"}]}";
+        var row = "{\"from\":\"" + here + "/\",\"page\":\"\",\"extensions\":[{\"id\":\"packed\",\"guid\":\"packed@example.org\",\"name\":\"Packed\",\"by\":\"\",\"kind\":\"\",\"about\":\"\",\"fault\":\"%s\",\"licence\":\"\",\"version\":\"%s\",\"size\":%d,\"sha256\":\"%s\",\"file\":\"%s\",\"rating\":4.5,\"users\":10,\"colours\":[\"#101010\",\"#202020\"],\"icon\":\"\"}]}";
         var whole = app.shop.catalogue;
+        var asks_at = app.shop.asks_at;
+        app.shop.asks_at = here + "/newest";
         app.shop.catalogue = new Ext.Catalogue (row.printf ("", "1", one.length, Checksum.compute_for_data (ChecksumType.SHA256, one), "one.xpi"));
         var l = app.shop.catalogue.all[0];
         var file = yield app.shop.fetch (l);
@@ -1488,6 +1492,7 @@ private class SelfTest : Object {
         check (no != null && no.contains ("isn't the one"), "a file that isn't the one tried isn't used");
         FileUtils.unlink (file);
         runner.remove (x);
+        yield from_mozilla (runner, here, row, one, two);
         check (app.shop.states () == "{}" && !FileUtils.test (x.root, FileTest.EXISTS), "removed, it's gone");
 
         // an experimental one: only in developer mode, and it stops with it
@@ -1514,6 +1519,33 @@ private class SelfTest : Object {
         runner.remove (x);
         runner.set_developer (false);
         app.shop.catalogue = whole;
+        app.shop.asks_at = asks_at;
+    }
+
+    /// The list has the first version still, and Mozilla the second.
+    private async void from_mozilla (Ext.Runner runner, string here, string row, uint8[] one, uint8[] two) throws Error {
+        var says = "{\"addons\":{\"packed@example.org\":{\"updates\":[{\"version\":\"2\",\"update_link\":\"" + here + "/two.xpi\",\"update_hash\":\"sha256:%s\"}]}}}";
+        app.shop.catalogue = new Ext.Catalogue (row.printf ("", "1", one.length, Checksum.compute_for_data (ChecksumType.SHA256, one), "one.xpi"));
+        var l = app.shop.catalogue.all[0];
+        Ext.Extension? older;
+        var x = runner.open_package (Path.build_filename (dir, "one.xpi"), out older, l.id);
+        runner.add (x);
+        runner.allow_site (x, "127.0.0.1", true);
+        check ((yield app.shop.look ()) == 0 && x.manifest.version == "1" && runner.choices.checked > 0, "with nothing newer at Mozilla it stays, and when that was is kept");
+        newest_says = says.printf (Checksum.compute_for_data (ChecksumType.SHA256, one));
+        check ((yield app.shop.look ()) == 0 && x.manifest.version == "1" && x.running, "a file that isn't the one Mozilla named isn't used");
+        newest_says = says.printf (Checksum.compute_for_data (ChecksumType.SHA256, two));
+        var agreed = x.choice.agreed;
+        string[] less = {};
+        foreach (var a in agreed) if (a != "http://127.0.0.1/*") less += a;
+        x.choice.agreed = less;
+        check ((yield app.shop.look ()) == 0 && x.manifest.version == "1" && app.shop.newer_of (x) == "2", "one that asks for more than was agreed to waits");
+        x.choice.agreed = agreed;
+        x.choice.newer = "";
+        check ((yield app.shop.look ()) == 1 && x.manifest.version == "2" && x.running && x.choice.has_site ("127.0.0.1") && x.choice.listing == l.id, "a newer one is put in by itself, and keeps what was chosen");
+        check (app.shop.state_of (l) == "added", "and the list's older one isn't offered over it");
+        newest_says = "{}";
+        runner.remove (x);
     }
 
     /// What a page's promise comes to.

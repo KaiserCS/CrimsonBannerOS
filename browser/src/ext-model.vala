@@ -196,6 +196,10 @@ public class Manifest : Object {
     public bool for_firefox { get; private set; }
     /// Made for Chrome: its store adds where it updates from. Such a one takes a `browser` for Firefox.
     public bool for_chrome { get; private set; }
+    /// Mozilla signed it, or it says so: the signature isn't checked.
+    public bool signed { get; private set; }
+    /// Its maker gives out newer versions, not Mozilla.
+    public bool updates_elsewhere { get; private set; }
     /// It asks to run WebAssembly from its package.
     public bool wasm { get; private set; }
     /// Permissions it asks for that the runner hasn't got. It's told so where it uses them, and so is the person first.
@@ -275,7 +279,7 @@ public class Manifest : Object {
         if (version_two) modernise (o);
         var other = member_object (o, "browser_specific_settings") ?? member_object (o, "applications");
         // what Mozilla signed was handed out for Firefox, whatever else it was written for
-        bool signed = FileUtils.test (Path.build_filename (root, "META-INF", "mozilla.rsa"), FileTest.EXISTS);
+        signed = FileUtils.test (Path.build_filename (root, "META-INF", "mozilla.rsa"), FileTest.EXISTS);
         for_chrome = !signed && ("google.com/service/update2" in (member_text (o, "update_url") ?? "") || o.has_member ("minimum_chrome_version"));
         for_firefox = !for_chrome && (signed || version_two || other != null && other.has_member ("gecko"));
         read_messages (root, member_text (o, "default_locale"));
@@ -302,6 +306,7 @@ public class Manifest : Object {
         for (int i = 0; i < commands.length; i++) commands[i].description = local (commands[i].description);
         var gecko = other != null ? member_object (other, "gecko") : null;
         if (gecko != null) gecko_id = member_text (gecko, "id") ?? "";
+        updates_elsewhere = gecko != null && gecko.has_member ("update_url");
         var data = gecko != null ? member_object (gecko, "data_collection_permissions") : null;
         sends = read_sends (data, "required");
         may_send = read_sends (data, "optional");
@@ -586,6 +591,8 @@ public class Choice : Object {
     public string? folder;
     /// Its name in the store's list, when it came from there: tried by us, so it needs no developer mode.
     public string? listing;
+    /// A newer version at Mozilla that wasn't put in by itself, as it asks for more or can't be used. "" for none.
+    public string newer = "";
     /// What was agreed to when it was added. A version that asks for more waits until that's agreed to as well.
     public string[] agreed = {};
     /// Given since, when it asked for more of what its manifest lists as optional.
@@ -631,6 +638,9 @@ public class Choices : Object {
     public bool damaged { get; private set; }
     /// Developer mode: the person's own extensions may be loaded and run.
     public bool developer;
+    /// Newer versions are fetched from Mozilla without being asked for, and when it was last asked (seconds since 1970).
+    public bool updates = true;
+    public int64 checked;
 
     public Choices (string path) {
         this.path = path;
@@ -641,6 +651,8 @@ public class Choices : Object {
             var o = Manifest.as_object (p.get_root ());
             if (o == null || o.get_int_member_with_default ("Format", 0) != 1) { damaged = true; return; }
             developer = o.get_boolean_member_with_default ("Developer", false);
+            updates = o.get_boolean_member_with_default ("Updates", true);
+            checked = o.get_int_member_with_default ("Checked", 0);
             var list = Manifest.as_object (o.get_member ("Extensions"));
             if (list == null) return;
             foreach (var id in list.get_members ()) {
@@ -656,6 +668,7 @@ public class Choices : Object {
                 if (is_own (id)) {
                     c.folder = Manifest.member_text (e, "Folder");
                     c.listing = Manifest.member_text (e, "Listing");
+                    c.newer = Manifest.member_text (e, "Newer") ?? "";
                 }
                 foreach (var s in Manifest.texts (e, "Sites")) if (Pattern.is_host (s)) c.sites.add (s);
                 all[id] = c;
@@ -687,7 +700,8 @@ public class Choices : Object {
     public void save () throws Error {
         if (damaged) throw new FileError.INVAL ("%s can't be read, so it was left as it is", path);
         var b = new Json.Builder ();
-        b.begin_object ().set_member_name ("Format").add_int_value (1).set_member_name ("Developer").add_boolean_value (developer).set_member_name ("Extensions").begin_object ();
+        b.begin_object ().set_member_name ("Format").add_int_value (1).set_member_name ("Developer").add_boolean_value (developer)
+            .set_member_name ("Updates").add_boolean_value (updates).set_member_name ("Checked").add_int_value (checked).set_member_name ("Extensions").begin_object ();
         var ids = all.get_keys ();
         ids.sort (strcmp);
         foreach (unowned string id in ids) {
@@ -695,6 +709,7 @@ public class Choices : Object {
             b.set_member_name (id).begin_object ();
             if (c.folder != null) b.set_member_name ("Folder").add_string_value (c.folder);
             if (c.listing != null) b.set_member_name ("Listing").add_string_value (c.listing);
+            if (c.newer != "") b.set_member_name ("Newer").add_string_value (c.newer);
             b.set_member_name ("On").add_boolean_value (c.on);
             b.set_member_name ("Everywhere").add_boolean_value (c.everywhere);
             b.set_member_name ("Private").add_boolean_value (c.in_private);

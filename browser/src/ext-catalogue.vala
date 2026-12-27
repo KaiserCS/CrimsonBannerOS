@@ -6,6 +6,7 @@ namespace Online.Ext {
 
 public class Listing : Object {
     public string id;               // its name at addons.mozilla.org
+    public string guid;             // and the one its maker gave it, which Mozilla is asked for newer versions by
     public string name;
     public string by;
     public string kind;
@@ -34,18 +35,22 @@ public class Listing : Object {
 public class Catalogue : Object {
     /// The day the ratings and the numbers of users were asked for.
     public string figures;
+    /// Where Mozilla keeps the files.
+    public string from;
     public GenericArray<Listing> all = new GenericArray<Listing> ();
 
     public Catalogue (string json) throws Error {
         var p = new Json.Parser ();
         p.load_from_data (json);
         var o = p.get_root ().get_object ();
-        string from = o.get_string_member ("from"), page = o.get_string_member ("page");
+        string page = o.get_string_member ("page");
+        from = o.get_string_member ("from");
         figures = o.get_string_member_with_default ("figures", "");
         foreach (var n in o.get_array_member ("extensions").get_elements ()) {
             var e = n.get_object ();
             var x = new Listing ();
             x.id = e.get_string_member ("id");
+            x.guid = e.get_string_member_with_default ("guid", "");
             x.name = e.get_string_member ("name");
             x.by = e.get_string_member ("by");
             x.kind = e.get_string_member ("kind");

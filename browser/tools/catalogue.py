@@ -6,7 +6,8 @@
   catalogue.py ID...       puts the newest version of these in the list, with its size, checksum and icon, and the
                            ratings and numbers of users of them all as they are today
 
-Try a new version in the browser first (EXTENSIONS.md, "The store"). The name, the maker, the kind, the words and the
+The browser itself fetches newer versions from Mozilla for those who have one (src/ext-shop.vala). This list is what's
+added first. Try a new version in the browser first (EXTENSIONS.md, "The store"). The name, the maker, the kind, the words and the
 licence stay as they are in the list: a licence that has changed is only reported. So do the two colours, which were
 picked from the icon. A new icon's file has to be named in data/online.gresource.xml too."""
 import datetime, hashlib, io, json, pathlib, re, sys, urllib.request, zipfile
@@ -59,7 +60,7 @@ def main(wanted):
         if wanted:
             if not file['url'].startswith(whole['from']) or not file['hash'].startswith('sha256:'):
                 sys.exit(f"{x['id']}: its file is somewhere else now: {file['url']}")
-            x.update(version=now['version'], size=file['size'], sha256=file['hash'][7:], file=file['url'][len(whole['from']):])
+            x.update(guid=there['guid'], version=now['version'], size=file['size'], sha256=file['hash'][7:], file=file['url'][len(whole['from']):])
             if x['licence']:
                 x['icon'] = icon(x, file['url'])
     if wanted:
