@@ -108,12 +108,21 @@ namespace Decisions {
         return n;
     }
 
-    /// The councils' decisions standing on a product's proposals for a period (replaced ones left out).
+    /// The councils' decisions on the latest distinct export for this product and period.
     public GenericArray<CouncilAnswer> answers (Plan plan, int period, string product) {
         var list = new GenericArray<CouncilAnswer> ();
+        string? active = null;
+        for (int i = plan.exports.length - 1; i >= 0; i--) {
+            var sent = plan.exports[i];
+            if (sent.period == period && sent.product == product) {
+                active = sent.reference;
+                break;
+            }
+        }
+        if (active == null) return list;
         for (int i = 0; i < plan.answers.length; i++) {
             var a = plan.answers[i];
-            if (a.period == period && a.product == product && a.superseded_by == "") list.add (a);
+            if (a.period == period && a.product == product && a.proposal == active && a.superseded_by == "") list.add (a);
         }
         return list;
     }

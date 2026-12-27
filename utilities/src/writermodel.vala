@@ -1184,8 +1184,6 @@ class HtmlWalk {
 
 // ── opening and saving, by the file's name ──
 
-public errordomain WriterError { UNREADABLE, UNKNOWN }
-
 public const string[] WRITER_OPENS = { ".cbdoc", ".odt", ".docx", ".md", ".markdown", ".html", ".htm", ".txt", ".text" };
 
 public string wfile_ext (string path) {

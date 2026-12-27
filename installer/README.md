@@ -1,8 +1,9 @@
 # Crimson Banner OS installer
 
 This describes development on main. Check the version on your ISO before following these steps.
-Back up other systems and files before changing any partition. **Erase** is the default selection,
-except on a disk with Windows, where nothing is selected until you choose.
+Back up other systems and files before changing any partition. Choose a layout even if the disk
+appears empty. Changing drives clears the layout, partition choices and encryption passphrase.
+Older ISOs may preselect **Erase the disk**.
 
 ## Choosing a layout
 
@@ -75,4 +76,4 @@ It tests shared disk preservation, filesystem signatures, subvolumes, swap, encr
 The Installer ISOs workflow boots the live system, installs Btrfs and ext4 on separate QEMU disks, then
 tests login failure and recovery. Select `test_encryption` to exercise the LUKS2 boot prompt on a third disk.
 Leave `publish` off for testing. The live ISO's `--test-plan` mode erases the named disk and is intended
-only for disposable VMs. It requires an explicit device and rejects unknown filesystem names.
+only for disposable VMs. It requires an explicit device and `layout=erase`. Older test plans without this line are refused.

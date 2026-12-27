@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The days sessions fall on, and putting them in Calendar. Calendar's events are the shell's, in
-// ~/.config/redstaros/events.json (utilities/src/media.vala, EventStore): a list of { Id, Date, Time, Title, Notified }.
+// ~/.config/redstaros/events.json (utilities/src/calendarmodel.vala, EventStore): a list of { Id, Date, Time, Title, Notified }.
 // Only a course's own events are touched; the rest are written back as they were.
 namespace Lessons {
 

@@ -82,10 +82,10 @@ public class Disk : Object {
     }
 
     /// "Windows, Linux (ext4)", for a drive's card.
-    public string holds_short () { return holds.length == 0 ? "Nothing on it yet" : string.joinv (", ", holds); }
+    public string holds_short () { return holds.length == 0 ? "Contents unknown" : string.joinv (", ", holds); }
 
     public string holds_text () {
-        if (holds.length == 0) return "Nothing on it yet.";
+        if (holds.length == 0) return "No recognised contents. Check this drive for files before erasing it.";
         return "On it now: " + string.joinv (", ", holds) + ".";
     }
 }
@@ -121,6 +121,7 @@ namespace Disks {
             if (d.size == 0) return;
             var seen = new GenericSet<string> (str_hash, str_equal);
             visit (o, d, seen, live_source);
+            if (d.holds.length == 0 && o.has_member ("children")) d.add_hold ("Unrecognised partitions");
             measure (o, d);
             list.add (d);
         });

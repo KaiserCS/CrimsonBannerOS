@@ -179,7 +179,48 @@ async void needs_to_planner () throws Error {
     DirUtils.remove (dir);
 }
 
-int main () {
+private void check_private (string path) throws Error {
+    var info = File.new_for_path (path).query_info (FileAttribute.UNIX_MODE, FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+    assert ((info.get_attribute_uint32 (FileAttribute.UNIX_MODE) & 077) == 0);
+}
+
+// The working documents contain the full internal history, unlike the files sent to other councils.
+private void storage () throws Error {
+    var tmp = DirUtils.make_tmp ("crimson-records-XXXXXX");
+    var dir = Path.build_filename (tmp, "records");
+    var plan = Planner.Example.small_economy ();
+    var org = new Council.Organization ("Example committee");
+    var store = new Resources.Store ("Example store");
+    var file = Path.build_filename (dir, "plan.json");
+    org.path = Path.build_filename (dir, "organisation.json");
+    store.path = Path.build_filename (dir, "stock.json");
+    string[] paths = { file, org.path, store.path };
+    for (int pass = 0; pass < 2; pass++) {
+        if (pass == 1) foreach (var path in paths) assert (FileUtils.chmod (path, 0644) == 0);
+        plan.save (file);
+        org.save ();
+        store.save ();
+        check_private (dir);
+        foreach (var path in paths) check_private (path);
+        assert (Planner.Plan.load (file).name == plan.name);
+        assert (Council.Organization.load (org.path).name == org.name);
+        assert (Resources.Store.load (store.path).council == store.council);
+    }
+    // A directory at the destination makes the final replacement fail, even as root.
+    org.path = store.path = dir;
+    try { org.save (); error ("Council ignored a failed save"); } catch (Error e) {}
+    try { store.save (); error ("Resources ignored a failed save"); } catch (Error e) {}
+    try { plan.save (dir); error ("Planner ignored a failed save"); } catch (Error e) {}
+    foreach (var path in paths) assert (FileUtils.remove (path) == 0);
+    assert (DirUtils.remove (dir) == 0 && DirUtils.remove (tmp) == 0);
+    print ("Private record creation, replacement and failed saves passed.\n");
+}
+
+int main (string[] args) {
+    if (args.length == 2 && args[1] == "--storage-only") {
+        try { storage (); } catch (Error e) { error ("%s", e.message); }
+        return 0;
+    }
     if (Environment.get_variable ("TEST_FINGERPRINT") == null) return 2;
     var loop = new MainLoop ();
     exercise.begin ((o, r) => {

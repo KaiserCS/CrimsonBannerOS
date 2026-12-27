@@ -87,6 +87,7 @@ async void two_backups (string tmp) throws Error {
     yes (!FileUtils.test (b1, FileTest.EXISTS), "a backup with a read-only folder deleted");
     var third = yield run.run ();
     yes (third.ok, "the third backup worked");
+    yes (run.already_exists == (third.folder == second.folder), "a same-minute retry creates no new history entry");
     foreach (var n in list_names (mine)) yes (!n.has_suffix (BACKUP_PARTIAL), "the half-made backup is gone");
     Posix.chmod (Path.build_filename (home, "Pictures", "locked"), 0755);
 }
@@ -143,6 +144,26 @@ async void getting_back (string tmp) throws Error {
     yield third.run ({ "Documents/speech.odt" });
     yes (third.beside == 1 && FileUtils.test (Path.build_filename (home, "Documents", "speech (from 11 December, 2).odt"), FileTest.EXISTS),
          "a second copy takes a free name");
+
+    // Same metadata, different bytes. A repeat restore must also compare the dated copy.
+    var saved = Path.build_filename (backup, "budget.txt");
+    var current = Path.build_filename (home, "budget.txt");
+    FileUtils.set_contents (saved, "2025");
+    FileUtils.set_contents (current, "2026");
+    foreach (var file in new string[] { saved, current })
+        File.new_for_path (file).set_attribute_uint64 (FileAttribute.TIME_MODIFIED, 1700000000, FileQueryInfoFlags.NONE);
+    var conflict = new Restore (backup, home, when);
+    conflict.now = r.now;
+    yield conflict.run ({ "budget.txt" });
+    yes (conflict.beside == 1 && conflict.same == 0, "same time and length can hide a change");
+    FileUtils.get_contents (current, out text);
+    eq (text, "2026", "live version preserved");
+    FileUtils.get_contents (Path.build_filename (home, "budget (from 11 December).txt"), out text);
+    eq (text, "2025", "saved version restored");
+    var repeat = new Restore (backup, home, when);
+    repeat.now = r.now;
+    yield repeat.run ({ "budget.txt" });
+    yes (repeat.same == 1 && repeat.beside == 0, "the dated copy already matches");
 
     // the whole home folder after a reinstall
     if (Environment.find_program_in_path ("rsync") == null) return;
@@ -254,6 +275,25 @@ int main (string[] args) {
         yes (h2.last.started == 200 && !h2.last.ok && h2.last_good.folder == "2026-12-11 14.00", "the history kept, newest first");
         eq (h2.last_good.check_text (), "Checked 100 files, all match.", "the check");
         eq (h2.last.check_text (), rsync_error (11), "a failure says what went wrong");
+    });
+
+    Test.add_func ("/backup/warnings", () => {
+        var s = new BackupSettings ();
+        s.drive_uuid = "u";
+        var h = new BackupHistory ();
+        var good = new BackupRecord ();
+        good.ok = true; good.finished = 8000;
+        h.add (good);
+        var recent = new BackupRecord ();
+        recent.ok = true; recent.finished = 9000; recent.checked = 100; recent.mismatched = 1;
+        h.add (recent);
+        for (int i = 0; i < 2; i++) {
+            assert (h.last_good == good);
+            foreach (bool plugged in new bool[] { true, false })
+                assert (backup_state (s, h.last, h.last_good, plugged, false, false, 9100) == BackupState.WARNING);
+            recent.mismatched = 0;
+            recent.message = "Some files couldn't be read.";
+        }
     });
 
     Test.add_func ("/backup/when", () => {

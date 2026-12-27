@@ -26,15 +26,19 @@ cat > "$WORK/lsblk.json" <<'EOF'
  {"name":"sr0", "path":"/dev/sr0", "size":1600000000, "model":"QEMU DVD-ROM", "type":"rom", "rm":true, "ro":false, "tran":"sata", "fstype":"iso9660", "label":"CRIMSON_202612", "mountpoints":["/run/archiso/bootmnt"]}
 ]}
 EOF
-cat > "$WORK/plan" <<'EOF'
+# Minimal build machines may only have the installer's built-in locale.
+locale=en_US.UTF-8
+if grep -q 'de_DE.UTF-8 UTF-8' /etc/locale.gen 2>/dev/null; then locale=de_DE.UTF-8; fi
+cat > "$WORK/plan" <<EOF
 disk=/dev/vda
+layout=erase
 fs=ext4
 swap=file
 encrypt=1
 passphrase=sample key=1
 fullname=Test Person
 password=a b=c
-locale=de_DE.UTF-8
+locale=$locale
 rootpassword=separate test
 keyboard=us
 timezone=UTC
@@ -58,6 +62,8 @@ run () {
 }
 
 fail=0
+timeout 30 "$COMP" -- sh -c '"$1" && touch "$2"' sh "$BUILD/installer-disk-test" "$WORK/disk-ok"
+test -f "$WORK/disk-ok"
 run
 if [ "$(cat "$WORK/status" 2>/dev/null)" = 0 ] && grep -q "crimson-installer: installed" "$WORK/out"; then echo "ok: installed through every page"
 else echo "FAIL: the test plan didn't install"; tail -n 30 "$WORK/out"; fail=1; fi
@@ -72,7 +78,7 @@ hostname=test-desktop
 autologin=1
 keyboard=us
 timezone=UTC
-locale=de_DE.UTF-8
+locale=$locale
 encrypt=1
 passphrase=sample key=1
 rootpassword=separate test
@@ -98,6 +104,8 @@ refuse () {
 }
 refuse "missing encryption key" '/^passphrase=/d'
 refuse "unencrypted swap partition" 's/swap=file/swap=small/'
+refuse "implicit erase" '/^layout=/d'
+refuse "unsupported layout" 's/layout=erase/layout=manual/'
 refuse "implicit disk" '/^disk=/d'
 refuse "invalid filesystem" 's/^fs=.*/fs=ext5/'
 refuse "repeated disk" '1p'

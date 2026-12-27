@@ -29,7 +29,8 @@ if get_option('app')
   theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
-  executable('crimson-resources', model, theme, theme_resources, 'src/window.vala', 'src/main.vala',
+  save_warning = configure_file(input: tree / 'apps/exchange/save-warning.vala', output: 'save-warning.vala', copy: true)
+  executable('crimson-resources', model, save_warning, theme, theme_resources, 'src/window.vala', 'src/main.vala',
     dependencies: base + [gtk], install: true)
   install_data('crimson-resources.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-resources.png')

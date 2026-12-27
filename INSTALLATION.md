@@ -1,8 +1,9 @@
 # Installing and maintaining Crimson Banner OS
 
 Choose an [installation method](README.md#installing) before starting. Back up personal files
-and other operating systems. The [native installer](installer/README.md) defaults to **Erase the disk**,
-except on a disk with Windows, where it waits for you to choose. To have both, read [Keep Windows](#keep-windows) first.
+and other operating systems. The [native installer](installer/README.md) asks you to choose a layout
+for each drive. Changing the drive clears the layout and disk passphrase. Older ISOs may preselect
+**Erase the disk**. To have both systems, read [Keep Windows](#keep-windows) first.
 
 ## Prepare an installer USB
 
@@ -128,6 +129,14 @@ repository sizes and falls back to the installed size for local upgrades.
 It cannot predict every change made by installation scripts. If space runs
 short, free the amount shown on the named filesystem, then retry. Snapshots
 already created are kept.
+
+On new Btrfs installations with the Snapper hook, a missing or writable
+snapshot stops the upgrade. On the standard layout with `/boot` inside
+the root, the hook also checks for a GRUB entry that uses the new snapshot
+for its kernel, matching initramfs and root. If this check fails, inspect
+the snapshot and GRUB configuration before retrying. A separate `/boot`
+leaves the kernel outside the snapshot. Keep a separate backup and plan
+for boot repairs on that layout.
 
 See [live ISO recovery](RECOVERY.md) for permanent Btrfs and ext4 restores from a text console.
 

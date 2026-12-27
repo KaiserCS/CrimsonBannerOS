@@ -29,7 +29,7 @@ namespace Utility.Odp {
 
     double pixels (string? value, double fallback = 0) {
         if (value == null) return fallback;
-        double v = OdtReader.length_pt (value) / 0.75;
+        double v = odf_length_pt (value) / 0.75;
         return v >= -100000 && v <= 100000 ? v : fallback;
     }
 

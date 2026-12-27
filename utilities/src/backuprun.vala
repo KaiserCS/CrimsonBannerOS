@@ -76,9 +76,12 @@ public class BackupRun : Object {
         if (report) write_status (percent, text, drive_name);
     }
 
+    public bool already_exists { get; private set; }
+
     /// Makes the backup; its record for the history (ok or not). Throws only NOT_WRITABLE, which the window can fix
     /// (the drive's top folder belongs to root).
     public async BackupRecord run () throws BackupError {
+        already_exists = false;
         var r = new BackupRecord ();
         r.started = new DateTime.now_local ().to_unix ();
         r.drive = drive_name;
@@ -104,7 +107,8 @@ public class BackupRun : Object {
 
         var stamp = backup_stamp (new DateTime.from_unix_local (r.started));
         if (stamp in names) {
-            // one was made this minute: that's this hour's
+            // A retry cannot certify an existing folder or overwrite its warning.
+            already_exists = true;
             r.ok = true;
             r.folder = stamp;
             r.finished = new DateTime.now_local ().to_unix ();
@@ -124,6 +128,7 @@ public class BackupRun : Object {
             return failed (r, rsync_error (code));
         }
         if (code == 23) r.message = "Some files couldn't be read, and weren't backed up.";
+        if (code == 24) r.message = "Some files disappeared before they could be backed up.";
         if (list_apps) save_app_list (partial);
         if (FileUtils.rename (partial, Path.build_filename (folder, stamp)) != 0)
             return failed (r, "Couldn't finish the backup: %s".printf (strerror (errno)));
@@ -134,10 +139,12 @@ public class BackupRun : Object {
         r.checked = yield check (Path.build_filename (folder, stamp), r.started, out mismatched);
         r.mismatched = mismatched;
 
-        say (100, "Tidying up old backups…");
-        foreach (var n in backups_to_thin (list_names (folder), new DateTime.now_local ()))
-            yield delete_backup_tree (Path.build_filename (folder, n));
         r.ok = true;
+        if (r.clean) {
+            say (100, "Tidying up old backups…");
+            foreach (var n in backups_to_thin (list_names (folder), new DateTime.now_local ()))
+                yield delete_backup_tree (Path.build_filename (folder, n));
+        }
         r.finished = new DateTime.now_local ().to_unix ();
         return r;
     }
@@ -359,6 +366,7 @@ public async int backup_now (bool if_due) {
     }
     active_run = null;
     FileUtils.unlink (backup_status_path ());
+    if (run.already_exists) return 0;
     history = BackupHistory.load ();         // the window may have written to it meanwhile
     history.add (r);
     try { history.save (); } catch (Error e) { warning ("history: %s", e.message); }
@@ -370,7 +378,7 @@ public async int backup_now (bool if_due) {
         else backup_notify ("The backup failed", r.message, true);
         return 1;
     }
-    if (r.mismatched > 0) backup_notify ("A backup didn't check out", r.check_text (), true);
+    if (!r.clean) backup_notify ("Check the last backup", r.check_text (), true);
     return 0;
 }
 

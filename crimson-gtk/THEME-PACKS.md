@@ -123,5 +123,6 @@ tints at full opacity, through the same contrast checks as the shipped theme.
 
 Add keys in a new `Format`, and keep reading `Format=1` files. The packs we ship are stored in our own form. The
 test fails and shows the expected text if one isn't. Tests: `crimson-gtk/test/themepack.vala` (the format, install
-and share, icon colours), `shell/test/unit.vala` (accents the desktop accepts, when the icons are redrawn) and
+and share, icon colours), [settings tests](../shell/test/settings-unit.vala) (accents the desktop accepts),
+[appearance tests](../shell/test/appearance-unit.vala) (when icons are redrawn) and
 `packaging/firefox/test.sh`.

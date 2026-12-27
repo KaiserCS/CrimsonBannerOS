@@ -3,8 +3,8 @@
 # Offline only. Keep the broken root and reuse the entire Snapper history.
 set -euo pipefail
 die() { echo "Recovery stopped: $*" >&2; exit 1; }
-[[ $# == 3 && $1 == --restore && $3 =~ ^[1-9][0-9]*$ ]] ||
-  die "usage: sudo crimson-restore-btrfs --restore TOP_LEVEL_MOUNT SNAPSHOT_NUMBER"
+[[ $# == 3 && ( $1 == --check || $1 == --restore ) && $3 =~ ^[1-9][0-9]*$ ]] ||
+  die "usage: sudo crimson-restore-btrfs {--check|--restore} TOP_LEVEL_MOUNT SNAPSHOT_NUMBER"
 top=$(realpath -e -- "$2")
 [[ $top != / && $(findmnt -nro FSTYPE,FSROOT -M "$top") == 'btrfs /' ]] ||
   die "mount the installed filesystem with subvolid=5 from a live system"
@@ -23,28 +23,68 @@ for path in "$old" "$new"; do
   [[ ! -e $path && ! -L $path ]] || die "$path already exists, inspect earlier recovery"
 done
 btrfs property get -ts "$snap" ro | grep -Fxq ro=true || die "expected a read-only snapshot"
-for path in etc/fstab boot/grub/grub.cfg etc/mkinitcpio.conf.d/crimson-recovery.conf; do
-  [[ -s $snap/$path && $(realpath -e "$snap/$path") == "$top/$snap/$path" ]] || die "invalid $path"
+for path in etc/fstab boot/grub/grub.cfg etc/mkinitcpio.conf.d/crimson-recovery.conf \
+            boot/vmlinuz-linux boot/initramfs-linux.img; do
+  [[ -f $snap/$path && -s $snap/$path && $(realpath -e "$snap/$path") == "$top/$snap/$path" ]] ||
+    die "missing, empty or linked $path in snapshot $3"
 done
-awk -v id="UUID=$uuid" '$2=="/" && $1==id && $3=="btrfs" && $4 ~ /(^|,)subvol=\/?@(,|$)/ {ok=1}
-  END {exit !ok}' "$snap/etc/fstab" || die "snapshot does not use this disk and @"
-[[ -f $snap/boot/vmlinuz-linux && -f $snap/boot/initramfs-linux.img ]] || die "requires standard Linux with /boot inside @"
-btrfs subvolume snapshot "$snap" "$new"
+# The subvolumes must also be mounted at the expected paths after reboot.
+# In particular, a stale /home entry can hide the user's current files.
+awk -v id="UUID=$uuid" '
+  BEGIN { want["/"]="@"; want["/home"]="@home"; want["/var/cache"]="@cache"; want["/var/log"]="@log" }
+  /^[[:space:]]*#/ { next }
+  { gsub(/\/+/, "/", $2); if ($2!="/") sub(/\/$/, "", $2) }
+  $2=="/boot" { bad=1 }
+  $2 in want {
+    seen[$2]++
+    if ($1!=id || $3!="btrfs") bad=1
+    n=split($4, opts, ",")
+    for (i=1; i<=n; i++) {
+      if (opts[i] ~ /^(subvolid=|noauto$|nofail$)/) bad=1
+      if (sub(/^subvol=\/?/, "", opts[i])) {
+        if (opts[i]!=want[$2]) bad=1
+        matches[$2]++
+      }
+    }
+  }
+  END {
+    for (m in want) if (seen[m]!=1 || matches[m]!=1) bad=1
+    exit bad
+  }' "$snap/etc/fstab" || die "expected /boot inside @ and fstab entries for @, @home, @cache and @log on this disk"
+
 # Snapper snapshots taken inside a pacman transaction contain its empty lock.
-lock="$new/var/lib/pacman/db.lck"
-if [[ -e $lock || -L $lock ]]; then
-  [[ -f $lock && ! -s $lock && $(realpath -e "$lock") == "$top/$lock" ]] || die "unexpected pacman lock"
-  unlink "$lock"
+lock=var/lib/pacman/db.lck
+check_lock() {
+  local path=$1/$lock
+  if [[ -e $path || -L $path ]]; then
+    [[ -f $path && ! -s $path && $(realpath -e "$path") == "$top/$path" ]] ||
+      die "unexpected pacman lock in $1"
+  fi
+}
+check_lock "$snap"
+if [[ -e $snap/.snapshots || -L $snap/.snapshots ]]; then
+  [[ -d $snap/.snapshots && ! -L $snap/.snapshots ]] || die "unexpected snapshot history path"
+  contents=$(find "$snap/.snapshots" -mindepth 1 -print -quit) || die "cannot inspect snapshot history"
+  [[ -z $contents ]] || die "snapshot history mount point is occupied"
 fi
+if [[ $1 == --check ]]; then
+  echo "Snapshot $3 on $uuid passed layout and file checks. No restore performed."
+  exit 0
+fi
+btrfs subvolume snapshot "$snap" "$new"
+check_lock "$new"
+if [[ -f $new/$lock ]]; then unlink "$new/$lock"; fi
 if [[ -d $new/.snapshots ]]; then rmdir "$new/.snapshots"; fi
 sync
 # The original @ remains bootable until the final exchange. Recover the
 # history on error and leave the staged copy for inspection.
 mv --no-copy -T @/.snapshots "$new/.snapshots"
 if ! mv --exchange --no-copy -T @ "$new"; then
-  mv --no-copy -T "$new/.snapshots" @/.snapshots
+  mv --no-copy -T "$new/.snapshots" @/.snapshots ||
+    die "original @ retained but history is in $new/.snapshots. Keep both roots and get help"
   die "could not exchange roots, original @ retained"
 fi
-mv --no-copy -T "$new" "$old"
+mv --no-copy -T "$new" "$old" ||
+  die "restored @ and its history, but previous root remains at $new. Keep both roots and get help"
 sync
 echo "Restored @ from snapshot $3. Previous root kept as $old."

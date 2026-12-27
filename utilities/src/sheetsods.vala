@@ -177,7 +177,7 @@ public class SheetsOds : Object {
             if (n->type != Xml.ElementType.ELEMENT_NODE) continue;
             if (n->name == "table-columns" || n->name == "table-column-group" || n->name == "table-header-columns") read_columns (n);
             if (n->name != "table-column") continue;
-            var width = OdtReader.length_pt (prop ("table-column", attr (n, "style-name"), "column-width")) / 0.75;
+            var width = odf_length_pt (prop ("table-column", attr (n, "style-name"), "column-width")) / 0.75;
             for (int i = repeated (n, "number-columns-repeated"); i > 0 && column_styles.length < SheetDocument.MAX_COLS; i--) {
                 if (width > 0) doc.load_size (true, column_styles.length, (int) Math.round (width));
                 column_styles += attr (n, "default-cell-style-name");
@@ -196,7 +196,7 @@ public class SheetsOds : Object {
 
     private void read_row (Xml.Node* n) throws Error {
         int times = repeated (n, "number-rows-repeated");
-        var height = OdtReader.length_pt (prop ("table-row", attr (n, "style-name"), "row-height")) / 0.75;
+        var height = odf_length_pt (prop ("table-row", attr (n, "style-name"), "row-height")) / 0.75;
         bool hidden = attr (n, "visibility") == "collapse" || attr (n, "visibility") == "filter";
         bool content = has_content (n);
         if (!content && times > 64) { row = (int) int64.min ((int64) row + times, SheetDocument.MAX_ROWS); return; }   // blank to the foot of the sheet

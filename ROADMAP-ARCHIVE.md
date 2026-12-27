@@ -441,7 +441,7 @@ also passed. VirtualBox is recorded separately. Run the full checklist before ex
 ### C. Everyday work without losing anything
 
 - [x] Writer warns about comments, tracked changes and dynamic fields in DOCX and ODT imports.
-      Save requires a new copy when Writer detects these features. [Format tests](utilities/test/unit.vala)
+      Save requires a new copy when Writer detects these features. [Format tests](utilities/test/writer-unit.vala)
       check the original bytes and [keyboard tests](shell/test/office-accessibility.py) exercise the warning and copy.
 - [x] Sheets refuses to open or overwrite multi-worksheet XLSX files, including
       [workbooks with a hidden second sheet](utilities/test/sheets-unit.vala).
@@ -452,7 +452,7 @@ also passed. VirtualBox is recorded separately. Run the full checklist before ex
       [Round-trip tests](utilities/test/slides-unit.vala) cover text, notes, images, shapes and page size.
       Slides warns about possible losses on import and export and keeps the source file intact.
 - [x] Files limits Replace to the conflicts shown before transfer. Cross-drive moves check file
-      contents and link targets before deleting the recorded sources. [Regression tests](utilities/test/unit.vala)
+      contents and link targets before deleting the recorded sources. [Regression tests](utilities/test/files-unit.vala)
       cover changed destinations, damaged copies, broken links and archive collisions.
 - [x] Software shows recovery steps alongside package diagnostics. [Tests](software/test/unit.vala) cover
       locks, signature failures, low space, network errors and noisy transaction output.

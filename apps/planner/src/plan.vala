@@ -108,6 +108,8 @@ public class Council : Object {
     /// How much of each product (by id) the council's workplaces can make in a period. Missing: not known.
     public HashTable<string, double?> capacity = new HashTable<string, double?> (str_hash, str_equal);
 
+    public HashTable<string, int> capacity_period = new HashTable<string, int> (str_hash, str_equal);
+
     public bool has (string id) { return capacity.contains (id); }
     public double cap (string id) { var v = capacity.get (id); return v != null ? (double) v : 0; }
 }
@@ -367,7 +369,10 @@ public class Plan : Object {
         inputs.remove_index (i);
         for (int r = 0; r < inputs.length; r++) inputs[r].remove_index (i);
         var all = councils ();
-        for (int c = 0; c < all.length; c++) all[c].capacity.remove (id);
+        for (int c = 0; c < all.length; c++) {
+            all[c].capacity.remove (id);
+            all[c].capacity_period.remove (id);
+        }
     }
 
     /// Keeps the inputs square and as large as the product list (after loading a file written by hand).
@@ -447,6 +452,15 @@ public class Plan : Object {
                 for (int k = 0; k < keys.length; k++) if (index_of (keys[k]) < 0) ordered.add (keys[k]);
                 for (int k = 0; k < ordered.length; k++) J.putd (b, ordered[k], co.cap (ordered[k]));
                 b.end_object ();
+                if (co.capacity_period.size () > 0) {
+                    b.set_member_name ("capacityPeriods");
+                    b.begin_object ();
+                    for (int k = 0; k < ordered.length; k++) {
+                        int period = co.capacity_period.get (ordered[k]);
+                        if (period > 0) J.puti (b, ordered[k], period);
+                    }
+                    b.end_object ();
+                }
                 b.end_object ();
             }
             b.end_array ();
@@ -591,9 +605,13 @@ public class Plan : Object {
                 var c = new Council ();
                 c.name = J.s (co, "name");
                 var cap = J.obj (co, "capacity");
+                var periods = J.obj (co, "capacityPeriods");
                 if (cap != null) foreach (var k in cap.get_members ()) {
                     var v = J.dn (cap, k);
-                    if (v != null) c.capacity.insert (k, v);
+                    if (v == null) continue;
+                    c.capacity.insert (k, v);
+                    int period = periods == null ? 0 : J.i (periods, k);
+                    if (period > 0) c.capacity_period.insert (k, period);
                 }
                 region.councils.add (c);
             }
@@ -679,11 +697,7 @@ public class Plan : Object {
     }
 
     public void save (string path) throws Error {
-        var dir = Path.get_dirname (path);
-        if (dir != "") DirUtils.create_with_parents (dir, 0755);
-        var tmp = path + ".saving";
-        FileUtils.set_contents (tmp, to_json ());
-        if (FileUtils.rename (tmp, path) != 0) throw new FileError.FAILED ("couldn't write %s", path);
+        Exchange.save_private (path, to_json ());
     }
 
     public static Plan load (string path) throws Error {

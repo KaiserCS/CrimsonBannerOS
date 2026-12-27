@@ -109,8 +109,8 @@ study circles joins the catalogue.
 ### Installing and finding programs
 
 - **Installer.** It draws the disk as it is now and as it will be before you confirm, and a map sets your time zone.
-  Install alongside can't be chosen without 20 GiB of free room. **Erase the disk is still the default choice**, except on a disk
-  with Windows: there you choose first, and the page explains [how to keep Windows](INSTALLATION.md#keep-windows).
+  Install alongside requires 20 GiB of free room. Every disk requires an explicit layout choice.
+  Changing drives clears the layout and encryption passphrase. The page explains [how to keep Windows](INSTALLATION.md#keep-windows).
   Install alongside now accepts the 100 MB EFI partition that Windows makes.
 - **Software.** Browse by category, open programs from their page, and confirm before removing one.
 
@@ -155,6 +155,15 @@ These come from Software and update separately from the system.
 
 ### Fixed
 
+- **Planner, Council and Resources** save working records with owner-only permissions on Linux
+  filesystems. A failed save leaves a warning and a **Retry save** button in the sidebar.
+- **Btrfs recovery.** The live ISO can check a snapshot before replacing the system.
+  On new installations with the standard layout, upgrades require a GRUB
+  entry that references the new snapshot's kernel, initramfs and root together.
+- **Backup** warns about partial copies and failed file checks and keeps older backups on those runs.
+  Restore compares file contents even when sizes and timestamps match.
+- **Planner** checks circular input requirements, avoids cutting output twice for shared limits,
+  remembers capacity periods across imports and counts council replies to the same proposal revision.
 - Closing the taskbar's Voice Assistant while a model was answering could end the session and return to the login screen.
 - Opening the taskbar while a program was running could crash the desktop.
 - Files showed an empty Trash for what was deleted on a USB drive, and Undo said it was back when it wasn't. The Trash now

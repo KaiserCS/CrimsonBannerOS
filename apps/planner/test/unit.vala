@@ -67,7 +67,7 @@ Exchange.Decision answer_from (Plan plan, Exchange.Quota q, string council, stri
 }
 
 void near (double got, double want, double tol, string what) {
-    if (Math.fabs (got - want) > tol) error ("%s: got %.10g, expected %.10g", what, got, want);
+    if (got.is_nan () || Math.fabs (got - want) > tol) error ("%s: got %.10g, expected %.10g", what, got, want);
 }
 
 const string[] GT = { "grain", "tools" };
@@ -131,6 +131,81 @@ void closing () throws Error {
 
 int main (string[] args) {
     Test.init (ref args);
+
+    Test.add_func ("/shared-limits", () => {
+        var p = two (new double[] { 0, 0, 0, 0 });
+        p.add_product ("Kit", "units", 1);
+        p.set_a (0, 2, 1);
+        p.set_a (1, 2, 1);
+        p.products[2].stock_cover = 1;
+        report (p, 1, "C", { "grain", "tools", "kit" }, { 100, 0, 0, 100, 0, 0, 100, 100, 100 });
+        var c = p.councils ()[0];
+        c.capacity.insert ("grain", 50);
+        c.capacity.insert ("tools", 50);
+        near (Engine.run (reopen (p)).find ("kit").proposed, 50, 1e-8, "equal constraints");
+        c.capacity.insert ("tools", 40);
+        near (Engine.run (p).find ("kit").proposed, 40, 1e-8, "tighter second constraint");
+        c.capacity.insert ("grain", 40);
+        c.capacity.insert ("tools", 50);
+        near (Engine.run (p).find ("kit").proposed, 40, 1e-8, "tighter first constraint");
+    });
+
+    Test.add_func ("/capacity-order", () => {
+        var p = two ();
+        var head = "council,period,product,capacity\nC,";
+        PlanCsv.apply_capacity (p, PlanCsv.read_capacity (p, head + "5,grain,950\n"));
+        p = reopen (p);
+        var old = PlanCsv.read_capacity (p, head + "4,grain,900\n");
+        assert (PlanCsv.apply_capacity (p, old) == 0 && old.problems.length == 1);
+        assert (PlanCsv.apply_capacity (p, PlanCsv.read_capacity (p, head + "5,grain,950\n")) == 0);
+        var conflict = PlanCsv.read_capacity (p, head + "5,grain,810\n");
+        assert (PlanCsv.apply_capacity (p, conflict) == 0 && conflict.problems.length == 1);
+        assert (p.councils ()[0].cap ("grain") == 950);
+        assert (PlanCsv.apply_capacity (p, PlanCsv.read_capacity (p, head + "6,grain,800\n")) == 1);
+        assert (p.councils ()[0].cap ("grain") == 800);
+    });
+
+    Test.add_func ("/proposal-revisions", () => {
+        try {
+            var plan = Example.small_economy ();
+            var first = Decisions.proposal (plan, 4, "clothing");
+            Decisions.exported (plan, first);
+            double amount = first.amount - 5;
+            Decisions.take_answer (plan, answer_from (plan, first, "Ashford", "adopted", amount), "A");
+            var c = plan.councils ()[0];
+            c.capacity.insert ("clothing", c.cap ("clothing") + 10);
+            var next = Decisions.proposal (plan, 4, "clothing");
+            Decisions.exported (plan, next);
+            assert (Decisions.answers (plan, 4, "clothing").length == 0);
+            Decisions.take_answer (plan, answer_from (plan, next, "Ashford", "adopted", amount), "A");
+            Decisions.take_answer (plan, answer_from (plan, next, "Brook", "adopted", amount), "B");
+            plan = reopen (plan);
+            var r = Engine.run (plan, 4).find ("clothing");
+            var f = Decisions.from_answers (plan, 4, r);
+            assert (plan.answers.length == 3 && f.votes_for == 2);
+            assert (Decisions.decide (plan, 4, r, f.status, f.value, "Council", f.votes_for).contains ("quorum"));
+            Decisions.take_answer (plan, answer_from (plan, next, "Carrow", "adopted", amount), "C");
+            f = Decisions.from_answers (plan, 4, r);
+            assert (f.votes_for == 3);
+            assert (Decisions.decide (plan, 4, r, f.status, f.value, "Council", f.votes_for) == null);
+        } catch (Error e) { error ("%s", e.message); }
+    });
+
+    Test.add_func ("/circular-inputs", () => {
+        foreach (double coefficient in new double[] { 0.4, 0.5, 0.6 }) {
+            var p = two (new double[] { 0, 2, coefficient, 0 });
+            report (p, 1, "C", GT, { 10, 10, 5, 10, 10, 5 });
+            var r = Engine.run (reopen (p));
+            assert (r.productive == (coefficient < 0.5));
+            near (r.spectral_radius, Math.sqrt (2 * coefficient), 1e-7, "circular inputs");
+        }
+        // Equal diagonal entries can make the estimate converge very slowly.
+        // The productivity check must still work, even with no demand.
+        var slow = two (new double[] { 0.5, 1, 0, 0.5 });
+        assert (Engine.run (slow).productive);
+        slow.set_a (1, 1, 1.1);
+        assert (!Engine.run (slow).productive);
+    });
 
     Test.add_func ("/leontief", () => {
         var p = two ();

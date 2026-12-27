@@ -15,6 +15,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
     private Gtk.Box nav = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
     private Gtk.Box nav_foot = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
     private Gtk.Label council_name = new Gtk.Label ("");
+    private Exchange.SaveWarning save_warning = new Exchange.SaveWarning ();
     private Gtk.Label file_line = new Gtk.Label ("");
     private Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
 
@@ -55,8 +56,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
 
     public static void remember (string path) {
         var dir = Path.build_filename (Environment.get_user_config_dir (), "crimson-resources");
-        DirUtils.create_with_parents (dir, 0700);
-        try { FileUtils.set_contents (Path.build_filename (dir, "last"), path); } catch (Error e) { }
+        try { Exchange.save_private (Path.build_filename (dir, "last"), path); } catch (Error e) { }
     }
 
     public ResourcesWindow (Gtk.Application app, Store store, bool persist) {
@@ -102,6 +102,8 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         file_line.wrap_mode = Pango.WrapMode.CHAR;
         file_line.max_width_chars = 24;
         foot.append (file_line);
+        save_warning.retry.connect (() => { save (); });
+        foot.append (save_warning);
         side.append (foot);
 
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
@@ -183,9 +185,16 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         Idle.add (() => { scroll.vadjustment.value = v; return Source.REMOVE; });
     }
 
-    private void save () {
-        if (!persist) return;
-        try { store.save (); } catch (Error e) { say ("Couldn't save: " + e.message, true); }
+    private bool save () {
+        if (!persist) return true;
+        try {
+            store.save ();
+            save_warning.visible = false;
+            return true;
+        } catch (Error e) {
+            save_warning.failed (e);
+            return false;
+        }
     }
 
     private delegate void Act () throws Error;
@@ -196,8 +205,8 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         bool ok = true;
         try {
             a ();
-            save ();
-            if (done.length > 0) say (done);
+            ok = save ();
+            if (ok && done.length > 0) say (done);
         } catch (Error e) {
             say (e.message, true);
             ok = false;
@@ -1305,7 +1314,11 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         if (done) {
             try {
                 var c = close_period (store, 5, "Logistics team");
-                if (persist) { save (); send_files (c); show_page ("periods"); return; }
+                if (persist) {
+                    if (save ()) send_files (c);
+                    show_page ("periods");
+                    return;
+                }
                 say ("Period 5 is closed in this example. Nothing is written or signed, as the example isn't saved.");
             } catch (StoreError e) { say (e.message, true); }
         } else per_confirm = true;
@@ -1518,7 +1531,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         string[] paths;
         try { paths = write_period_files (store, c, outbox ()); }
         catch (Error e) { say ("Period %d is closed, but its files couldn't be written: %s".printf (c.period, e.message), true); refresh (); return; }
-        save ();
+        if (!save ()) return;
         // the paths go as strings: an array passed to an async method isn't kept for it
         sign_files.begin (c, paths[0], paths[1], paths.length > 2 ? paths[2] : "", (o, r) => { sign_files.end (r); refresh (); });
     }
@@ -1541,7 +1554,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
             return;
         }
         c.signer = signer;
-        save ();
+        if (!save ()) return;
         say ("Period %d is closed. Its %s in %s, signed by the key ending %s: send %s, with their .asc signatures, to the planners.".printf (
             c.period, needs_path.length > 0 ? "report, capacity and needs are" : "report and capacity are", c.folder,
             signer.substring (signer.length - 8), needs_path.length > 0 ? "all three files" : "both files"));
@@ -1611,8 +1624,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
                 string text;
                 FileUtils.get_contents (path, out text);
                 string words = "";
-                act (() => { words = follow_plan (store, text, path); });
-                if (words.length > 0) { say (words); refresh (); }
+                if (act (() => { words = follow_plan (store, text, path); }) && words.length > 0) { say (words); refresh (); }
             } catch (Error e) { /* cancelled, or unreadable: said by act when it's the file */ }
         });
     }
@@ -1853,8 +1865,8 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
                 if (answer != 1) return;
             }
             Request? r = null;
-            act (() => { r = take_request_decision (store, d, d.signer); });
-            if (r != null) say ("%s: %s.".printf (r.number, request_words (store, r)));
+            if (act (() => { r = take_request_decision (store, d, d.signer); }) && r != null)
+                say ("%s: %s.".printf (r.number, request_words (store, r)));
         } catch (Error e) {
             say ("%s wasn't taken in: %s".printf (name, e.message), true);
         }
@@ -2257,8 +2269,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
             rec_item = e.item;
             rec_date = e.date == today () ? "" : e.date;
             Movement? m = null;
-            act (() => { m = store.record (e); }, "");
-            if (m != null) { say ("Recorded: %s.".printf (store.describe (m))); refresh (); }
+            if (act (() => { m = store.record (e); }) && m != null) { say ("Recorded: %s.".printf (store.describe (m))); refresh (); }
         });
         qty.activate.connect (() => go.clicked ());
         note.activate.connect (() => go.clicked ());
@@ -2541,9 +2552,10 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
             if (FileUtils.test (fresh.path, FileTest.EXISTS)) { say ("There's already a file for %s here. Open it below.".printf (n), true); refresh (); return; }
             store = fresh;
             persist = true;
-            save ();
-            remember (fresh.path);
-            say ("Started. Add the places you keep things, then the things you keep.");
+            if (save ()) {
+                remember (fresh.path);
+                say ("Started. Add the places you keep things, then the things you keep.");
+            }
             show_page ("setup");
         });
         name.activate.connect (() => create.clicked ());
@@ -2565,6 +2577,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
                 b.clicked.connect (() => {
                     try {
                         store = Store.load (path);
+                        save_warning.visible = false;
                         persist = true;
                         remember (path);
                         selected = "";

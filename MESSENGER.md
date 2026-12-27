@@ -67,13 +67,12 @@ old copies. Never attach the Messenger data folder to a bug report.
 The [model](utilities/src/messengermodel.vala) covers cards, envelopes and
 storage. The [client](utilities/src/messenger.vala) handles peer exchanges,
 directory verification, notifications and acknowledgements. Run the
-[tests](utilities/test/unit.vala) with a disposable local build from the
+[tests](utilities/test/messenger-unit.vala) with a disposable local build from the
 repository root.
 
 ```sh
 meson setup build-messenger utilities -Dapp=false
-meson compile -C build-messenger utilities-unit
-build-messenger/utilities-unit -p /messenger
+meson test -C build-messenger --suite messenger --print-errorlogs
 ```
 
 These local tests exercise signature and envelope checks, storage permissions,

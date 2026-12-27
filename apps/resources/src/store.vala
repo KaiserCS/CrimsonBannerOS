@@ -770,10 +770,7 @@ public class Store : Object {
 
     public void save () throws Error {
         if (path.length == 0) throw new StoreError.REFUSED ("No file to save to.");
-        DirUtils.create_with_parents (Path.get_dirname (path), 0755);
-        var tmp = path + ".tmp";
-        FileUtils.set_contents (tmp, to_json ());
-        if (FileUtils.rename (tmp, path) != 0) throw new StoreError.REFUSED ("Couldn't save to %s: %s".printf (path, strerror (errno)));
+        Exchange.save_private (path, to_json ());
     }
 
     public static Store load (string path) throws Error {

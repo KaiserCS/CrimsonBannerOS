@@ -105,13 +105,12 @@ public class Restore : Object {
         }
     }
 
-    /// The same file: the same size and either the same time or the same bytes.
+    /// Matching timestamps and lengths do not guarantee identical contents.
     private async bool same_file (string a, Posix.Stat sa, string b, Posix.Stat sb) {
         if (Posix.S_ISLNK (sa.st_mode) || Posix.S_ISLNK (sb.st_mode)) {
             return Posix.S_ISLNK (sa.st_mode) && Posix.S_ISLNK (sb.st_mode) && link_target (a) == link_target (b);
         }
         if (sa.st_size != sb.st_size) return false;
-        if (sa.st_mtime == sb.st_mtime) return true;
         return yield same_contents (a, b);
     }
 

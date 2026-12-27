@@ -3,6 +3,21 @@
 Each record is a short list of text lines with a detached OpenPGP signature, checked locally with GnuPG.
 Nothing goes over the network: send the files over a channel the councils trust.
 
+## Protect working records
+
+Planner, Council and Resources save the full working JSON files with owner-only
+permissions (`0600`) and create new record directories with `0700` where the
+filesystem supports Unix permissions. Saving an older record replaces it with
+an owner-only file, including in a shared folder. Existing directories, earlier
+copies and exports retain their own permissions. Use separate accounts and
+share the intended exports. Anyone who can read a working file can read its
+contents, including internal notes. Use disk encryption for protection if a
+drive is lost.
+
+If **Changes not saved** appears, keep the file open, check available space
+and folder permissions, then choose **Retry save**. The changes are still in
+memory. Opening another record or closing the app can lose them.
+
 ## Send a proposed quota to Council
 
 Use one signed file per product so the council can decide each motion under its own rules.
@@ -50,7 +65,9 @@ record names the reference of the one it replaces.
   second decision from the same council that doesn't name the first. The decision changes no
   quota. It appears beside the proposal in **Plan**. **Record the councils' decision** then
   records what the councils decided. Each council counts as one vote, however its members
-  voted. That record still has to meet the plan's own quorum for a major shift.
+  voted. Only replies to the latest distinct proposal exported for that product and
+  period count. Replies to earlier versions stay on file. That record still has to
+  meet the plan's own quorum for a major shift.
 - **Resources:** on **Requests**, choose **Take in Council's decision…**. The same checks
   apply, against the requests this council sent. Keys listed under **The council's keys** are
   the only ones accepted. With none listed, any valid signature is accepted and its key is

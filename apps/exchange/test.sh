@@ -15,6 +15,7 @@ valac --directory "$work" -o "$work/test" --pkg gio-2.0 --pkg json-glib-1.0 --pk
     council/src/organization.vala council/src/minutes.vala exchange/quota.vala exchange/signed.vala \
     exchange/records.vala resources/src/store.vala resources/src/stocktake.vala resources/src/equipment.vala \
     resources/src/overview.vala resources/src/period.vala resources/src/requests.vala exchange/test.vala
+(umask 022; "$work/test" --storage-only)
 "$work/test"
 valac --directory "$work" -o "$work/test-signed" --pkg gio-2.0 -X -w exchange/signed.vala exchange/test-signed.vala
 "$work/test-signed"

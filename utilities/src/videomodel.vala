@@ -9,9 +9,6 @@ public const string[] VIDEO_EXTENSIONS = { ".mp4", ".m4v", ".mkv", ".webm", ".av
 public const string[] SUBTITLE_EXTENSIONS = { ".srt", ".vtt", ".ass", ".ssa", ".sub" };
 public const double[] VIDEO_SPEEDS = { 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 3.0 };
 
-public int clamp_int (int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
-public int64 clamp_int64 (int64 v, int64 lo, int64 hi) { return v < lo ? lo : v > hi ? hi : v; }
-
 // GTK can report motion at the same surface coordinates as the picture updates.
 // Measure from the last accepted position so slow, small movements accumulate.
 public class VideoPointer : Object {
@@ -40,21 +37,6 @@ public bool subtitle_file (string path) {
     return false;
 }
 
-/// A time on the deck: 0:07, 12:04, 1:04:51.
-public string video_time_text (int64 ms) {
-    if (ms < 0) ms = 0;
-    int s = (int) (ms / 1000);
-    if (s >= 3600) return "%d:%02d:%02d".printf (s / 3600, (s / 60) % 60, s % 60);
-    return "%d:%02d".printf (s / 60, s % 60);
-}
-
-/// A total, in words: 41 min, 2 h 41 min.
-public string video_total_text (int64 ms) {
-    int m = (int) ((ms + 30000) / 60000);
-    if (m < 60) return "%d min".printf (m);
-    return m % 60 == 0 ? "%d h".printf (m / 60) : "%d h %d min".printf (m / 60, m % 60);
-}
-
 /// A speed as the pill shows it: 1×, 0.75×, 1.5×.
 public string video_speed_text (double s) {
     var t = "%.2f".printf (s);
@@ -71,11 +53,6 @@ public double video_step_speed (double now, int dir) {
     if (to < 0) to = 0;
     if (to > VIDEO_SPEEDS.length - 1) to = VIDEO_SPEEDS.length - 1;
     return VIDEO_SPEEDS[to];
-}
-
-/// off → all → one → off.
-public string video_next_repeat (string r) {
-    return r == "off" ? "all" : r == "all" ? "one" : "off";
 }
 
 /// A video's name as people say it: the file's name without its extension, dots and underscores as spaces.
@@ -373,17 +350,6 @@ public double video_frame_variety (uint8[] pixels, int width, int height, int st
     }
     double mean = sum / n;
     return squares / n - mean * mean;
-}
-
-/// When a place was left, as the list says it: today, yesterday, Tuesday, 26 November.
-public string video_when_text (int64 when, int64 now) {
-    var t = new DateTime.from_unix_local (when);
-    var n = new DateTime.from_unix_local (now);
-    int days = n.get_day_of_year () - t.get_day_of_year () + (n.get_year () - t.get_year ()) * 365;
-    if (days <= 0) return "today";
-    if (days == 1) return "yesterday";
-    if (days < 7) return t.format ("%A");
-    return t.format ("%-d %B");
 }
 
 }

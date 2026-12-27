@@ -721,10 +721,7 @@ public class Organization : Object {
 
     public void save () throws Error {
         if (path.length == 0) throw new CouncilError.REFUSED ("No file to save to.");
-        DirUtils.create_with_parents (Path.get_dirname (path), 0755);
-        var tmp = path + ".tmp";
-        FileUtils.set_contents (tmp, to_json ());
-        FileUtils.rename (tmp, path);
+        Exchange.save_private (path, to_json ());
     }
 
     public static Organization load (string path) throws Error {

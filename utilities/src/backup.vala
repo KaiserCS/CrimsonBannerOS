@@ -215,7 +215,7 @@ class BackupWindow : Gtk.ApplicationWindow {
         var card = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
         var head = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
         var icon = new Gtk.Image.from_icon_name (st == BackupState.BACKED_UP ? "emblem-ok-symbolic"
-                                                  : st == BackupState.FAILED ? "dialog-warning-symbolic"
+                                                  : (st == BackupState.FAILED || st == BackupState.WARNING) ? "dialog-warning-symbolic"
                                                   : st == BackupState.LOCKED ? "channel-secure-symbolic"
                                                   : st == BackupState.RUNNING ? "folder-download-symbolic"
                                                   : "drive-removable-media-symbolic");
@@ -231,8 +231,8 @@ class BackupWindow : Gtk.ApplicationWindow {
         card.append (head);
 
         // the last backup, and what happens next
-        string line = good == null ? "No backups yet."
-                    : "Last backup: %s, to “%s”.".printf (backup_when (good.finished, new DateTime.from_unix_local (now), clock24), good.drive != "" ? good.drive : settings.drive_name);
+        string line = good == null ? (last == null ? "No backups yet." : "No backup without reported errors yet.")
+                    : "Last backup without reported errors: %s, to “%s”.".printf (backup_when (good.finished, new DateTime.from_unix_local (now), clock24), good.drive != "" ? good.drive : settings.drive_name);
         string next = "";
         switch (st) {
         case BackupState.BACKED_UP:
@@ -246,6 +246,9 @@ class BackupWindow : Gtk.ApplicationWindow {
             next = good != null ? "The last one was %s. Backups start by themselves when it's plugged in.".printf (ago_text (good.finished, now))
                                 : "The first backup starts by itself when it's plugged in.";
             break;
+        case BackupState.WARNING:
+            next = last != null ? last.check_text () : "";
+            break;
         case BackupState.FAILED:
             next = last != null ? last.message : "";
             break;
@@ -258,7 +261,7 @@ class BackupWindow : Gtk.ApplicationWindow {
         card.append (Crimson.muted (line));
         if (next != "") {
             var n = Crimson.muted (next);
-            if (st == BackupState.FAILED) n.remove_css_class ("muted");
+            if (st == BackupState.FAILED || st == BackupState.WARNING) n.remove_css_class ("muted");
             card.append (n);
         }
 
@@ -1142,7 +1145,7 @@ class BackupWindow : Gtk.ApplicationWindow {
             if (shown > 1) panel.append (new Gtk.Separator (Gtk.Orientation.HORIZONTAL));
             var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
             row.margin_top = 10; row.margin_bottom = 10;
-            var icon = new Gtk.Image.from_icon_name (r.ok && r.mismatched == 0 ? "emblem-ok-symbolic" : "dialog-warning-symbolic");
+            var icon = new Gtk.Image.from_icon_name (r.clean ? "emblem-ok-symbolic" : "dialog-warning-symbolic");
             icon.pixel_size = 18;
             icon.valign = Gtk.Align.START;
             row.append (icon);

@@ -2,7 +2,7 @@
 # shellcheck shell=bash disable=SC2034
 # How Theater Mode is checked: read by check.sh, tools/ci-part.sh and CI (apps/README.md, "Its checks").
 CHECKS="unit ui screenshot"
-ALSO='^utilities/src/(model|videomodel|musicmodel|videoplayer|mpris)\.vala$|^browser/(vapi/|data/|src/(playback\.vala|(ext-(model|turns|package|ports|frames|shortcuts|programs|cookies|requests|catalogue)|zip-read|extensions|cordon)\.vala|(store|util|adblock|filters)\.[ch])$)'
+ALSO='^utilities/src/(paths|modelhelpers|playbackmodel|videomodel|musicmodel|dvd|videoplayer|dvdplayer|mpris)\.vala$|^browser/(vapi/|data/|src/(playback\.vala|(ext-(model|turns|package|ports|frames|shortcuts|programs|cookies|requests|catalogue)|zip-read|extensions|cordon)\.vala|(store|util|adblock|filters)\.[ch])$)'
 
 check_app() {
   requires "it needs Vala, GTK 4, WebKitGTK 6.0, GStreamer, json-glib, libsoup 3 and meson — Arch/CachyOS: pacman -S vala gtk4 webkitgtk-6.0 gstreamer gst-plugins-base-libs json-glib libsoup3 meson" \

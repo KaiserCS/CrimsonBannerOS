@@ -1,37 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What Clock, Notes and Voice Memos keep and work out, apart from their windows (so the tests need no screen): times
-// as a clock shows them, the notes on disk, and the recording pipeline. The calculator's is in calcmodel.vala.
 namespace Utility {
-
-/// The folder the shell keeps its things in: ~/.config/redstaros (its internal name).
-public string config_dir () {
-    var d = Path.build_filename (Environment.get_user_config_dir (), "redstaros");
-    DirUtils.create_with_parents (d, 0755);
-    return d;
-}
-
-// ───────── Clock ─────────
-
-/// A stopwatch's time: minutes, seconds and hundredths ("03:07.25").
-public string stopwatch_text (int64 usec) {
-    int64 cs = usec / 10000;
-    return "%02lld:%02lld.%02lld".printf (cs / 6000, (cs / 100) % 60, cs % 100);
-}
-
-/// A timer's time left, rounded up to the second ("04:59").
-public string timer_text (int64 usec) {
-    int64 secs = (usec + 999999) / 1000000;
-    if (secs < 0) secs = 0;
-    return "%02lld:%02lld".printf (secs / 60, secs % 60);
-}
-
-/// A recording's length ("1:05", "1:02:03").
-public string duration_text (int64 usec) {
-    int64 s = usec / 1000000;
-    return s >= 3600 ? "%lld:%02lld:%02lld".printf (s / 3600, (s / 60) % 60, s % 60) : "%lld:%02lld".printf (s / 60, s % 60);
-}
-
-// ───────── Notes ─────────
 
 /// A note: a plain .txt file (so other programs can edit it too), and whether it's pinned.
 public class Note : Object {
@@ -182,33 +150,6 @@ public string word_count (string text) {
     }
     int chars = text.char_count ();
     return "%d word%s  ·  %d characters".printf (words, words == 1 ? "" : "s", chars);
-}
-
-// ───────── Voice Memos ─────────
-
-/// ~/Music/Voice Memos.
-public string memos_folder () {
-    return Path.build_filename (Environment.get_home_dir (), "Music", "Voice Memos");
-}
-
-/// The recording pipeline: the default microphone to Ogg Opus; -e finishes the file properly when it's stopped.
-public string[] record_args (string file) {
-    return { "-e", "-q", "autoaudiosrc", "!", "audioconvert", "!", "audioresample", "!", "opusenc", "bitrate=64000", "!",
-             "oggmux", "!", "filesink", "location=" + file };
-}
-
-/// A memo's file name, from the time it was started: "Memo 2026-12-02 19-04-05.ogg".
-public string memo_name (DateTime t) { return t.format ("Memo %Y-%m-%d %H-%M-%S.ogg"); }
-
-/// A name a person typed, made safe for a file: no slashes or control characters.
-public string safe_name (string name) {
-    var sb = new StringBuilder ();
-    unichar c;
-    int i = 0;
-    var s = name.strip ();
-    while (s.get_next_char (ref i, out c)) if (c != '/' && c != 0 && !c.iscntrl ()) sb.append_unichar (c);
-    var r = sb.str.strip ();
-    return r == "." || r == ".." ? "" : r;
 }
 
 }

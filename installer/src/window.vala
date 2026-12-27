@@ -48,7 +48,7 @@ public class InstallerWindow : Gtk.ApplicationWindow {
 
         string definitions = "";
         if (sample) definitions = "de_DE.UTF-8 UTF-8\nes_MX.UTF-8 UTF-8";
-        else try { FileUtils.get_contents ("/etc/locale.gen", out definitions); } catch (FileError e) { }
+        else try { FileUtils.get_contents ("/etc/locale.gen", out definitions); } catch (FileError e) { definitions = ""; }
         var keyboards = sample ? Regions.keyboards ("! layout\n  us  English (US)\n  gb  English (UK)\n  de  German\n") : Regions.read_keyboards ();
         var zones = sample ? Regions.timezones ("US\t+415100-0873900\tAmerica/Chicago\nUS\t+404251-0740023\tAmerica/New_York\n") : Regions.read_timezones ();
         var version = sample ? "26.12.5" : Environment.get_os_info ("VERSION") ?? "";
@@ -354,7 +354,7 @@ public class InstallerWindow : Gtk.ApplicationWindow {
     public void show_sample (string page) {
         account.fill ("Alex Rivera", null, "correct horse", null, false, null);
         finished_in = 9 * 60;
-        if (page != "disk" && page != "keep-windows") disk.sample_erase ();     // the sample disk has Windows, so nothing is chosen
+        if (page != "disk" && page != "keep-windows") disk.sample_erase ();     // the disk page starts without a layout
         switch (page) {
             case "keep-windows":
                 show_page ("disk");

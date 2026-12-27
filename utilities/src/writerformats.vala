@@ -4,126 +4,6 @@
 // the rest of a file (comments, tracked changes, fields) is read as its text, or left out.
 namespace Utility {
 
-// ── zips ──
-
-
-
-public HashTable<string, Bytes> wzip_read (string path) throws Error {
-    var files = new HashTable<string, Bytes> (str_hash, str_equal);
-    var a = new Archive.Read ();
-    a.support_format_zip ();
-    if (a.open_filename (path, 16384) != Archive.Result.OK) throw new WriterError.UNREADABLE ("It isn't a zip file: %s", a.error_string () ?? "");
-    unowned Archive.Entry e;
-    int64 total = 0;
-    var chunk = new uint8[65536];
-    while (a.next_header (out e) == Archive.Result.OK) {
-        var name = e.pathname ();
-        var buf = new ByteArray ();
-        ssize_t n;
-        while ((n = a.read_data (chunk)) > 0) {
-            buf.append (chunk[0:(int) n]);
-            total += n;
-            if (total > 400 * 1024 * 1024) throw new WriterError.UNREADABLE ("It unpacks to more than 400 MB.");
-        }
-        if (name != null) files.insert (name, ByteArray.free_to_bytes (buf));
-    }
-    return files;
-}
-
-public string wbytes_text (Bytes? b) {
-    if (b == null) return "";
-    unowned uint8[] data = b.get_data ();
-    var s = new StringBuilder.sized (data.length + 1);
-    s.append_len ((string) data, data.length);
-    var t = s.str;
-    return t.validate () ? t : t.make_valid ();
-}
-
-/// A plain zip writer: OpenDocument wants its first entry, the mimetype, stored and with no extra fields, so that
-/// its type is in the file's first bytes (libarchive adds fields of its own). Deflate through GLib's zlib.
-public class WZip {
-    private DataOutputStream out;
-    private int64 at;
-    private ByteArray central = new ByteArray ();
-    private int count;
-    private string path;
-    private uint16 dos_time;
-    private uint16 dos_date;
-    private static uint32[]? table;
-
-    public WZip (string path) throws Error {
-        this.path = path;
-        FileUtils.remove (path);
-        var f = File.new_for_path (path).create (FileCreateFlags.REPLACE_DESTINATION);
-        out = new DataOutputStream (f);
-        out.byte_order = DataStreamByteOrder.LITTLE_ENDIAN;
-        var now = new DateTime.now_local ();
-        dos_time = (uint16) ((now.get_hour () << 11) | (now.get_minute () << 5) | (now.get_second () / 2));
-        dos_date = (uint16) (((now.get_year () - 1980) << 9) | (now.get_month () << 5) | now.get_day_of_month ());
-    }
-
-    public static uint32 crc32 (uint8[] data) {
-        if (table == null) {
-            table = new uint32[256];
-            for (uint32 n = 0; n < 256; n++) {
-                uint32 c = n;
-                for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? ((uint32) 0xEDB88320) ^ (c >> 1) : c >> 1;
-                table[n] = c;
-            }
-        }
-        uint32 crc = (uint32) 0xFFFFFFFF;
-        foreach (var b in data) crc = table[(crc ^ b) & 0xFF] ^ (crc >> 8);
-        return crc ^ (uint32) 0xFFFFFFFF;
-    }
-
-    private static void le16 (ByteArray a, uint v) { a.append ({ (uint8) (v & 0xFF), (uint8) ((v >> 8) & 0xFF) }); }
-    private static void le32 (ByteArray a, uint32 v) { a.append ({ (uint8) (v & 0xFF), (uint8) ((v >> 8) & 0xFF), (uint8) ((v >> 16) & 0xFF), (uint8) ((v >> 24) & 0xFF) }); }
-
-    public void add (string name, uint8[] data, bool store = false) throws Error {
-        uint32 crc = crc32 (data);
-        uint8[] body = data;
-        Bytes? packed = null;
-        if (!store) {
-            var mem = new MemoryOutputStream.resizable ();
-            var conv = new ConverterOutputStream (mem, new ZlibCompressor (ZlibCompressorFormat.RAW, 6));
-            size_t written;
-            conv.write_all (data, out written);
-            conv.close ();
-            packed = mem.steal_as_bytes ();
-            body = packed.get_data ();
-        }
-        uint16 method = store ? 0 : 8;
-        var head = new ByteArray ();
-        le32 (head, 0x04034b50);
-        le16 (head, 20); le16 (head, 0x0800); le16 (head, method); le16 (head, dos_time); le16 (head, dos_date);
-        le32 (head, crc); le32 (head, (uint32) body.length); le32 (head, (uint32) data.length);
-        le16 (head, name.length); le16 (head, 0);
-        head.append (name.data);
-        out.write_all (head.data, null);
-        out.write_all (body, null);
-        var c = central;
-        le32 (c, 0x02014b50);
-        le16 (c, 20); le16 (c, 20); le16 (c, 0x0800); le16 (c, method); le16 (c, dos_time); le16 (c, dos_date);
-        le32 (c, crc); le32 (c, (uint32) body.length); le32 (c, (uint32) data.length);
-        le16 (c, name.length); le16 (c, 0); le16 (c, 0); le16 (c, 0); le16 (c, 0); le32 (c, (uint32) 0x81A40000); le32 (c, (uint32) at);
-        c.append (name.data);
-        at += head.len + body.length;
-        count++;
-    }
-
-    public void close () throws Error {
-        out.write_all (central.data, null);
-        var end = new ByteArray ();
-        le32 (end, 0x06054b50);
-        le16 (end, 0); le16 (end, 0); le16 (end, count); le16 (end, count);
-        le32 (end, central.len); le32 (end, (uint32) at);
-        le16 (end, 0);
-        out.write_all (end.data, null);
-        out.close ();
-    }
-}
-
-
 // ── XML helpers ──
 
 public Xml.Doc* wxml (string text) {
@@ -209,77 +89,6 @@ public class WriterLoss : Object {
     }
 }
 
-/// An attribute by its local name, whatever its namespace.
-public string? wattr (Xml.Node* n, string local) {
-    for (Xml.Attr* a = n->properties; a != null; a = a->next)
-        if (a->name == local) return a->children != null ? a->children->content : "";
-    return null;
-}
-
-/// The first child element of that local name.
-public Xml.Node* wchild (Xml.Node* n, string local) {
-    if (n == null) return null;
-    for (Xml.Node* c = n->children; c != null; c = c->next) if (c->type == Xml.ElementType.ELEMENT_NODE && c->name == local) return c;
-    return null;
-}
-
-/// The first element of that local name anywhere below.
-public Xml.Node* wfind (Xml.Node* n, string local) {
-    if (n == null) return null;
-    for (Xml.Node* c = n->children; c != null; c = c->next) {
-        if (c->type != Xml.ElementType.ELEMENT_NODE) continue;
-        if (c->name == local) return c;
-        var f = wfind (c, local);
-        if (f != null) return f;
-    }
-    return null;
-}
-
-public string wesc (string s) { return Markup.escape_text (s); }
-
-public int whex (string s) {
-    int v = 0;
-    for (int i = 0; i < s.length && i < 8; i++) {
-        int d = s[i].xdigit_value ();
-        if (d < 0) break;
-        v = v * 16 + d;
-    }
-    return v;
-}
-
-/// A picture's size in pixels, from its own header (PNG, JPEG, GIF); false when it can't tell.
-public bool wimage_size (Bytes b, out int w, out int h) {
-    w = 0;
-    h = 0;
-    unowned uint8[] d = b.get_data ();
-    if (d.length > 24 && d[0] == 0x89 && d[1] == 'P' && d[2] == 'N' && d[3] == 'G') {
-        w = (d[16] << 24) | (d[17] << 16) | (d[18] << 8) | d[19];
-        h = (d[20] << 24) | (d[21] << 16) | (d[22] << 8) | d[23];
-        return w > 0 && h > 0;
-    }
-    if (d.length > 10 && d[0] == 'G' && d[1] == 'I' && d[2] == 'F') {
-        w = d[6] | (d[7] << 8);
-        h = d[8] | (d[9] << 8);
-        return w > 0 && h > 0;
-    }
-    if (d.length > 4 && d[0] == 0xFF && d[1] == 0xD8) {
-        int i = 2;
-        while (i + 9 < d.length) {
-            if (d[i] != 0xFF) { i++; continue; }
-            uint8 m = d[i + 1];
-            int len = (d[i + 2] << 8) | d[i + 3];
-            if ((m >= 0xC0 && m <= 0xC3) || (m >= 0xC5 && m <= 0xC7) || (m >= 0xC9 && m <= 0xCB) || (m >= 0xCD && m <= 0xCF)) {
-                h = (d[i + 5] << 8) | d[i + 6];
-                w = (d[i + 7] << 8) | d[i + 8];
-                return w > 0 && h > 0;
-            }
-            if (len < 2) break;
-            i += 2 + len;
-        }
-    }
-    return false;
-}
-
 /// A picture's size on the page in points: as set, else its own (at 96 per inch), no wider than the text.
 public void wimage_points (WBlock b, double max_w, out double w, out double h) {
     int pw, ph;
@@ -289,8 +98,6 @@ public void wimage_points (WBlock b, double max_w, out double w, out double h) {
     if (w > max_w) { h *= max_w / w; w = max_w; }
 }
 
-public string wimage_ext (string type) { return type == "image/jpeg" ? "jpg" : type == "image/gif" ? "gif" : "png"; }
-
 public string wtype_of_name (string name) {
     var n = name.down ();
     return n.has_suffix (".jpg") || n.has_suffix (".jpeg") ? "image/jpeg" : n.has_suffix (".gif") ? "image/gif" : "image/png";
@@ -299,8 +106,6 @@ public string wtype_of_name (string name) {
 public const string WFONT = "Noto Serif";
 
 // ══════════════════════ OpenDocument ══════════════════════
-
-public const string ODF_NS = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" office:version=\"1.3\"";
 
 public string odf_parent (WStyle s) {
     switch (s) {
@@ -769,21 +574,9 @@ public class OdtReader {
         b.kind = WKind.IMAGE;
         b.image = data;
         b.image_type = wattr (img, "mime-type") ?? wtype_of_name (href);
-        b.img_w = length_pt (wattr (frame, "width"));
-        b.img_h = length_pt (wattr (frame, "height"));
+        b.img_w = odf_length_pt (wattr (frame, "width"));
+        b.img_h = odf_length_pt (wattr (frame, "height"));
         frames.add (b);
-    }
-
-    public static double length_pt (string? v) {
-        if (v == null) return 0;
-        var s = v.strip ();
-        double n = double.parse (s);
-        if (s.has_suffix ("cm")) return n / 2.54 * 72;
-        if (s.has_suffix ("mm")) return n / 25.4 * 72;
-        if (s.has_suffix ("in")) return n * 72;
-        if (s.has_suffix ("pt")) return n;
-        if (s.has_suffix ("px")) return n * 0.75;
-        return 0;
     }
 
     private void add_para (WPara p, string? style) {
@@ -875,7 +668,7 @@ public class OdtReader {
                 read_styles (wchild (root, "automatic-styles"));
                 var layout = wfind (root, "page-layout-properties");
                 if (layout != null) {
-                    double w = OdtReader.length_pt (wattr (layout, "page-width")), h = OdtReader.length_pt (wattr (layout, "page-height"));
+                    double w = odf_length_pt (wattr (layout, "page-width")), h = odf_length_pt (wattr (layout, "page-height"));
                     // its measures say how it lies; the orientation it names is only for the printer
                     d.landscape = h > 0 && w > h;
                     double across = d.landscape ? h : w;

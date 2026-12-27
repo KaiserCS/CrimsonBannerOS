@@ -92,19 +92,28 @@ Record baselines before adopting budgets. Keep required checks even when they ex
 
 ### Reduce rebuilding and harness overhead
 
-- [ ] Split the shared model list in [utilities/meson.build](utilities/meson.build)
-  by consumer. Give each executable only its required sources and dependencies.
-  Confirm that editing Writer leaves Calculator, Backup and Sheets untouched.
-  *16 Dec 2026: the model and the shared app code are now compiled once, as the
-  `utilities-model` and `utilities-common` static libraries, instead of once per
-  program. A clean build fell from 2 min 44 s to 33 s on four cores (810 C
-  compile steps to 172). Editing Writer's model rebuilds in seconds but still
-  relinks every program. In CI the utilities part fell from 9.9 to 5.6 minutes
-  ([run](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49856413901)). Splitting by consumer remains open.*
-- [ ] Split the large utilities and shell unit tests into named GLib tests and
-  Meson suites. Reuse compiled models where practical. Run unit tests from the
-  graphical build when available and retain separate model-only checks for dependency
-  changes, scheduled verification and development without GTK.
+- [x] Split the shared model list in [utilities/meson.build](utilities/meson.build)
+  by consumer. The [dependency test](utilities/test/model-inputs.py) checks which
+  programs and tests use each model. Writer and Files share the Writer document
+  model because Files creates new documents. A Writer edit leaves Calculator,
+  Backup and Sheets untouched. A Notes edit now relinks only Notes and its test
+  program. Before this change it relinked all 37 apps.
+  The [local build comparison](DEVELOPMENT.md#checking-model-dependencies)
+  against the earlier Writer and Calculator split showed 10 C compilation steps
+  for Notes alone, down from 30. All 37 apps together took 256 steps, up from
+  255. Including test executables, the count fell from 297 to 295.
+  The earlier move to static libraries reduced the Utilities CI time from 9.9
+  to 5.6 minutes ([16 Dec run](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/49856413901)).
+- [x] Split the large Utilities test program into
+  [named Meson suites](DEVELOPMENT.md#utilities-models-and-tests). Reuse compiled
+  models for the apps and their tests. Keep a separate build for work without GTK.
+- [x] Split the shell tests into [nine Meson suites](DEVELOPMENT.md#shell-session-tests).
+  The [graphical build](shell/meson.build) shares session libraries with the tests.
+  [CI](tools/ci-part.sh) also tests without GTK on full runs and changes to the
+  shell’s Meson files. Both local builds passed the original 607 checks across
+  41 named GLib cases. Clean C compilation steps fell from 142 to 103 for the
+  graphical build including tests. Running only the desktop suite takes 9 steps.
+  Building all tests without GTK takes 59 steps, up from 50.
 - [ ] Share small fixtures for temporary profiles, clocks, documents, local servers,
   signing keyrings, process cleanup and logs. Replace fixed waits in the
   [shell session test](shell/test/in-session.sh) with bounded readiness checks.

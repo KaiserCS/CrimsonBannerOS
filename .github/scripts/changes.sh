@@ -5,7 +5,7 @@
 # from), so CI and a local run agree; the parts run side by side (tools/ci-part.sh). Everything runs for a release
 # tag, a manual or weekly run, a first push, a change to the checks themselves, or when the range can't be read.
 # ./check.sh still runs everything locally (PRINCIPLES.md, 4); this only saves time.
-# Writes name=value lines to $GITHUB_OUTPUT (or stdout): compositor, browser, installer_disk, packaging and full
+# Writes name=value lines to $GITHUB_OUTPUT (or stdout): compositor, browser, installer_disk, shell_model, packaging and full
 # true or false, and parts, a JSON list of tools/ci-part.sh's parts.
 set -u
 cd "$(dirname "$0")/../.."
@@ -19,7 +19,7 @@ json() { local s="" p; for p in "$@"; do s+="\"$p\","; done; echo "[${s%,}]"; }
 
 everything() {
   {
-    for j in compositor browser installer_disk packaging full; do echo "$j=true"; done
+    for j in compositor browser installer_disk shell_model packaging full; do echo "$j=true"; done
     echo "parts=$(json "${PARTS[@]}")"
   } >> "$out"
   echo "everything: $1"
@@ -72,6 +72,8 @@ done
   echo "compositor=$(selects compositor)"
   echo "browser=$(selects browser)"
   echo "installer_disk=$(selects installer-disk)"
+  # Ordinary shell edits already run the same tests in the graphical build.
+  echo "shell_model=$(has '^shell/(meson\.build|meson_options\.txt|meson\.options)$')"
   echo "parts=$(json "${parts[@]}")"
   # the Arch packages: their recipes and scripts, and anything that changes what a build needs: a package
   # reference, or a meson.build line that adds or drops a dependency (a new source file needs no new package; the

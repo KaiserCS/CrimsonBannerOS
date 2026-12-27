@@ -160,6 +160,8 @@ shell)
   # for real inside redstar-comp, with Files and Calculator open, Alt+Tab held, Task View and a search in Start
   shell/build.sh
   meson test -C shell/build --print-errorlogs
+  # Also verify the build without GTK on full runs and shell dependency changes.
+  if [ "${CHECK_SHELL_MODEL:-false}" = true ]; then model shell; fi
   utility_targets crimson-panels crimson-files crimson-calculator
   XDG_DATA_DIRS="$PWD/shell/test/fixtures:/usr/share" crimson-gtk/test/in-compositor.sh \
     env -u NO_AT_BRIDGE GTK_A11Y=atspi dbus-run-session -- python shell/test/accessibility.py \

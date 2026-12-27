@@ -128,8 +128,7 @@ public string[] rsync_args (string home, string into, string? previous, string[]
     return a;
 }
 
-/// rsync's exit code: 0 is a backup; 24 (files that went away while it ran) is one too; 23 (some files couldn't be
-/// read) is one with a note.
+/// rsync can leave a usable backup with warnings for unreadable (23) or vanished (24) files.
 public bool rsync_worked (int code) { return code == 0 || code == 23 || code == 24; }
 
 /// What a failed rsync means, in words (its code in brackets).
@@ -245,6 +244,9 @@ public class BackupRecord : Object {
     public int checked;
     public int mismatched;
 
+    // A partial transfer still makes a usable folder, but cannot clear a warning.
+    public bool clean { get { return ok && mismatched == 0 && message == ""; } }
+
     /// The check's result in words: "Checked 100 files, all match."
     public string check_text () {
         if (!ok) return message;
@@ -319,7 +321,7 @@ public class BackupHistory : Object {
     /// The last backup that worked.
     public BackupRecord? last_good {
         get {
-            for (int i = 0; i < items.length; i++) if (items[i].ok) return items[i];
+            for (int i = 0; i < items.length; i++) if (items[i].clean) return items[i];
             return null;
         }
     }
@@ -447,7 +449,7 @@ public string took_text (int64 seconds) {
 }
 
 /// Where things stand, for the top of Backup's window.
-public enum BackupState { NOT_CHOSEN, RUNNING, BACKED_UP, WAITING, NEEDS_DRIVE, LOCKED, FAILED }
+public enum BackupState { NOT_CHOSEN, RUNNING, BACKED_UP, WAITING, NEEDS_DRIVE, LOCKED, FAILED, WARNING }
 
 /// The headline for a state: "Your files are backed up", "Plug in Red drive to back up".
 public string backup_headline (BackupState state, string drive) {
@@ -457,6 +459,7 @@ public string backup_headline (BackupState state, string drive) {
     case BackupState.BACKED_UP: return "Your files are backed up";
     case BackupState.WAITING: return "“%s” is ready for the next backup".printf (drive);
     case BackupState.LOCKED: return "“%s” is locked".printf (drive);
+    case BackupState.WARNING: return "Check the last backup";
     case BackupState.FAILED: return "The last backup didn't finish";
     default: return "Plug in “%s” to back up".printf (drive);
     }
@@ -468,7 +471,7 @@ public BackupState backup_state (BackupSettings s, BackupRecord? last, BackupRec
     if (!s.chosen) return BackupState.NOT_CHOSEN;
     if (running) return BackupState.RUNNING;
     if (plugged && locked) return BackupState.LOCKED;
-    if (last != null && !last.ok && plugged) return BackupState.FAILED;
+    if (last != null && !last.clean) return last.ok ? BackupState.WARNING : BackupState.FAILED;
     // unplugged soon after a backup is the usual thing with a laptop: no cause for alarm until a day has gone by
     if (!plugged) return last_good != null && now - last_good.finished < 24 * 3600 ? BackupState.BACKED_UP : BackupState.NEEDS_DRIVE;
     if (last_good != null && now - last_good.finished < 2 * 3600) return BackupState.BACKED_UP;

@@ -13,7 +13,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 # (copied into the build: Meson's Vala won't compile a source from outside the project's folder)
 tree = get_option('tree')
 shared = []
-foreach f : ['model', 'videomodel', 'musicmodel', 'dvd']
+foreach f : ['paths', 'modelhelpers', 'playbackmodel', 'videomodel', 'musicmodel', 'dvd']
   shared += configure_file(input: tree / 'utilities/src' / f + '.vala', output: 'utilities-' + f + '.vala', copy: true)
 endforeach
 

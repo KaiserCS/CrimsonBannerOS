@@ -136,7 +136,10 @@ explained to the council deciding it. Encrypting plan files is left for a later 
 - Reports can be dropped on the window, chosen with "Choose report files", or put in `~/Documents/Plans/Reports`. Reports → "Write a blank
   report form" writes one to fill in.
 - **Capacity** files from Resources (`council,period,product,capacity[,basis,note]`) are taken in the same ways: each
-  council's latest line per product becomes its capacity (Councils).
+  council's latest line per product becomes its capacity (Councils). The plan saves the imported period in
+  `capacityPeriods`. Older lines and conflicting figures for the same period are flagged. Identical repeats
+  do nothing. Clearing a capacity in Councils also clears its imported period. Older plans start tracking
+  periods on the next import.
 - **Signatures:** a file with a signature beside it (`FILE.asc`, as Resources writes) is checked with GnuPG before it's
   taken in, and a file changed after signing is refused. Economy → Trusted keys lists the fingerprints that may sign;
   with any listed, unsigned files and other signers are refused. Each report shows who signed it, if anyone.
@@ -148,6 +151,8 @@ explained to the council deciding it. Encrypting plan files is left for a later 
   exported. It's refused if it's been taken in before, if a trusted key didn't sign it, or if it's a second decision
   from the same council that doesn't name the first. It enacts nothing. "Record the councils' decision" records the
   amount most councils adopted, each council one vote, and the plan's quorum still applies to a major shift.
+  Only replies to the latest distinct proposal exported for that product and period count. Earlier replies
+  stay in the file. Sending an identical proposal again leaves the tally unchanged.
 - **Needs** files (`council,period,request,product,unit,amount,due,delivered,cancelled[,kind,note]`, version 1;
   delivered and cancelled are totals to date) are taken in the same ways, after a preview. A line is refused, with the
   reason, if its council or product isn't in the plan, its unit isn't the product's, more is delivered and cancelled

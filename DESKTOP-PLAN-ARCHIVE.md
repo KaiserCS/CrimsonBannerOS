@@ -33,7 +33,7 @@ shell's copy identical to, and a settings fixture both shells' tests read) and t
 settings file, read and written key by key, keeping keys it doesn't know. Built and tested by `check.sh` and CI.
 
 **Then, the same day: the rest of step 2's first half, and step 3 as a testing session.** In `shell/session/`, with
-unit tests (`shell/test/unit.vala`, fixtures in `shell/test/fixtures/`): the programs (.desktop files; our own apps
+[unit tests](DEVELOPMENT.md#shell-session-tests) and fixtures in `shell/test/fixtures/`, we covered programs (.desktop files; our own apps
 are .desktop files too, so one list holds everything and the C# shell's pin ids keep working), Start's search
 (programs ranked, sums, files in the home folder), the window list and the virtual desktops from redstar-comp's
 lines, the connection to redstar-comp, where the desktop's icons sit (desktop.json), the taskbar's buttons, and the

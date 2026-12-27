@@ -15,6 +15,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
 
     private Gtk.Box nav = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
     private Gtk.Label org_name = new Gtk.Label ("");
+    private Exchange.SaveWarning save_warning = new Exchange.SaveWarning ();
     private Gtk.Label file_line = new Gtk.Label ("");
     private Gtk.Entry recorder = new Gtk.Entry ();
     private Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
@@ -75,6 +76,8 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         file_line.wrap_mode = Pango.WrapMode.CHAR;
         file_line.max_width_chars = 24;
         foot.append (file_line);
+        save_warning.retry.connect (() => { save (); });
+        foot.append (save_warning);
         side.append (foot);
 
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
@@ -176,9 +179,16 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         Idle.add (() => { scroll.vadjustment.value = v; return Source.REMOVE; });
     }
 
-    private void save () {
-        if (!persist) return;
-        try { org.save (); } catch (Error e) { say ("Couldn't save: " + e.message, true); }
+    private bool save () {
+        if (!persist) return true;
+        try {
+            org.save ();
+            save_warning.visible = false;
+            return true;
+        } catch (Error e) {
+            save_warning.failed (e);
+            return false;
+        }
     }
 
     /// An action that changes the record: done, saved, the page shown again; a refusal said plainly.
@@ -188,8 +198,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         message = "";
         try {
             a ();
-            save ();
-            if (done.length > 0) say (done);
+            if (save () && done.length > 0) say (done);
         } catch (Error e) {
             say (e.message, true);
         }
@@ -405,8 +414,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
             drop_panels ();
             org = fresh;
             persist = true;
-            save ();
-            say ("Started. Next, add its members, then adopt its rules.");
+            if (save ()) say ("Started. Next, add its members, then adopt its rules.");
             show_page ("members");
         });
         r.append (create);
@@ -429,6 +437,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
                         var other = Organization.load (path);
                         drop_panels ();
                         org = other;
+                        save_warning.visible = false;
                         persist = true;
                         recorder.text = org.recorder;
                         remember (path);
@@ -453,8 +462,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
 
     public static void remember (string path) {
         var cfg = Path.build_filename (Environment.get_user_config_dir (), "crimson-council");
-        DirUtils.create_with_parents (cfg, 0755);
-        try { FileUtils.set_contents (Path.build_filename (cfg, "last"), path); } catch (Error e) { }
+        try { Exchange.save_private (Path.build_filename (cfg, "last"), path); } catch (Error e) { }
     }
 
     // ── members ──
@@ -1384,8 +1392,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
             else if (kind == "PDF") { path = Path.build_filename (dir, name + ".pdf"); Minutes.pdf (cur.text, path); }
             else { path = Path.build_filename (dir, "%s-%s.json".printf (m.date, m.id)); FileUtils.set_contents (path, Minutes.meeting_json (org, m)); }
             org.record ("exported", "%s: %s".printf (m.id, path));
-            save ();
-            say ("Written to %s".printf (path));
+            if (save ()) say ("Written to %s".printf (path));
         } catch (Error e) { say ("Couldn't export: " + e.message, true); }
         refresh ();
     }

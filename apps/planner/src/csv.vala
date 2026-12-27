@@ -145,6 +145,14 @@ namespace PlanCsv {
             if (later) continue;
             var c = plan.council_named (l.council, true);
             if (c == null) continue;
+            int latest = c.capacity_period.get (l.product);
+            if (l.period <= latest) {
+                if (l.period == latest && c.cap (l.product) == l.capacity) continue;
+                cap.problems.add ("%s already has a capacity for %s from period %d. Check it in Councils.".printf (
+                    l.council, l.product, latest));
+                continue;
+            }
+            c.capacity_period.insert (l.product, l.period);
             c.capacity.insert (l.product, l.capacity);
             applied++;
         }

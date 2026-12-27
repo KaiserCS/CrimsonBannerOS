@@ -84,6 +84,8 @@ void test_strength () {
 
 void test_input () {
     var p = new Plan ();
+    assert (p.layout == "" && !("layout=erase" in p.to_input ()));
+    p.layout = "erase";
     p.disk = "/dev/sda"; p.fs = FileSystem.EXT4; p.full_name = " Alex\nRivera "; p.user = "alex";
     p.password = "a=b c"; p.hostname = "box"; p.keyboard = "de:nodeadkeys"; p.timezone = "Europe/London"; p.autologin = true;
     var s = p.to_input ();
@@ -141,7 +143,11 @@ void test_disks () {
     assert (Disks.problem (usb) != null);
     var nvme = disks[2];
     assert (nvme.label () == "NVMe drive, 1.0 TB (nvme0n1)");
-    assert (nvme.holds.length == 0 && nvme.holds_text () == "Nothing on it yet.");
+    assert (nvme.holds.length == 0 && nvme.holds_short () == "Contents unknown");
+    assert ("Check this drive" in nvme.holds_text ());
+    var unknown = Disks.parse ("""{"blockdevices":[{"name":"vda","type":"disk","size":42949672960,
+        "children":[{"type":"part","size":32000000000,"fstype":null}]}]}""");
+    assert (unknown[0].holds_short () == "Unrecognised partitions");
     var mmc = disks[3];
     assert ("small" in Disks.problem (mmc));
     assert (Disks.parse ("not json") == null);

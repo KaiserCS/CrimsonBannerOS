@@ -32,6 +32,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
 
     private Gtk.Box nav = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
     private Gtk.Box view_switch = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+    private Exchange.SaveWarning save_warning = new Exchange.SaveWarning ();
     private Gtk.Label file_line = new Gtk.Label ("");
     private Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
     private SimplePages simple_pages;
@@ -92,6 +93,8 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         file_line.wrap = true;
         file_line.max_width_chars = 26;
         foot.append (file_line);
+        save_warning.retry.connect (() => { save_plan (); });
+        foot.append (save_warning);
         side.append (foot);
 
         // pages fit the window's width; only wide tables scroll sideways, each in its own panel
@@ -159,7 +162,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         for (var c = nav.get_first_child (); c != null; c = c.get_next_sibling ()) {
             if (c.get_data<string> ("page") == id) c.add_css_class ("on"); else c.remove_css_class ("on");
         }
-        file_line.label = path == null ? "Not saved" : "Saved in Plans as " + Path.get_basename (path);
+        file_line.label = path == null ? "Not saved" : Path.get_basename (path);
         Gtk.Widget content;
         switch (id) {
         case "economy": content = economy_page (); break;
@@ -439,9 +442,13 @@ public class PlannerWindow : Gtk.ApplicationWindow {
             }
             inputs.append (wide (m));
             var r = result ();
-            inputs.append (muted (r.productive
-                ? "The economy is productive: its sectors make more than they use up (the table's largest eigenvalue is %s, under 1).".printf (Engine.fixed (r.spectral_radius, 3))
-                : (r.problem ?? "")));
+            string summary = r.problem ?? "";
+            if (r.productive) {
+                summary = "The economy is productive.";
+                if (r.spectral_radius.is_nan ()) summary += " The eigenvalue estimate did not converge.";
+                else summary += " The input table's largest eigenvalue is about %s.".printf (Engine.fixed (r.spectral_radius, 3));
+            }
+            inputs.append (muted (summary));
             col.append (inputs);
         }
 
@@ -571,7 +578,11 @@ public class PlannerWindow : Gtk.ApplicationWindow {
                 for (int j = 0; j < plan.products.length; j++) {
                     var id = plan.products[j].id;
                     g.attach (number (c.has (id) ? (double?) c.cap (id) : null, (v) => {
-                        if (v != null) c.capacity.insert (id, v); else c.capacity.remove (id);
+                        if (v != null) c.capacity.insert (id, v);
+                        else {
+                            c.capacity.remove (id);
+                            c.capacity_period.remove (id);
+                        }
                         changed ();
                     }, 96, true), j + 1, ci + 1);
                 }
@@ -1113,6 +1124,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
     private void answers_cell (Gtk.Box s, ProductResult p) {
         var list = Decisions.answers (plan, period, p.product.id);
         if (list.length == 0) return;
+        s.append (muted ("Replies to the latest proposal (%.12s)".printf (list[0].proposal)));
         for (int i = 0; i < list.length; i++) {
             var a = list[i];
             string what;
@@ -1270,7 +1282,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
     // ── files ──
 
     private static string path_for (Plan plan) {
-        DirUtils.create_with_parents (plans_folder (), 0755);
+        DirUtils.create_with_parents (plans_folder (), 0700);
         var b = PlanCsv.safe (plan.name);
         var p = Path.build_filename (plans_folder (), b + ".plan.json");
         for (int k = 2; FileUtils.test (p, FileTest.EXISTS); k++) p = Path.build_filename (plans_folder (), "%s %d.plan.json".printf (b, k));
@@ -1310,6 +1322,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
     internal void open_file (string file, bool quiet = false) {
         try {
             plan = Plan.load (file);
+            save_warning.visible = false;
             path = file;
             result_ = null;
             if (!quiet) say ("Opened %s.".printf (Path.get_basename (file)));
@@ -1332,8 +1345,10 @@ public class PlannerWindow : Gtk.ApplicationWindow {
 
     internal void save_plan () {
         if (!autosave || path == null) return;
-        try { plan.save (path); }
-        catch (Error e) { say ("The plan couldn't be saved: " + e.message, true); }
+        try {
+            plan.save (path);
+            save_warning.visible = false;
+        } catch (Error e) { save_warning.failed (e); }
     }
 
     // ── the view: simple or advanced, remembered ──

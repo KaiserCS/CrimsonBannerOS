@@ -6,6 +6,24 @@
 // names the reference of the record it answers, so it can only be matched to that exact proposal.
 namespace Exchange {
 
+    /// Keep the full working record private. GLib writes a unique sibling and
+    /// atomically replaces the destination, including on a first save.
+    internal void save_private (string path, string text) throws Error {
+        var dir = Path.get_dirname (path);
+        if (DirUtils.create_with_parents (dir, 0700) != 0)
+            throw new FileError.FAILED ("Couldn't create %s: %s", dir, strerror (errno));
+        // Writing directly to an existing path can inherit its previous, wider
+        // permissions. Stage in the same directory so the final rename is atomic.
+        var tmp = Path.build_filename (dir, ".crimson-" + Uuid.string_random ());
+        FileUtils.set_contents_full (tmp, text, text.length,
+            FileSetContentsFlags.CONSISTENT | FileSetContentsFlags.DURABLE, 0600);
+        if (FileUtils.rename (tmp, path) != 0) {
+            var reason = strerror (errno);
+            FileUtils.unlink (tmp);
+            throw new FileError.FAILED ("Couldn't save %s: %s", path, reason);
+        }
+    }
+
     /// A single line of text a record can carry: present, short, no control or line-separating characters.
     internal void check_line (string? field, string what, bool may_be_empty = false) throws Error {
         if (field == null || (!may_be_empty && field.strip () == "") || field.length > 512 ||

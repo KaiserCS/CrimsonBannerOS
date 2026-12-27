@@ -35,7 +35,8 @@ if get_option('app')
   foreach f : ['helper', 'answer', 'picker']
     models_client += configure_file(input: tree / 'apps/models/client' / f + '.vala', output: 'models-' + f + '.vala', copy: true)
   endforeach
-  executable('crimson-council', model, theme, theme_resources, models_client, 'src/window.vala', 'src/local-panel.vala',
+  save_warning = configure_file(input: tree / 'apps/exchange/save-warning.vala', output: 'save-warning.vala', copy: true)
+  executable('crimson-council', model, save_warning, theme, theme_resources, models_client, 'src/window.vala', 'src/local-panel.vala',
     'src/main.vala',
     dependencies: base + [gtk], install: true)
   install_data('crimson-council.desktop', install_dir: get_option('datadir') / 'applications')

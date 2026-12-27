@@ -23,15 +23,6 @@ themepack = configure_file(input: '../crimson-gtk/themepack.vala', output: 'them
 settingsindex = configure_file(input: '../crimson-gtk/settingsindex.vala', output: 'settingsindex.vala', copy: true)
 # the people and folders on a Windows drive, for importing their browsers' bookmarks (Welcome copies their files)
 windowsdrive = configure_file(input: '../utilities/src/windowsdrive.vala', output: 'windowsdrive.vala', copy: true)
-session = [holidays, forecast, quotes, themepack, settingsindex, windowsdrive] + files('session/paths.vala', 'session/settings.vala', 'session/apps.vala', 'session/search.vala',
-                'session/windows.vala', 'session/shellsettings.vala', 'session/desktops.vala', 'session/comp.vala', 'session/layout.vala',
-                'session/status.vala', 'session/tasks.vala', 'session/taskprogress.vala', 'session/switching.vala', 'session/autostart.vala',
-                'session/defaultapps.vala', 'session/windowsprogram.vala', 'session/nightlight.vala', 'session/idle.vala', 'session/notifications.vala',
-                'session/recent.vala', 'session/jumplist.vala', 'session/tiles.vala', 'session/live.vala', 'session/tray.vala', 'session/lockpassword.vala',
-                'session/cliphistory.vala', 'session/sessionenv.vala', 'session/drives.vala', 'session/background.vala', 'session/fileops.vala',
-                'session/lookandfeel.vala', 'session/sounds.vala', 'session/soundvolume.vala', 'session/net.vala', 'session/vpn.vala', 'session/netaddr.c',
-                'session/diagnostics.vala', 'session/browserdata.vala', 'session/browserimport.vala', 'session/taskbaredge.vala', 'session/icontiles.vala', 'session/tablet.vala')
-
 # where the wallpapers are installed (session/paths.vala)
 add_project_arguments('-DCRIMSON_DATADIR="' + (get_option('prefix') / get_option('datadir')) + '"', language: 'c')
 install_subdir('../assets/wallpapers', install_dir: get_option('datadir') / 'backgrounds' / 'crimson-banner', strip_directory: true)
@@ -41,13 +32,62 @@ install_data('../assets/avatar.png', install_dir: get_option('datadir') / 'crims
 # an administrator's password for turning a child's account back (SetAccountType)
 install_data('data/org.redstaros.shell.policy', install_dir: get_option('datadir') / 'polkit-1' / 'actions')
 
-# what sends a program's progress, to test with what reads it
+# Compile the session code once. A focused test needs only its services and
+# their prerequisites. The GTK shell links the same libraries as the tests.
+prefs = static_library('session-preferences', 'session/paths.vala', 'session/settings.vala',
+  'session/taskbaredge.vala', dependencies: base)
+programs = static_library('session-apps', settingsindex, 'session/apps.vala', 'session/search.vala',
+  'session/autostart.vala', 'session/defaultapps.vala', 'session/windowsprogram.vala',
+  link_with: prefs, dependencies: base)
+devices = static_library('session-devices', 'session/status.vala', 'session/soundvolume.vala',
+  'session/tablet.vala', 'session/nightlight.vala', link_with: prefs, dependencies: base)
+windows = static_library('session-windows', 'session/windows.vala', 'session/desktops.vala',
+  'session/comp.vala', 'session/switching.vala', 'session/idle.vala', 'session/cliphistory.vala',
+  link_with: [prefs, devices], dependencies: base)
+taskbar = static_library('session-taskbar', 'session/tasks.vala', 'session/taskprogress.vala',
+  'session/notifications.vala', 'session/tray.vala',
+  link_with: [prefs, programs, devices, windows], dependencies: base)
+desktop = static_library('session-desktop', 'session/layout.vala', 'session/fileops.vala',
+  'session/drives.vala', 'session/background.vala', link_with: prefs, dependencies: base)
+recent = static_library('session-recent', 'session/recent.vala', 'session/jumplist.vala',
+  link_with: prefs, dependencies: base)
+tiles = static_library('session-tiles', holidays, forecast, quotes, 'session/tiles.vala',
+  'session/live.vala', link_with: [prefs, recent], dependencies: base)
+browser = static_library('session-browser', windowsdrive, 'session/browserdata.vala',
+  'session/browserimport.vala', 'session/diagnostics.vala', link_with: prefs, dependencies: base)
+appearance = static_library('session-appearance', 'session/sessionenv.vala', 'session/lookandfeel.vala',
+  'session/sounds.vala', link_with: prefs, dependencies: base)
+icons = static_library('session-icons', 'session/icontiles.vala',
+  link_with: [prefs, programs, appearance], dependencies: base)
+services = static_library('session-services', 'session/lockpassword.vala', 'session/net.vala',
+  'session/vpn.vala', 'session/netaddr.c', link_with: prefs, dependencies: base)
+settings = static_library('session-settings', themepack, 'session/shellsettings.vala',
+  link_with: [prefs, programs, devices, browser, services], dependencies: base)
+
+# Only the taskbar tests need to send application progress as well as receive it.
 taskprogress = configure_file(input: '../crimson-gtk/taskprogress.vala', output: 'crimson-taskprogress.vala', copy: true)
-unit = executable('shell-unit', session, taskprogress, 'test/unit.vala', dependencies: base)
-test('the session: settings, programs and search, windows, virtual desktops, the icons\' places, the D-Bus description', unit,
-  env: ['SHELL_FIXTURES=' + meson.current_source_dir() / 'test' / 'fixtures',
-        'SHELL_DATA=' + meson.current_source_dir() / 'data',
-        'CRIMSON_WALLPAPERS=' + meson.current_source_dir() / '..' / 'assets' / 'wallpapers'])
+support = static_library('shell-test-support', 'test/support.vala', dependencies: base)
+test_env = {
+  'SHELL_FIXTURES': meson.current_source_dir() / 'test' / 'fixtures',
+  'SHELL_DATA': meson.current_source_dir() / 'data',
+  'CRIMSON_WALLPAPERS': meson.current_source_dir() / '..' / 'assets' / 'wallpapers',
+}
+foreach group : [
+    ['apps', [programs]],
+    ['windows', [devices, windows]],
+    ['taskbar', [programs, devices, windows, taskbar], [taskprogress]],
+    ['desktop', [desktop]],
+    ['tiles', [recent, tiles]],
+    ['browser', [browser]],
+    ['appearance', [programs, appearance, icons]],
+    ['services', [devices, recent, appearance, services]],
+    ['settings', [programs, devices, windows, browser, appearance, services, settings]],
+  ]
+  name = group[0]
+  unit = executable('shell-' + name + '-unit', 'test/' + name + '-unit.vala', group.get(2, []),
+    link_with: [support, prefs] + group[1], dependencies: base)
+  test('Shell ' + name, unit, suite: name, env: test_env, protocol: 'tap')
+endforeach
 
 if get_option('app')
   gtk = dependency('gtk4', version: '>= 4.14')
@@ -73,9 +113,11 @@ if get_option('app')
   foreach part : ['client/helper', 'src/assistant', 'src/desktop', 'src/system', 'src/speech', 'src/microphone']
     voice += configure_file(input: '../apps/models/' + part + '.vala', output: 'models-' + part.split('/')[1] + '.vala', copy: true)
   endforeach
-  executable('crimson-shell', session, voice, 'src/voice.vala', 'src/wake.vala', gauge, skyart, theme, accentpicture, theme_resources, pictures, built,
+  executable('crimson-shell', voice, 'src/voice.vala', 'src/wake.vala', gauge, skyart, theme, accentpicture, theme_resources, pictures, built,
     'src/main.vala', 'src/look.vala', 'src/desktop.vala', 'src/taskbar.vala', 'src/taskrow.vala', 'src/start.vala', 'src/service.vala',
     'src/tasklight.vala', 'src/switcher.vala', 'src/taskview.vala', 'src/notify.vala', 'src/tiles.vala', 'src/notetile.vala', 'src/tileart.vala', 'src/stationarytile.vala', 'src/tray.vala', 'src/touch.vala', 'src/lock.vala', 'src/snapassist.vala', 'src/windowpicture.vala', 'src/windowcard.vala', 'src/desktoptray.vala', 'src/sign.vala', 'src/icontiles.vala', 'src/drives.vala', 'src/background.vala', 'src/pam.c',
+    link_with: [prefs, programs, devices, windows, taskbar, desktop, recent, tiles,
+                browser, appearance, icons, services, settings],
     dependencies: base + [gtk, meson.get_compiler('c').find_library('dl', required: false)], install: true)
   # test/in-session.sh's key presser (Alt+Tab held, Super+Tab): a virtual keyboard of our own, not installed
   executable('keys', 'test/keys.c', dependencies: [dependency('wayland-client'), dependency('xkbcommon')])

@@ -12,11 +12,16 @@ mkdir /mnt/test-root
 root=/mnt/test-root
 case $fs in
   btrfs)
-    mount -o subvolid=5 "$device" "$root"
+    mount -t btrfs -o ro,nologreplay,subvolid=5 "$device" "$root"
     test "$(cat "$root/@/usr/share/crimson-snapshot-test")" = 2
     snapshots=("$root"/@/.snapshots/[0-9]*/snapshot)
     test "${#snapshots[@]}" = 1
     id=$(basename "$(dirname "${snapshots[0]}")")
+    crimson-restore-btrfs --check "$root" "$id"
+    test ! -e "$root/@restore-$id"
+    test "$(cat "$root/@home/tester/after-upgrade")" = keep-me
+    umount "$root"
+    mount -t btrfs -o subvolid=5 "$device" "$root"
     crimson-restore-btrfs --restore "$root" "$id"
     test "$(cat "$root/@failed-$id/usr/share/crimson-snapshot-test")" = 2
     test "$(cat "$root/@/usr/share/crimson-snapshot-test")" = 1

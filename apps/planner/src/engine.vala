@@ -191,12 +191,25 @@ namespace Engine {
         var labour = new double[n];
         for (int i = 0; i < n; i++) labour[i] = plan.products[i].labour;
         var ia = identity_minus (a, n);
-        double[]? x = rho < 1 ? solve (ia, n, final_d) : null;
-        double[]? v = rho < 1 ? solve (transpose (ia, n), n, labour) : null;
+        // For nonnegative A, a positive u with Au < u proves productivity, even in
+        // sectors with no demand. The displayed eigenvalue is only an estimate.
+        var ones = new double[n];
+        for (int i = 0; i < n; i++) ones[i] = 1;
+        var u = solve (ia, n, ones);
+        bool productive = u != null;
+        if (u != null) {
+            var used = multiply (a, n, u);
+            for (int i = 0; i < n; i++)
+                if (!(u[i] > 0 && used[i] < u[i]) || u[i].is_infinity () != 0) productive = false;
+        }
+        double[]? x = productive ? solve (ia, n, final_d) : null;
+        double[]? v = productive ? solve (transpose (ia, n), n, labour) : null;
         res.spectral_radius = rho;
         if (x == null || v == null) {
             res.productive = false;
-            res.problem = "This economy can't produce a surplus: its sectors use up as much as they make, or more (the input table's largest eigenvalue is %s, and has to be under 1). Lower some inputs in Economy.".printf (fixed (rho, 3));
+            res.problem = rho >= 1
+                ? "This economy can't produce a surplus. The input table's largest eigenvalue is %s and has to be under 1. Lower some inputs in Economy.".printf (fixed (rho, 3))
+                : "Planner couldn't verify that this economy can produce a surplus. Check the inputs in Economy.";
             return res;
         }
         res.productive = true;
@@ -269,23 +282,26 @@ namespace Engine {
             self_[i] = double.max (1, solve (ia, n, e)[i]);
         }
         for (int round = 0; round < 100; round++) {
-            bool over = false;
+            bool cut = false;
+            double scale = 1;
             for (int i = 0; i < n; i++) {
                 if (capacity[i] == null) continue;
                 double cap = (double) capacity[i];
                 if (x[i] <= cap * (1 + 1e-9)) continue;
-                over = true;
                 var name = plan.products[i].name + " capacity";
                 if (!contains (f.limits, name)) f.limits.add (name);
-                if (d[i] > 1e-9) d[i] = double.max (0, d[i] - (x[i] - cap) / self_[i]);
-                else {
-                    // its own demand is gone: what's left is the other sectors' use of it, so everything shrinks
-                    double k = x[i] > 0 ? cap / x[i] : 0;
-                    for (int j = 0; j < n; j++) d[j] *= k;
-                }
+                if (d[i] > 1e-9) {
+                    d[i] = double.max (0, d[i] - (x[i] - cap) / self_[i]);
+                    cut = true;
+                } else scale = double.min (scale, cap / x[i]);
+            }
+            // Recompute after direct cuts. Shared limits all refer to the same
+            // output, so apply only the tightest ratio once.
+            if (!cut) {
+                if (scale >= 1) break;
+                for (int j = 0; j < n; j++) d[j] *= scale;
             }
             x = solve (ia, n, d);
-            if (!over) break;
         }
         var avail = plan.settings.labour_available;
         if (avail != null && dot (labour, x) > (double) avail * (1 + 1e-9)) {
@@ -521,16 +537,14 @@ namespace Engine {
     /// multiplication. Under 1, the economy is productive: (I − A)⁻¹ exists and has no negative entries.
     public double spectral_radius (double[] a, int n) {
         if (n == 0) return 0;
-        // a little added to every entry keeps the iteration from cycling on tables with zeros (it changes the
-        // eigenvalue by at most n·ε, well under what matters here)
-        const double EPS = 1e-9;
+        // Start unshifted so acyclic chains reach zero. Adding the identity
+        // after n steps breaks cycles and shifts the Perron root by exactly 1.
         var x = new double[n];
         for (int i = 0; i < n; i++) x[i] = 1.0 / n;
         double lambda = 0;
         for (int it = 0; it < 2000; it++) {
-            var y = new double[n];
-            for (int i = 0; i < n; i++)
-                for (int j = 0; j < n; j++) y[i] += (a[i * n + j] + EPS) * x[j];
+            var y = multiply (a, n, x);
+            if (it >= n) for (int i = 0; i < n; i++) y[i] += x[i];
             double norm = 0;
             for (int i = 0; i < n; i++) norm += y[i];
             if (norm <= 0) return 0;
@@ -538,10 +552,11 @@ namespace Engine {
             double change = 0;
             for (int i = 0; i < n; i++) change += Math.fabs (y[i] - x[i]);
             x = y;
-            if (Math.fabs (norm - lambda) < 1e-12 && change < 1e-12) { lambda = norm; break; }
+            if (it > n && Math.fabs (norm - lambda) < 1e-12 && change < 1e-12)
+                return double.max (0, norm - 1);
             lambda = norm;
         }
-        return double.max (0, lambda - n * EPS);
+        return double.NAN;
     }
 
     // ── figures as words ──

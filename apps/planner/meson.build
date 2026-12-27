@@ -54,7 +54,8 @@ if get_option('app')
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
   answer_sheet = configure_file(input: tree / 'apps/models/client/answer.vala', output: 'models-answer.vala', copy: true)
-  executable('crimson-planner', model, theme, theme_resources, models_client, answer_sheet, 'src/parts.vala',
+  save_warning = configure_file(input: tree / 'apps/exchange/save-warning.vala', output: 'save-warning.vala', copy: true)
+  executable('crimson-planner', model, save_warning, theme, theme_resources, models_client, answer_sheet, 'src/parts.vala',
     'src/window.vala', 'src/simple.vala', 'src/explain.vala', 'src/local-panel.vala', 'src/copilot-page.vala', 'src/period-pages.vala',
     'src/main.vala',
     dependencies: base + [gtk], install: true)

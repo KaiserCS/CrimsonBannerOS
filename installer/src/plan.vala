@@ -20,7 +20,7 @@ public class Plan : Object {
     }
 
     public string swap = "auto";
-    public string layout = "erase";
+    public string layout = "";
     public string esp_id = "";
     public string root_id = "";
     public string mounts = "";

@@ -31,5 +31,8 @@ executable('crimson-installer', core, theme, theme_resources, resources,
   'src/accountpage.vala', 'src/reviewpage.vala', 'src/installpages.vala', 'src/window.vala', 'src/main.vala',
   dependencies: [glib, gobject, gio, giounix, json, gtk, math],
   install: true)
+executable('installer-disk-test', core, theme, theme_resources, resources,
+  'src/parts.vala', 'src/diskbar.vala', 'src/diskpage.vala', 'test/diskpage.vala',
+  dependencies: [glib, gobject, gio, giounix, json, gtk, math])
 install_data('crimson-install-system', install_dir: get_option('libexecdir') / 'crimson-installer', install_mode: 'rwxr-xr-x')
 install_data('data/crimson-installer.desktop', install_dir: get_option('datadir') / 'applications')

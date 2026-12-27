@@ -151,7 +151,6 @@ public class DiskPage : Gtk.Box {
         beside_choice = Parts.choice ("Install alongside", "", erase_choice, out t, out beside_text);
         manual_choice = Parts.choice ("Choose partitions", "", erase_choice, out t, out manual_text);
         advanced_choice = Parts.choice ("Advanced partitioning", "Create or resize them in Calamares.", erase_choice, out t, out t);
-        erase_choice.active = true;
         Gtk.CheckButton[] all = { erase_choice, beside_choice, manual_choice, advanced_choice };
         for (int i = 0; i < all.length; i++) {
             all[i].hexpand = true;
@@ -514,12 +513,13 @@ public class DiskPage : Gtk.Box {
         manual_text.label = manual_choice.sensitive ? "Uses those there. The system's is erased."
                           : !uefi ? "Needs the USB stick started in UEFI mode." : "Needs an EFI and a 20 GiB Linux partition.";
         reset_roles (d);
-        // never fall back to erasing: a choice this drive can't have goes to the one that asks again
-        if ((!beside_choice.sensitive && beside_choice.active) || (!manual_choice.sensitive && manual_choice.active))
-            advanced_choice.active = true;
-        // Windows is never erased by a choice nobody made
-        if (d.windows && erase_choice.active) erase_choice.active = false;
-        else if (!d.windows && none_chosen ()) erase_choice.active = true;
+        // A layout and its passphrase belong to one target, even when the
+        // next disk looks blank or has the same partitions.
+        erase_choice.active = false;
+        beside_choice.active = false;
+        manual_choice.active = false;
+        advanced_choice.active = false;
+        encrypt_check.active = false;
         update ();
     }
 
@@ -528,7 +528,7 @@ public class DiskPage : Gtk.Box {
         if (!ready_built) return;
         var d = chosen_disk ();
         plan.encrypt = encrypt_check.active && erase_choice.active;
-        plan.layout = beside_choice.active ? "free" : manual_choice.active ? "manual" : none_chosen () ? "" : "erase";
+        plan.layout = erase_choice.active ? "erase" : beside_choice.active ? "free" : manual_choice.active ? "manual" : "";
         plan.esp_id = plan.root_id = plan.mounts = plan.mount_review = "";
         manual_review = "";
 
@@ -578,7 +578,10 @@ public class DiskPage : Gtk.Box {
     private bool work_out (Disk? d, out string said) {
         if (advanced) { said = "Calamares takes it from here, with the choices it offers."; return true; }
         if (d == null) { said = "Connect a drive of at least 20 GiB, then start the installer again."; return false; }
-        if (plan.layout == "") { said = "Windows is on this disk: choose what happens to it."; return false; }
+        if (plan.layout == "") {
+            said = d.windows ? "Windows is on this disk. Choose what happens to it." : "Choose how to install on this disk.";
+            return false;
+        }
         if (plan.layout == "erase") {
             said = "Nothing is erased yet: that happens when you press Erase and install.";
             if (plan.encryption_ready ()) return true;

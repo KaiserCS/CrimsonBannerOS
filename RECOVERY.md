@@ -22,26 +22,48 @@ installed filesystem before continuing. Never format a partition here.
 
 For temporary access try the GRUB snapshot menu first. Changes to home
 persist even during a temporary boot. For permanent recovery from the ISO,
-mount the top level and inspect the dates and descriptions.
+start with a read-only mount. This procedure requires the standard Linux
+kernel, with `@`, `@home`, `@cache` and `@log` on the same filesystem.
+It excludes encrypted installations with a separate `/boot` and layouts
+with a separate home partition. Leave `/boot/efi` alone.
+
+Inspect the dates and descriptions. The read-only mount skips journal
+replay so inspection leaves the disk untouched.
 
     top=/mnt/crimson-top
     sudo mkdir -p "$top"
-    sudo mount -o subvolid=5 "$root" "$top"
+    sudo mount -t btrfs -o ro,nologreplay,subvolid=5 "$root" "$top"
     sudo ls "$top"
     sudo find "$top/@/.snapshots" -mindepth 2 -maxdepth 2 -name info.xml -exec grep -HE 'date|description' {} +
 
 Choose the last working snapshot before the upgrade. Replace 42 below with
-its number. Verify the installation and snapshot before the final command,
-which immediately replaces the active root.
+its number. Check the UUID and the home mount against the installed system.
 
     sudo cat "$top/@/etc/fstab"
+    sudo cat "$top/@/.snapshots/42/info.xml"
+    sudo cat "$top/@/.snapshots/42/snapshot/etc/fstab"
+    sudo crimson-restore-btrfs --check "$top" 42
+
+The check inspects the mount layout, snapshot, boot files, package lock
+and recovery directories. It cannot prove the kernel will boot. If it
+fails, keep the disk read-only and investigate. If the helper does not
+recognise `--check`, use a newer verified ISO.
+
+Only after a successful check, unmount and mount again for writing. The
+last command repeats the checks and immediately replaces the active root.
+Stop if any step fails or the snapshot has changed after the new mount.
+
+    sudo umount "$top"
+    sudo mount -t btrfs -o subvolid=5 "$root" "$top"
     sudo cat "$top/@/.snapshots/42/info.xml"
     sudo crimson-restore-btrfs --restore "$top" 42
 
 On success a writable copy becomes @. The old root remains as @failed-42.
 The Snapper history stays under @/.snapshots. Home, cache and logs remain
 separate. If interrupted or refused, stop and inspect @, @restore-42 and
-@failed-42 from the top level. The history may still be in @restore-42.
+@failed-42 from the top level. If the exchange failed, @restore-42
+may contain the snapshot history. If only the final rename failed,
+@restore-42 holds the previous root and @ already holds the restored system.
 Keep all copies and get help before retrying or moving anything.
 
     sync

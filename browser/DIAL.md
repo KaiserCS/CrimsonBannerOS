@@ -47,4 +47,5 @@ Each moment is a time in seconds and the places of its tabs in `Pages`, counted 
 ## Checking it
 
 `browser/test/dial-test.vala` (with `meson test`) checks what's remembered, for how long, and damaged files. The self-test
-(`browser/test/run-selftest.sh`) turns the dial in the real browser. `shell/test/unit.vala` checks clearing from Settings.
+(`browser/test/run-selftest.sh`) turns the dial in the real browser. The [shell browser tests](../shell/test/browser-unit.vala)
+check clearing from Settings.

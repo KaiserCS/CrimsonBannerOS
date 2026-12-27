@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // crimson-installer: puts Crimson Banner OS on a disk, from the live system (ROADMAP, 5).
 //   crimson-installer                       the installer
-//   crimson-installer --test-plan FILE      fills its fields from FILE (KEY=VALUE lines: disk, fs, fullname, user,
+//   crimson-installer --test-plan FILE      fills its fields from FILE (KEY=VALUE lines: disk, layout=erase, fs, fullname, user,
 //                                           password, hostname, autologin, keyboard, timezone), goes through the
 //                                           pages and installs; exits 0 once installed, 1 if not (the ISO's test)
 //   crimson-installer --sample [PAGE]       a page with sample choices, touching nothing: region, disk, alongside,
@@ -23,7 +23,7 @@ int main (string[] args) {
         else if (args[i] == "--screenshot" && i + 1 < args.length) { shot = args[++i]; if (mode == Mode.NORMAL) mode = Mode.SAMPLE; }
         else if (args[i] == "--help" || args[i] == "-h") {
             print ("crimson-installer: puts Crimson Banner OS on this computer's disk.\n" +
-                   "  --test-plan FILE   install to the explicit disk in FILE (for the ISO's test)\n" +
+                   "  --test-plan FILE   erase the named disk in FILE (requires layout=erase for the ISO test)\n" +
                    "  --sample [PAGE]    a page with sample choices: region, disk, keep-windows, alongside, encrypted, manual, manual-review, manual-change, account, review, installing, done, failed\n" +
                    "  --screenshot FILE  draw it to FILE, then close\n");
             return 0;
@@ -41,20 +41,20 @@ int main (string[] args) {
             if (line.strip () == "" || line.has_prefix ("#")) continue;
             if (eq <= 0) { printerr ("Malformed installer plan\n"); return 2; }
             string key = line.substring (0, eq).strip ();
-            if (values.contains (key) || !(key in new string[] {"disk", "fs", "swap", "encrypt", "passphrase", "fullname", "user", "password",
+            if (values.contains (key) || !(key in new string[] {"disk", "layout", "fs", "swap", "encrypt", "passphrase", "fullname", "user", "password",
                                                                "hostname", "autologin", "keyboard", "timezone", "locale", "rootpassword"})) {
                 printerr ("Unknown or repeated installer setting\n");
                 return 2;
             }
             values[key] = line.substring (eq + 1);
         }
-        if (mode != Mode.TEST || shot != null || !values.contains ("disk") || values["disk"] == "" ||
+        if (mode != Mode.TEST || shot != null || !values.contains ("disk") || values["disk"] == "" || values["layout"] != "erase" ||
             !((values["encrypt"] ?? "0") in new string[] {"0", "1"}) ||
             ((values["encrypt"] == "1") != values.contains ("passphrase")) ||
             !((values["swap"] ?? "auto") in Plan.SWAP) ||
             !((values["fs"] ?? "btrfs") in new string[] {"btrfs", "ext4", "xfs"}) ||
             !((values["autologin"] ?? "0") in new string[] {"0", "1"})) {
-            printerr ("Invalid test plan. Specify a disk, a supported filesystem and valid options.\n");
+            printerr ("Invalid test plan. Specify a disk, layout=erase, a supported filesystem and valid options.\n");
             return 2;
         }
     }

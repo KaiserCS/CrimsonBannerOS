@@ -47,7 +47,7 @@ if [ "${1:-}" = drive ]; then
   fs=btrfs; [ "$mode" = installext4 ] && fs=ext4
   plan=$(mktemp) || exit 1
   trap 'rm -f "$plan"' EXIT
-  printf 'disk=/dev/vda\nfullname=Tester\nuser=tester\npassword=crimson\nhostname=tester-pc\nfs=%s\nautologin=0\nkeyboard=us\ntimezone=UTC\n' "$fs" > "$plan"
+  printf 'disk=/dev/vda\nlayout=erase\nfullname=Tester\nuser=tester\npassword=crimson\nhostname=tester-pc\nfs=%s\nautologin=0\nkeyboard=us\ntimezone=UTC\n' "$fs" > "$plan"
   if [ "$mode" = installencrypted ]; then
     printf 'encrypt=1\npassphrase=crimson-test\n' >> "$plan"
   fi

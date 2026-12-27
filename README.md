@@ -149,8 +149,9 @@ and check notes and exports for identifying details before sharing them.
 
 ## Installing
 
-**Back up your files and other operating systems first. The installer defaults to
-Erase the disk.** Check the target drive and every partition operation before confirming.
+**Back up your files and other operating systems first.** Choose a layout for
+the selected disk. Older ISOs may preselect **Erase the disk**. Check the
+target drive and every partition operation before confirming.
 
 | Check | What to know |
 | --- | --- |

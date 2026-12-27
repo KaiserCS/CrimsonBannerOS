@@ -56,6 +56,98 @@ apps/resources/build.sh
 meson test -C apps/resources/build --print-errorlogs
 ```
 
+### Utilities models and tests
+
+Use the existing graphical build to test one app or several. Meson builds the
+selected tests and their dependencies. Run these commands from the repository root.
+
+```bash
+meson test -C utilities/build --suite notes --print-errorlogs
+meson test -C utilities/build --suite calculator --suite writer --print-errorlogs
+meson test -C utilities/build --list
+```
+
+For a machine without GTK, configure the model build once. Omit the suite
+selection to run every model test in that build.
+
+```bash
+meson setup utilities/build-model utilities -Dapp=false
+meson test -C utilities/build-model --suite files --suite backup --print-errorlogs
+```
+
+The former `utilities-unit` executable is split by feature. Most suite names match
+the app. The `capture` suite covers Camera, Screenshot and Screen Recorder.
+Use `system` for Task Manager and Disks, `files` for file operations and Windows
+imports, and `panels` for the desktop panels and emoji. The `writer` suite
+includes revisions. See [the build definition](utilities/meson.build) for the
+full list.
+
+#### Checking model dependencies
+
+On Ninja 1.11 or later, run the [dependency test](utilities/test/model-inputs.py)
+with `meson test -C utilities/build --suite build --print-errorlogs`. It checks
+every executable in the graphical build, including test programs, without
+touching source files. If a new app needs an existing model, add the app to
+that model’s expected consumers in the same change.
+
+To inspect one target, run `ninja -C utilities/build -t inputs crimson-notes`.
+To count C compilation steps for a clean build without deleting existing
+outputs, run
+
+```bash
+ninja -C utilities/build -t commands crimson-notes | grep -cE ' -c .*\.c$'
+```
+
+Pass multiple targets to count shared steps once. For an incremental check,
+build the targets first, then make a small implementation change in a
+disposable checkout and rebuild the same targets. A timestamp change alone
+can leave the generated C unchanged.
+
+### Shell session tests
+
+Use the existing graphical build to test the desktop’s session services.
+Meson builds just the selected tests and their dependencies. For example,
+run the desktop suite, then the window switching case alone.
+
+```bash
+meson test -C shell/build --suite desktop --print-errorlogs
+meson test -C shell/build --suite windows --test-args='-p /windows/switching' --print-errorlogs
+```
+
+The [shell build](shell/meson.build) shares compiled session libraries between
+the desktop and nine suites. Each GLib case gets its own temporary profile.
+Use `-v` to see case names. Add `--test-args=--verbose` to record individual
+checks in the build directory’s `meson-logs/testlog.txt`.
+
+| Suite | What it checks |
+| --- | --- |
+| `apps` | Installed programs, search, autostart and default apps |
+| `windows` | Switching, desktops, Snap Assist, clipboard, thumbnails, displays and idle time |
+| `taskbar` | Tasks, progress, tray icons, notifications and screen placement |
+| `desktop` | Icon layout, drives, background and file operations |
+| `tiles` | Pinned and live tiles, recent files and jump lists |
+| `browser` | Browser data and diagnostics exports |
+| `appearance` | Themes, sounds and icon colours |
+| `services` | Lock passwords, settings methods, night light and device status |
+| `settings` | Preferences, tablet mode, session environment and D-Bus description |
+
+To check the same cases without GTK, configure a separate build once.
+CI runs this extra check on [full runs and changes to the shell’s Meson files](.github/scripts/changes.sh).
+
+```bash
+meson setup shell/build-model shell -Dapp=false
+meson test -C shell/build-model --print-errorlogs
+```
+
+To compare clean builds, count the C compilation steps in the Ninja graph.
+Use `shell-desktop-unit` in place of `all` to measure one suite.
+
+```bash
+ninja -C shell/build -t commands all | grep -cE ' -c .*\.c$'
+```
+
+### Desktop and installation tests
+
 To look at Task View, Alt+Tab and Snap Assist without wlroots 0.20, `shell/test/shots.sh OUT` runs the built
 desktop under Xvfb with `shell/test/fake-comp.py` playing redstar-comp's socket. It announces the windows in
 `shell/test/fixtures/windows/*.json`, uses the apps' screenshots as their pictures, and writes PNGs to OUT. It

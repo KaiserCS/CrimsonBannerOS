@@ -8,22 +8,67 @@ if [ "$(stat -f -c %T /)" != btrfs ]; then
 fi
 id=$(snapper --no-dbus -c root create --print-number --type single \
   --cleanup-algorithm number --description "Before pacman upgrade")
-case "$id" in ''|*[!0-9]*) echo "Invalid snapshot number" >&2; exit 1 ;; esac
+case "$id" in ''|0*|*[!0-9]*) echo "Invalid snapshot number" >&2; exit 1 ;; esac
+
+snap=/.snapshots/$id/snapshot
+if [ "$(btrfs property get -ts "$snap" ro)" != ro=true ]; then
+  echo "Snapshot $id is missing or writable. Upgrade stopped before changing packages." >&2
+  exit 1
+fi
 
 # Only the standard layout has a matching kernel inside each root snapshot.
 [ -f /etc/mkinitcpio.conf.d/crimson-recovery.conf ] || exit 0
+# Account for other installed kernels too, including linux-t2 on Macs.
+kernels=
+for image in "$snap"/boot/vmlinuz-*; do
+  name=${image##*/vmlinuz-}
+  initrd="$snap/boot/initramfs-$name.img"
+  case "$name" in ''|*[!a-zA-Z0-9._+-]*) continue ;; esac
+  if [ -f "$image" ] && [ -s "$image" ] && [ ! -L "$image" ] &&
+     [ -f "$initrd" ] && [ -s "$initrd" ] && [ ! -L "$initrd" ]; then
+    kernels="$kernels $name"
+  fi
+done
+if [ -z "$kernels" ]; then
+  echo "Snapshot $id has no usable kernel and initramfs pair. Upgrade stopped before changing packages." >&2
+  exit 1
+fi
 /etc/grub.d/41_snapshots-btrfs >/dev/null
 menu=/boot/grub/grub-btrfs.cfg
-# The generator can return success even when no bootable entries were found.
-if ! grep -Fq 'grub-btrfs.cfg' /boot/grub/grub.cfg ||
-   ! awk -v path="@/.snapshots/$id/snapshot" '
-     $1 == "linux" {
-       kernel = index($2, path "/boot/") && index($0, "rootflags=") &&
-                $0 ~ ("subvol=[\"]?/?@/[.]snapshots/" id "/snapshot([\"]|[[:space:]]|$)")
+# Match the kernel, root and initramfs within one entry. The initrd line
+# may also list CPU microcode, which alone cannot boot a snapshot.
+if ! grep -Eq '^[[:space:]]*(configfile|source)[[:space:]].*grub-btrfs[.]cfg' /boot/grub/grub.cfg ||
+   ! awk -v id="$id" -v kernels="$kernels" '
+     BEGIN {
+       root = "@/.snapshots/" id "/snapshot"
+       boot = "/" root "/boot/"
+       n = split(kernels, names, " ")
+       for (i=1; i<=n; i++)
+         images[boot "vmlinuz-" names[i]] = boot "initramfs-" names[i] ".img"
      }
-     $1 == "initrd" && kernel && index($0, path "/boot/") { found = 1 }
+     { gsub(/["\047]/, "") }
+     $1 == "menuentry" { entry = 1; image = "" }
+     $1 == "}" { entry = 0; image = "" }
+     entry && $1 == "linux" {
+       image = ""
+       subvols = 0
+       for (i=3; i<=NF && $i !~ /^#/; i++) {
+         if ($i !~ /^rootflags=/) continue
+         sub(/^rootflags=/, "", $i)
+         count = split($i, opts, ",")
+         for (j=1; j<=count; j++) {
+           if (opts[j] ~ /^subvol(id)?=/) subvols++
+           if (opts[j] == "subvol=" root || opts[j] == "subvol=/" root) image = images[$2]
+         }
+       }
+       if (subvols != 1) image = ""
+     }
+     entry && image != "" && $1 == "initrd" {
+       for (i=2; i<=NF && $i !~ /^#/; i++)
+         if ($i == image) found = 1
+     }
      END { exit !found }
-   ' id="$id" "$menu" ||
+   ' "$menu" ||
    ! grub-script-check "$menu"; then
   echo "GRUB could not verify snapshot $id. Upgrade stopped before changing packages." >&2
   exit 1

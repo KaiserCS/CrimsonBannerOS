@@ -44,6 +44,7 @@ jobs:
       browser: ${{ steps.paths.outputs.browser }}
       parts: ${{ steps.paths.outputs.parts }}
       installer_disk: ${{ steps.paths.outputs.installer_disk }}
+      shell_model: ${{ steps.paths.outputs.shell_model }}
       packaging: ${{ steps.paths.outputs.packaging }}
       full: ${{ steps.paths.outputs.full }}
     steps:
@@ -231,6 +232,8 @@ jobs:
           [ -z "$PACMAN" ] || pacman -S --noconfirm --needed $PACMAN
 
       - name: Built, tested, driven and drawn (tools/ci-part.sh ${{ matrix.part }})
+        env:
+          CHECK_SHELL_MODEL: ${{ needs.changes.outputs.shell_model }}
         run: tools/ci-part.sh "${{ matrix.part }}" screens
 
       - name: The pictures
