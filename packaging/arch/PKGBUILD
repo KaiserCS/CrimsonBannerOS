@@ -153,12 +153,12 @@ package_crimson-banner-shell() {
   install -Dm644 packaging/crimson-pacman.conf "$pkgdir/usr/share/crimson-banner/pacman.conf"
   install -Dm755 packaging/crimson-update-space "$pkgdir/usr/bin/crimson-update-space"
   install -Dm755 packaging/crimson-hardware-report "$pkgdir/usr/bin/crimson-hardware-report"
-  # crimson-hello, repairs and settings in one command, and the settings for the Fish shell, given to accounts made from
-  # now on (both forked from CachyOS: packaging/fish/README.md)
+  # crimson-hello, repairs and settings in one command, and the settings for the Fish shell (both forked from CachyOS:
+  # packaging/fish/README.md). New accounts get config.fish from the ISO (tools/iso.sh): no package of ours owns a file
+  # in /etc/skel, where cachyos-fish-config has the same one, and pacman refuses an update with a file two packages own
   install -Dm755 packaging/crimson-hello "$pkgdir/usr/bin/crimson-hello"
-  install -Dm644 -t "$pkgdir/usr/share/crimson-banner/fish" packaging/fish/{crimson-banner,style,done}.fish \
+  install -Dm644 -t "$pkgdir/usr/share/crimson-banner/fish" packaging/fish/{crimson-banner,style,done,config}.fish \
     packaging/fish/{star.txt,fastfetch.jsonc}
-  install -Dm644 packaging/fish/config.fish "$pkgdir/etc/skel/.config/fish/config.fish"
   install -Dm644 packaging/fish/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE.fish"
   install -Dm644 HARDWARE.md "$pkgdir/usr/share/crimson-banner/HARDWARE.md"
   # Sort either side of 00-crimson-{ext4-recovery,update-snapshot}.
