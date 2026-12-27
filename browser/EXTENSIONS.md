@@ -4,7 +4,7 @@ Crimson Online runs extensions written in the standard WebExtensions format that
 WebKitGTK can read that format but offers browsers no way to run it yet, so the runner is our own. It keeps to the
 standard's names and behaviour, so that WebKit's can replace it later without changes to the extensions.
 
-The [store](#the-store) offers 118 made for Firefox that were tried here, and 12 more in developer mode. One ships with the
+The [store](#the-store) offers 119 made for Firefox that were tried here, and 12 more in developer mode. One ships with the
 system: [Cordon](blocker/README.md), a blocker made from uBlock Origin, which has been on by default since
 26 December 2026. Nobody has reviewed the
 code of those listed or of uBlock Origin: who does is for the committee head to decide. Anyone may
@@ -207,8 +207,9 @@ such an address gets nothing.
 
 On 23 December 2026 the owner asked for the ones that ran without faults, and 43 were listed. On 26 December 2026 the owner had tried
 the 12 experimental ones, moved them to the list for everyone, and asked for a fully expanded one. The runner gained what most of
-those left out had lacked, and 402 more of the most used at Mozilla were tried. 63 of them joined the list for everyone, which
-now has 118, 30 of them non-free. Running without faults means that:
+those left out had lacked, and 402 more of the most used at Mozilla were tried. 63 of them joined the list for everyone.
+The same day the owner tried Control Panel for Twitter, found that it works and had it added. The list for everyone now has 119,
+30 of them non-free. Running without faults means that:
 
 - it loaded, its popup and settings opened, a page opened with it on, and it logged no errors that mattered. An address that
   the trial computer couldn't reach, or a site that has to be signed in to, didn't count;

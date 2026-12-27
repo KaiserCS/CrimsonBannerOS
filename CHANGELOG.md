@@ -99,7 +99,7 @@ study circles joins the catalogue.
 - **Cordon.** A blocker made from uBlock Origin. It blocks ads and trackers from the start, in private windows and Theater Mode too, and
   its panel names every site a page reaches. The sites where you had blocking off stay that way. The simpler blocker from before
   works if you take Cordon off.
-- **Extensions.** The store offers 118 made for Firefox that were tried here. Developer mode opens others. Extensions can save files,
+- **Extensions.** The store offers 119 made for Firefox that were tried here. Developer mode opens others. Extensions can save files,
   search, have a panel in a window, and send requests elsewhere by rules. Extensions can have keyboard
   shortcuts, which you can change in the Extensions window, and work in frames and on sites with strict rules. Once a day they
   are updated directly from Mozilla, which you can turn off there. A version that asks for more waits until you agree.
