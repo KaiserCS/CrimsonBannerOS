@@ -30,13 +30,21 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
     private Gtk.Box crumbs_box = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
     private Gtk.Entry path_entry = new Gtk.Entry ();
     private Gtk.SearchEntry search = new Gtk.SearchEntry ();
+    private Gtk.Button search_key;
     private Gtk.Button[] view_btns = {};
     private Gtk.Button split_btn;
     private Gtk.Box chips = new Crimson.KeyTray ();
+    private Gtk.ScrolledWindow chips_scroll = new Gtk.ScrolledWindow ();
+    private Gtk.MenuButton more_kinds = new Gtk.MenuButton ();
+    private Gtk.Box other_kinds = new Gtk.Box (Gtk.Orientation.VERTICAL, 4);
+    private Gtk.Button[] kind_keys = {};
+    private uint layout_id;
     private Gtk.Box shelf = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
     private Gtk.Box shelf_items = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
     private Gtk.ScrolledWindow shelf_scroll = new Gtk.ScrolledWindow ();
     private Gtk.Label shelf_sub = new Gtk.Label ("");
+    private Gtk.MenuButton shelf_count = new Gtk.MenuButton ();
+    private Gtk.ScrolledWindow shelf_list = new Gtk.ScrolledWindow ();
     private Gtk.Box shelf_actions = new Crimson.KeyTray ();
     private Gtk.Button shelf_move;
     private Gtk.Button shelf_copy;
@@ -50,6 +58,10 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
     private Gtk.Box lcd_speed;
     private Gtk.Box lcd_left;
     private Gtk.Box lcd_free;
+    private Gtk.Box transfer = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 14);
+    private Gtk.Label lcd_percent = new Gtk.Label ("");
+    private Gtk.Box work = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+    private Gtk.Overlay browser = new Gtk.Overlay ();
     private Gtk.ScrolledWindow details_scroll = new Gtk.ScrolledWindow ();
     private Gtk.Box details = new Gtk.Box (Gtk.Orientation.VERTICAL, 14);
     private string? details_path;
@@ -65,6 +77,10 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
     private uint note_id;
     private bool narrow_details;
     private bool narrow_side;
+    private bool compact_search;
+    private bool searching;
+    private bool? details_requested;
+    private string details_location = "";
     private bool quiet_search;
     private bool dragging_in;                  // files are being dragged over the window: the Shelf shows to take them
     private Gtk.Box brand = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
@@ -117,34 +133,78 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         p.load.begin (path);
     }
 
-    /// Narrow windows lose the details first, then the sidebar: by the size the window is set to (its allocation
-    /// can't shrink below what the panels ask for, so it can't be what decides).
+    /// Leave room for the list before showing both side panels. Fold the places
+    /// before the toolbar and sidebar together would prevent a further resize.
     private void fit_to (int w) {
         if (w <= 0) return;
-        bool nd = w < 1100, ns = w < 760;
-        if (nd != narrow_details || ns != narrow_side) {
+        bool nd = w < 1240, ns = w < 940, compact = w < 1080;
+        if (nd != narrow_details || ns != narrow_side || compact != compact_search) {
+            if (nd != narrow_details) details_requested = null;
             narrow_details = nd;
             narrow_side = ns;
+            compact_search = compact;
             fit ();
         }
     }
 
-    private bool rail_built;
+    private void show_details (bool show) {
+        // Asking for details in a compact layout needn't change the saved
+        // preference for a full window.
+        bool temporary = narrow_details || tab.split || active.location == SEARCH;
+        details_requested = temporary ? show : (bool?) null;
+        if (!temporary) {
+            hub.store.details = show;
+            hub.store.save ();
+        }
+        fit_details ();
+    }
+
+    private void fit_details () {
+        bool was = details_scroll.visible;
+        if (details_location != active.location) {
+            details_requested = null;
+            details_location = active.location;
+        }
+        bool empty_search = active.location == SEARCH && active.selection.get_selection ().is_empty ();
+        details_scroll.visible = details_requested ?? (hub.store.details && !narrow_details && !tab.split && !empty_search);
+        // F9 can still inspect a file without widening a small window or
+        // squeezing the two panes. Leave the Shelf and the copy controls free.
+        bool overlay = narrow_details || tab.split;
+        bool moved = details_scroll.visible && overlay != (details_scroll.get_parent () == browser);
+        if (moved) {
+            if (overlay) {
+                work.remove (details_scroll);
+                details_scroll.halign = Gtk.Align.END;
+                browser.add_overlay (details_scroll);
+            } else {
+                browser.remove_overlay (details_scroll);
+                details_scroll.halign = Gtk.Align.FILL;
+                work.append (details_scroll);
+            }
+        }
+        if (moved || was != details_scroll.visible) details_soon ();
+        var action = lookup_action ("details") as SimpleAction;
+        if (action != null) action.set_state (new Variant.boolean (details_scroll.visible));
+    }
+
+    private void fit_search () {
+        bool field = (searching || active.location == SEARCH) && path_stack.visible_child_name != "entry";
+        path_scroll.visible = !compact_search || !field;
+        search.visible = !compact_search || field;
+        search.hexpand = compact_search;
+        search.width_request = narrow_details ? 150 : 210;
+        search_key.visible = compact_search && !field;
+        search_key.sensitive = search.sensitive;
+    }
 
     private void fit () {
-        bool was = details_scroll.visible;
-        // two panes need the room: the details close while they're side by side, and come back after
-        details_scroll.visible = hub.store.details && !narrow_details && !(tab != null && tab.split);
-        if (details_scroll.visible && !was) details_soon ();
-        // a narrow window keeps the places as a rail of their icons, never loses them
+        fit_details ();
+        fit_search ();
+        bool was_rail = side.has_css_class ("rail");
         side_scroll.width_request = narrow_side ? 56 : 232;
         if (narrow_side) side.add_css_class ("rail"); else side.remove_css_class ("rail");
         brand.visible = !narrow_side;
-        if (rail_built != narrow_side) { rail_built = narrow_side; rebuild_sidebar (); }
-        search.width_request = narrow_details ? 150 : 210;
-        // a narrow strip keeps the copy's figures and the room left; the counts are in the list and on the Shelf
-        status_words.width_chars = narrow_details ? 4 : 22;
-        status_bar.width_request = narrow_details ? 72 : 110;
+        if (was_rail != narrow_side) rebuild_sidebar ();
         refresh_status ();
     }
 
@@ -189,29 +249,35 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         Crimson.on_glass (tools);
         main.append (tools);
         // the work, set into the glass: the folder, the Shelf and the strip, with the details beside them
-        var work = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
         var folder = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         folder.hexpand = true;
         work.append (folder);
         main.append (Crimson.deck_sheet (work, "under-bar beside"));
+        Crimson.word_menu (more_kinds, "More");
+        var kinds = new Gtk.Popover ();
+        kinds.child = other_kinds;
+        more_kinds.popover = kinds;
         chips.add_css_class ("small");
         chips.halign = Gtk.Align.START;
         chips.margin_top = 12;
         chips.margin_start = 14;
         chips.margin_end = 14;
         chips.margin_bottom = 8;
-        var chips_scroll = new Gtk.ScrolledWindow ();
         chips_scroll.child = chips;
         chips_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
         chips_scroll.hscrollbar_policy = Gtk.PolicyType.EXTERNAL;
         chips_scroll.propagate_natural_height = true;
-        folder.append (chips_scroll);
+        chips_scroll.hadjustment.notify["page-size"].connect (layout_soon);
+        var views = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
+        views.append (chips_scroll);
         tab_stack.vexpand = true;
         tab_stack.hexpand = true;
         tab_stack.margin_start = 10;
         tab_stack.margin_end = 10;
         tab_stack.transition_type = Gtk.StackTransitionType.NONE;
-        folder.append (tab_stack);
+        views.append (tab_stack);
+        browser.child = views;
+        folder.append (browser);
         folder.append (build_shelf ());
         folder.append (build_status ());
         root.append (main);
@@ -264,12 +330,12 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         });
         var esc = new Gtk.EventControllerKey ();
         esc.key_pressed.connect ((k, c, s) => {
-            if (k == Gdk.Key.Escape) { path_stack.visible_child_name = "crumbs"; return true; }
+            if (k == Gdk.Key.Escape) { path_stack.visible_child_name = "crumbs"; fit_search (); return true; }
             return false;
         });
         path_entry.add_controller (esc);
         var focus = new Gtk.EventControllerFocus ();
-        focus.leave.connect (() => { path_stack.visible_child_name = "crumbs"; });
+        focus.leave.connect (() => { path_stack.visible_child_name = "crumbs"; fit_search (); });
         path_entry.add_controller (focus);
         entry_box.append (path_entry);
         path_stack.add_named (crumbs_box, "crumbs");
@@ -286,14 +352,28 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         path_scroll.min_content_width = 170;
         // where it is matters more than where it starts: a path too long for the room shows its end, once it's laid out
         path_scroll.hadjustment.notify["upper"].connect (() => path_to_end ());
-        path_scroll.hadjustment.notify["page-size"].connect (() => path_to_end ());
+        path_scroll.hadjustment.notify["page-size"].connect (() => {
+            Idle.add (() => { fit_crumbs (); return GLib.Source.REMOVE; });
+        });
         path_stack.halign = Gtk.Align.START;
         row.append (path_scroll);
         search.width_request = 210;
         search.add_css_class ("pill-field");
         search.valign = Gtk.Align.CENTER;
         search.search_changed.connect (() => { if (!quiet_search) active.search (search.text); });
-        search.stop_search.connect (() => { search.text = ""; });
+        search.stop_search.connect (() => {
+            search.text = "";
+            searching = false;
+            fit_search ();
+            if (!search.visible) search_key.grab_focus ();
+        });
+        var search_focus = new Gtk.EventControllerFocus ();
+        search_focus.enter.connect (() => searching = true);
+        search_focus.leave.connect (() => { searching = false; fit_search (); });
+        search.add_controller (search_focus);
+        search_key = Crimson.icon_key ("system-search-symbolic", "Search", "Ctrl+F");
+        search_key.action_name = "win.find";
+        row.append (search_key);
         row.append (search);
 
         // icons, so the path keeps the room; the words are in the tooltips and for screen readers
@@ -333,6 +413,18 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         shelf_sub.wrap = true;
         words.append (shelf_sub);
         shelf.append (words);
+        var pop = new Gtk.Popover ();
+        shelf_count.direction = Gtk.ArrowType.UP;
+        shelf_list.max_content_height = 320;
+        shelf_list.propagate_natural_height = true;
+        shelf_list.width_request = 320;
+        shelf_list.hscrollbar_policy = Gtk.PolicyType.NEVER;
+        pop.child = shelf_list;
+        shelf_count.popover = pop;
+        shelf_count.valign = Gtk.Align.CENTER;
+        shelf_count.halign = Gtk.Align.START;
+        shelf_count.hexpand = true;
+        shelf.append (shelf_count);
         shelf_items.valign = Gtk.Align.END;
         shelf_scroll.child = shelf_items;
         shelf_scroll.vscrollbar_policy = Gtk.PolicyType.NEVER;
@@ -403,12 +495,14 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             words.append (l);
             var from = new Gtk.Label (Path.get_basename (Path.get_dirname (p)));
             from.add_css_class ("caption");
+            from.ellipsize = Pango.EllipsizeMode.END;
+            from.max_width_chars = 14;
             words.append (from);
             go_to.child = words;
             go_to.tooltip_text = exists (p) ? place_text (p, hub.home) : "Not there any more";
             if (!exists (p)) chip.add_css_class ("dim");
             var path = p;
-            go_to.clicked.connect (() => active.go (Path.get_dirname (path), true, path));
+            go_to.clicked.connect (() => { shelf_count.popdown (); active.go (Path.get_dirname (path), true, path); });
             chip.append (go_to);
             var drag = new Gtk.DragSource ();
             drag.actions = Gdk.DragAction.COPY | Gdk.DragAction.MOVE;
@@ -416,7 +510,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             chip.add_controller (drag);
             var x = new Gtk.Button.from_icon_name ("window-close-symbolic");
             x.add_css_class ("flat");
-            x.tooltip_text = "Take it off the Shelf";
+            x.tooltip_text = "Take %s off the Shelf".printf (e.name);
+            x.update_property (Gtk.AccessibleProperty.LABEL, x.tooltip_text, -1);
             x.clicked.connect (() => hub.store.unshelve (path));
             chip.append (x);
             shelf_items.append (chip);
@@ -424,11 +519,35 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         int n = hub.store.shelf.length;
         show_shelf ();
         refresh_status ();
-        shelf_scroll.visible = n > 0;
         shelf_actions.visible = n > 0;
         shelf_sub.label = n == 0 ? "Drag files here from any folder, then move or copy them all at once."
                                  : "%s from %s".printf (n == 1 ? "1 file" : "%d files".printf (n), folders.length == 1 ? "1 folder" : "%u folders".printf (folders.length));
+        Crimson.word_menu (shelf_count, shelf_sub.label);
+        fit_shelf ();
         update_shelf_buttons ();
+    }
+
+    private void fit_shelf () {
+        bool filled = hub.store.shelf.length > 0;
+        // Keep the very same cards (including their drag sources and remove
+        // keys) in a vertical list when they won't fit along the ledge.
+        int cards = 0;
+        for (var c = shelf_items.get_first_child (); c != null; c = c.get_next_sibling ())
+            cards += natural_width (c) + shelf_items.spacing;
+        bool compact = filled && folder_width < cards + natural_width (shelf_actions) + 220;
+        if (compact && shelf_scroll.child != null) {
+            shelf_scroll.child = null;
+            shelf_items.orientation = Gtk.Orientation.VERTICAL;
+            shelf_list.child = shelf_items;
+        } else if (!compact && shelf_list.child != null) {
+            shelf_count.popdown ();
+            shelf_list.child = null;
+            shelf_items.orientation = Gtk.Orientation.HORIZONTAL;
+            shelf_scroll.child = shelf_items;
+        }
+        shelf_scroll.visible = filled && !compact;
+        shelf_count.visible = compact;
+        shelf_sub.visible = !compact;
     }
 
     private void update_shelf_buttons () {
@@ -474,15 +593,20 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         status_words.add_css_class ("words");
         status_words.xalign = 0;
         status_words.ellipsize = Pango.EllipsizeMode.END;
-        status_words.width_chars = 22;          // a copy's words keep room beside the figures
+        status_words.width_chars = 4;
         status_words.hexpand = true;
         status_words.valign = Gtk.Align.CENTER;
         row.append (status_words);
         status_bar.hexpand = false;
-        status_bar.width_request = 110;
+        status_bar.add_css_class ("fill");
+        status_bar.update_property (Gtk.AccessibleProperty.LABEL, "Transfer progress", -1);
         status_bar.valign = Gtk.Align.CENTER;
-        status_bar.visible = false;
-        row.append (status_bar);
+        Crimson.on_glass (transfer);
+        transfer.append (status_bar);
+        lcd_percent.add_css_class ("lcd-digits");
+        transfer.append (lcd_percent);
+        transfer.visible = false;
+        row.append (transfer);
         status_stop.add_css_class ("mini");
         status_stop.visible = false;
         status_stop.clicked.connect (() => { if (hub.running != null) hub.running.cancel.cancel (); });
@@ -504,7 +628,14 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         row.append (lcd_speed);
         row.append (lcd_left);
         row.append (lcd_free);
-        return row;
+        // The full set of counters mustn't set the window's minimum width
+        // before layout_soon can switch to the compact figures.
+        var strip = new Gtk.ScrolledWindow ();
+        strip.hscrollbar_policy = Gtk.PolicyType.EXTERNAL;
+        strip.vscrollbar_policy = Gtk.PolicyType.NEVER;
+        strip.propagate_natural_height = true;
+        strip.child = row;
+        return strip;
     }
 
     // ── tabs ──
@@ -564,6 +695,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
 
     private void switch_to (FTab t) {
         tab = t;
+        details_requested = null;
         tab_stack.visible_child = t.widget;
         foreach (var o in tabs) { if (o == t) o.head.add_css_class ("on"); else o.head.remove_css_class ("on"); }
         foreach (var o in tabs) o.close.visible = tabs.length > 1;
@@ -584,6 +716,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
 
     private void toggle_split () {
         var t = tab;
+        details_requested = null;
         if (t.split) {
             var keep = t.pane;
             t.paned.start_child = null;
@@ -637,6 +770,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         if (selection_id != 0) return;
         selection_id = Timeout.add (50, () => {
             selection_id = 0;
+            if (active.location == SEARCH) fit_details ();
             refresh_status ();
             return GLib.Source.REMOVE;
         });
@@ -667,6 +801,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         search.placeholder_text = "Search";
         search.tooltip_text = p.folder != null ? "Search %s and the folders in it (Ctrl+F)".printf (p.title) : (p.location == SEARCH ? "Search %s and the folders in it (Ctrl+F)".printf (Path.get_basename (p.search_root)) : null);
         search.sensitive = p.folder != null || p.location == SEARCH;
+        fit_search ();
+        fit_details ();
         for (int i = 0; i < view_btns.length; i++) {
             ((Crimson.KeyFace) view_btns[i].child).chosen = view_id (p.mode) == (i == 0 ? "list" : (i == 1 ? "grid" : "columns"));
         }
@@ -725,7 +861,22 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             crumbs_box.append (b);
             if (i < parts.length - 1) crumbs_box.append (sep ());
         }
+        fit_crumbs ();
+    }
 
+    // Drop whole ancestors from the left instead of showing half a word.
+    private void fit_crumbs () {
+        int width = (int) path_scroll.hadjustment.page_size;
+        if (width <= 0 || path_stack.visible_child != crumbs_box) return;
+        var first = crumbs_box.get_first_child ();
+        for (var c = first; c != null; c = c.get_next_sibling ()) c.visible = true;
+        while (first != null && first.get_next_sibling () != null && natural_width (crumbs_box) > width) {
+            var separator = first.get_next_sibling ();
+            first.visible = false;
+            separator.visible = false;
+            first = separator.get_next_sibling ();
+        }
+        path_to_end ();
     }
 
     private void path_to_end () {
@@ -754,14 +905,38 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
 
     private void edit_path () {
         var p = active;
+        path_stack.visible_child_name = "entry";
+        path_scroll.visible = true;
+        if (compact_search) search.visible = false;
         path_entry.text = p.folder ?? (p.location == SEARCH ? p.search_root : hub.home);
         path_entry.remove_css_class ("error");
-        path_stack.visible_child_name = "entry";
         path_entry.grab_focus ();
         path_entry.select_region (0, -1);
     }
 
+    // The filter strip, Shelf and status all have the same space, after both
+    // side panels. Measure it once, after GTK has finished allocating them.
+    private int folder_width;
+
+    private void layout_soon () {
+        if (layout_id != 0) return;
+        layout_id = Idle.add (() => {
+            layout_id = 0;
+            int width = (int) chips_scroll.hadjustment.page_size;
+            if (width > 0 && width != folder_width) {
+                folder_width = width;
+                fit_chips ();
+                fit_shelf ();
+                fit_status ();
+            }
+            return GLib.Source.REMOVE;
+        });
+    }
+
     private void refresh_chips (Pane p) {
+        more_kinds.popdown ();
+        foreach (var key in kind_keys) if (key.get_parent () == other_kinds) other_kinds.remove (key);
+        kind_keys = {};
         var c = chips.get_first_child ();
         while (c != null) { var n = c.get_next_sibling (); chips.remove (c); c = n; }
         var counts = p.counts ();
@@ -771,12 +946,47 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             var kg = (KindGroup) g;
             var b = Crimson.word_key ("%s %d".printf (group_name (kg), counts[g]));
             ((Crimson.KeyFace) b.child).chosen = p.group == kg;
-            b.clicked.connect (() => active.set_group (active.group == kg ? KindGroup.ALL : kg));
+            b.clicked.connect (() => {
+                more_kinds.popdown ();
+                active.set_group (active.group == kg ? KindGroup.ALL : kg);
+            });
+            kind_keys += b;
             chips.append (b);
         }
-        if (p.location != SEARCH) return;
-        chips.append (limit_chip ({ "Any date", "Today", "Past week", "Past month", "Past year" }, "win.search-age", p.limits.age, "When it was changed"));
-        chips.append (limit_chip ({ "Any size", "Under 1 MB", "1 to 100 MB", "Over 100 MB" }, "win.search-size", p.limits.size, "How big it is"));
+        chips.append (more_kinds);
+        if (p.location == SEARCH) {
+            chips.append (limit_chip ({ "Any date", "Today", "Past week", "Past month", "Past year" }, "win.search-age", p.limits.age, "When it was changed"));
+            chips.append (limit_chip ({ "Any size", "Under 1 MB", "1 to 100 MB", "Over 100 MB" }, "win.search-size", p.limits.size, "How big it is"));
+        }
+        fit_chips ();
+    }
+
+    private static int natural_width (Gtk.Widget w) {
+        int width;
+        w.measure (Gtk.Orientation.HORIZONTAL, -1, null, out width, null, null);
+        return width;
+    }
+
+    // Keep All and the chosen kind in sight. The other keys still have their
+    // actions and accessible names when they move to More.
+    private void fit_chips () {
+        if (!chips.visible || folder_width <= 0) return;
+        for (int i = 1; i < kind_keys.length; i++) {
+            var key = kind_keys[i];
+            if (key.get_parent () != other_kinds) continue;
+            other_kinds.remove (key);
+            chips.insert_child_after (key, kind_keys[i - 1]);
+        }
+        more_kinds.visible = false;
+        if (natural_width (chips) <= folder_width) return;
+        more_kinds.visible = true;
+        for (int i = kind_keys.length - 1; i > 0 && natural_width (chips) > folder_width; i--) {
+            var key = kind_keys[i];
+            if (((Crimson.KeyFace) key.child).chosen) continue;
+            chips.remove (key);
+            other_kinds.prepend (key);
+        }
+        more_kinds.visible = other_kinds.get_first_child () != null;
     }
 
     /// A chip that narrows a search, with its choices in a menu.
@@ -799,28 +1009,45 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         refresh_status ();
     }
 
+    private bool has_selection;
+
+    private void fit_status () {
+        bool copying = hub.running != null;
+        bool compact = copying && folder_width < 880;
+        bool counts = folder_width >= (copying ? 1020 : 540);
+        status_bar.width_request = compact ? 80 : 110;
+        lcd_percent.visible = compact;
+        lcd_speed.visible = copying && !compact;
+        lcd_left.visible = copying && !compact;
+        lcd_free.visible = !compact && folder_width >= 400;
+        lcd_sel.visible = has_selection && counts;
+        lcd_shelf.visible = hub.store.shelf.length > 0 && counts;
+        lcd_rule.visible = lcd_sel.visible || lcd_shelf.visible;
+    }
+
     private void refresh_status () {
         if (tab == null) return;
         var t = hub.running;
+        status_words.ellipsize = t != null ? Pango.EllipsizeMode.MIDDLE : Pango.EllipsizeMode.END;
+        status_words.tooltip_text = null;
         foreach (var k in new string[] { "ready", "busy", "problem" }) status_dot.remove_css_class (k);
         if (t != null) {
             status_dot.add_css_class ("busy");
             status_words.label = hub.running_text () + (hub.waiting.length > 0 ? " (%d more waiting)".printf (hub.waiting.length) : "");
-            status_bar.visible = true;
+            transfer.visible = true;
             status_bar.fraction = t.fraction;
             status_stop.visible = true;
-            lcd_speed.visible = true;
-            lcd_left.visible = true;
             var sp = t.speed;
             lcd_set (lcd_speed, sp > 0 ? file_size_text ((int64) sp) + "/s" : "–");
             lcd_set (lcd_left, left_text (t.seconds_left));
+            lcd_percent.label = "%d%%".printf ((int) (100 * t.fraction));
+            status_words.tooltip_text = "%s\n%s · %s left · %s free".printf (status_words.label,
+                sp > 0 ? file_size_text ((int64) sp) + "/s" : "–", left_text (t.seconds_left), free_text);
         } else {
             status_dot.add_css_class ("ready");
             status_words.label = hub.note ?? summary ();
-            status_bar.visible = false;
+            transfer.visible = false;
             status_stop.visible = false;
-            lcd_speed.visible = false;
-            lcd_left.visible = false;
         }
         var f = active.folder ?? hub.home;
         if (f != free_for) {
@@ -836,11 +1063,10 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         }
         lcd_set (lcd_free, free_text);
         int chosen = active.selected ().length, gathered = hub.store.shelf.length;
-        lcd_sel.visible = chosen > 0 && !narrow_details;
+        has_selection = chosen > 0;
         lcd_set (lcd_sel, chosen.to_string ());
-        lcd_shelf.visible = gathered > 0 && !narrow_details;
         lcd_set (lcd_shelf, gathered.to_string ());
-        lcd_rule.visible = lcd_sel.visible || lcd_shelf.visible;
+        fit_status ();
     }
 
     private string summary () {
@@ -870,6 +1096,11 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         return g;
     }
 
+    private static void set_drive_usage (Gtk.ProgressBar bar, double used) {
+        bar.fraction = used;
+        if (used > 0.85) bar.add_css_class ("nearly-full"); else bar.remove_css_class ("nearly-full");
+    }
+
     private Gtk.Button place (Gtk.Box g, string label, string icon, string loc, string? aside = null, double fill = -1, Gtk.Widget? extra = null) {
         var b = new Gtk.Button ();
         b.add_css_class ("nav");
@@ -889,8 +1120,8 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         if (fill >= 0) {
             var bar = new Gtk.ProgressBar ();
             bar.add_css_class ("fill");
-            bar.fraction = fill;
-            if (fill > 0.85) bar.add_css_class ("full");
+            bar.update_property (Gtk.AccessibleProperty.LABEL, "Space used on %s".printf (label), -1);
+            set_drive_usage (bar, fill);
             words.append (bar);
         }
         row.append (words);
@@ -1154,7 +1385,7 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             var bar = words.get_last_child () as Gtk.ProgressBar;
             var n = words.get_next_sibling () as Gtk.Label;
             double used = 1.0 - (double) free / size;
-            if (bar != null) { bar.fraction = used; if (used > 0.85) bar.add_css_class ("full"); }
+            if (bar != null) set_drive_usage (bar, used);
             if (n != null) { n.label = file_size_text ((int64) free); n.tooltip_text = "%s free of %s".printf (file_size_text ((int64) free), file_size_text ((int64) size)); }
         } catch (Error e) { }
     }
@@ -1275,7 +1506,16 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         n.xalign = 0;
         n.wrap = true;
         n.wrap_mode = Pango.WrapMode.WORD_CHAR;
-        box.append (n);
+        if (details_scroll.get_parent () == browser) {
+            var heading = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+            n.hexpand = true;
+            heading.append (n);
+            var close = Crimson.icon_key ("window-close-symbolic", "Close details", "F9");
+            close.valign = Gtk.Align.START;
+            close.action_name = "win.details";
+            heading.append (close);
+            box.append (heading);
+        } else box.append (n);
         var s = new Gtk.Label (sub ?? "");
         s.add_css_class ("muted");
         s.xalign = 0;
@@ -1878,7 +2118,10 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         act ("new-folder", () => make_new.begin ("folder"));
         act ("new-document", (p) => make_new.begin (p.get_string ()), "s");
         act ("select-all", () => active.select_all ());
-        act ("unselect", () => active.unselect ());
+        act ("unselect", () => {
+            if (details_scroll.visible && details_scroll.get_parent () == browser) show_details (false);
+            else active.unselect ();
+        });
         act ("undo", () => undo.begin (false));
         act ("redo", () => undo.begin (true));
         act ("preview", () => preview (active));
@@ -1887,7 +2130,13 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
         act ("up", () => active.go_up ());
         act ("reload", () => { active.load.begin (null); sidebar_soon (); });
         act ("location", () => edit_path ());
-        act ("find", () => { if (search.sensitive) search.grab_focus (); });
+        act ("find", () => {
+            if (!search.sensitive) return;
+            path_stack.visible_child_name = "crumbs";
+            searching = true;
+            fit_search ();
+            search.grab_focus ();
+        });
         act ("new-tab", () => new_tab (active.folder ?? hub.home));
         act ("close-tab", () => close_tab (tab));
         act ("next-tab", () => { int i = tab_index (); switch_to (tabs[(i + 1) % tabs.length]); });
@@ -1910,17 +2159,13 @@ public class FilesWindow : Gtk.ApplicationWindow, Opener {
             w.present ();
         });
         act ("shortcuts", () => shortcuts_window (this).present ());
-        act ("show-details", () => {
-            if (!hub.store.details) { hub.store.details = true; hub.store.save (); var a = lookup_action ("details") as SimpleAction; a.set_state (new Variant.boolean (true)); }
-            details_scroll.visible = true;
-            details_soon ();
-        });
+        act ("show-details", () => show_details (true));
         toggle ("show-hidden", hub.store.show_hidden, (p) => {
             hub.store.show_hidden = p.get_boolean ();
             hub.store.save ();
             foreach (var t in tabs) foreach (var pn in t.panes) pn.refilter ();
         });
-        toggle ("details", hub.store.details, (p) => { hub.store.details = p.get_boolean (); hub.store.save (); fit (); details_soon (); });
+        toggle ("details", hub.store.details, (p) => show_details (p.get_boolean ()));
         toggle ("shelf-shown", hub.store.shelf_shown, (p) => { hub.store.shelf_shown = p.get_boolean (); hub.store.save (); rebuild_shelf (); });
         toggle ("versions", hub.store.versions, (p) => { hub.store.versions = p.get_boolean (); hub.store.save (); details_soon (); });
         toggle ("sort-desc", hub.store.descending, (p) => {

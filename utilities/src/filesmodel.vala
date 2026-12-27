@@ -1652,7 +1652,8 @@ public class FilesStore : Object {
     public bool shelf_shown = true;
     public bool versions = true;
     public int64 downloads_seen;
-    public int name_width = 420;          // the list's Name column, as it was last dragged
+    public const int DEFAULT_NAME_WIDTH = 420;
+    public int name_width = DEFAULT_NAME_WIDTH;  // the list's Name column, as it was last dragged
     public signal void changed ();
 
     public FilesStore (string file) { this.file = file; }
