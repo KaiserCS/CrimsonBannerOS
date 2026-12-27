@@ -99,7 +99,7 @@ public class Tray : Crimson.KeyTray {
         var want = new GenericArray<Extension> ();
         for (int i = 0; i < r.all.length && want.length < most; i++) {
             var x = r.all[i];
-            if (r.shown_in (x, win.private_window) && x.manifest.has_action && !x.choice.off_bar) want.add (x);
+            if (r.shown_in (x, win.private_window) && (x.manifest.has_action || x.panel != null) && !x.choice.off_bar) want.add (x);
         }
         bool same = want.length == shown.length;
         for (int i = 0; same && i < want.length; i++) same = shown[i].ext == want[i] && shown[i].of == want[i].manifest;
@@ -202,7 +202,7 @@ public class Tray : Crimson.KeyTray {
         top.append (name);
         if (x.own) top.append (Crimson.badge ("Yours"));
         if (x.badge != "") top.append (Crimson.badge (x.badge));
-        if (x.manifest.has_action) {
+        if (x.manifest.has_action || x.panel != null) {
             var go = Crimson.word_key ("Open");
             go.add_css_class ("mini");
             go.tooltip_text = x.title;

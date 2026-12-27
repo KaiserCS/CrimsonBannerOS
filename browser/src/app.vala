@@ -58,7 +58,7 @@ public class App : Gtk.Application {
         { "block-ads", null, null, "true", act_block_ads }, { "show-bookmarks-bar", null, null, "true", act_show_bar },
         { "cover-pictures", null, null, "true", act_covers }, { "keep-bookmarks", null, null, "true", act_keep_bookmarks }, { "keep-videos", null, null, "true", act_keep_videos }, { "save-passwords", null, null, "true", act_save_passwords }, { "save-addresses", null, null, "true", act_save_addresses }, { "check-hub", null, null, "true", act_check_hub }, { "fold-tabs", null, null, "false", act_fold }, { "peek-tabs", null, null, "false", act_peek }, { "tabs-on-top", null, null, "false", act_on_top },
         { "save-history", null, null, "true", act_save_history }, { "restore-session", null, null, "true", act_restore },
-        { "search-engine", null, "s", "'DuckDuckGo'", act_engine }
+        { "search-engine", null, "s", "'DuckDuckGo'", act_engine }, { "extension-notice", act_notice, "(ss)" }
     };
 
     public App (bool self_test) {
@@ -547,8 +547,8 @@ public class App : Gtk.Application {
         filters.apply (store.settings ().block_trackers, store.settings ().allow_sites, null);
     }
 
-    /// Site data and the cache, for all time (Settings → Crimson Online).
-    private async void clear_data (string[] what) {
+    /// Site data and the cache, for all time or that of the last `ago` microseconds (Settings → Crimson Online).
+    public async void clear_data (string[] what, int64 ago = 0, bool rooms_too = true) {
         WebKit.WebsiteDataTypes types = 0;
         if ("cookies" in what)
             types |= WebKit.WebsiteDataTypes.COOKIES | WebKit.WebsiteDataTypes.LOCAL_STORAGE | WebKit.WebsiteDataTypes.INDEXEDDB_DATABASES
@@ -557,9 +557,9 @@ public class App : Gtk.Application {
         if ("cache" in what) types |= WebKit.WebsiteDataTypes.MEMORY_CACHE | WebKit.WebsiteDataTypes.DISK_CACHE;
         if (types == 0) return;
         hold ();                // until it's done, even with no window open
-        try { yield session.get_website_data_manager ().clear (types, 0, null); }
+        try { yield session.get_website_data_manager ().clear (types, ago, null); }
         catch (Error e) { printerr ("online: couldn't clear browsing data: %s\n", e.message); }
-        yield rooms.clear (types);
+        if (rooms_too) yield rooms.clear (types);
         release ();
     }
 
@@ -648,6 +648,8 @@ public class App : Gtk.Application {
     private void act_on_top (SimpleAction a, Variant? on) { turn (a, "TabsOnTop", on); foreach (var w in browsers) w.update (); }
     private void act_save_history (SimpleAction a, Variant? on) { turn (a, "SaveHistory", on); }
     private void act_restore (SimpleAction a, Variant? on) { turn (a, "RestoreSession", on); }
+    /// A notification of an extension's was pressed: whose, and which.
+    private void act_notice (SimpleAction a, Variant? of) { extensions.notice_pressed (of.get_child_value (0).get_string (), of.get_child_value (1).get_string ()); }
     private void act_engine (SimpleAction a, Variant? name) { store.set_engine (name.get_string ()); a.set_state (name); }
 }
 

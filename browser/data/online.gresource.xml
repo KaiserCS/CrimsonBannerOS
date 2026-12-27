@@ -14,45 +14,104 @@
     <file>cover.js</file>
     <file>site-media.js</file>
     <file>catalogue.json</file>
+    <file>icons/10ten-ja-reader.svg</file>
     <file>icons/absolute-enable-right-click.png</file>
     <file>icons/adblock-for-firefox.png</file>
     <file>icons/adblock-for-youtube.png</file>
     <file>icons/adblock-plus.png</file>
+    <file>icons/ambient-light-for-youtube.png</file>
     <file>icons/auth-helper.png</file>
+    <file>icons/beyond-20.png</file>
+    <file>icons/blocktube.png</file>
     <file>icons/clearurls.png</file>
     <file>icons/consent-o-matic.png</file>
     <file>icons/cookie-autodelete.png</file>
     <file>icons/cookie-editor.svg</file>
+    <file>icons/cookies-txt.png</file>
+    <file>icons/copy-plaintext.png</file>
     <file>icons/coupert.png</file>
     <file>icons/dark-background-light-text.png</file>
+    <file>icons/dark-mode-webextension.png</file>
     <file>icons/darkreader.png</file>
+    <file>icons/dearrow.png</file>
     <file>icons/decentraleyes.png</file>
+    <file>icons/disable-ai.png</file>
+    <file>icons/docsafterdark.png</file>
+    <file>icons/dont-accept-webp.png</file>
+    <file>icons/dont-track-me-google1.png</file>
+    <file>icons/duckduckgo-for-firefox.png</file>
+    <file>icons/easyscreenshot.png</file>
     <file>icons/ebates.png</file>
+    <file>icons/emoji-sav.png</file>
+    <file>icons/forest-stay-focused-be-present.png</file>
+    <file>icons/gesturefy.png</file>
+    <file>icons/google-search-maps-button.png</file>
     <file>icons/greasemonkey.svg</file>
+    <file>icons/h264ify.png</file>
+    <file>icons/hide-google-ai-overviews.png</file>
+    <file>icons/hide-youtube-shorts.png</file>
     <file>icons/i-dont-care-about-cookies.png</file>
+    <file>icons/image-downloader-addon.png</file>
     <file>icons/istilldontcareaboutcookies.png</file>
+    <file>icons/joplin-web-clipper.png</file>
     <file>icons/json-lite.png</file>
+    <file>icons/keepassxc-browser.svg</file>
+    <file>icons/leechblock-ng.png</file>
     <file>icons/link-gopher.png</file>
+    <file>icons/localcdn-fork-of-decentraleyes.png</file>
+    <file>icons/mailvelope.png</file>
+    <file>icons/media-downloader-unleashed.svg</file>
+    <file>icons/old-reddit-redirect.png</file>
+    <file>icons/open-multiple-urls.png</file>
+    <file>icons/power-thesaurus.png</file>
     <file>icons/privacy-badger17.png</file>
+    <file>icons/privacy-extension-for-whatsapp.png</file>
     <file>icons/private-relay.png</file>
     <file>icons/proton-pass.png</file>
+    <file>icons/pushbullet.png</file>
+    <file>icons/raindropio.png</file>
+    <file>icons/re-enable-right-click.png</file>
     <file>icons/reddit-enhancement-suite.png</file>
+    <file>icons/redirector.png</file>
     <file>icons/return-youtube-dislikes.png</file>
+    <file>icons/ruffle_rs.png</file>
+    <file>icons/s3_translator.png</file>
+    <file>icons/save-webp-as-png-or-jpeg.png</file>
     <file>icons/search_by_image.png</file>
     <file>icons/simple-translate.png</file>
+    <file>icons/single-file.png</file>
+    <file>icons/skip-redirect.svg</file>
     <file>icons/sponsorblock.png</file>
     <file>icons/steam-database.png</file>
+    <file>icons/strict-pop-up-blocker.png</file>
     <file>icons/styl-us.png</file>
     <file>icons/stylebot-web.png</file>
     <file>icons/tab-session-manager.svg</file>
+    <file>icons/tineye-reverse-image-search.png</file>
     <file>icons/to-google-translate.png</file>
+    <file>icons/tomato-clock.png</file>
     <file>icons/traduzir-paginas-web.png</file>
+    <file>icons/tranquility-1.png</file>
+    <file>icons/ublacklist.png</file>
+    <file>icons/ublock-origin-lite.png</file>
     <file>icons/ublock-origin.svg</file>
+    <file>icons/umatrix.png</file>
+    <file>icons/unpaywall.png</file>
+    <file>icons/user-agent-string-switcher.png</file>
     <file>icons/video-background-play-fix.svg</file>
+    <file>icons/videospeed.png</file>
+    <file>icons/view-page-archive.png</file>
     <file>icons/violentmonkey.png</file>
+    <file>icons/wayback-machine_new.png</file>
+    <file>icons/web-clipper-obsidian.png</file>
     <file>icons/web-developer.png</file>
+    <file>icons/worldwide-radio.png</file>
+    <file>icons/xkit-rewritten.png</file>
     <file>icons/youtube-high-definition.png</file>
+    <file>icons/youtube-no-translation.png</file>
     <file>icons/youtube-nonstop.png</file>
+    <file>icons/youtube-screenshot-button.png</file>
+    <file>icons/youtube-tweaks.png</file>
     <file>icons/zoom-new-scheduler.png</file>
     <file>ext-shim.js</file>
     <file>passkeys.js</file>

@@ -32,6 +32,11 @@ private class DownloadRow : Gtk.Box, OnItsWay {
     private WebKit.Download? dl;
     private Fetch? fetch;
     private bool held;                  // the person stopped it
+    private string by = "";             // the extension that asked for it
+    /// It stopped by itself.
+    public bool failed { get { return going == Going.FAILED; } }
+    /// How much has come.
+    public int64 come { get; private set; }
 
     public DownloadRow (Downloads desk, Unfinished what, WebKit.NetworkSession? session) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 4, accessible_role: Gtk.AccessibleRole.LIST_ITEM);
@@ -94,6 +99,7 @@ private class DownloadRow : Gtk.Box, OnItsWay {
         return part;
     }
     private void show_progress (int64 have) {
+        come = have;
         bar.fraction = what.total > 0 ? ((double) have / what.total).clamp (0, 1) : 0;
         state.label = so_far (have);
         part = what.total > 0 ? bar.fraction : -1;
@@ -105,12 +111,11 @@ private class DownloadRow : Gtk.Box, OnItsWay {
     public void follow (WebKit.Download dl) {
         this.dl = dl;
         show_as ("going", "Starting…");
+        var wish = dl.get_data<Wish> ("wish");
+        if (wish != null) { by = wish.by; wish.row_made (this); }
         dl.decide_destination.connect ((suggested) => {
-            what.path = unique_path (Downloads.folder (), suggested);
-            name_it (Path.get_basename (what.path));
             learn (this.dl);
-            show_as ("going", "Starting…");
-            this.dl.set_destination (what.path);
+            put_where_wanted.begin (wish, suggested);
             return true;
         });
         dl.created_destination.connect (() => { hold_on_to_it (); });
@@ -136,6 +141,27 @@ private class DownloadRow : Gtk.Box, OnItsWay {
             if (what.part != "") FileUtils.unlink (what.part);
             finish ();
         });
+    }
+
+    private async void put_where_wanted (Wish? wish, string suggested) {
+        bool over;
+        var to = yield desk.place (wish, suggested, out over);
+        if (dl == null) return;                     // stopped meanwhile
+        if (to == null) { held = true; dl.cancel (); return; }
+        what.path = to;
+        name_it (Path.get_basename (to));
+        show_as ("going", "Starting…");
+        dl.set_allow_overwrite (over);
+        dl.set_destination (to);
+    }
+
+    /// An extension made it itself: it's all here.
+    public void whole_from (Wish wish, string path, int64 size) {
+        by = wish.by;
+        what.path = path;
+        come = size;
+        name_it (Path.get_basename (path));
+        finish ();
     }
 
     private void learn (WebKit.Download dl) {
@@ -216,7 +242,7 @@ private class DownloadRow : Gtk.Box, OnItsWay {
 
     private void finish () {
         bar.fraction = 1;
-        show_as ("done", "Done");
+        show_as ("done", by != "" ? "Saved by " + by : "Done");
         desk.forget (what);
         completed (Path.get_basename (what.path));
     }
@@ -264,6 +290,48 @@ public class Downloads : Object {
         what.room = app.rooms.whose (session);
         put (what, session).follow (dl);
         added ();
+    }
+
+    /// Where a file goes. An extension may have a wish; without one, or for others, it's what the site calls it. Null when the person
+    /// was asked and thought better of it. `over`: they chose a file that's there.
+    internal async string? place (Wish? wish, string suggested, out bool over) {
+        over = false;
+        if (wish == null) return unique_path (folder (), suggested);
+        var name = wish.name != "" ? wish.name : suggested;
+        var dir = folder ();
+        if (wish.name != "" && !wish.ask) dir = Path.build_filename (dir, Path.get_dirname (name));
+        if (!wish.ask) {
+            DirUtils.create_with_parents (dir, 0755);
+            return unique_path (dir, Path.get_basename (name));
+        }
+        var d = new Gtk.FileDialog ();
+        d.title = "Save for " + wish.by;
+        d.initial_name = Path.get_basename (name);
+        d.initial_folder = File.new_for_path (dir);
+        try {
+            var f = yield d.save (app.active_window, null);
+            over = true;
+            return f != null ? f.get_path () : null;
+        } catch (Error e) { return null; }          // cancelled
+    }
+
+    /// What an extension made itself, as a file.
+    internal async DownloadRow save_bytes (Wish wish, owned uint8[] bytes) throws Error {
+        bool over;
+        int64 size = bytes.length;
+        var path = yield place (wish, "download", out over);
+        if (path == null) throw new IOError.CANCELLED ("Download canceled by the user");
+        var hold = new Bytes.take ((owned) bytes);
+        var file = File.new_for_path (path);
+        var flags = FileCreateFlags.NONE;
+        var into = over ? yield file.replace_async (null, false, flags) : yield file.create_async (flags);
+        size_t written;
+        yield into.write_all_async (hold.get_data (), Priority.DEFAULT, null, out written);
+        yield into.close_async ();
+        var row = put (new Unfinished (), null);
+        row.whole_from (wish, path, size);
+        added ();
+        return row;
     }
 
     private DownloadRow put (Unfinished what, WebKit.NetworkSession? session) {

@@ -8,11 +8,13 @@ private class Extras : Object {
     private unowned Runner runner;
     private DBusConnection? system;
     private string lock_state = "active";
+    public Saves saves;
 
-    public Extras (App app, Runner runner) { this.app = app; this.runner = runner; }
+    public Extras (App app, Runner runner) { this.app = app; this.runner = runner; saves = new Saves (app, runner); }
 
     /// What each needs in the manifest.
-    private const string[,] ACTS = { { "commands.", "" }, { "history.", "history" }, { "cache.", "browsingData" }, { "identity.", "identity" }, { "idle.", "idle" } };
+    private const string[,] ACTS = { { "commands.", "" }, { "history.", "history" }, { "cache.", "browsingData" }, { "identity.", "identity" }, { "idle.", "idle" },
+        { "downloads.", "downloads" }, { "search.", "search" }, { "dns.", "dns" }, { "data.", "browsingData" } };
 
     public static bool has (string name) {
         for (int i = 0; i < ACTS.length[0]; i++) if (name.has_prefix (ACTS[i, 0])) return true;
@@ -22,6 +24,7 @@ private class Extras : Object {
     public async string? act (Extension x, string name, Args a) throws Error {
         for (int i = 0; i < ACTS.length[0]; i++)
             if (name.has_prefix (ACTS[i, 0]) && ACTS[i, 1] != "" && !x.manifest.has (ACTS[i, 1])) throw new IOError.PERMISSION_DENIED ("Its manifest doesn't ask for %s", ACTS[i, 1]);
+        if (name.has_prefix ("downloads.")) return yield saves.act (x, name, a);
         switch (name) {
         case "commands.all": {
             var list = new Json.Array ();
@@ -65,6 +68,34 @@ private class Extras : Object {
         case "cache.clear":
             yield app.clear_cache ();
             return null;
+        case "data.clear": {
+            // the kinds as `browsingData` names them, and since when, in milliseconds
+            string[] what = {};
+            foreach (var kind in a.texts (0) ?? new string[] {}) switch (kind) {
+            case "cache": what += "cache"; break;
+            case "cookies": case "localStorage": case "indexedDB": case "serviceWorkers": if (!("cookies" in what)) what += "cookies"; break;
+            case "history": app.activate_action ("clear-history", null); break;
+            }
+            var ago = a.node (1) != null ? (int64) (a.object (1).get_double_member_with_default ("ago", 0) * 1000) : 0;
+            yield app.clear_data (what, ago, false);
+            return null;
+        }
+        case "search.now": {
+            var q = (a.text (0) ?? "").strip ();
+            if (q == "") throw new IOError.INVALID_ARGUMENT ("Nothing to search for");
+            app.ordinary_window ().add_tab (search_url (q, app.store.search_template ()), true);
+            return null;
+        }
+        case "search.engine":
+            return quoted (app.store.settings ().search_engine);
+        case "dns.resolve": {
+            var host = a.text (0) ?? "";
+            var list = new Json.Array ();
+            foreach (var at in yield Resolver.get_default ().lookup_by_name_async (host)) list.add_string_element (at.to_string ());
+            var n = new Json.Node (Json.NodeType.ARRAY);
+            n.set_array (list);
+            return Json.to_string (n, false);
+        }
         case "identity.flow":
             return quoted (yield SignIn.flow (app, x, a.text (0) ?? "", a.yes (1)));
         case "idle.state":

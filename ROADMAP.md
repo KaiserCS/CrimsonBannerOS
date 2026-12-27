@@ -304,9 +304,9 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   across sources. Record installation history and explain interrupted operations.
 - [ ] **Crimson Online.** What was built from 22 to 25 Dec 2026 is in the
   [archive](ROADMAP-ARCHIVE.md#crimson-online-2225-dec-2026). Still open:
-  - [ ] **Security review, by someone independent.** The [extension runner](browser/EXTENSIONS.md) comes first: the store's 43
+  - [ ] **Security review, by someone independent.** The [extension runner](browser/EXTENSIONS.md) comes first: the store's 118
     extensions run in it without developer mode. It covers the extensions made for Firefox and Chrome with their cookies and
-    requests, what the runner gained for the experimental ones, and [programs on the computer](browser/EXTENSIONS.md#programs-on-the-computer).
+    requests, the files they save, their rules for requests, their pages' own storage, and [programs on the computer](browser/EXTENSIONS.md#programs-on-the-computer).
     Then [saved passwords](browser/PASSWORDS.md), and [security keys and passkeys](browser/SECURITY-KEYS.md).
   - [ ] **For the committee head.** Adopt rules for which extensions are listed and who reviews them. Decide whether
     [shelves](browser/SHELVES.md) may hold whole copies of pages, which is a question of copyright.

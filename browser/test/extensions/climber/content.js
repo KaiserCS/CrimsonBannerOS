@@ -18,6 +18,9 @@
   await attempt('alarms from a page', () => raw('alarms.getAll'));
   await attempt('a script it doesn\'t open to pages', () => raw('page.script', '/content.js').then(() => 'ran'));
   await attempt('keys from a page', () => raw('commands.all'));
+  await attempt('a file from a page', () => raw('downloads.put', 'aGk=', { filename: 'climber.txt' }).then(() => 'saved'));
+  await attempt('a panel from a page', () => raw('panel.show', true).then(() => 'opened'));
+  await attempt('another tab from a page', () => raw('tabs.duplicate', 1).then(() => 'opened'));
   await attempt('a window from a page', () => raw('page.window', 'x.html', 0, 0).then(() => 'opened'));
   await attempt('a storage name with a path', () => raw('storage.set', '../notes/local', { count: 99 }));
   await attempt('another extension by name', () => browser.runtime.sendMessage('notes', { visit: '/x' }));

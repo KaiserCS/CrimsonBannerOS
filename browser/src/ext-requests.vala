@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Requests, for an extension that asked to watch or stop them (webRequest). WebKit lets a request be held only in the
 // process that shows the page, so a small part of the browser runs there (request-watch.c) and asks here. This puts the
-// question to the extensions that may see that page, and answers for them. The page waits meanwhile, so one that's slow is
-// passed over. While no extension watches, or is starting and may be about to, nothing asks.
+// question to the extensions that may see that page, and answers for them, by their rules first (ext-turns.vala). The page
+// waits meanwhile, so one that's slow is passed over. While no extension watches, or is starting and may be about to, only a
+// page in a new tab or process asks, until it has come and is told not to (`tell`).
 //
 // What comes in is from a page's process, which a site might have broken into. It's checked, and all it can get is an answer:
 // whether a request goes ahead, and the headers an extension gives it. Such a process could name another tab's page, though:
@@ -43,7 +44,7 @@ private class Requests : Object {
         if (folder != FOLDER) context.add_path_to_sandbox (folder, true);
         context.initialize_web_process_extensions.connect ((c) => {
             c.set_web_process_extensions_directory (folder);
-            c.set_web_process_extensions_initialization_user_data (new Variant ("(ssb)", address, password, watching));
+            c.set_web_process_extensions_initialization_user_data (new Variant ("(ss)", address, password));
         });
         app.shutdown.connect (() => { service.stop (); FileUtils.unlink (address); DirUtils.remove (place); });
     }
@@ -53,7 +54,7 @@ private class Requests : Object {
     /// Whether any extension that's on is watching may have changed.
     public void look () {
         bool any = false;
-        for (int i = 0; i < runner.all.length; i++) if (runner.all[i].running && (runner.all[i].watches || runner.all[i].starting)) any = true;
+        for (int i = 0; i < runner.all.length; i++) if (runner.all[i].running && (runner.all[i].watches || runner.all[i].turns.needed || runner.all[i].starting)) any = true;
         if (any == watching) return;
         watching = any;
         app.each_tab ((t) => tell (t));
@@ -153,6 +154,16 @@ private class Requests : Object {
             var x = runner.all[i];
             // the browser has only just begun: it would miss the first pages
             while (x.starting && !patience.is_cancelled ()) { Timeout.add (20, decide.callback); yield; }
+            if (x.turns.needed && runner.shown_in (x, t.in_private) && runner.may_see_at (x, t, at)) {
+                var q2 = new Asking (url, at, type, q.get_child_value (2).get_string ());
+                q2.tab = t.seat.number;
+                q2.reaches = x.manifest.reaches (url);
+                var made = x.turns.look (q2, x.base_uri);
+                if (made.stop) { stop = true; break; }
+                if (to == "") to = made.to;
+                made.set.foreach ((k, v) => { set[k] = v; });
+                for (int k = 0; k < made.gone.length; k++) gone += made.gone[k];
+            }
             if (!x.watches || x.background == null || !runner.shown_in (x, t.in_private) || !may (x, t, at, url)) continue;
             var v = new VariantDict ();
             v.insert ("details", "s", object_text (o));
@@ -170,7 +181,7 @@ private class Requests : Object {
                     var keep = new HashTable<string, string> (str_hash, str_equal);
                     foreach (var h in Manifest.objects (a, "requestHeaders")) {
                         var name = Manifest.member_text (h, "name"), value = Manifest.member_text (h, "value") ?? "";
-                        if (name == null || !token (name) || "\n" in value || "\r" in value) continue;
+                        if (name == null || !Turns.is_header (name) || "\n" in value || "\r" in value) continue;
                         keep[name.down ()] = value;
                         set[name] = value;
                     }
@@ -210,19 +221,12 @@ private class Requests : Object {
 
     /// The person let it on the page, and its manifest asks for where the request goes.
     private bool may (Extension x, Tab t, string page, string url) {
-        if (!x.manifest.has ("webRequest") || !runner.may_see_at (x, t, page)) return false;
-        for (int i = 0; i < x.manifest.hosts.length; i++) if (x.manifest.hosts[i].matches (url)) return true;
-        return false;
+        return x.manifest.has ("webRequest") && runner.may_see_at (x, t, page) && x.manifest.reaches (url);
     }
 
     /// Where an extension may send a request instead: the web, something written out in full, or a file of its own.
     private static bool allowed_target (Extension x, string url) {
         return url.has_prefix ("https://") || url.has_prefix ("http://") || url.has_prefix ("data:") || url.has_prefix (x.base_uri);
-    }
-
-    private static bool token (string s) {
-        for (int i = 0; i < s.length; i++) if (!s[i].isalnum () && !(s[i] in "-_".to_utf8 ())) return false;
-        return s != "";
     }
 
     private static string type_of (string kind) {
