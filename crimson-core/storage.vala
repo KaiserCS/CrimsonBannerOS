@@ -28,6 +28,13 @@ public string read_text (string path) throws Error {
     return text;
 }
 
+/// Public-facing documents retain the application's existing GIO replacement
+/// semantics, including permissions on shared documents.
+public void replace_text (string path, string text) throws Error {
+    if (!text.validate ()) throw new IOError.INVALID_DATA ("Cannot save invalid UTF-8 text.");
+    File.new_for_path (path).replace_contents (text.data, null, false, FileCreateFlags.NONE, null);
+}
+
 /// Save a private UTF-8 record. The final rename replaces a symlink, never its target.
 public void save_private (string path, string text) throws Error {
     replace_private (path, text, null);
@@ -200,6 +207,13 @@ public class Preferences : Object {
         return name != "" && name != "." && name != ".." && !name.contains ("/");
     }
 
+    // Serialise read-modify-write operations across application windows.
+    protected FileStream? begin_update () {
+        if (directory == null || DirUtils.create_with_parents (directory, 0700) != 0) return null;
+        try { return directory_lease (directory); }
+        catch (Error e) { return null; }
+    }
+
     public string? read (string key) {
         if (directory == null || !component (key)) return null;
         var path = Path.build_filename (directory, key);
@@ -224,7 +238,7 @@ public class Preferences : Object {
         return FileUtils.test (legacy, FileTest.IS_REGULAR) ? legacy : null;
     }
 
-    public bool remember_document (string path) {
+    public virtual bool remember_document (string path) {
         // A command line path may be relative to a different working directory next time.
         if (path == "") return false;
         if (Path.is_absolute (path)) return write ("last", path);

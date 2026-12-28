@@ -45,4 +45,70 @@ public string[] changed_fields (string disk, string local) throws Error {
     return names;
 }
 
+/// Local history uses Writer's existing JSON array of absolute filenames.
+/// A missing drive hides its entries without erasing them on the next open.
+public class RecentDocuments : Preferences {
+    private int capacity;
+    private bool resume;
+    public bool enabled { get; set; default = true; }
+
+    public RecentDocuments (string application, int capacity = 8, bool resume = false) {
+        base (application);
+        this.capacity = int.max (1, capacity);
+        this.resume = resume;
+    }
+
+    private string[] entries (string? first = null) {
+        string[] paths = {};
+        if (first != null) paths += first;
+        var text = read ("recent.json");
+        if (text == null) return paths;
+        try {
+            var parser = new Json.Parser ();
+            parser.load_from_data (text);
+            var root = parser.get_root ();
+            if (root == null || root.get_node_type () != Json.NodeType.ARRAY) return paths;
+            foreach (var item in root.get_array ().get_elements ()) {
+                if (paths.length >= capacity) break;
+                if (item.get_value_type () != typeof (string)) continue;
+                var path = item.get_string ();
+                if (Path.is_absolute (path) && !(path in paths)) paths += path;
+            }
+        } catch (Error e) { }
+        return paths;
+    }
+
+    public string[] available () {
+        string[] paths = {};
+        if (enabled) foreach (var path in entries ())
+            if (FileUtils.test (path, FileTest.IS_REGULAR)) paths += path;
+        return paths;
+    }
+
+    public override bool remember_document (string path) {
+        if (!enabled || path == "" || !path.validate ()) return false;
+        var absolute = Path.is_absolute (path) ? path : Path.build_filename (Environment.get_current_dir (), path);
+        var lease = begin_update ();
+        if (lease == null) return false;
+        bool remembered = !resume || base.remember_document (absolute);
+        var builder = new Json.Builder ();
+        builder.begin_array ();
+        foreach (var entry in entries (absolute)) builder.add_string_value (entry);
+        builder.end_array ();
+        return write ("recent.json", Json.to_string (builder.get_root (), false)) && remembered;
+    }
+
+    public bool has_history () {
+        return enabled && entries ().length > 0;
+    }
+
+    public bool clear_history () {
+        if (!enabled) return false;
+        var lease = begin_update ();
+        if (lease == null) return false;
+        if (resume && !write ("last", "")) return false;
+        return write ("recent.json", "[]");
+    }
+}
+
 }

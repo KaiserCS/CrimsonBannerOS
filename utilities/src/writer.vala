@@ -785,43 +785,16 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         return Crimson.glass_page (this, page, head);
     }
 
-    private static string recent_file () { return Path.build_filename (Environment.get_user_config_dir (), "redstar-writer", "recent.json"); }
-
-    private static string[] recent_paths () {
-        string[] list = {};
-        try {
-            string t;
-            FileUtils.get_contents (recent_file (), out t);
-            var parser = new Json.Parser ();
-            parser.load_from_data (t);
-            var root = parser.get_root ();
-            if (root != null && root.get_node_type () == Json.NodeType.ARRAY)
-                foreach (var n in root.get_array ().get_elements ()) if (n.get_value_type () == typeof (string)) list += n.get_string ();
-        } catch (Error e) { }
-        return list;
-    }
-
-    private static void remember_recent (string p) {
-        var b = new Json.Builder ();
-        b.begin_array ();
-        b.add_string_value (p);
-        int n = 1;
-        foreach (var x in recent_paths ()) if (x != p && n++ < 40) b.add_string_value (x);
-        b.end_array ();
-        try {
-            DirUtils.create_with_parents (Path.get_dirname (recent_file ()), 0700);
-            FileUtils.set_contents (recent_file (), json_text (b.get_root (), true));
-        } catch (Error e) { }
-    }
+    private Crimson.Core.RecentDocuments history = new Crimson.Core.RecentDocuments ("redstar-writer", 40);
 
     private void fill_recent (string[]? sample_list = null) {
         var c = recent_list.get_first_child ();
         while (c != null) { var n = c.get_next_sibling (); recent_list.remove (c); c = n; }
-        var list = sample_list ?? recent_paths ();
+        var list = sample_list ?? history.available ();
         int shown = 0;
         var now = new DateTime.now_local ();
         foreach (var p in list) {
-            if (sample_list == null && (!FileUtils.test (p, FileTest.IS_REGULAR) || !writer_opens (p))) continue;
+            if (sample_list == null && !writer_opens (p)) continue;
             var row = new Gtk.ListBoxRow ();
             var h = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
             h.append (new Gtk.Image.from_icon_name ("x-office-document-symbolic"));
@@ -921,7 +894,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         try {
             var d = wdoc_open (p);
             load_doc (d, p);
-            remember_recent (p);
+            history.remember_document (p);
         } catch (Error e) {
             Crimson.tell.begin (this, "Writer can't open %s".printf (Path.get_basename (p)), e.message);
         }
@@ -1003,7 +976,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         view.modified = false;
         saved_note = "Saved " + new DateTime.now_local ().format ("%H:%M");
         drop_recovery ();
-        remember_recent (p);
+        history.remember_document (p);
         update_names ();
         return true;
     }
@@ -1508,13 +1481,13 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
 
     private static string recovery_dir () { return Path.build_filename (Environment.get_user_data_dir (), "redstaros", "writer-recovery"); }
 
-    private void keep_recovery () {
-        if (!view.modified || sample) return;
+    private bool keep_recovery () {
+        if (!view.modified || sample) return false;
         try {
-            DirUtils.create_with_parents (recovery_dir (), 0700);
-            FileUtils.set_contents (Path.build_filename (recovery_dir (), recovery_id + ".cbdoc"), cbdoc_text (view.doc));
-            FileUtils.set_contents (Path.build_filename (recovery_dir (), recovery_id + ".path"), path ?? "");
-        } catch (Error e) { }
+            Crimson.Core.save_private (Path.build_filename (recovery_dir (), recovery_id + ".cbdoc"), cbdoc_text (view.doc));
+            Crimson.Core.save_private (Path.build_filename (recovery_dir (), recovery_id + ".path"), path ?? "");
+            return true;
+        } catch (Error e) { return false; }
     }
 
     private void drop_recovery () {
@@ -1522,8 +1495,13 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         FileUtils.remove (Path.build_filename (recovery_dir (), recovery_id + ".path"));
     }
 
+    // Windows opened during restoration must not offer the same copies again.
+    private static bool checked_recovery;
+
     /// Documents left unsaved when Writer last stopped, offered back.
     private async void check_recovery () {
+        if (checked_recovery) return;
+        checked_recovery = true;
         Dir? dir = null;
         try { dir = Dir.open (recovery_dir ()); } catch (Error e) { return; }
         string? n;
@@ -1531,31 +1509,34 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         while ((n = dir.read_name ()) != null) if (n.has_suffix (".cbdoc")) found += n;
         if (found.length == 0) return;
         var a = yield Crimson.ask (this, found.length == 1 ? "A document wasn't saved when Writer last stopped" : "%d documents weren't saved when Writer last stopped".printf (found.length),
-            "Writer kept a copy. Open it to save it, or let it go.", { "Let it go", "Open" }, 0, 1);
+            "Writer kept a copy. Open it to save it, or let it go.", { "Let it go", "Open" }, -1, 1);
         foreach (var f in found) {
             var file = Path.build_filename (recovery_dir (), f);
             var id = f.substring (0, f.length - 6);
             if (a == 1) {
                 try {
-                    string t, orig = "";
-                    FileUtils.get_contents (file, out t);
-                    try { FileUtils.get_contents (Path.build_filename (recovery_dir (), id + ".path"), out orig); } catch (Error e) { }
-                    var d = cbdoc_parse (t);
-                    if (d != null) {
-                        var w = (stack.visible_child_name == "start" && !view.modified && path == null) ? this : new_window ();
-                        var ext = wfile_ext (orig);
-                        if (ext == ".docx" || ext == ".odt") {
-                            try { d.import_loss = new WriterLoss ().scan (wzip_read (orig), ext == ".docx"); }
-                            catch (Error e) { d.import_loss = "unverified content from the original"; }
-                        }
-                        w.load_doc (d, orig != "" ? orig : null);
-                        w.view.modified = true;
-                        w.saved_note = "Recovered";
-                        w.update_names ();
-                        w.present ();
+                    var d = wdoc_open (file);
+                    string orig = "";
+                    try { orig = Crimson.Core.read_text (Path.build_filename (recovery_dir (), id + ".path")); } catch (Error e) { }
+                    var w = (stack.visible_child_name == "start" && !view.modified && path == null) ? this : new_window ();
+                    var ext = wfile_ext (orig);
+                    if (ext == ".docx" || ext == ".odt") {
+                        try { d.import_loss = new WriterLoss ().scan (wzip_read (orig), ext == ".docx"); }
+                        catch (Error e) { d.import_loss = "unverified content from the original"; }
                     }
-                } catch (Error e) { }
-            }
+                    w.load_doc (d, orig != "" ? orig : null);
+                    w.view.modified = true;
+                    w.saved_note = "Recovered";
+                    w.update_names ();
+                    w.present ();
+                    // Retain the original until another checkpoint protects the edits.
+                    if (!w.keep_recovery ()) continue;
+                } catch (Error e) {
+                    yield Crimson.tell (this, "Writer couldn't open a recovery copy",
+                        "The copy is still in the recovery folder. You can try again next time.");
+                    continue;
+                }
+            } else if (a != 0) continue;
             FileUtils.remove (file);
             FileUtils.remove (Path.build_filename (recovery_dir (), id + ".path"));
         }

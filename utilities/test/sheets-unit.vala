@@ -2,6 +2,22 @@
 using Utility;
 int main (string[] args) {
     Test.init (ref args);
+    Test.add_func ("/sheets/delimited-file", () => {
+        try {
+            var dir = DirUtils.make_tmp ("sheets-invalid-XXXXXX");
+            var file = Path.build_filename (dir, "input.csv");
+            FileUtils.set_data (file, { 65, 0, 66 });
+            try { SheetsDelimited.open (file); assert_not_reached (); }
+            catch (IOError.INVALID_DATA e) { }
+            assert (FileUtils.chmod (file, 0640) == 0);
+            SheetsDelimited.save (SheetsDelimited.parse ("Stock,4", ','), file);
+            assert (SheetsDelimited.open (file).raw (0, 0) == "Stock");
+            var info = File.new_for_path (file).query_info (FileAttribute.UNIX_MODE, 0);
+            assert ((info.get_attribute_uint32 (FileAttribute.UNIX_MODE) & 0777) == 0640);
+            FileUtils.remove (file);
+            DirUtils.remove (dir);
+        } catch (Error e) { error ("%s", e.message); }
+    });
     Test.add_func ("/sheets/address", () => {
         int r,c;
         assert (SheetDocument.parse_address ("$ZZ$100000", out r, out c));

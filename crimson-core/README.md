@@ -1,6 +1,6 @@
 # crimson-core
 
-Council, Resources and Planner share [local storage](storage.vala) under
+Council, Resources, Planner, Writer, Sheets and Slides share [local storage](storage.vala) under
 `Crimson.Core`. Each app owns its records, format, validation and recovery
 interface. The [exchange code](../apps/exchange/README.md) owns signing and
 verification. No service, shared database or graphical session is required.
@@ -17,7 +17,7 @@ interfaces and the runtime dependencies of every core test executable.
 From the repository root, run `./check.sh --app core --strict`. To build and
 test directly, use Vala, a C compiler, Meson, Ninja and GLib 2.74 or newer
 with GObject and GIO. Meson includes the [version tests](test/versions.vala)
-when JSON-GLib 1.6 or newer is available. The three apps already require it.
+when JSON-GLib 1.6 or newer is available. The applications already require it.
 
 ```sh
 crimson-core/build.sh
@@ -25,14 +25,18 @@ meson test -C crimson-core/build --print-errorlogs
 ```
 
 The standalone build links [the tests](test/storage.vala) to a static library.
-Each app's Meson build compiles the same source into its model and executable.
-Its PKGBUILD stages the source alongside the other shared files. This keeps
-each app independently installable.
+The planning apps stage the sources in their own packages. The utilities
+build links a private static library into the Office models and their consumers.
 
 ## Working records
 
 - `read_text(path)` rejects invalid UTF-8 and embedded zero bytes before a
   parser or signature check can accept a truncated string.
+- `replace_text(path, text)` retains the existing GIO replacement and permission
+  rules for Sheets delimited files and native Slides documents. Both use
+  `read_text` on open, as does Writer for native documents and recovery files.
+  Writer keeps its existing recovery directory. It writes private copies and
+  keeps the old one if parsing or checkpointing the reopened document fails.
 - `save_private(path, text)` requests mode `0700` for missing directories and
   `0600` for a fresh file beside the destination. It leaves existing directory
   permissions alone. A successful rename replaces the old entry atomically,
@@ -45,6 +49,31 @@ Use a trusted parent directory. The helper does not detect concurrent edits,
 recover abandoned files or sync the directory after the final rename. The
 file size limit exercises a write failure without simulating a power cut or
 a full filesystem.
+
+## Full filesystem test
+
+The optional [recovery cases](test/recovery.vala) need a disposable 1 MiB
+filesystem. Run from the repository root after building. On Linux with user
+and mount namespaces enabled, this creates a private mount for the test.
+The fixtures have a fixed upper bound. Never fill a host disk.
+
+```sh
+unshare --user --map-root-user --mount --propagation private sh -ec '
+    dir=$(mktemp -d /tmp/crimson-full-XXXXXX)
+    trap "umount $dir 2>/dev/null || true; rmdir $dir" EXIT
+    mount -t tmpfs -o size=1m tmpfs "$dir"
+    TMPDIR="$dir" crimson-core/build/core-recovery --full-disk
+    TMPDIR="$dir" crimson-core/build/core-recovery --shared-disk
+'
+```
+
+When namespaces are unavailable, use the same two commands with `TMPDIR`
+on a 1 MiB tmpfs inside a disposable VM. Keep `/tmp` outside that mount.
+The first case checks a full document volume with space for a checkpoint.
+The second puts both files on the full volume and expects a checkpoint
+warning. It verifies that the previous checkpoint survives and the app
+doesn't claim to have protected the latest edits. Both cases free space,
+restore to a separate file and retry the working save.
 
 ## Conflicting edits
 
@@ -129,6 +158,7 @@ the file in the supported format. This does not create a backup.
 | --- | --- | --- |
 | [Council](../apps/council/README.md#files) | Missing `format_version` | `format_version` 1 |
 | [Resources](../apps/resources/README.md#the-file) | Missing `version` or version 1 | Version 1 without commitments, version 2 with verified commitment history |
+| [Writer](../utilities/src/writermodel.vala) | `crimson-document` with a blocks array and no version | Version 1 |
 | [Planner](../apps/planner/README.md#files) | No format or version marker, with a products array | `crimson-planner` version 1 |
 
 For a new migration, keep a fixture from the previous writer. Check that
@@ -171,3 +201,18 @@ Council and Resources remember absolute paths so a later launch from another
 folder opens the same record. They check the exact name first, accept older
 entries with a trailing newline and ignore missing files and directories.
 An explicit file on the command line takes precedence.
+
+## Recent documents
+
+[RecentDocuments](documents.vala) stores an ordered JSON array of absolute
+paths in the app's private `recent.json` preference. Writer retains its
+`redstar-writer` directory and 40-entry limit. The [planning apps](../apps/PLANNING-SUITE.md#reopen-a-recent-document)
+keep eight entries each. Missing files are hidden. An update takes a short
+directory lock to prevent two windows from interleaving reads and writes.
+The app can continue when history is busy or unwritable.
+
+Call `remember_document` after a successful open or creation, `available`
+to list existing files and `clear_history` to forget entries. With `resume`
+enabled, remembering and clearing also update the legacy `last` preference.
+The two files are individually replaced and can differ after an interrupted
+update. Example sessions disable history.

@@ -7,6 +7,17 @@ string links (string[] link) {
 
 int main (string[] args) {
     Test.init (ref args);
+    Test.add_func ("/slides/reject-truncated-input", () => {
+        try {
+            var dir = DirUtils.make_tmp ("slides-invalid-XXXXXX");
+            var file = Path.build_filename (dir, "input.cbslides");
+            FileUtils.set_data (file, { 65, 0, 66 });
+            try { SlidesDocument.open (file); assert_not_reached (); }
+            catch (IOError.INVALID_DATA e) { }
+            FileUtils.remove (file);
+            DirUtils.remove (dir);
+        } catch (Error e) { error ("%s", e.message); }
+    });
     Test.add_func ("/slides/round-trip", () => {
         try {
             var dir = DirUtils.make_tmp ("crimson-slides-XXXXXX");
@@ -26,14 +37,11 @@ int main (string[] args) {
             slide.get_array_member ("Items").add_object_element (item);
             deck.slides.add_object_element (slide);
             deck.save (file);
-            string text;
-            FileUtils.get_contents (file, out text);
-            var edited = SlidesDocument.parse (text);
+            var edited = SlidesDocument.open (file);
             edited.slides.get_object_element (0).get_array_member ("Items").get_object_element (0)
                 .set_string_member ("Text", "Edited");
             edited.save (file);
-            FileUtils.get_contents (file, out text);
-            var back = SlidesDocument.parse (text);
+            var back = SlidesDocument.open (file);
             assert (back.width == 1920 && back.height == 1080 && back.slides.get_length () == 2);
             assert (back.root.get_string_member ("Vendor") == "future editor");
             assert (back.images.get_string_member ("logo") == "AQID");

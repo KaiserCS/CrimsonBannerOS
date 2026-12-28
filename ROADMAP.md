@@ -213,7 +213,13 @@ both before moving another application.
   interrupted sessions and retries. The three apps [check for conflicting edits](crimson-core/README.md#conflicting-edits)
   and offer [Save a copy or reviewed replacement](apps/PLANNING-SUITE.md#when-another-window-changes-a-file).
   [Storage tests](crimson-core/test/storage.vala) cover stale confirmations and failed backups.
-  Office integration, recent document lists and full-disk tests remain open.
+  [Recent documents](crimson-core/README.md#recent-documents) now serve the planning
+  apps and Writer. Sheets delimited files, native Slides files and Writer documents
+  share text validation. Writer checks native document versions and keeps recovery
+  copies when reopening fails. The [full filesystem
+  tests](crimson-core/README.md#full-filesystem-test) cover separate and shared volumes.
+  Office still needs a common workflow for conflicting edits, read-only files,
+  recovery and lossy imports after the feature freeze.
 - [ ] Give file copies, backups, downloads, installations and indexing a common
   progress and cancellation interface. Show completion, history and safe retries
   in the shell. Resume only operations that can recover reliably.

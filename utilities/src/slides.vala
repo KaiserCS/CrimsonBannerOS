@@ -933,9 +933,7 @@ class SlidesWindow : Gtk.ApplicationWindow, Opener {
                     if (answer != 1) return;
                 }
             } else {
-                string data;
-                FileUtils.get_contents (p, out data);
-                loaded = SlidesDocument.parse (data);
+                loaded = SlidesDocument.open (p);
             }
             stash_tab ();
             for (int i = 0; i < documents.length; i++) if (documents[i].path == p) { switch_tab (i); return; }

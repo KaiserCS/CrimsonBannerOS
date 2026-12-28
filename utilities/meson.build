@@ -57,7 +57,13 @@ test('Calculator arithmetic, history and finance', calculator_unit, suite: 'calc
 zip_writer = static_library('zip-writer', 'src/zipwriter.vala', dependencies: core)
 office_deps = core + [xml, archive]
 office_formats = static_library('office-formats', 'src/officeformats.vala', dependencies: office_deps)
-office_libs = [zip_writer, office_formats]
+office_sources = []
+foreach module : ['storage', 'errors', 'recovery', 'documents']
+  office_sources += configure_file(input: '../crimson-core/' + module + '.vala',
+    output: 'core-' + module + '.vala', copy: true)
+endforeach
+office_storage = static_library('office-storage', office_sources, dependencies: core)
+office_libs = [zip_writer, office_formats, office_storage]
 
 # Files creates blank Writer documents. Only it and Writer need the document model.
 writer_model = static_library('writer-model', 'src/writermodel.vala', 'src/writerformats.vala',
@@ -102,7 +108,7 @@ sheets_libs = [sheets_model] + office_libs
 sheets_unit = executable('sheets-unit', 'test/sheets-unit.vala', link_with: sheets_libs, dependencies: office_deps)
 test('native Sheets model and formulas', sheets_unit, suite: 'sheets')
 
-slides_model = static_library('slides-model', 'src/slidesmodel.vala', dependencies: core)
+slides_model = static_library('slides-model', 'src/slidesmodel.vala', link_with: office_storage, dependencies: core)
 slides_formats = static_library('slides-formats', 'src/slidesodp.vala', 'src/slidespptxread.vala', 'src/slidespptxwrite.vala',
   link_with: [slides_model] + office_libs, dependencies: office_deps)
 slides_libs = [slides_model, slides_formats] + office_libs

@@ -30,6 +30,18 @@ files, text validation and preferences. Run `./check.sh --app core --strict`
 for storage changes and `./check.sh --app exchange --strict` for the
 [round trips and rejected inputs](exchange/test.vala) across all three apps.
 
+## Reopen a recent document
+
+In Council or Resources choose **Open or new…**. In Planner choose
+**Advanced → Overview** and scroll to **Plans**. **Recent documents** shows
+up to eight local paths, including files outside the usual folder. The current
+file is dimmed. Reconnect a missing drive and revisit the page to see its files.
+
+**Clear history** forgets those paths for this app. Council and Resources also
+forget which file to reopen at startup. Documents, recovery copies and the
+ordinary folder listing stay intact. Planner still opens the newest plan in
+its plans folder. The example mode hides recent documents.
+
 ## When another window changes a file
 
 If the original changed, disappeared or became read-only, choose **Save a copy**.

@@ -20,6 +20,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
     internal string page = "overview";
     internal int period;
     internal bool simple = true;
+    private Crimson.Core.RecentDocuments history = new Crimson.Core.RecentDocuments ("crimson-planner");
     internal bool autosave;
     internal string decided_by = "";
     internal int votes_for;
@@ -51,12 +52,16 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         set_default_size (1240, 820);
         Crimson.glass_window (this);   // DESIGN.md, "Glass"
         autosave = save;
+        history.enabled = save;
         simple_pages = new SimplePages (this);
         period_pages = new PeriodPages (this);
         plan = new Plan ();
         if (!save) { plan = Example.small_economy (); path = null; }
-        else if (requested != null) { plan = requested; path = file; }
-        else {
+        else if (requested != null) {
+            plan = requested;
+            path = file;
+            if (file != null) history.remember_document (file);
+        } else {
             var recent = latest_plan ();
             if (recent != null) open_file (recent, true);
             else { plan = Example.small_economy (); path = path_for (plan); save_plan (); }
@@ -97,6 +102,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         save_warning.copy_requested.connect (() => {
             try {
                 path = plan.save_copy (plans_folder ());
+                history.remember_document (path);
                 save_warning.recovery.finished ();
                 save_warning.visible = false;
                 say ("Saved a separate copy. Further edits will go to the copy.");
@@ -366,6 +372,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         actions.append (fresh);
         actions.append (example);
         files.append (actions);
+        Exchange.append_recent (files, history, path, open_plan);
         var list = plan_files ();
         for (int i = 0; i < list.length; i++) {
             var f = list[i];
@@ -376,7 +383,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
             line.append (l);
             var open = Crimson.pill (f == path ? "Open now" : "Open");
             open.sensitive = f != path;
-            open.clicked.connect (() => { open_file (f); period = plan.latest_period (); show_page ("overview"); });
+            open.clicked.connect (() => open_plan (f));
             line.append (open);
             files.append (line);
         }
@@ -1289,12 +1296,19 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         return list.length > 0 ? list[0] : null;
     }
 
+    private void open_plan (string file) {
+        open_file (file);
+        period = plan.latest_period ();
+        show_page ("overview");
+    }
+
     internal void open_file (string file, bool quiet = false) {
         try {
             plan = Plan.load (file);
             save_warning.recovery.leave ();
             save_warning.visible = false;
             path = file;
+            history.remember_document (file);
             result_ = null;
             if (!quiet) say ("Opened %s.".printf (Path.get_basename (file)));
         } catch (Error e) {
@@ -1322,7 +1336,9 @@ public class PlannerWindow : Gtk.ApplicationWindow {
     internal void save_plan () {
         if (!autosave || path == null) return;
         try {
+            bool creating = !FileUtils.test (path, FileTest.EXISTS);
             plan.save (path, save_warning.recovery);
+            if (creating) history.remember_document (path);
             save_warning.visible = false;
         } catch (Error e) { save_warning.failed (e); }
     }

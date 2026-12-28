@@ -13,7 +13,7 @@
 using Resources;
 
 int main (string[] args) {
-    var preferences = new Crimson.Core.Preferences ("crimson-resources");
+    var preferences = new Crimson.Core.RecentDocuments ("crimson-resources", 8, true);
     bool use_example = false, light = false;
     string? shot = null, file = null, start = null;
     double scroll = 0;
@@ -32,6 +32,7 @@ int main (string[] args) {
 
     Store store;
     bool persist = true;
+    preferences.enabled = !use_example;
     if (use_example) {
         store = Example.ashford ();
         persist = false;

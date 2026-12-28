@@ -205,7 +205,7 @@ An app is a folder in `apps/`. Its `app.json` and `checks.sh` tell the checks, C
 |---|---|
 | `shell/` | the desktop: crimson-shell and its services, with their tests |
 | `utilities/` | the apps (Settings, Files, Terminal, Writer…) with their tests |
-| [`crimson-core/`](crimson-core/README.md) | toolkit-independent storage, conflict detection, recovery and preferences for Council, Resources and Planner |
+| [`crimson-core/`](crimson-core/README.md) | toolkit-independent storage, conflict detection, recovery and preferences for the planning suite and shared Office file handling |
 | `greeter/`, `crimson-gtk/` | the login screen, and the GTK theme everything shares |
 | `compositor/`, `browser/` | redstar-comp in C, and Crimson Online (its window in Vala, its blocker and data file in C, its [extensions](browser/EXTENSIONS.md), its [Library](browser/LIBRARY.md), its [shelves](browser/SHELVES.md), its [signed sites](browser/SITES.md) and [rooms](browser/ROOMS.md), its [dial](browser/DIAL.md), what it [passes on](browser/PASSING-ON.md) to other apps, how it [explains and translates](browser/EXPLAINING.md) with a local model, its [downloads](browser/DOWNLOADS.md), its [blocker](browser/blocker/README.md), [security keys and passkeys](browser/SECURITY-KEYS.md), [saved passwords](browser/PASSWORDS.md) and [addresses](browser/ADDRESSES.md)), each with its tests |
 | `assets/` | the wallpapers, sounds, app pictures and the login screen's background |

@@ -12,7 +12,7 @@ test('document advice and private diagnostics', diagnostics)
 json = dependency('json-glib-1.0', version: '>= 1.6', required: false)
 if json.found()
   versions = executable('core-versions', 'documents.vala', 'test/versions.vala', dependencies: base + [json], link_with: core)
-  test('JSON document versions', versions)
+  test('JSON versions, comparisons and recent documents', versions)
 endif
 
 recovery = executable('core-recovery', 'test/recovery.vala', dependencies: base, link_with: core)

@@ -61,12 +61,12 @@ public class SheetsDelimited : Object {
         return b.str;
     }
     public static SheetDocument open (string path) throws Error {
-        string text; FileUtils.get_contents (path,out text);
+        var text = Crimson.Core.read_text (path);
         return parse (text,path.down ().has_suffix (".csv")?',':'\t');
     }
     public static void save (SheetDocument doc,string path) throws Error {
         string text = serialize (doc,path.down ().has_suffix (".csv")?',':'\t');
-        File.new_for_path (path).replace_contents (text.data,null,false,FileCreateFlags.NONE,null);
+        Crimson.Core.replace_text (path, text);
     }
 }
 }

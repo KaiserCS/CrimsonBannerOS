@@ -6,7 +6,7 @@ namespace Resources {
 
 public class ResourcesWindow : Gtk.ApplicationWindow {
     private Store store;
-    private Crimson.Core.Preferences preferences;
+    private Crimson.Core.RecentDocuments preferences;
     private bool persist;
     private string page = "stock";
     private string selected = "";
@@ -55,7 +55,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         return Path.build_filename (docs, "Resources");
     }
 
-    public ResourcesWindow (Gtk.Application app, Store store, bool persist, Crimson.Core.Preferences preferences) {
+    public ResourcesWindow (Gtk.Application app, Store store, bool persist, Crimson.Core.RecentDocuments preferences) {
         Object (application: app, title: "Resources");
         this.store = store;
         this.persist = persist;
@@ -2630,6 +2630,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
             if (FileUtils.test (fresh.path, FileTest.EXISTS)) { say ("There's already a file for %s here. Open it below.".printf (n), true); refresh (); return; }
             store = fresh;
             persist = true;
+            preferences.enabled = true;
             if (save ()) {
                 preferences.remember_document (fresh.path);
                 say ("Started. Add the places you keep things, then the things you keep.");
@@ -2641,6 +2642,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         p.append (r);
         col.append (p);
 
+        Exchange.append_recent (col, preferences, persist ? store.path : null, open_document);
         var list = Crimson.panel ();
         list.append (Crimson.kicker ("In %s".printf (folder ())));
         int n = 0;
@@ -2652,23 +2654,26 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
                 n++;
                 var path = Path.build_filename (folder (), f);
                 var b = Crimson.nav (f.replace (".resources.json", ""));
-                b.clicked.connect (() => {
-                    try {
-                        store = Store.load (path);
-                        save_warning.recovery.leave ();
-                        save_warning.visible = false;
-                        persist = true;
-                        preferences.remember_document (path);
-                        selected = "";
-                        show_page ("stock");
-                    } catch (Error e) { say (Crimson.Core.DocumentAction.OPEN.report (e), true); refresh (); }
-                });
+                b.clicked.connect (() => open_document (path));
                 list.append (b);
             }
         } catch (Error e) { }
         if (n == 0) list.append (Crimson.muted ("None yet."));
         col.append (list);
         return col;
+    }
+
+    private void open_document (string path) {
+        try {
+            store = Store.load (path);
+            save_warning.recovery.leave ();
+            save_warning.visible = false;
+            persist = true;
+            preferences.enabled = true;
+            preferences.remember_document (path);
+            selected = "";
+            show_page ("stock");
+        } catch (Error e) { say (Crimson.Core.DocumentAction.OPEN.report (e), true); refresh (); }
     }
 }
 

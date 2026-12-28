@@ -58,8 +58,11 @@ public class SlidesDocument : Object {
         g.set_root (n);
         return g.to_data (null);
     }
+    public static SlidesDocument open (string path) throws Error {
+        return parse (Crimson.Core.read_text (path));
+    }
     public void save (string path) throws Error {
-        File.new_for_path (path).replace_contents (serialize ().data, null, false, FileCreateFlags.NONE, null, null);
+        Crimson.Core.replace_text (path, serialize ());
     }
     public static string word (Json.Object o, string key, string fallback = "") {
         if (!o.has_member (key)) return fallback;

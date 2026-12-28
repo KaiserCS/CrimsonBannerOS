@@ -7,7 +7,7 @@ namespace Council {
 
 public class CouncilWindow : Gtk.ApplicationWindow {
     private Organization org;
-    private Crimson.Core.Preferences preferences;
+    private Crimson.Core.RecentDocuments preferences;
     private bool persist;
     private string page = "overview";
     private string selected = "";
@@ -30,7 +30,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         return Path.build_filename (docs, "Council");
     }
 
-    public CouncilWindow (Gtk.Application app, Organization org, bool persist, Crimson.Core.Preferences preferences) {
+    public CouncilWindow (Gtk.Application app, Organization org, bool persist, Crimson.Core.RecentDocuments preferences) {
         Object (application: app, title: "Council");
         this.org = org;
         this.persist = persist;
@@ -442,6 +442,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
             drop_panels ();
             org = fresh;
             persist = true;
+            preferences.enabled = true;
             if (save ()) {
                 preferences.remember_document (fresh.path);
                 say ("Started. Next, add its members, then adopt its rules.");
@@ -452,6 +453,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         p.append (r);
         col.append (p);
 
+        Exchange.append_recent (col, preferences, persist ? org.path : null, open_document);
         var list = Crimson.panel ();
         list.append (Crimson.kicker ("In %s".printf (folder ())));
         int n = 0;
@@ -463,25 +465,28 @@ public class CouncilWindow : Gtk.ApplicationWindow {
                 n++;
                 var path = Path.build_filename (folder (), f);
                 var b = Crimson.nav (f.replace (".council.json", ""));
-                b.clicked.connect (() => {
-                    try {
-                        var other = Organization.load (path);
-                        drop_panels ();
-                        org = other;
-                        save_warning.recovery.leave ();
-                        save_warning.visible = false;
-                        persist = true;
-                        recorder.text = org.recorder;
-                        preferences.remember_document (path);
-                        show_page ("overview");
-                    } catch (Error e) { say (Crimson.Core.DocumentAction.OPEN.report (e), true); refresh (); }
-                });
+                b.clicked.connect (() => open_document (path));
                 list.append (b);
             }
         } catch (Error e) { }
         if (n == 0) list.append (Crimson.muted ("None yet."));
         col.append (list);
         return col;
+    }
+
+    private void open_document (string path) {
+        try {
+            var other = Organization.load (path);
+            drop_panels ();
+            org = other;
+            save_warning.recovery.leave ();
+            save_warning.visible = false;
+            persist = true;
+            preferences.enabled = true;
+            recorder.text = org.recorder;
+            preferences.remember_document (path);
+            show_page ("overview");
+        } catch (Error e) { say (Crimson.Core.DocumentAction.OPEN.report (e), true); refresh (); }
     }
 
     public static string safe (string name) {

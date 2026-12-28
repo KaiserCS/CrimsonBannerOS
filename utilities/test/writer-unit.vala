@@ -3,6 +3,27 @@ using Utility;
 
 int main (string[] args) {
     Test.init (ref args);
+    Test.add_func ("/writer/native-input", () => {
+        try {
+            var dir = DirUtils.make_tmp ("writer-invalid-XXXXXX");
+            var file = Path.build_filename (dir, "input.cbdoc");
+            FileUtils.set_data (file, { 65, 0, 66 });
+            try { wdoc_open (file); assert_not_reached (); }
+            catch (IOError.INVALID_DATA e) { }
+            var future = """{"format":"crimson-document","version":2,"blocks":[]}""";
+            FileUtils.set_contents (file, future);
+            try { wdoc_open (file); assert_not_reached (); }
+            catch (Crimson.Core.DocumentError.NEWER_VERSION e) { }
+            assert (Crimson.Core.read_text (file) == future);
+            assert (cbdoc_parse ("""{"format":"crimson-document","version":"1","blocks":[]}""") == null);
+            assert (cbdoc_parse ("""{"format":"crimson-document","blocks":{}}""") == null);
+            assert (cbdoc_parse ("""{"format":"crimson-document","blocks":[null]}""") == null);
+            FileUtils.set_contents (file, """{"format":"crimson-document","blocks":[]}""");
+            assert (wdoc_open (file).paper_label () == "A4");
+            FileUtils.remove (file);
+            DirUtils.remove (dir);
+        } catch (Error e) { error ("%s", e.message); }
+    });
 
     Test.add_func ("/writer/editing", () => {
         var p = new WPara.of_text ("Minutes of the meeting");

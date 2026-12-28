@@ -567,17 +567,25 @@ public string cbdoc_text (WDoc d) {
 }
 
 public WDoc? cbdoc_parse (string text) {
+    try { return cbdoc_checked (text); }
+    catch (Crimson.Core.DocumentError e) { return null; }
+}
+
+private WDoc? cbdoc_checked (string text) throws Crimson.Core.DocumentError {
     var o = json_object (text);
-    if (o == null || jtext (o, "format") != "crimson-document" || !o.has_member ("blocks")) return null;
+    if (o == null || jtext (o, "format") != "crimson-document") return null;
+    Crimson.Core.document_version (o, "version", 1, 1);
+    if (!o.has_member ("blocks") || o.get_member ("blocks").get_node_type () != Json.NodeType.ARRAY) return null;
     var d = new WDoc ();
     d.title = jtext (o, "title") ?? "";
     d.letter = jtext (o, "paper") == "letter";
     d.landscape = jtext (o, "orientation") == "landscape";
     d.page_numbers = !o.has_member ("pageNumbers") || o.get_boolean_member ("pageNumbers");
     foreach (var n in o.get_array_member ("blocks").get_elements ()) {
-        if (n.get_node_type () != Json.NodeType.OBJECT) continue;
+        if (n.get_node_type () != Json.NodeType.OBJECT) return null;
         var bo = n.get_object ();
         if (bo.has_member ("table")) {
+            if (bo.get_member ("table").get_node_type () != Json.NodeType.ARRAY) return null;
             var bl = new WBlock ();
             bl.kind = WKind.TABLE;
             bl.rows = new GenericArray<GenericArray<WPara>> ();
@@ -1203,6 +1211,11 @@ public WDoc wdoc_open (string path) throws Error {
     var e = wfile_ext (path);
     if (e == ".odt") return odt_read (path);
     if (e == ".docx") return docx_read (path);
+    if (e == ".cbdoc") {
+        var d = cbdoc_checked (Crimson.Core.read_text (path));
+        if (d == null) throw new WriterError.UNREADABLE ("This isn't a Writer document, or it's damaged.");
+        return d;
+    }
     uint8[] raw;
     FileUtils.get_data (path, out raw);
     var text = (string) raw;
@@ -1212,11 +1225,6 @@ public WDoc wdoc_open (string path) throws Error {
         text = s.str;
     }
     if (!text.validate ()) text = text.make_valid ();
-    if (e == ".cbdoc") {
-        var d = cbdoc_parse (text);
-        if (d == null) throw new WriterError.UNREADABLE ("This isn't a Writer document, or it's damaged.");
-        return d;
-    }
     if (e == ".md" || e == ".markdown") return wdoc_from_markdown (text);
     if (e == ".html" || e == ".htm") return wdoc_from_html (text, Path.get_dirname (path));
     return wdoc_from_text (text);

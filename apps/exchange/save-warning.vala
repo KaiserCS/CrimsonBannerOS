@@ -1,6 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A save failure stays visible across page changes until the working record is saved or replaced.
+// GTK controls for opening and protecting working records.
 namespace Exchange {
+
+internal delegate void OpenRecent (string path);
+
+internal void append_recent (Gtk.Box parent, Crimson.Core.RecentDocuments history, string? current, owned OpenRecent open_file) {
+    if (!history.has_history ()) return;
+    var panel = Crimson.panel ();
+    panel.append (Crimson.kicker ("Recent documents"));
+    foreach (var path in history.available ()) {
+        var name = Filename.display_name (path).replace ("\n", "⏎").replace ("\r", "⏎");
+        var button = Crimson.nav (name);
+        var label = (Gtk.Label) button.child;
+        label.ellipsize = Pango.EllipsizeMode.MIDDLE;
+        label.max_width_chars = 56;
+        button.tooltip_text = name;
+        button.sensitive = current == null || !File.new_for_path (current).equal (File.new_for_path (path));
+        button.clicked.connect (() => open_file (path));
+        panel.append (button);
+    }
+    var clear = Crimson.pill ("Clear history");
+    clear.tooltip_text = "Forget recent paths without deleting any documents.";
+    clear.clicked.connect (() => {
+        if (history.clear_history ()) parent.remove (panel);
+        else clear.label = "Could not clear history. Try again";
+    });
+    panel.append (clear);
+    parent.append (panel);
+}
 
 internal delegate Crimson.Core.WorkingFile CurrentRecord (out string destination, out string edits);
 

@@ -11,7 +11,7 @@
 using Council;
 
 int main (string[] args) {
-    var preferences = new Crimson.Core.Preferences ("crimson-council");
+    var preferences = new Crimson.Core.RecentDocuments ("crimson-council", 8, true);
     bool use_example = false, light = false;
     string? shot = null, file = null, start = null;
     double scroll = 0;
@@ -31,6 +31,7 @@ int main (string[] args) {
 
     Organization org;
     bool persist = true;
+    preferences.enabled = !use_example;
     if (use_example) {
         org = example ();
         persist = false;

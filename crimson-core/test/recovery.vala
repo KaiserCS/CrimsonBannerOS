@@ -1,8 +1,52 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using Crimson.Core;
 
+// Optional integration test. TMPDIR must be a disposable 1 MiB filesystem.
+// Bound the fixture even if the caller forgot to mount it.
+private void full_disk (bool shared) throws Error {
+    var root = DirUtils.make_tmp ("full-XXXXXX");
+    var path = Path.build_filename (root, "record");
+    var filler = Path.build_filename (root, "filler");
+    var edits = string.nfill (480 * 1024, 'x');
+    var recovery = new Recovery ("crimson-test");
+    var working = new WorkingFile ();
+    working.save (path, "original");
+    save_private (filler, string.nfill (768 * 1024, 'y'));
+    if (shared) recovery.checkpoint (path, "earlier edits");
+    try { working.save (path, edits, recovery); assert_not_reached (); }
+    catch (FileError.NOSPC e) { }
+    assert (read_text (path) == "original" && recovery.protected_copy == !shared);
+    recovery.leave ();
+    var copies = recovery.pending ();
+    var expected = shared ? "earlier edits" : edits;
+    assert (copies.length == 1 && copies[0].read () == expected);
+    if (!shared) {
+        try { copies[0].restore (root, ".json", edits); assert_not_reached (); }
+        catch (FileError.NOSPC e) { }
+        assert (copies[0].read () == edits && read_text (path) == "original");
+    }
+    assert (FileUtils.remove (filler) == 0);
+    var restored = copies[0].restore (root, ".json", expected);
+    assert (read_text (restored) == expected && read_text (path) == "original");
+    assert (copies[0].discard () && FileUtils.remove (restored) == 0);
+    working.save (path, edits, recovery);
+    assert (read_text (path) == edits && !recovery.protected_copy);
+    assert (FileUtils.remove (path) == 0 && DirUtils.remove (root) == 0);
+}
+
 int main (string[] args) {
     try {
+        if (args.length == 2 && (args[1] == "--full-disk" || args[1] == "--shared-disk")) {
+            bool shared = args[1] == "--shared-disk";
+            var state = File.new_for_path (shared ? Environment.get_tmp_dir () : "/tmp")
+                .get_child ("crimson-state-" + Uuid.string_random ());
+            Environment.set_variable ("XDG_STATE_HOME", state.get_path (), true);
+            full_disk (shared);
+            state.get_child ("crimson-test").get_child ("recovery").delete ();
+            state.get_child ("crimson-test").delete ();
+            state.delete ();
+            return 0;
+        }
         var child = args.length == 2 && args[1] == "--interrupt";
         if (!child) {
             var root = DirUtils.make_tmp ("crimson-recovery-XXXXXX");
