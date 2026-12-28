@@ -151,6 +151,8 @@ These come from Software and update separately from the system.
 - **News and Weather** are redesigned. Weather shows official alerts in the United States.
 - **Planner and Council** can explain plans and motions and draft notes and agenda items with a local model. A person
   reviews every draft.
+- **People's Archive** finds texts in ProleWiki's library and makes them into books on your computer. Its row of sources is no longer
+  cut off after the first.
 - **People's Archive** summarises a selected passage with a local model, and no longer freezes on Project Gutenberg's catalogue.
 
 ### Fixed

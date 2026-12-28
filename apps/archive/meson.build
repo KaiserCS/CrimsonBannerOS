@@ -2,7 +2,7 @@
 # People's Archive: free books from public archives, kept on a shelf of your own and read in a quiet reading room
 # (README.md). Vala and GTK 4 on Crimson Banner's GTK theme (crimson-gtk/).
 # Arch / CachyOS: sudo pacman -S --needed vala gtk4 json-glib libsoup3 libxml2 libarchive meson ninja
-project('crimson-archive', ['vala', 'c'], version: '2.0.1', license: 'GPL-3.0-or-later',
+project('crimson-archive', ['vala', 'c'], version: '2.1.0', license: 'GPL-3.0-or-later',
   default_options: ['warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 0.60')
 
 cc = meson.get_compiler('c')
@@ -11,7 +11,8 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
         dependency('libarchive'), meson.get_compiler('vala').find_library('posix'), cc.find_library('m', required: false)]
 
 # books, the shelf and the sources: no GTK, so the tests run anywhere
-model = files('src/book.vala', 'src/xhtml.vala', 'src/library.vala', 'src/samples.vala', 'src/sources.vala', 'src/passage.vala')
+model = files('src/book.vala', 'src/xhtml.vala', 'src/library.vala', 'src/samples.vala', 'src/sources.vala', 'src/prolewiki.vala',
+              'src/wikitext.vala', 'src/passage.vala')
 
 unit = executable('archive-unit', model, 'test/unit.vala', dependencies: base)
 test('books, the shelf and the sources (through a stand-in server)', unit, timeout: 120)

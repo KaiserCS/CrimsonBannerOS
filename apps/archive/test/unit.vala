@@ -187,6 +187,152 @@ async void gutenberg_test () throws Error {
     }
 }
 
+// ProleWiki's pages, as its server sends them, cut down
+string wiki_page (string name, string body) {
+    return "<!DOCTYPE html><html><head><title>x</title><script>RLCONF={\"wgPageName\":\"%s\",\"wgNamespaceNumber\":3000};</script></head><body><div id=\"mw-content-text\"><div class=\"mw-content-ltr mw-parser-output\" lang=\"en\">%s</div></div></body></html>".printf (name, body);
+}
+
+const string WIKI_FRONT = """<style>.library-card{width:200px}</style><h2>Selected authors</h2>
+<div class="library-card"><a href="/wiki/Category:Library_works_by_Karl_Marx"><img src="x.jpg"></a><a href="/wiki/Category:Library_works_by_Karl_Marx">Karl Marx</a></div>
+<a href="/wiki/Category:Library_works_about_China">China</a> <a href="/wiki/Category:Library_works_by_Nobody">Nobody</a>
+<a href="/wiki/Category:Interviews">Interviews</a> <a href="/wiki/Juche">Juche</a>""";
+
+const string WIKI_MARX = """<style>.library-cat-table{color:red}</style><table class="wikitable sortable library-cat-table"><tbody>
+<tr><th>Title</th><th>Author</th><th>Published</th><th>Type</th><th>Summary</th></tr>
+<tr><td><a href="/wiki/Category:Capital_volume_I">Capital volume I</a></td><td></td><td></td><td></td><td></td></tr>
+<tr><td><a href="/wiki/Library:Wage_labour_%26_capital">Wage labour &amp; capital</a>
+</td><td>Karl Marx</td><td>1849</td><td>Pamphlet</td><td>On wages.</td></tr>
+<tr><td><a href="/wiki/Library:Karl_Marx/A_letter">Karl Marx/A letter</a></td><td>Karl Marx</td><td></td><td></td><td></td></tr></tbody></table>
+<div id="mw-pages"><a href="/wiki/Library:Hidden">Library:Hidden</a></div>""";
+
+const string WIKI_CAPITAL = """</div><div id="mw-pages"><ul><li><a href="/wiki/Library:Karl_Marx/Capital,_vol._I">Library:Karl Marx/Capital, vol. I</a></li>
+<li><a href="/wiki/Library:Karl_Marx/Capital,_vol._I/Money">Library:Karl Marx/Capital, vol. I/Money</a></li>
+<li><a href="/wiki/Library:Karl_Marx/Capital,_vol._I/Money/Exchange">Library:Karl Marx/Capital, vol. I/Money/Exchange</a></li></ul>""";
+
+const string WIKI_TEXT = """<table class="infobox vcard"><tbody><tr><th colspan="2">Wage labour &amp; capital</th></tr>
+<tr><th>Author</th><td><a href="/wiki/Karl_Marx">Karl Marx</a></td></tr><tr><th>First published</th><td>1849<br>Cologne</td></tr>
+<tr><th>Source</th><td><a href="https://www.marxists.org/wages/">Marxists Internet Archive</a></td></tr></tbody></table>
+<div class="book-toc"><ol><li><a href="/wiki/Library:Wage_labour_%26_capital/Wages">Wages</a></li></ol></div>
+<section><p><br>
+</p><p><br>
+Before the &lt;first&gt; heading.</p></section>
+<h2><span class="citizen-section-indicator"></span><span class="mw-headline" id="Wages">Wages</span><span class="mw-editsection">[edit]</span></h2>
+<section><p>What are <a href="/wiki/Wages">wages</a>?<sup id="cite_ref-1"><a href="#cite_note-1">[1]</a></sup> <span style="display: none;">hidden</span><i>So &amp; so</i>.</p>
+<h3><span id="Inner">Inner</span></h3><blockquote>Quoted<img src="/p.jpg" alt="p"></blockquote></section>
+<h2><span class="mw-headline" id="Empty">Empty</span></h2><section><p><br></p></section>
+<h2><span class="mw-headline" id="Notes">Notes</span></h2>
+<section><ol><li id="cite_note-1"><span class="mw-cite-backlink"><a href="#cite_ref-1">up</a></span> A note.</li></ol></section><script>evil()</script>""";
+
+async void prolewiki_test () throws Error {
+    var stand = new Stand ((url, msg) => {
+        string? body = null;
+        switch (url) {
+        case "/robots.txt": body = "User-agent: *\nDisallow: /w/api.php\nDisallow: /wiki/Library:Secret\nAllow: /\n"; break;
+        case "/wiki/ProleWiki:Library": body = wiki_page ("ProleWiki:Library", WIKI_FRONT); break;
+        case "/wiki/Category:Library_works_by_Karl_Marx": body = wiki_page ("Category:Library_works_by_Karl_Marx", WIKI_MARX); break;
+        case "/wiki/Category:Capital_volume_I": body = wiki_page ("Category:Capital_volume_I", WIKI_CAPITAL); break;
+        case "/wiki/Category:Library_works_about_China": body = wiki_page ("x", WIKI_MARX.replace ("Wage_labour_%26_capital", "Red_star").replace ("Wage labour &amp; capital", "Red star over China")); break;
+        case "/wiki/Category:Interviews": body = wiki_page ("x", ""); break;
+        case "/wiki/Library:Wage_labour_%26_capital": body = wiki_page ("Library:Wage_labour_\\u0026_capital", WIKI_TEXT); break;
+        case "/wiki/Library:Karl_Marx/Capital,_vol._I": body = wiki_page ("Library:Karl_Marx/Capital,_vol._I",
+            "<ul><li><a href=\"/wiki/Library:Capital,_vol._I/Money\">Money</a><ul><li><a href=\"/wiki/Library:Capital,_vol._I/Money/One\">1 One</a></li></ul></li>" +
+            "<li><a href=\"/wiki/Library:Capital,_vol._I/Lost\">Lost</a></li><li><a href=\"/wiki/Library:Capital,_vol._I/Moved\">Moved</a></li></ul>"); break;
+        case "/wiki/Library:Capital,_vol._I/Moved": body = wiki_page ("Library:Capital,_vol._I/Moved",
+            "<div class=\"redirectMsg\"><p>Redirect to:</p><ul class=\"redirectText\"><li><a href=\"/w/index.php?title=x&amp;redirect=no\" title=\"Library:There now\">x</a></li></ul></div>"); break;
+        case "/wiki/Library:There_now": body = wiki_page ("Library:There_now", "<p>It moved.</p>"); break;
+        case "/wiki/Library:Capital,_vol._I/Money": body = wiki_page ("Library:Karl_Marx/Capital,_vol._I/Money",
+            "<table class=\"sidebar\"><tr><td>Beside</td></tr></table><p>Money first.</p><h2 id=\"One\">One</h2><p>Gold<sup><a href=\"#n\">1</a></sup></p><p id=\"n\">Note</p>"); break;
+        }
+        if (body == null) Stand.reply (msg, 404); else Stand.reply (msg, 200, "text/html", body.data);
+    });
+    var net = new Net (stand.base_url);
+    var folder = Path.build_filename (dir, "prolewiki");
+    var src = new ProleWikiSource (folder);
+    src.pause = 0;
+    int told = 0;
+    src.reading.connect ((done, of) => { told++; });
+
+    // what a search names is read, and what's inside it, and nothing else
+    var r = yield src.search (net, "karl marx", null, null);
+    eq (titles (r.books), "Wage labour & capital | A letter | Capital, vol. I", "Marx's works");
+    yes (stand.asked.length == 4, "the rules, the front page and two lists: %d".printf (stand.asked.length));
+    yes (told == 2, "it says how far it is");
+    eq (r.next, "rest", "there's more to look in");
+    eq (r.books[0].author, "Karl Marx", "writer");
+    eq (r.books[0].summary, "1849 · Pamphlet · On wages.", "what the list says");
+    eq (r.books[0].page, "https://en.prolewiki.org/wiki/Library:Wage_labour_%26_capital", "page");
+    eq (r.books[1].author, "Karl Marx", "the writer's folder isn't part of the title");
+
+    // a title nothing read so far has: the others, until it's found
+    r = yield src.search (net, "red star", null, null);
+    eq (titles (r.books), "Red star over China", "found in another list");
+    yes (stand.asked.length == 5, "one more list");
+    r = yield src.search (net, "red star", r.next, null);
+    yes (r.next == null && r.note == null, "all of them read");
+    yes (stand.asked.length == 7, "the last two, one of which isn't there");
+
+    // kept for the next time
+    var again = new ProleWikiSource (folder);
+    r = yield again.search (net, "labour", null, null);
+    eq (titles (r.books), "Wage labour & capital", "from what was kept");
+    r = yield again.search (net, "", null, null);
+    eq (titles (r.books), "Karl Marx | About China | Capital volume I", "the lists with something in them");
+    eq (r.books[0].shelf, "Karl Marx", "a list opens by its name");
+    yes (stand.asked.length == 7, "nothing asked again");
+    r = yield again.search (net, "https://en.prolewiki.org/wiki/Library:Wage_labour_%26_capital#Wages", null, null);
+    eq (r.books[0].page, "https://en.prolewiki.org/wiki/Library:Wage_labour_%26_capital", "a text by its address");
+
+    // a text on one page
+    var f = Path.build_filename (dir, "wages.epub");
+    yield src.fetch_book (net, r.books[0], f, null, null);
+    var b = Book.open (f);
+    eq ("%s, %s".printf (b.title, b.author), "Wage labour & capital, Karl Marx", "the book");
+    eq (b.source, r.books[0].page, "where it came from");
+    yes (b.rights.contains ("no licence"), b.rights);
+    string[] ch = {};
+    for (int i = 0; i < b.chapters.length; i++) ch += b.chapters[i].title;
+    eq (string.joinv ("|", ch), "Wage labour & capital|Wages|Notes|About this text", "a chapter for each heading with words under it");
+    eq (texts (b.chapter_blocks (0), BlockKind.PARAGRAPH), "Before the <first> heading.", "before the first heading");
+    eq (texts (b.chapter_blocks (1), BlockKind.PARAGRAPH), "What are wages?[1] So & so.", "the words, without what's hidden");
+    eq (texts (b.chapter_blocks (1), BlockKind.HEADING), "Wages | Inner", "headings");
+    eq (texts (b.chapter_blocks (1), BlockKind.QUOTE), "Quoted", "a quote, without its picture");
+    yes (b.read ("OEBPS/text/chapter-2.xhtml").contains ("href=\"chapter-3.xhtml#cite_note-1\""), "a note in another chapter");
+    yes (texts (b.chapter_blocks (3), BlockKind.PARAGRAPH).contains ("First published: 1849, Cologne"), "what its box says");
+    yes (texts (b.chapter_blocks (3), BlockKind.PARAGRAPH).contains ("https://www.marxists.org/wages/"), "where the text is from");
+
+    // a text on several pages, one of them missing
+    var l = new Listing ();
+    l.title = "Capital, vol. I"; l.author = "Karl Marx"; l.page = "https://en.prolewiki.org/wiki/Library:Karl_Marx/Capital,_vol._I";
+    yield src.fetch_book (net, l, f, null, null);
+    b = Book.open (f);
+    eq (b.author, "Karl Marx", "the list's writer, when the page has none");
+    ch = {};
+    for (int i = 0; i < b.chapters.length; i++) ch += b.chapters[i].title;
+    eq (string.joinv ("|", ch), "Capital, vol. I|Money|One|Moved|About this text", "a part once, though it has a page of its own too");
+    eq (texts (b.chapter_blocks (1), BlockKind.PARAGRAPH), "Money first.", "a part, without the box beside it");
+    eq (texts (b.chapter_blocks (3), BlockKind.PARAGRAPH), "It moved.", "a part that moved");
+    yes (b.read ("OEBPS/text/chapter-3.xhtml").contains ("href=\"#n\""), "a note in the same chapter");
+    eq (texts (b.chapter_blocks (4), BlockKind.LIST_ITEM), "• Lost", "it says what's missing");
+
+    // what its robots.txt closes isn't asked for
+    int before = stand.asked.length;
+    l.page = "https://en.prolewiki.org/wiki/Library:Secret";
+    try {
+        yield src.fetch_book (net, l, f, null, null);
+        error ("a closed page was read");
+    } catch (NetError e) { yes (e is NetError.REFUSED, e.message); }
+    yes (stand.asked.length == before, "it wasn't asked for");
+}
+
+void wait_prolewiki_test () {
+    var loop = new MainLoop ();
+    prolewiki_test.begin ((o, r) => {
+        try { prolewiki_test.end (r); } catch (Error e) { error ("%s", e.message); }
+        loop.quit ();
+    });
+    loop.run ();
+}
+
 void wait_download_test () {
     var loop = new MainLoop ();
     download_test.begin ((o, r) => {
@@ -377,6 +523,15 @@ int main (string[] args) {
         }
     });
 
+    Test.add_func ("/robots", () => {
+        var r = new Robots ("User-agent: Other\nDisallow: /\n\nUser-agent: *\n\nDisallow: /*action= # forms\nDisallow: /w/api.php\nDisallow: /*.pdf$\nAllow: /\nAllow: /w/api.php5\n");
+        yes (r.allows ("/wiki/Library:A_(b)") && r.allows ("/w/api.php5") && r.allows ("/a.pdf.html"), "allowed");
+        yes (!r.allows ("/w/api.php?x") && !r.allows ("/w/index.php?title=A&action=edit") && !r.allows ("/a.pdf"), "not allowed");
+        yes (new Robots ("").allows ("/"), "no rules");
+    });
+
+    Test.add_func ("/prolewiki", () => { wait_prolewiki_test (); });
+
     Test.add_func ("/shelf", () => {
         try {
             var lib = new Library (Path.build_filename (dir, "shelf"));
@@ -444,9 +599,9 @@ int main (string[] args) {
         var all = Sources.all ("fr", cfg);
         var names = new GenericArray<string> ();
         for (int i = 0; i < all.length; i++) names.add (all[i].name);
-        eq (Book.join (names, "|"), "Project Gutenberg|Wikisource|Marxists Internet Archive|Standard Ebooks", "the sources");
+        eq (Book.join (names, "|"), "Project Gutenberg|Wikisource|Marxists Internet Archive|ProleWiki|Standard Ebooks", "the sources");
         eq (((WikisourceSource) all[1]).language, "fr", "Wikisource's language");
-        var se = (OpdsSource) all[3];
+        var se = (OpdsSource) all[4];
         eq (se.user, "me@example.org", "its user");
         yes (se.custom, "added by a person");
     });

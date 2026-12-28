@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// People's Archive: a shelf of free books on this computer, and three public-domain sources to find more in (Project
-// Gutenberg, Wikisource, the Marxists Internet Archive), with any OPDS catalogue a person adds. The network is used
+// People's Archive: a shelf of free books on this computer, and four sources to find more in (Project
+// Gutenberg, Wikisource, the Marxists Internet Archive, ProleWiki's library), with any OPDS catalogue a person adds. The network is used
 // only when they search or download; reading happens here, offline (the reading room, reader.vala).
 namespace PeoplesArchive {
 
@@ -64,6 +64,8 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
     private GenericArray<Listing> shown = new GenericArray<Listing> ();
     private Cancellable? searching;
     private bool busy;
+    private Gtk.Label reading_line = new Gtk.Label ("");
+    private bool reading;               // a search is reading a source's lists
     private string message = "";
     private bool message_bad;
     private HashTable<string, double?> downloading = new HashTable<string, double?> (str_hash, str_equal);
@@ -106,7 +108,7 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
         var foot = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
         foot.margin_start = 10;
         foot.margin_end = 4;
-        foot.append (Crimson.kicker ("FREE BOOKS · FREE TO SHARE"));
+        foot.append (Crimson.kicker ("FREE BOOKS · READ OFFLINE"));
         folder_line.add_css_class ("caption");
         folder_line.add_css_class ("muted");
         folder_line.xalign = 0;
@@ -157,6 +159,7 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
             sources.add (Sources.gutenberg (Environment.get_tmp_dir ()));
             sources.add (new WikisourceSource (settings.wikisource_language));
             sources.add (new MiaSource (Environment.get_tmp_dir ()));
+            sources.add (new ProleWikiSource (Environment.get_tmp_dir ()));
         } else sources = Sources.all (settings.wikisource_language);
         if (source_index >= sources.length) source_index = 0;
     }
@@ -260,7 +263,7 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
         if (lib.books.length == 0) {
             var empty = new Gtk.Box (Gtk.Orientation.VERTICAL, 10);
             empty.append (Crimson.kicker ("NOTHING HERE YET", true));
-            empty.append (muted ("Find a book in Project Gutenberg, Wikisource or the Marxists Internet Archive, or drop an EPUB on this window."));
+            empty.append (muted ("Find a book in Project Gutenberg, Wikisource, the Marxists Internet Archive or ProleWiki, or drop an EPUB on this window."));
             var go = Crimson.pill ("Find books", true);
             go.halign = Gtk.Align.START;
             go.clicked.connect (() => show_page ("find"));
@@ -344,7 +347,7 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
         switch (source) {
         case "Project Gutenberg": return "Gutenberg";
         case "Marxists Internet Archive": return "MIA";
-        case "Wikisource": return "Wikisource";
+        case "Wikisource": case "ProleWiki": return source;
         case "This computer": return "Added";
         default: return Book.trim (source, 16);
         }
@@ -480,21 +483,23 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
 
     private Gtk.Widget find_page () {
         var src = sources[source_index.clamp (0, sources.length - 1)];
-        var col = page_box ("FIND BOOKS · PUBLIC-DOMAIN SOURCES", "Find books",
+        var col = page_box ("FIND BOOKS · FREE TO READ", "Find books",
             "Search a source, and download what you'd like to read. People's Archive goes online only when you search or download.");
         var pills = new Gtk.FlowBox ();
         pills.selection_mode = Gtk.SelectionMode.NONE;
         pills.column_spacing = 8;
         pills.row_spacing = 8;
+        // as wide as the page: one that starts at its own width takes that of a single button, and hides the others
         pills.max_children_per_line = 12;
-        pills.halign = Gtk.Align.START;
         for (int i = 0; i < sources.length; i++) {
             int k = i;
             var p = Crimson.pill_choice (sources[i].name, i == source_index);
+            p.halign = Gtk.Align.START;
             p.clicked.connect (() => {
                 if (source_index == k) return;
                 source_index = k; results = null; shown = new GenericArray<Listing> ();
                 if (searching != null) searching.cancel ();
+                searching = null;
                 busy = false;
                 refresh ();
             });
@@ -513,7 +518,8 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
         bar.margin_top = 6;
         var box = new Gtk.Entry ();
         box.text = query;
-        box.placeholder_text = (src is WikisourceSource) ? "A title, an author or a phrase" : "A title or an author";
+        box.placeholder_text = (src is WikisourceSource) ? "A title, an author or a phrase"
+            : (src is ProleWikiSource) ? "A title, a writer, a subject or a text's address" : "A title or an author";
         box.width_request = 420;
         var go = Crimson.pill (busy ? "Searching…" : "Search", true);
         go.sensitive = !busy;
@@ -530,10 +536,30 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
         about.append (bar);
         col.append (in_panel (about));
 
+        if (busy && reading) {
+            // the label is changed where it stands, so what's being typed isn't disturbed
+            var line = row (12);
+            var spin = new Gtk.Spinner ();
+            spin.spinning = true;
+            line.append (spin);
+            if (reading_line.parent != null) reading_line.unparent ();
+            line.append (reading_line);
+            var stop = Crimson.pill ("Stop");
+            stop.clicked.connect (() => {
+                if (searching != null) searching.cancel ();
+                searching = null;
+                busy = false;
+                say ("Stopped. The lists read so far are kept.");
+                refresh ();
+            });
+            line.append (stop);
+            col.append (line);
+        }
         if (results != null && results.note != null) col.append (muted (results.note));
         if (shown.length > 0) {
             var list = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-            var head = "%d %s".printf (shown.length, shown.length == 1 ? "BOOK" : "BOOKS");
+            bool shelves = shown[0].shelf != null;
+            var head = "%d %s".printf (shown.length, shelves ? (shown.length == 1 ? "LIST" : "LISTS") : shown.length == 1 ? "BOOK" : "BOOKS");
             if (query.length > 0) head += " FOR “%s”".printf (query.up ());
             list.append (Crimson.kicker (head));
             for (int i = 0; i < shown.length; i++) {
@@ -550,12 +576,12 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
                 list.append (more);
             }
             col.append (in_panel (list));
-        } else if (busy) {
+        } else if (busy && !reading) {
             var s = new Gtk.Spinner ();
             s.spinning = true;
             s.halign = Gtk.Align.START;
             col.append (s);
-        } else if (results != null && results.note == null)
+        } else if (results != null && results.note == null && !busy)
             col.append (muted ("Nothing found. Try fewer or other words, or another source."));
         return col;
     }
@@ -580,7 +606,12 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
         actions.valign = Gtk.Align.START;
         var have = lib.from_url (l.page);
         if (have == null && l.download != null) have = lib.from_url (l.download);
-        if (have != null) {
+        if (l.shelf != null) {
+            var open = Crimson.pill ("Open", true);
+            open.tooltip_text = "The texts in " + l.title;
+            open.clicked.connect (() => { query = l.shelf; search.begin (src, null); });
+            actions.append (open);
+        } else if (have != null) {
             var read_b = Crimson.pill ("Read", true);
             var book = have;
             read_b.clicked.connect (() => read (book));
@@ -619,8 +650,16 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
         var c = new Cancellable ();
         searching = c;
         busy = true;
-        if (next == null) shown = new GenericArray<Listing> ();
+        reading = false;
+        if (next == null) { shown = new GenericArray<Listing> (); results = null; }
         refresh ();
+        var watch = src.reading.connect ((done, of) => {
+            if (searching != c) return;
+            reading_line.label = "Reading %s's lists: %d of %d".printf (src.name, done, of);
+            if (reading) return;
+            reading = true;
+            refresh ();
+        });
         try {
             var r = yield src.search (net, query, next, c);
             if (c.is_cancelled ()) return;
@@ -635,6 +674,7 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
             results = null;
             say ("%s couldn't be reached or read: %s".printf (src.name, e.message), true);
         }
+        finally { src.disconnect (watch); }
         if (searching == c) { busy = false; searching = null; }
         if (page == "find") refresh ();
     }
@@ -646,15 +686,13 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
         var tmp = Path.build_filename (Environment.get_tmp_dir (), "peoples-archive-" + Uuid.string_random ());
         int last_step = -1;
         try {
-            var url = yield src.download_for (net, l, null);
-            if (url == null) throw new NetError.NO_FILE ("the source doesn't offer this book as an EPUB or text file.");
-            yield net.download (url, tmp, (p) => {
+            yield src.fetch_book (net, l, tmp, (p) => {
                 downloading.insert (l.page, p);
                 int step = (int) (p * 20);              // the page is drawn again every 5%
                 if (step == last_step) return;
                 last_step = step;
                 if (page == "find") refresh ();
-            }, null, src.user);
+            }, null);
             var b = lib.add (tmp, src.name, l.page, l.licence, l.title, l.author);
             say ("%s is on your shelf.".printf (b.title));
         } catch (Error e) {
@@ -669,7 +707,7 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
 
     private Gtk.Widget sources_page () {
         var col = page_box ("SOURCES · WHERE BOOKS COME FROM", "Sources",
-            "Every source here offers books free to read and share. People's Archive asks one only when you search or download, says who's asking, and fetches one book at a time.");
+            "Every source here offers books free to read, and says what you may share. People's Archive asks one only when you search or download, says who's asking, and fetches one book at a time.");
         for (int i = 0; i < sources.length; i++) {
             var s = sources[i];
             var p = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
@@ -787,6 +825,26 @@ public class ArchiveWindow : Gtk.ApplicationWindow {
                 l.title = rows[i]; l.author = rows[i + 1]; l.summary = rows[i + 2]; l.page = rows[i + 3]; l.source = "Project Gutenberg";
                 shown.add (l);
             }
+        }
+        if (id == "prolewiki") {
+            source_index = 3;
+            query = "karl marx";
+            results = new Results ();
+            results.next = "rest";
+            results.note = "Looked in 2 of the library's 152 lists so far. More looks in the others, which takes a few minutes the first time.";
+            shown = new GenericArray<Listing> ();
+            string[] rows = {
+                "On the Jewish question", "Karl Marx", "1843 · Book · Marx examines the issue of religious identity and political emancipation.", "https://en.prolewiki.org/wiki/Library:On_the_Jewish_question",
+                "Manifesto of the Communist Party", "Karl Marx and Friedrich Engels", "1848-02 · Manifesto", "https://en.prolewiki.org/wiki/Library:Manifesto_of_the_Communist_Party",
+                "Wage labour and capital", "Karl Marx", "1849 · Pamphlet", "https://en.prolewiki.org/wiki/Library:Wage_labour_and_capital"
+            };
+            for (int i = 0; i < rows.length; i += 4) {
+                var l = new Listing ();
+                l.title = rows[i]; l.author = rows[i + 1]; l.summary = rows[i + 2]; l.page = rows[i + 3]; l.source = "ProleWiki";
+                shown.add (l);
+            }
+            show_page ("find");
+            return;
         }
         show_page (id);
     }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Where free books come from: Project Gutenberg (its catalogue file and mirror), Wikisource (its search and
-// Wikimedia's EPUB export), the Marxists Internet Archive (its ebook index) and any OPDS catalogue a person adds.
+// Wikimedia's EPUB export), the Marxists Internet Archive (its ebook index), ProleWiki's library (prolewiki.vala) and any
+// OPDS catalogue a person adds.
 // The network is used only at a person's request, through libsoup.
 namespace PeoplesArchive {
 
@@ -18,6 +19,8 @@ public class Listing : Object {
     public string? feed;
     public string licence = "";
     public string source = "";
+    /// Not a book but a list of them: what to search for to open it.
+    public string? shelf;
 }
 
 public class Results : Object {
@@ -55,6 +58,14 @@ public abstract class Source : Object {
     public abstract async Results search (Net net, string query, string? next, Cancellable? c) throws Error;
     /// The file to download for a listing.
     public virtual async string? download_for (Net net, Listing l, Cancellable? c) throws Error { return l.download; }
+    /// Puts a book in a file.
+    public virtual async void fetch_book (Net net, Listing l, string file, Progress? progress, Cancellable? c) throws Error {
+        var url = yield download_for (net, l, c);
+        if (url == null) throw new NetError.NO_FILE ("the source doesn't offer this book as an EPUB or text file.");
+        yield net.download (url, file, progress, c, user);
+    }
+    /// A search that has to read many pages first says how far it is.
+    public signal void reading (int done, int of);
     /// The user name to sign in with, for a catalogue that asks.
     public virtual string? user { get { return null; } }
 }
@@ -806,12 +817,13 @@ namespace Sources {
             "Whoever runs " + host, c.user.strip ().length == 0 ? null : c.user, true);
     }
 
-    /// Every source: the three built in, then the catalogues a person added.
+    /// Every source: the four built in, then the catalogues a person added.
     public GenericArray<Source> all (string wikisource_language = "en", string? config = null) {
         var list = new GenericArray<Source> ();
         list.add (gutenberg ());
         list.add (new WikisourceSource (wikisource_language));
         list.add (new MiaSource (cache_folder ()));
+        list.add (new ProleWikiSource (cache_folder ()));
         var saved = load_catalogues (config);
         for (int i = 0; i < saved.length; i++) {
             try {
