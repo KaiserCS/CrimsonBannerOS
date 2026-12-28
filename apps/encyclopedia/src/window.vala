@@ -264,10 +264,10 @@ public class EncyclopediaWindow : Gtk.ApplicationWindow {
         var b = page_box ();
         b.append (Crimson.display ("About Encyclopedia"));
         string[] parts = {
-            "Where it comes from", "The articles are written by the volunteers of Wikipedia and its sister projects, run by the Wikimedia Foundation, a non-profit. The Kiwix project, a non-profit in Switzerland, packs whole copies into single files that anyone may keep and pass on.",
-            "Licence", "The text is under Creative Commons Attribution-ShareAlike, as the foot of each article says. Pictures may have terms of their own.",
-            "How current it is", "A copy is as old as its date in the list. Get a newer edition from time to time, and check what matters elsewhere: anyone can edit Wikipedia, and it can be wrong.",
-            "What leaves this computer", "Nothing while you read or search. Encyclopedia goes online only when you ask for the list of encyclopedias or download one. Articles can't run programs or fetch anything from the web. What you look up isn't recorded; only the articles you save are, on this computer."
+            "Where it comes from", "The articles are written by the volunteers of Wikipedia and its sister projects, run by the Wikimedia Foundation, a non-profit. The Kiwix project, a non-profit in Switzerland, packs whole copies into single files that anyone may keep and pass on. ProleWiki is a communist encyclopedia written by its own editors. Encyclopedia copies it from its website when you ask.",
+            "Licence", "The text is under Creative Commons Attribution-ShareAlike, as the foot of each article says. Pictures may have terms of their own. ProleWiki claims no copyright and names no licence. The books in its library may belong to others.",
+            "How current it is", "A copy is as old as its date in the list. Get a newer edition from time to time, and check what matters elsewhere: anyone can edit Wikipedia, and any encyclopedia can be wrong.",
+            "What leaves this computer", "Nothing while you read or search. Encyclopedia goes online only when you ask for the list of encyclopedias, download one or copy ProleWiki. Articles can't run programs or fetch anything from the web. What you look up isn't recorded; only the articles you save are, on this computer."
         };
         for (int i = 0; i < parts.length; i += 2) {
             var p = Crimson.panel ();

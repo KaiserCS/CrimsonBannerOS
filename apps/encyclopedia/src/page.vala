@@ -33,7 +33,7 @@ namespace Html {
     }
 
     /// `needle` (in lower case) in s from a place on, whatever its case.
-    private int find (string s, string needle, int from) {
+    public int find (string s, string needle, int from) {
         int n = needle.length, end = s.length - n;
         for (int i = from; i <= end; i++) {
             if (s[i] != needle[0]) continue;
@@ -45,10 +45,10 @@ namespace Html {
     }
 
     /// A piece of s. (Vala's own slice () measures the whole string every time, and articles are long.)
-    private string cut (string s, int from, int to) { unowned string rest = s.offset (from); return rest.substring (0, to - from); }
+    public string cut (string s, int from, int to) { unowned string rest = s.offset (from); return rest.substring (0, to - from); }
 
     /// Whether the tag that opens at i is called name (in lower case).
-    private bool tag_is (string s, int i, string name) {
+    public bool tag_is (string s, int i, string name) {
         int k = 0;
         while (k < name.length) { if (s[i + 1 + k].tolower () != name[k]) return false; k++; }
         return !s[i + 1 + k].isalnum ();
@@ -92,7 +92,7 @@ namespace Html {
         return list;
     }
 
-    private string attribute (string tag, string name) {
+    public string attribute (string tag, string name) {
         int at = tag.index_of (" " + name + "=\"");
         if (at < 0) return "";
         at += name.length + 3;

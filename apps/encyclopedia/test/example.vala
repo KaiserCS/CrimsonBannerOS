@@ -1,113 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A small encyclopedia for the tests and the pictures CI draws: eight short articles of our own, written into a real
-// ZIM file with its own small writer, so no test needs the network or anybody else's file.
+// ZIM file with the app's own writer, so no test needs the network or anybody else's file.
 namespace Encyclopedia {
-
-/// Writes ZIM files of the newer layout (version 6.1: every page and picture in the part 'C').
-public class ZimWriter : Object {
-    private class Piece {
-        public char space; public string path; public string title; public string mime = "";
-        public uint8[] data; public bool packed; public string to = "";
-        public uint32 cluster; public uint32 blob;
-    }
-    private GenericArray<Piece> pieces = new GenericArray<Piece> ();
-    public string main = "";
-
-    public void add (char space, string path, string title, string mime, uint8[] data, bool packed = true) {
-        pieces.add (new Piece () { space = space, path = path, title = title, mime = mime, data = data, packed = packed });
-    }
-    public void redirect (string path, string title, string to) {
-        pieces.add (new Piece () { space = 'C', path = path, title = title, to = to });
-    }
-
-    private static void p16 (ByteArray b, uint v) { b.append ({ (uint8) v, (uint8) (v >> 8) }); }
-    private static void p32 (ByteArray b, uint32 v) { p16 (b, v & 0xffff); p16 (b, v >> 16); }
-    private static void p64 (ByteArray b, uint64 v) { p32 (b, (uint32) v); p32 (b, (uint32) (v >> 32)); }
-    private static void put (ByteArray b, string s) { b.append (s.data); b.append ({ 0 }); }
-
-    private uint32 number_of (char space, string path) {
-        for (int i = 0; i < pieces.length; i++) if (pieces[i].space == space && pieces[i].path == path) return i;
-        error ("no entry %c/%s", space, path);
-    }
-
-    private static uint8[] cluster (GenericArray<Piece> list, bool packed) {
-        var body = new ByteArray ();
-        uint32 at = (list.length + 1) * 4;
-        for (int i = 0; i < list.length; i++) { p32 (body, at); at += list[i].data.length; }
-        p32 (body, at);
-        for (int i = 0; i < list.length; i++) body.append (list[i].data);
-        var o = new ByteArray ();
-        if (!packed) { o.append ({ 1 }); o.append (body.data); return o.steal (); }
-        o.append ({ 5 });
-        var room = new uint8[Zstd.bound (body.len)];
-        var n = Zstd.compress (room, room.length, body.data, body.len, 9);
-        o.append (room[0 : n]);
-        return o.steal ();
-    }
-
-    public void write (string file) throws Error {
-        pieces.sort ((a, b) => a.space != b.space ? (int) a.space - (int) b.space : strcmp (a.path, b.path));
-        // the list of articles, by title, names entries by number, so it's made once they're in order; it goes last but one
-        add ('X', "listing/titleOrdered/v1", "", "application/octet-stream+zimlisting", {}, false);
-        pieces.sort ((a, b) => a.space != b.space ? (int) a.space - (int) b.space : strcmp (a.path, b.path));
-        var pages = new GenericArray<Piece> ();
-        for (int i = 0; i < pieces.length; i++) if (pieces[i].space == 'C' && (pieces[i].to != "" || pieces[i].mime == "text/html")) pages.add (pieces[i]);
-        pages.sort ((a, b) => strcmp (a.title, b.title));
-        var listing = new ByteArray ();
-        for (int i = 0; i < pages.length; i++) p32 (listing, number_of ('C', pages[i].path));
-        pieces[(int) number_of ('X', "listing/titleOrdered/v1")].data = listing.steal ();
-
-        var mimes = new GenericArray<string> ();
-        var packed = new GenericArray<Piece> ();
-        var plain = new GenericArray<Piece> ();
-        for (int i = 0; i < pieces.length; i++) {
-            var p = pieces[i];
-            if (p.to != "") continue;
-            if (!mimes.find_with_equal_func (p.mime, str_equal)) mimes.add (p.mime);
-            var into = p.packed ? packed : plain;
-            p.cluster = p.packed ? 0 : 1;
-            p.blob = into.length;
-            into.add (p);
-        }
-        var kinds = new ByteArray ();
-        for (int i = 0; i < mimes.length; i++) put (kinds, mimes[i]);
-        kinds.append ({ 0 });
-        var entries = new ByteArray ();
-        uint64[] at = {};
-        for (int i = 0; i < pieces.length; i++) {
-            var p = pieces[i];
-            at += 80 + kinds.len + entries.len;
-            uint kind = 0;
-            if (p.to == "") mimes.find_with_equal_func (p.mime, str_equal, out kind);
-            p16 (entries, p.to != "" ? 0xffff : kind);
-            entries.append ({ 0, (uint8) p.space });
-            p32 (entries, 0);
-            if (p.to != "") p32 (entries, number_of ('C', p.to)); else { p32 (entries, p.cluster); p32 (entries, p.blob); }
-            put (entries, p.path);
-            put (entries, p.title == p.path ? "" : p.title);
-        }
-        uint8[] a = cluster (packed, true), b = cluster (plain, false);
-        uint64 paths = 80 + kinds.len + entries.len, clusters = paths + 8 * pieces.length, body = clusters + 16;
-        var o = new ByteArray ();
-        p32 (o, 72173914); p16 (o, 6); p16 (o, 1);
-        for (int i = 0; i < 16; i++) o.append ({ (uint8) (i * 7 + 1) });
-        p32 (o, pieces.length); p32 (o, 2);
-        p64 (o, paths); p64 (o, uint64.MAX); p64 (o, clusters); p64 (o, 80);
-        p32 (o, main != "" ? number_of ('C', main) : 0xffffffffu); p32 (o, 0xffffffffu);
-        p64 (o, body + a.length + b.length);
-        o.append (kinds.data); o.append (entries.data);
-        foreach (var x in at) p64 (o, x);
-        p64 (o, body); p64 (o, body + a.length);
-        o.append (a); o.append (b);
-        var sum = new Checksum (ChecksumType.MD5);
-        sum.update (o.data, o.len);
-        uint8 digest[16];
-        size_t n = 16;
-        sum.get_digest (digest, ref n);
-        o.append (digest);
-        FileUtils.set_data (file, o.data);
-    }
-}
 
 namespace Example {
     private class Article { public string title; public string[] others = {}; public string body; }
@@ -151,11 +45,11 @@ namespace Example {
     }
 
     private const string PICTURE = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 140"><rect width="220" height="140" fill="#dfe3ea"/><rect x="20" y="112" width="180" height="8" fill="#7a5a3a"/><rect x="50" y="32" width="28" height="80" fill="#8c2f39"/><rect x="82" y="22" width="34" height="90" fill="#2f5d8c"/><rect x="120" y="40" width="24" height="72" fill="#3f7a4d"/></svg>""";
-    private const string STYLE = "body{font-family:sans-serif;color:#202122;background:#fff}a{color:#36c}.infobox{float:right;width:260px;margin:0 0 1em 1em;border:1px solid #a2a9b1;background:#f8f9fa}.infobox th{text-align:left;vertical-align:top}";
+    private const string STYLE = "body{font-family:sans-serif;color:#202122;background:#fff}a{color:#36c}.infobox{float:right;width:260px;margin:0 0 1em 1em;border:1px solid #a2a9b1;background:#f8f9fa}.infobox th{text-align:left;vertical-align:top}.mark{background:url(pictures/books.svg?sheet)}";
 
     /// Writes the example; `more` is another article's HTML, for a test of what a page may do.
     public void write (string file, string more = "", bool indexed = true) throws Error {
-        var w = new ZimWriter ();
+        var w = new ZimWriter (file);
         string[] paths = {}, titles = {}, texts = {}, names = {}, places = {};
         int n = 0;
         foreach (var a in articles ()) {
@@ -187,15 +81,16 @@ namespace Example {
             foreach (var kind in new string[] { "title", "fulltext" }) {
                 bool title = kind == "title";
                 var whole = Path.build_filename (tmp, kind + ".db");
-                if (!make_index (Path.build_filename (tmp, kind), whole, title ? places : paths, title ? names : titles, title ? null : texts, title ? names.length : paths.length))
-                    throw new ZimError.DAMAGED ("the example's index couldn't be made");
-                uint8[] d;
-                FileUtils.get_data (whole, out d);
-                w.add ('X', kind + "/xapian", "", "application/octet-stream+xapian", d, false);
+                var index = IndexWriter.make (Path.build_filename (tmp, kind), "eng", !title);
+                bool ok = index != null;
+                for (int i = 0; ok && i < (title ? names.length : paths.length); i++)
+                    ok = title ? index.add (places[i], names[i], null) : index.add (paths[i], titles[i], texts[i]);
+                if (!ok || !index.finish (whole)) throw new ZimError.DAMAGED ("the example's index couldn't be made");
+                w.add_file ('X', kind + "/xapian", "application/octet-stream+xapian", whole);
             }
             new Subprocess.newv ({ "rm", "-rf", tmp }, SubprocessFlags.NONE).wait ();
         }
-        w.write (file);
+        w.finish ();
     }
 }
 

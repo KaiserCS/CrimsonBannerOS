@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The part of zstd's streaming decompression that zim.vala uses, and the compression the tests' writer does.
+// The part of zstd's streaming decompression that zim.vala uses, and the compression zimwriter.vala does.
 [CCode (cheader_filename = "zstd.h")]
 namespace Zstd {
     [CCode (cname = "ZSTD_inBuffer", has_type_id = false, destroy_function = "")]
@@ -20,4 +20,6 @@ namespace Zstd {
     public size_t bound (size_t size);
     [CCode (cname = "ZSTD_compress")]
     public size_t compress (void* dst, size_t capacity, void* src, size_t size, int level);
+    [CCode (cname = "ZSTD_decompress")]
+    public size_t decompress (void* dst, size_t capacity, void* src, size_t size);
 }
