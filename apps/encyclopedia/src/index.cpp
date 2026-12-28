@@ -4,6 +4,7 @@
 #include "index.h"
 #include <fcntl.h>
 #include <unistd.h>
+#include <cstring>
 #include <string>
 #include <xapian.h>
 
@@ -79,4 +80,57 @@ extern "C" char *enc_index_snippet(EncIndex *x, const char *words, const char *t
         return g_strdup(set.snippet(text, length, x->stem, Xapian::MSet::SNIPPET_BACKGROUND_MODEL | Xapian::MSet::SNIPPET_EXHAUSTIVE, "\x01", "\x02", "…").c_str());
     } catch (...) { }
     return g_strdup("");
+}
+
+struct EncIndexWriter {
+    Xapian::WritableDatabase db;
+    Xapian::TermGenerator terms;
+    bool texts;
+    size_t waiting = 0;
+};
+
+extern "C" EncIndexWriter *enc_index_writer_new(const char *folder, const char *language, gboolean with_texts) {
+    EncIndexWriter *w = nullptr;
+    try {
+        w = new EncIndexWriter;
+        w->db = Xapian::WritableDatabase(folder, Xapian::DB_CREATE_OR_OVERWRITE);
+        w->db.set_metadata("language", language);
+        w->db.set_metadata("data", "fullPath");
+        w->texts = with_texts;
+        w->terms.set_stemmer(stemmer(language));
+        w->terms.set_stemming_strategy(with_texts ? Xapian::TermGenerator::STEM_ALL : Xapian::TermGenerator::STEM_SOME);
+        // Chinese has no spaces between words: pairs of signs stand for them, here and in parse ()
+        w->terms.set_flags(Xapian::TermGenerator::FLAG_CJK_NGRAM);
+        return w;
+    } catch (...) { }
+    delete w;
+    return nullptr;
+}
+
+extern "C" void enc_index_writer_free(EncIndexWriter *writer) { delete writer; }
+
+extern "C" gboolean enc_index_writer_add(EncIndexWriter *w, const char *path, const char *title, const char *text) {
+    try {
+        Xapian::Document d;
+        w->terms.set_document(d);
+        w->terms.set_termpos(0);
+        w->terms.index_text(title, w->texts ? 10 : 1);
+        if (w->texts && text) {
+            w->terms.index_text(text);
+            w->waiting += strlen(text);
+        }
+        d.set_data(path);
+        w->db.add_document(d);
+        // Xapian counts documents, and whole books are among these
+        if (w->waiting > 32 * 1024 * 1024) { w->db.commit(); w->waiting = 0; }
+        return TRUE;
+    } catch (...) { return FALSE; }
+}
+
+extern "C" gboolean enc_index_writer_finish(EncIndexWriter *w, const char *file) {
+    try {
+        w->db.commit();
+        w->db.compact(file, Xapian::DBCOMPACT_SINGLE_FILE);
+        return TRUE;
+    } catch (...) { return FALSE; }
 }

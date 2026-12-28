@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The encyclopedias on this computer, and Kiwix's list of others to download. The list is asked for when a person
-// presses the key for it, and not before.
+// The encyclopedias on this computer, Kiwix's list of others to download, and copying ProleWiki. Nothing is asked for
+// before a person presses the key for it.
 namespace Encyclopedia {
 
 public class GetPage : Gtk.Box {
@@ -23,7 +23,14 @@ public class GetPage : Gtk.Box {
     private GenericArray<Offer>? offers;
     private Cancellable? asking;
     private Cancellable? downloading;
-    private Edition? now;
+    private bool working;
+    private Gtk.Button show = Crimson.pill ("Show what there is", true);
+    private WikiSite[] sites = WikiSite.all ();
+    private Gtk.DropDown site;
+    private Gtk.CheckButton extras = new Gtk.CheckButton.with_label ("Its library, essays, quotations and portals too");
+    private Gtk.CheckButton pictures = new Gtk.CheckButton.with_label ("Pictures too");
+    private Gtk.Button copy_key = Crimson.pill ("Make a copy", true);
+    private Gtk.Button again_key = Crimson.pill ("Delete what was copied");
     private Gtk.Label folder_line = Crimson.muted ("");
 
     public signal void read (Book b);
@@ -89,12 +96,35 @@ public class GetPage : Gtk.Box {
         choice.append (what);
         choice.append (list);
         append (choice);
-        var show = Crimson.pill ("Show what there is", true);
         show.halign = Gtk.Align.START;
         show.clicked.connect (() => { choice.visible = true; show.visible = false; ask.begin (); });
         choice.visible = false;
         append (show);
+        build_wiki ();
         fill_here ();
+    }
+
+    private void build_wiki () {
+        append (Crimson.kicker ("Copy ProleWiki"));
+        append (Crimson.muted ("ProleWiki, the communist encyclopedia, has no ready-made copy to download. Encyclopedia can make one on this computer by reading the wiki within its rules for programs, about one page a second to go easy on its server. That takes hours. You can stop and carry on another day. ProleWiki's server sees this computer's address and what it reads. If somebody you know has a copy, add their file instead."));
+        string[] names = {};
+        foreach (var x in sites) names += x.name;
+        site = new Gtk.DropDown.from_strings (names);
+        site.halign = Gtk.Align.START;
+        site.tooltip_text = "ProleWiki's language";
+        site.update_property (Gtk.AccessibleProperty.LABEL, "ProleWiki's language", -1);
+        site.notify["selected"].connect (fill_wiki);
+        extras.toggled.connect (fill_wiki);
+        pictures.toggled.connect (fill_wiki);
+        copy_key.clicked.connect (() => copy.begin ());
+        again_key.clicked.connect (() => forget.begin ());
+        var keys = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        keys.append (copy_key);
+        keys.append (again_key);
+        var p = Crimson.panel (Gtk.Orientation.VERTICAL, 10);
+        foreach (var w in new Gtk.Widget[] { site, extras, pictures, keys }) p.append (w);
+        append (p);
+        fill_wiki ();
     }
 
     private static void empty (Gtk.Box b) { Gtk.Widget? c; while ((c = b.get_first_child ()) != null) b.remove (c); }
@@ -271,11 +301,12 @@ public class GetPage : Gtk.Box {
     public void show_offers (GenericArray<Offer> list) {
         offers = list;
         choice.visible = true;
-        get_last_child ().visible = false;
+        show.visible = false;
         fill_list ();
     }
 
     private void fill_list () {
+        fill_wiki ();
         if (offers == null) return;
         empty (list);
         if (offers.length == 0) { say ("Kiwix has none of these in this language."); return; }
@@ -307,7 +338,7 @@ public class GetPage : Gtk.Box {
         if (had != null && strcmp (had.date, e.date) >= 0) { row.append (Crimson.badge ("On this computer")); return row; }
         var get = Crimson.pill (Kiwix.begun (e, library.folder) > 0 ? "Carry on" : had != null ? "Get newer edition" : "Download");
         get.valign = Gtk.Align.CENTER;
-        get.sensitive = now == null;
+        get.sensitive = !working;
         get.update_property (Gtk.AccessibleProperty.LABEL, "%s: %s, %s".printf (get.label, e.title, Book.flavour_text (e.flavour)), -1);
         get.clicked.connect (() => download.begin (e));
         row.append (get);
@@ -316,7 +347,7 @@ public class GetPage : Gtk.Box {
 
     // ── a download ──
 
-    public bool busy { get { return now != null; } }
+    public bool busy { get { return working; } }
     public void stop () { if (downloading != null) downloading.cancel (); if (asking != null) asking.cancel (); }
 
     public void show_work (Edition e, int64 got, int64 total, bool checking) {
@@ -328,15 +359,15 @@ public class GetPage : Gtk.Box {
     }
 
     private async void download (Edition e) {
-        if (now != null) return;
-        now = e;
+        if (working) return;
+        working = true;
         var mine = downloading = new Cancellable ();
         fill_list ();
         show_work (e, Kiwix.begun (e, library.folder), e.size, false);
         string? file = null, wrong = null;
         try { file = yield kiwix.download (e, library.folder, (got, total, checking) => show_work (e, got, total, checking), mine); }
         catch (Error x) { if (!mine.is_cancelled ()) wrong = (x is NetError) ? x.message : "%s. Download it again to carry on from there.".printf (x.message); }
-        now = null;
+        working = false;
         downloading = null;
         work.visible = false;
         if (file != null) library.look ();
@@ -344,6 +375,60 @@ public class GetPage : Gtk.Box {
         fill_list ();
         if (file != null) changed (file);
         if (wrong != null) yield Crimson.tell (window (), "%s wasn't downloaded".printf (e.title), wrong);
+    }
+
+    // ── ProleWiki ──
+
+    private ProleWiki chosen_wiki () { return new ProleWiki (sites[site.selected], extras.active, pictures.active, library.folder); }
+
+    private void fill_wiki () {
+        bool begun = chosen_wiki ().begun;
+        copy_key.label = begun ? "Carry on" : "Make a copy";
+        copy_key.update_property (Gtk.AccessibleProperty.LABEL, begun ? "Carry on copying ProleWiki" : "Make a copy of ProleWiki", -1);
+        copy_key.sensitive = !working;
+        again_key.visible = begun && !working;
+    }
+
+    private async void forget () {
+        var w = chosen_wiki ();
+        var answer = yield Crimson.ask (window (), "Delete what was copied so far?", "The copy of ProleWiki that was stopped would have to begin again from the start.", { "Delete", "Cancel" }, 1, 0, true);
+        if (answer != 0 || working) return;
+        w.forget ();
+        fill_wiki ();
+    }
+
+    public void show_copying (ProleWiki.Stage stage, int done, int known) {
+        work.visible = true;
+        work_bar.fraction = known > 0 ? (double) done / known : 0;
+        switch (stage) {
+        case ProleWiki.Stage.PAGES: work_label.label = "Copying ProleWiki: %'d pages read, %'d more found so far".printf (done, known - done); break;
+        case ProleWiki.Stage.PICTURES: work_label.label = "Copying ProleWiki's pictures: %'d of %'d".printf (done, known); break;
+        default: work_label.label = "Putting the copy of ProleWiki together: %'d of %'d pages".printf (done, known); break;
+        }
+        work_bar.update_property (Gtk.AccessibleProperty.LABEL, "Copying ProleWiki", -1);
+    }
+
+    private async void copy () {
+        if (working) return;
+        working = true;
+        var mine = downloading = new Cancellable ();
+        var w = chosen_wiki ();
+        fill_list ();
+        work.visible = true;
+        work_bar.fraction = 0;
+        work_label.label = "Asking ProleWiki…";
+        string? file = null, wrong = null;
+        try { file = yield w.copy ((stage, done, known) => { if (working) show_copying (stage, done, known); }, mine); }
+        catch (Error e) { if (!mine.is_cancelled ()) wrong = e.message; }
+        working = false;
+        downloading = null;
+        work.visible = false;
+        if (file != null) library.look ();
+        fill_here ();
+        fill_list ();
+        if (file != null) changed (file);
+        if (wrong != null) yield Crimson.tell (window (), "ProleWiki wasn't copied", wrong);
+        else if (file != null && w.missing > 0) yield Crimson.tell (window (), "ProleWiki was copied", "Its server couldn't give %d of the pages, so they're missing.".printf (w.missing));
     }
 }
 

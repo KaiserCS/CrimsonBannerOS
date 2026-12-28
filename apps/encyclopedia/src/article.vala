@@ -182,6 +182,7 @@ public class ArticleView : Gtk.Box {
         r.set_content_type (kind);
         var h = new Soup.MessageHeaders (Soup.MessageHeadersType.RESPONSE);
         h.append ("Content-Security-Policy", POLICY);
+        h.append ("Content-Type", kind);        // with nosniff, a style sheet is used only when its headers say what it is
         h.append ("X-Content-Type-Options", "nosniff");
         r.set_http_headers ((owned) h);
         request.finish_with_response (r);

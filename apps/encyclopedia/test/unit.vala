@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Encyclopedia's model: ZIM files read, also damaged ones, searches, the library, and Kiwix's lists and downloads
-// through a stand-in server on this computer (no network in tests).
+// Encyclopedia's model: ZIM files read, also damaged ones, searches, the library, Kiwix's lists and downloads, and
+// ProleWiki copied, through a stand-in server on this computer (no network in tests).
 using Encyclopedia;
 
 string dir;
@@ -244,6 +244,119 @@ void test_download () {
     yes (try_download (k, vast, folder).has_prefix ("It takes "), "no room for it");
 }
 
+// ── ProleWiki, from a small wiki of our own ──
+
+string wiki_page (string name, int part, string heading, string body, string kinds = "", string lists = "") {
+    return """<!DOCTYPE html><html><head><title>x</title><script>RLCONF={"wgNamespaceNumber":%d,"wgPageName":"%s","wgTitle":"x"};</script></head><body><main>
+<h1 id="firstHeading" class="firstHeading">%s</h1><div id="mw-content-text" class="mw-body-content"><div class="mw-content-ltr mw-parser-output" lang="en" dir="ltr">%s
+<!--
+NewPP limit report
+-->
+</div>%s</div><div id="catlinks" class="catlinks"><a href="/wiki/Special:Categories">Categories</a>: %s</div></main><footer><a href="/wiki/Not_this">No</a></footer></body></html>""".printf (part, name, heading, body, lists, kinds);
+}
+
+string try_copy (ProleWiki w, Cancellable? cancel = null) {
+    var loop = new MainLoop ();
+    string said = "";
+    w.copy.begin ((stage, n, of) => { }, cancel ?? new Cancellable (), (o, r) => {
+        try { said = "ok " + Path.get_basename (w.copy.end (r)); } catch (Error e) { said = e.message; }
+        loop.quit ();
+    });
+    loop.run ();
+    return said;
+}
+
+ProleWiki our_wiki (string address, string folder, bool extras, bool pictures) {
+    var w = new ProleWiki (WikiSite.all ()[1], extras, pictures, folder);
+    w.address = address;
+    w.picture_hosts = { "127.0.0.1" };
+    w.pause = 1;
+    return w;
+}
+
+void test_prolewiki () {
+    var asked = new GenericArray<string> ();
+    int stop_after = 0, busy = 0;
+    var cancel = new Cancellable ();
+    var server = (Soup.Server) Object.new (typeof (Soup.Server));
+    server.add_handler (null, (s, msg, path, query) => {
+        var what = msg.get_uri ().get_path () + (msg.get_uri ().get_query () != null ? "?" + msg.get_uri ().get_query () : "");
+        asked.add (Uri.unescape_string (what));
+        if (stop_after > 0 && asked.length >= stop_after) cancel.cancel ();
+        if (busy > 0) { busy--; msg.set_status (503, null); return; }
+        msg.set_status (200, null);
+        string? page = null;
+        switch (path) {
+        case "/robots.txt": page = "User-agent: *\nDisallow: /*action=\nDisallow: /wiki/Hidden\nAllow: /\n"; break;
+        case "/": msg.set_status (301, null); msg.get_response_headers ().append ("Location", "/wiki/Wiki:Main_page"); return;
+        case "/wiki/Wiki:Main_page": page = wiki_page ("Wiki:Main_page", 4, "Main page", "<p>Read about <a href=\"/wiki/Bread\">bread</a>, <a href=\"/wiki/Special:Random\">anything</a> or <a href=\"/wiki/Hidden\">this</a>.</p>"); break;
+        case "/wiki/Bread": page = wiki_page ("Bread", 0, "Bread", "<p>Dough rises with <a href=\"/wiki/Leaven#Use\" title=\"Leaven\">leaven</a>, see <a href=\"/w/index.php?title=Rye&amp;action=edit&amp;redlink=1\" class=\"new\">rye</a>.<img src=\"/uploads/loaf.png\" alt=\"A loaf\" srcset=\"/uploads/big.png 2x\"></p><h2><span class=\"mw-headline\" id=\"Baking\">Baking</span><span class=\"mw-editsection\"><span>[</span><a href=\"/w/index.php?title=Bread&amp;action=edit\">edit</a><span>]</span></span></h2><script>bad ()</script>", "<a href=\"/wiki/Kind:Food\">Food</a>"); break;
+        case "/wiki/Leaven": case "/wiki/Yeast": page = wiki_page ("Yeast", 0, "Yeast", "<p>Yeast feeds on sugar. <a href=\"/wiki/User:Someone\">Someone</a> wrote this. <a href=\"/wiki/User:Other\">Other</a> too.</p>"); break;
+        case "/wiki/User:Someone": msg.set_status (404, null); page = wiki_page ("User:Someone", 2, "Someone", "<a href=\"/wiki/Private\">x</a>"); break;
+        case "/wiki/Kind:Food": page = wiki_page ("Kind:Food", 14, "Food", "", "", "<div id=\"mw-pages\"><a href=\"/wiki/Bread\">Bread</a><a href=\"/w/index.php?title=Kind:Food&amp;pagefrom=Soup#mw-pages\">next page</a></div>"); break;
+        case "/w/index.php": page = wiki_page ("Kind:Food", 14, "Food", "", "", "<a href=\"/wiki/Soup/Cold\">Soup</a> <a href=\"/wiki/Books:Baker\">Baker</a> <a href=\"/wiki/Gone\">Gone</a>"); break;
+        case "/wiki/Soup/Cold": page = wiki_page ("Soup/Cold", 0, "Cold soup", "<p>Eaten with <a href=\"/wiki/Bread\">bread</a>.</p>"); break;
+        case "/wiki/Books:Baker": page = wiki_page ("Books:Baker", 3000, "The baker", "<p>A whole book on ovens.</p>"); break;
+        case "/uploads/loaf.png": msg.set_response ("image/png", Soup.MemoryUse.COPY, "PNG".data); return;
+        default: msg.set_status (404, null); return;
+        }
+        msg.set_response ("text/html; charset=UTF-8", Soup.MemoryUse.COPY, page.data);
+    });
+    try { server.listen_local (0, Soup.ServerListenOptions.IPV4_ONLY); } catch (Error e) { error ("%s", e.message); }
+    var folder = at ("wiki");
+    var address = "http://127.0.0.1:%d".printf (server.get_uris ().data.get_port ());
+    var w = our_wiki (address, folder, true, true);
+    yes (!w.begun, "nothing begun");
+    stop_after = 6;
+    yes (!try_copy (w, cancel).has_prefix ("ok"), "stopped");
+    yes (w.begun, "and kept");
+    stop_after = 0;
+    int before = asked.length;
+    busy = 1;
+    w = our_wiki (address, folder, true, true);
+    eq (try_copy (w), "ProleWiki's server is busy (503). Try again in a while.", "a busy server");
+    var month = new DateTime.now_local ().format ("%Y-%m");
+    eq (try_copy (our_wiki (address, folder, true, true)), "ok prolewiki_es_all_maxi_%s.zim".printf (month), "carried on to the end");
+    for (int i = before; i < asked.length; i++) yes (asked[i] != "/wiki/Bread", "what was here isn't asked for again");
+    yes (!our_wiki (address, folder, true, true).begun, "what was kept on the way is gone");
+    for (int i = 0; i < asked.length; i++) foreach (var not in new string[] { "/wiki/Special:", "/wiki/Hidden", "action=", "/wiki/Private", "/wiki/User:Other", "/wiki/Not_this", "big.png" })
+        yes (!asked[i].contains (not), "never asked for: " + asked[i]);
+    try {
+        var b = new Book (Path.build_filename (folder, "prolewiki_es_all_maxi_%s.zim".printf (month)));
+        eq (b.name, "prolewiki_es_all", "its name");
+        yes (b.articles == 5, "its pages, %d".printf ((int) b.articles));
+        eq (b.zim.main_page ().path, "Wiki:Main_page", "its first page");
+        eq (titles (b.by_name ("leaven", 5)), "Yeast (Leaven)", "another name");
+        eq (titles (b.by_text ("ovens", 5)), "Books:Baker", "words in its library");
+        var t = b.zim.text (b.zim.find ("Bread"));
+        yes (t.contains ("<a href=\"./Yeast#Use\" title=\"Leaven\">leaven</a>"), "a link within the copy: " + t);
+        yes (t.contains ("see rye."), "a page nobody wrote isn't a link");
+        yes (!t.contains ("bad ()") && !t.contains ("[") && !t.contains ("srcset"), "nothing of the website's own");
+        int p = t.index_of ("./_pictures/");
+        yes (p > 0, "a picture");
+        eq (b.zim.text (b.zim.find (t.substring (p + 2).split ("\"")[0])), "PNG", "that's in the copy");
+        yes (b.zim.text (b.zim.find ("Soup/Cold")).contains ("<a href=\"../Bread\">"), "a link from a page with a stroke in its name");
+        yes (b.zim.text (b.zim.find ("Yeast")).contains ("/wiki/User:Someone\">Someone"), "a page that isn't here is on the website");
+    } catch (Error e) { error ("%s", e.message); }
+    w = our_wiki (address, folder, false, false);
+    before = asked.length;
+    yes (try_copy (w).has_prefix ("ok prolewiki_es_articles_nopic_"), "without its library and pictures");
+    for (int i = before; i < asked.length; i++) yes (!asked[i].has_prefix ("/uploads/"), "no pictures asked for");
+    try {
+        var b = new Book (Path.build_filename (folder, "prolewiki_es_articles_nopic_%s.zim".printf (month)));
+        yes (b.articles == 4 && b.zim.find ("Books:Baker") == null, "articles only");
+        yes (!b.zim.text (b.zim.find ("Bread")).contains ("<img"), "no pictures");
+    } catch (Error e) { error ("%s", e.message); }
+}
+
+void test_robots () {
+    var r = new Robots ("# for all\nUser-agent: BadBot\nDisallow: /\n\nUser-agent: Other\nUser-Agent: *\nCrawl-delay: 2\nDisallow: /*action=\nDisallow: /w/api.php\nDisallow: /private/\nAllow: /private/open\nDisallow: /*.pdf$\n");
+    yes (r.delay == 2, "how long to wait");
+    yes (r.allows ("/wiki/Bread") && r.allows ("/private/open/x") && r.allows ("/a.pdf?x"), "allowed");
+    yes (!r.allows ("/w/index.php?title=X&action=edit") && !r.allows ("/w/api.php?x") && !r.allows ("/private/x") && !r.allows ("/a.pdf"), "not allowed");
+    yes (new Robots ("").allows ("/"), "no rules");
+}
+
 int main (string[] args) {
     Test.init (ref args);
     try { dir = DirUtils.make_tmp ("encyclopedia-XXXXXX"); } catch (Error e) { error ("%s", e.message); }
@@ -256,6 +369,8 @@ int main (string[] args) {
     Test.add_func ("/library", test_library);
     Test.add_func ("/kiwix/lists", test_lists);
     Test.add_func ("/kiwix/download", test_download);
+    Test.add_func ("/prolewiki/robots", test_robots);
+    Test.add_func ("/prolewiki/copy", test_prolewiki);
     int r = Test.run ();
     try { new Subprocess.newv ({ "rm", "-rf", dir }, SubprocessFlags.NONE).wait (); } catch (Error e) { }
     return r;

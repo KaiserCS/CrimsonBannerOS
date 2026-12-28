@@ -19,9 +19,9 @@ int main (string[] args) {
     try {
         server.listen_local (0, Soup.ServerListenOptions.IPV4_ONLY);
         var at = "http://127.0.0.1:%d".printf (server.get_uris ().data.get_port ());
-        var page = """<!DOCTYPE html><html><head><title>Test page</title><meta http-equiv="refresh" content="1;url=%s/refresh"><link rel="preconnect" href="%s"><link rel="stylesheet" href="%s/x.css">
+        var page = """<!DOCTYPE html><html><head><title>Test page</title><meta http-equiv="refresh" content="1;url=%s/refresh"><link rel="preconnect" href="%s"><link rel="stylesheet" href="%s/x.css"><link rel="stylesheet" href="../style.css">
             <style>@import url("%s/import.css"); body { background: url("%s/back.png"); }</style><script>document.title = "ran"; fetch ("%s/fetch")</script></head>
-            <body onload="document.title = 'ran'"><h2 id="a">First</h2><img src="%s/x.png"><img src="x" onerror="document.title = 'ran'"><iframe src="%s/frame"></iframe>
+            <body onload="document.title = 'ran'"><h2 id="a" class="mark">First</h2><img src="%s/x.png"><img src="x" onerror="document.title = 'ran'"><iframe src="%s/frame"></iframe>
             <video src="%s/film" autoplay></video><object data="%s/object"></object><img src="../pictures/books.svg"></body></html>""".replace ("%s", at);
         dir = DirUtils.make_tmp ("encyclopedia-view-XXXXXX");
         file = Path.build_filename (dir, "example.zim");
@@ -38,6 +38,8 @@ int main (string[] args) {
     var loop = new MainLoop ();
     int step = 0;
     string outside = "", trouble = "";
+    bool sheet = false;
+    view.web.resource_load_started.connect ((r, q) => { if (q.get_uri ().has_suffix ("books.svg?sheet")) sheet = true; });
     view.outside.connect ((u) => outside = u);
     view.trouble.connect ((t) => { trouble = t; printerr ("trouble: %s\n", t); });
     view.contents_read.connect ((list) => {
@@ -52,6 +54,7 @@ int main (string[] args) {
             Timeout.add (2500, () => {
                 check (view.web.title == "Test page", "no script ran: " + (view.web.title ?? ""));
                 check (view.address == "Test/Page", "and it stayed where it was");
+                check (sheet, "its own style sheet is used");
                 check (asked == 0, "nothing was fetched from a server");
                 view.web.load_uri (ArticleView.uri_of (book, "Loaf"));      // as a link to a redirect does
                 return Source.REMOVE;

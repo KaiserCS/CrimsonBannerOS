@@ -37,7 +37,7 @@ public class Language : Object {
 public delegate void Progress (int64 got, int64 total, bool checking);
 
 public class Kiwix : Object {
-    public const string AGENT = "CrimsonEncyclopedia/1.0 (Crimson Banner OS)";
+    public const string AGENT = "CrimsonEncyclopedia/1.1 (Crimson Banner OS)";
     public const string LIST = "https://library.kiwix.org/catalog/v2/";
     private const int64 SPARE = 256 * 1024 * 1024;      // left free on the drive
 

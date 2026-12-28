@@ -293,7 +293,9 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   projects from Kiwix, then searches and shows them without a network, built and tested in a headless session at the owner's
   request of 26 Dec 2026. It isn't on the ISO, so it can be published on its own (`tools/publish-app.sh apps/encyclopedia`),
   and was the same day. Still open: the register's proposed entries for Kiwix's library, Zstandard and Xapian, and trying it with a full-size
-  Wikipedia, on an installed system and with Orca.
+  Wikipedia, on an installed system and with Orca. Copying ProleWiki, asked for on 28 Dec 2026, is built and was tried on a few
+  dozen of its pages. Still open: publishing it as 1.1.0, its proposed entry in the register, a whole copy, and asking ProleWiki
+  whether it would offer one.
 - [ ] **Theme packs and Firefox.** Check in release Firefox that the
   [signed 1.1 theme](packaging/firefox/README.md#checking-it) follows the default accent
   and another one. Try opening and sharing a [theme pack](crimson-gtk/THEME-PACKS.md) on
