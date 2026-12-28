@@ -3,9 +3,9 @@
 # It's built on Crimson Banner's GTK theme (crimson-gtk/), so it's built from the source tree:
 # tools/publish-app.sh sets $CRIMSON_TREE to it; by hand: CRIMSON_TREE=/path/to/CrimsonBannerOS makepkg
 pkgname=crimson-archive
-pkgver=2.0.1
+pkgver=2.1.0
 pkgrel=1
-pkgdesc="People's Archive: free books from public-domain archives, and a reading room (Crimson Banner OS)"
+pkgdesc="People's Archive: free books from public archives, and a reading room (Crimson Banner OS)"
 arch=(x86_64 aarch64)
 url='https://github.com/KaiserCS/CrimsonBannerOS'
 license=(GPL-3.0-or-later)

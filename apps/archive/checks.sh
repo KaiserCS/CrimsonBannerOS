@@ -13,7 +13,8 @@ check_app() {
 ci_part() {
   model apps/archive
   apps/archive/build.sh
-  for page in shelf find sources reader; do draw archive-$page apps/archive/build/crimson-archive --sample $page; done
+  for page in shelf find prolewiki sources reader; do draw archive-$page apps/archive/build/crimson-archive --sample $page; done
   CRIMSON_MODELS_HELPER=$PWD/apps/models/test/fake-helper.py draw archive-summary apps/archive/build/crimson-archive --sample summary
   draw archive-shelf-light apps/archive/build/crimson-archive --sample shelf --light
+  draw archive-prolewiki-light apps/archive/build/crimson-archive --sample prolewiki --light
 }

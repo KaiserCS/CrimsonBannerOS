@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Small EPUBs for the tests and the screenshots, made here so neither needs the network: the openings of three
+// Writes EPUBs: ProleWiki's texts (prolewiki.vala), and small ones for the tests and the screenshots, made here so neither
+// needs the network: the openings of three
 // public-domain books (the 1888 English Manifesto, Pride and Prejudice, The Iron Heel).
 namespace PeoplesArchive.Samples {
 
 /// Writes an EPUB 3: its chapters (title, XHTML body, in turn), a navigation document, and a cover if given.
-public void write_epub (string file, string title, string author, string[] chapters, string language = "en", Bytes? cover_png = null, string source = "") throws Error {
+public void write_epub (string file, string title, string author, string[] chapters, string language = "en", Bytes? cover_png = null, string source = "",
+                        string rights = "Public domain") throws Error {
     FileUtils.remove (file);
     var zip = new Archive.Write ();
     zip.set_format_zip ();
@@ -49,11 +51,11 @@ public void write_epub (string file, string title, string author, string[] chapt
     put (zip, "OEBPS/content.opf", ("""<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-    <dc:identifier id="id">urn:peoples-archive:sample:%s</dc:identifier>
+    <dc:identifier id="id">%s</dc:identifier>
     <dc:title>%s</dc:title>
     <dc:creator>%s</dc:creator>
     <dc:language>%s</dc:language>
-    <dc:rights>Public domain</dc:rights>%s
+    <dc:rights>%s</dc:rights>%s
   </metadata>
   <manifest>
     <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
@@ -61,7 +63,7 @@ public void write_epub (string file, string title, string author, string[] chapt
   <spine>
 %s  </spine>
 </package>
-""").printf (t, t, Markup.escape_text (author), language, source != "" ? "<dc:source>" + Markup.escape_text (source) + "</dc:source>" : "", manifest.str, spine.str).data);
+""").printf (source != "" ? Markup.escape_text (source) : "urn:peoples-archive:sample:" + t, t, Markup.escape_text (author), language, Markup.escape_text (rights), source != "" ? "<dc:source>" + Markup.escape_text (source) + "</dc:source>" : "", manifest.str, spine.str).data);
     if (zip.close () != Archive.Result.OK) throw new IOError.FAILED ("%s couldn't be finished: %s", file, zip.error_string ());
 }
 

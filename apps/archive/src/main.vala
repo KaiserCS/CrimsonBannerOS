@@ -2,7 +2,7 @@
 // crimson-archive: People's Archive. It goes online only when a person searches or downloads; no telemetry.
 //   crimson-archive [FILE]              open the shelf, and a book given (an EPUB or text file) on it; a second start does it in
 //                                       the first one's window, so the shelf is only ever written by one
-//   crimson-archive --sample PAGE       a sample shelf (shelf, find, sources, reader, summary); nothing fetched or saved
+//   crimson-archive --sample PAGE       a sample shelf (shelf, find, prolewiki, sources, reader, summary); nothing fetched or saved
 //   crimson-archive --screenshot FILE   draw the window to FILE (PNG) once it's on screen, then close (CI's check)
 //   crimson-archive --light             light, whatever the desktop says (with --screenshot)
 using PeoplesArchive;
@@ -15,7 +15,7 @@ int main (string[] args) {
         else if (args[i] == "--screenshot" && i + 1 < args.length) shot = args[++i];
         else if (args[i] == "--sample" && i + 1 < args.length) sample = args[++i];
         else if (args[i] == "--help" || args[i] == "-h") {
-            print ("crimson-archive [FILE] [--sample shelf|find|sources|reader|summary] [--screenshot FILE] [--light]\n");
+            print ("crimson-archive [FILE] [--sample shelf|find|prolewiki|sources|reader|summary] [--screenshot FILE] [--light]\n");
             return 0;
         }
         else if (!args[i].has_prefix ("-")) file = args[i];
