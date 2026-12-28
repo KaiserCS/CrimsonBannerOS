@@ -44,6 +44,12 @@ and the affected app’s `PLAN.md`. Treat unchecked work as proposals.
   Crimson Online's window is Vala on WebKitGTK; its blocker, data file and address
   rules stay in C. Follow existing Meson, Ninja, shell, Python and Arch packaging
   conventions in the affected component.
+- Keep `crimson-core` independent of graphical toolkits. It must not import, link
+  to or expose GTK or Crimson UI types, directly or transitively. Shared
+  application services and data models belong in the core; windows, widgets,
+  rendering and presentation belong in the graphical layer. GTK and Crimson UI
+  may both consume the same core APIs, never the reverse. Keep core tests runnable
+  without either toolkit.
 - Reuse existing services, widgets, persistence helpers and test fixtures.
   Keep models testable without GTK where practical. Separate unrelated sources
   so changing one utility does not force others to rebuild.

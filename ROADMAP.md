@@ -183,8 +183,10 @@ runs before retiring any duplicate job.
 Extract behavior as applications need it. Start with two consumers and verify
 both before moving another application.
 
-- [ ] Introduce a GTK-independent `crimson-core` for configuration, errors, logging,
-  atomic saves and version migrations. Extend [crimson-gtk](crimson-gtk/) with
+- [ ] Introduce a toolkit-independent `crimson-core` for configuration, errors, logging,
+  atomic saves and version migrations. It must depend on neither GTK nor Crimson UI,
+  directly or transitively. Both graphical toolkits use the same core APIs; keep
+  core models and tests runnable without either toolkit. Extend [crimson-gtk](crimson-gtk/) with
   common windows, dialogs, shortcuts, accessible controls, progress and empty states.
 - [ ] Define one application record using existing `app.json` and desktop entry
   conventions. Validate IDs, icons, file types, executables, dependencies, packages,
