@@ -11,6 +11,7 @@
 using Council;
 
 int main (string[] args) {
+    var preferences = new Crimson.Core.Preferences ("crimson-council");
     bool use_example = false, light = false;
     string? shot = null, file = null, start = null;
     double scroll = 0;
@@ -34,21 +35,17 @@ int main (string[] args) {
         org = example ();
         persist = false;
     } else {
-        string? path = file;
-        if (path == null) {
-            string last;
-            try {
-                if (FileUtils.get_contents (Path.build_filename (Environment.get_user_config_dir (), "crimson-council", "last"), out last)
-                    && FileUtils.test (last.strip (), FileTest.EXISTS)) path = last.strip ();
-            } catch (Error e) { }
-        }
+        string? path = file ?? preferences.last_document ();
         if (path != null) {
             try {
                 org = Organization.load (path);
-                CouncilWindow.remember (path);
+                preferences.remember_document (path);
             } catch (Error e) {
-                printerr ("crimson-council: can't open %s: %s\n", path, e.message);
-                return 1;
+                Crimson.Core.DocumentAction.OPEN.report (e);
+                if (args.length != 1 || new Crimson.Core.Recovery ("crimson-council").pending ().length == 0) return 1;
+                org = new Organization ("No organisation open");
+                persist = false;
+                start = "organisations";
             }
         } else {
             // nothing yet: an empty organisation until one is started or opened (it isn't written until then)
@@ -61,7 +58,7 @@ int main (string[] args) {
     var app = new Gtk.Application ("org.redstaros.Council", ApplicationFlags.NON_UNIQUE);
     app.activate.connect (() => {
         if (light) Crimson.Theme.apply_mode (Crimson.Mode.LIGHT); else Crimson.Theme.apply ();
-        var win = new CouncilWindow (app, org, persist);
+        var win = new CouncilWindow (app, org, persist, preferences);
         if (start != null) {
             string sel = "";
             if (start == "minutes" && org.meetings.length > 0) { start = "meeting"; sel = org.meetings[0].id; }
@@ -74,6 +71,12 @@ int main (string[] args) {
             win.show_page (start, sel);
         }
         win.present ();
+        if (args.length == 1) Exchange.offer_recovery.begin (win, "crimson-council", CouncilWindow.folder (),
+            ".council.json", (text) => Organization.from_json (text).name, (path) => {
+                var recovered = Organization.load (path);
+                preferences.remember_document (path);
+                new CouncilWindow (app, recovered, true, preferences).present ();
+            });
         if (scroll > 0) win.scroll_to (scroll);
         if (shot != null) Timeout.add (2500, () => { Crimson.save_screenshot (win, shot); app.quit (); return Source.REMOVE; });
     });

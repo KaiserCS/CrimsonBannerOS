@@ -302,6 +302,12 @@ int main (string[] args) {
             Meeting m;
             var org = committee (out m);
             assert (org.audit.length > 5 && org.broken_at () == 0);
+            var parser = new Json.Parser ();
+            parser.load_from_data (org.to_json ());
+            var root = parser.get_root ();
+            root.get_object ().remove_member ("format_version");
+            var legacy = Organization.from_json (Json.to_string (root, false));
+            assert (legacy.broken_at () == 0 && legacy.to_json () == org.to_json ());
             var back = Organization.from_json (org.to_json ());
             assert (back.broken_at () == 0 && back.audit.length == org.audit.length);
             assert (back.members.length == 6 && back.rulesets.length == 1 && back.meetings[0].present.length == 6);

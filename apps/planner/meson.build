@@ -16,7 +16,11 @@ model = files('src/plan.vala', 'src/ledger.vala', 'src/engine.vala', 'src/decisi
 model += [configure_file(input: get_option('tree') / 'apps/exchange/quota.vala', output: 'quota.vala', copy: true)]
 # detached signatures, for the councils' signed reports and capacity files, and the councils' signed decisions on the
 # plan's proposals (records.vala; copied as quota.vala is)
-model += [configure_file(input: get_option('tree') / 'apps/exchange/imports.vala', output: 'exchange-imports.vala', copy: true),
+model += [configure_file(input: get_option('tree') / 'crimson-core/storage.vala', output: 'core-storage.vala', copy: true),
+          configure_file(input: get_option('tree') / 'crimson-core/recovery.vala', output: 'core-recovery.vala', copy: true),
+          configure_file(input: get_option('tree') / 'crimson-core/errors.vala', output: 'core-errors.vala', copy: true),
+          configure_file(input: get_option('tree') / 'crimson-core/documents.vala', output: 'core-documents.vala', copy: true),
+          configure_file(input: get_option('tree') / 'apps/exchange/imports.vala', output: 'exchange-imports.vala', copy: true),
           configure_file(input: get_option('tree') / 'apps/exchange/signed.vala', output: 'signed.vala', copy: true),
           configure_file(input: get_option('tree') / 'apps/exchange/records.vala', output: 'records.vala', copy: true)]
 
@@ -57,10 +61,12 @@ if get_option('app')
   answer_sheet = configure_file(input: tree / 'apps/models/client/answer.vala', output: 'models-answer.vala', copy: true)
   review = configure_file(input: tree / 'apps/exchange/review.vala', output: 'review.vala', copy: true)
   save_warning = configure_file(input: tree / 'apps/exchange/save-warning.vala', output: 'save-warning.vala', copy: true)
-  executable('crimson-planner', model, save_warning, review, theme, theme_resources, models_client, answer_sheet, 'src/parts.vala',
+  app = executable('crimson-planner', model, save_warning, review, theme, theme_resources, models_client, answer_sheet, 'src/parts.vala',
     'src/window.vala', 'src/simple.vala', 'src/explain.vala', 'src/local-panel.vala', 'src/copilot-page.vala', 'src/period-pages.vala', 'src/scenario-panel.vala',
     'src/main.vala',
     dependencies: base + [gtk], install: true)
+  open_test = configure_file(input: tree / 'apps/exchange/test-open.sh', output: 'test-open.sh', copy: true)
+  test('private diagnostics on failed open', find_program('sh'), args: [open_test, app])
   install_data('crimson-planner.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-planner.png')
 endif

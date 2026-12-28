@@ -3,13 +3,29 @@
 // review of the current document can replace it. Receipts belong to the local document, never to outgoing CSVs.
 namespace Exchange {
 
-public string read_text (string path) throws Error {
-    string text;
-    size_t bytes;
-    FileUtils.get_contents (path, out text, out bytes);
-    if (bytes != text.length || !text.validate ())
-        throw new IOError.INVALID_DATA ("Choose a UTF-8 text file without embedded zero bytes.");
-    return text;
+public const string PLAN_FORMAT = "crimson-planner";
+public const int PLAN_VERSION = 1;
+
+/// Planner opens the full document and Resources reads its catalogue. Both
+/// must recognise the same files before either can change a working record.
+public Json.Object plan_document (string text) throws Crimson.Core.DocumentError {
+    var parser = new Json.Parser ();
+    try { parser.load_from_data (text, -1); }
+    catch (Error e) { throw new Crimson.Core.DocumentError.INVALID_FORMAT ("This isn't a JSON plan file."); }
+    var root = parser.get_root ();
+    if (root == null || root.get_node_type () != Json.NodeType.OBJECT)
+        throw new Crimson.Core.DocumentError.INVALID_FORMAT ("This isn't a Planner plan.");
+    var o = root.get_object ();
+    // Both the C# and early Vala writers omitted the entire header.
+    if (o.has_member ("format") || o.has_member ("version")) {
+        if (!o.has_member ("format") || o.get_member ("format").get_value_type () != typeof (string) ||
+            o.get_string_member ("format") != PLAN_FORMAT)
+            throw new Crimson.Core.DocumentError.INVALID_FORMAT ("This isn't a Planner plan.");
+        Crimson.Core.document_version (o, "version", PLAN_VERSION);
+    }
+    if (!o.has_member ("products") || o.get_member ("products").get_node_type () != Json.NodeType.ARRAY)
+        throw new Crimson.Core.DocumentError.INVALID_FORMAT ("The plan needs a product list.");
+    return o;
 }
 
 /// Keep exactly the text that was checked. Selecting a detached signature explicitly must never fall back to
@@ -27,7 +43,7 @@ public class ImportFile : Object {
     public static async ImportFile load (string selected) throws Error {
         bool detached = selected.down ().has_suffix (".asc");
         var path = detached ? selected.substring (0, selected.length - 4) : selected;
-        var file = new ImportFile (path, read_text (path));
+        var file = new ImportFile (path, Crimson.Core.read_text (path));
         string? signature = detached ? selected : null;
         foreach (var suffix in new string[] { ".asc", ".ASC" }) {
             var sidecar = path + suffix;
@@ -36,7 +52,7 @@ public class ImportFile : Object {
                 throw new IOError.INVALID_DATA ("This file has more than one signature beside it. Check which one belongs with it.");
             signature = sidecar;
         }
-        if (signature != null) file.signer = yield Signed.verify (file.text, read_text (signature));
+        if (signature != null) file.signer = yield Signed.verify (file.text, Crimson.Core.read_text (signature));
         return file;
     }
 }
@@ -223,24 +239,16 @@ public abstract class ImportReview : Object {
     }
 
     /// The in-memory document may still be current when another open window has saved over the file.
-    private static string? disk_hash (string path) throws Error {
-        try {
-            uint8[] data;
-            FileUtils.get_data (path, out data);
-            return Checksum.compute_for_data (ChecksumType.SHA256, data);
-        } catch (FileError.NOENT e) { return null; }
-    }
-
     public void watch (string path) throws Error {
         destination = path;
-        on_disk = disk_hash (path);
+        on_disk = Crimson.Core.WorkingFile.disk_hash (path);
     }
 
     protected void check_current (string snapshot, string? path) throws Error {
         if (!applicable) throw new IOError.INVALID_DATA ("There are no reviewed changes to apply.");
         if (sha256 (snapshot) != original)
             throw new IOError.BUSY ("The working document changed during review. Review this file again.");
-        if (destination != null && (path != destination || on_disk != disk_hash (destination)))
+        if (destination != null && (path != destination || on_disk != Crimson.Core.WorkingFile.disk_hash (destination)))
             throw new IOError.BUSY ("The file on disk changed during review. Reopen it and check the changes before importing.");
     }
 

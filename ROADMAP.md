@@ -188,6 +188,16 @@ both before moving another application.
   directly or transitively. Both graphical toolkits use the same core APIs; keep
   core models and tests runnable without either toolkit. Extend [crimson-gtk](crimson-gtk/) with
   common windows, dialogs, shortcuts, accessible controls, progress and empty states.
+  [crimson-core](crimson-core/README.md) now handles preferences, text validation
+  and private atomic saves for Council, Resources and Planner. Its [storage tests](crimson-core/test/storage.vala)
+  and [failed write test](crimson-core/test/failed-write.sh) run without either toolkit.
+  The [dependency check](crimson-core/test/toolkits.sh) covers generated interfaces and runtime libraries.
+  [Open and save diagnostics](crimson-core/errors.vala) give recovery advice without
+  logging paths or document contents, covered by [startup tests](apps/exchange/test-open.sh).
+  [Working file versions](crimson-core/README.md#reading-older-documents) now cover
+  the three readers, including the [earlier Planner](apps/planner/test/unit.vala)
+  and [catalogue compatibility](apps/planner/test/resources.vala). Other applications
+  and diagnostics for other operations remain open.
 - [ ] Define one application record using existing `app.json` and desktop entry
   conventions. Validate IDs, icons, file types, executables, dependencies, packages,
   catalogue entries, test targets and sample screens. Derive repeated lists from it.
@@ -198,6 +208,12 @@ both before moving another application.
 - [ ] Share document handling across Office and organizational apps. Cover autosave,
   crash recovery, external changes, older files, read-only fallback, recent files,
   overwrite confirmation and lossy imports. Test interrupted writes and full disks.
+  Council, Resources and Planner now [recover interrupted working saves](apps/PLANNING-SUITE.md#recover-an-interrupted-save)
+  into separate files. [Recovery tests](crimson-core/test/recovery.vala) cover
+  interrupted sessions and retries. The three apps [check for conflicting edits](crimson-core/README.md#conflicting-edits)
+  and offer [Save a copy or reviewed replacement](apps/PLANNING-SUITE.md#when-another-window-changes-a-file).
+  [Storage tests](crimson-core/test/storage.vala) cover stale confirmations and failed backups.
+  Office integration, recent document lists and full-disk tests remain open.
 - [ ] Give file copies, backups, downloads, installations and indexing a common
   progress and cancellation interface. Show completion, history and safe retries
   in the shell. Resume only operations that can recover reliably.

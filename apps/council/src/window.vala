@@ -7,6 +7,7 @@ namespace Council {
 
 public class CouncilWindow : Gtk.ApplicationWindow {
     private Organization org;
+    private Crimson.Core.Preferences preferences;
     private bool persist;
     private string page = "overview";
     private string selected = "";
@@ -15,7 +16,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
 
     private Gtk.Box nav = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
     private Gtk.Label org_name = new Gtk.Label ("");
-    private Exchange.SaveWarning save_warning = new Exchange.SaveWarning ();
+    private Exchange.SaveWarning save_warning = new Exchange.SaveWarning ("crimson-council");
     private Gtk.Label file_line = new Gtk.Label ("");
     private Gtk.Entry recorder = new Gtk.Entry ();
     private Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
@@ -29,10 +30,11 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         return Path.build_filename (docs, "Council");
     }
 
-    public CouncilWindow (Gtk.Application app, Organization org, bool persist) {
+    public CouncilWindow (Gtk.Application app, Organization org, bool persist, Crimson.Core.Preferences preferences) {
         Object (application: app, title: "Council");
         this.org = org;
         this.persist = persist;
+        this.preferences = preferences;
         set_default_size (1240, 860);
         Crimson.glass_window (this);   // DESIGN.md, "Glass"
 
@@ -77,7 +79,33 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         file_line.max_width_chars = 24;
         foot.append (file_line);
         save_warning.retry.connect (() => { save (); });
+        save_warning.copy_requested.connect (() => {
+            try {
+                org.save_copy (folder ());
+                preferences.remember_document (org.path);
+                save_warning.recovery.finished ();
+                save_warning.visible = false;
+                say ("Saved a separate copy. Further edits will go to the copy.");
+                refresh ();
+            } catch (Error e) { save_warning.failed (e); }
+        });
+        save_warning.review_requested.connect (() => {
+            save_warning.resolve.begin (this, (out destination, out edits) => {
+                destination = org.path;
+                edits = org.to_json ();
+                return org.working;
+            }, (text) => {
+                var record = Organization.from_json (text);
+                return "%s · %u members · %u meetings · %u decisions · %u audit entries".printf (
+                    record.name, record.members.length, record.meetings.length, record.decisions.length, record.audit.length);
+            });
+        });
+        save_warning.replaced.connect ((backup) => {
+            say ("Saved your edits. The previous file is beside it as " + backup);
+            refresh ();
+        });
         foot.append (save_warning);
+        close_request.connect (() => { save_warning.recovery.leave (); return false; });
         side.append (foot);
 
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
@@ -182,7 +210,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
     private bool save () {
         if (!persist) return true;
         try {
-            org.save ();
+            org.save (save_warning.recovery);
             save_warning.visible = false;
             return true;
         } catch (Error e) {
@@ -414,7 +442,10 @@ public class CouncilWindow : Gtk.ApplicationWindow {
             drop_panels ();
             org = fresh;
             persist = true;
-            if (save ()) say ("Started. Next, add its members, then adopt its rules.");
+            if (save ()) {
+                preferences.remember_document (fresh.path);
+                say ("Started. Next, add its members, then adopt its rules.");
+            }
             show_page ("members");
         });
         r.append (create);
@@ -437,12 +468,13 @@ public class CouncilWindow : Gtk.ApplicationWindow {
                         var other = Organization.load (path);
                         drop_panels ();
                         org = other;
+                        save_warning.recovery.leave ();
                         save_warning.visible = false;
                         persist = true;
                         recorder.text = org.recorder;
-                        remember (path);
+                        preferences.remember_document (path);
                         show_page ("overview");
-                    } catch (Error e) { say ("Couldn't open it: " + e.message, true); refresh (); }
+                    } catch (Error e) { say (Crimson.Core.DocumentAction.OPEN.report (e), true); refresh (); }
                 });
                 list.append (b);
             }
@@ -458,11 +490,6 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         int i = 0;
         while (name.get_next_char (ref i, out c)) sb.append_unichar (c.isalnum () ? c : (c == ' ' ? '-' : '_'));
         return sb.str;
-    }
-
-    public static void remember (string path) {
-        var cfg = Path.build_filename (Environment.get_user_config_dir (), "crimson-council");
-        try { Exchange.save_private (Path.build_filename (cfg, "last"), path); } catch (Error e) { }
     }
 
     // ── members ──
@@ -667,7 +694,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
             if (active != org) throw new IOError.BUSY ("The organisation changed. Review this file again.");
             if (!(yield Exchange.review_import (this, preview, persist ? org.path : null, "Submit motion"))) return;
             org = preview.accept (org, persist);
-            if (persist) save_warning.visible = false;
+            if (persist) { save_warning.recovery.finished (); save_warning.visible = false; }
             drop_panels ();
             say ("Submitted for consideration. The motion is open.");
             show_page ("proposal", preview.motion);
@@ -763,7 +790,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
             var file = yield dialog.open (this, null);
             string? path = file.get_path ();
             if (path == null) throw new IOError.INVALID_ARGUMENT ("Choose a local scenario file.");
-            var data = Exchange.read_text (path);
+            var data = Crimson.Core.read_text (path);
             string evidence = yield scenario_evidence (data, proposal == null ? null : proposal.source);
             string digest = Exchange.sha256 (data);
             if ((proposal == null ? notes.text : proposal.explanation).contains (digest))

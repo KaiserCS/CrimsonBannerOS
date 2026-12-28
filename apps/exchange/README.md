@@ -18,6 +18,13 @@ If **Changes not saved** appears, keep the file open, check available space
 and folder permissions, then choose **Retry save**. The changes are still in
 memory. Opening another record or closing the app can lose them.
 
+## Plan catalogues
+
+Planner and Resources use the [same reader](imports.vala) for a plan's
+header and product list. See the [working file versions](../../crimson-core/README.md#reading-older-documents).
+A catalogue from an unsupported version cannot change the calendar or product
+links. The header does not change signed reports, proposals or decisions.
+
 ## Review an import
 
 Each file opens a review before it changes the working document. In Planner,

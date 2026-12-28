@@ -286,6 +286,7 @@ public class Calendar : Object {
 }
 
 public class Plan : Object {
+    internal Crimson.Core.WorkingFile working = new Crimson.Core.WorkingFile ();
     public string name = "New plan";
     public GenericArray<Product> products = new GenericArray<Product> ();
     /// inputs[i][j]: how much of product i making one unit of product j uses up (technical coefficients).
@@ -410,9 +411,17 @@ public class Plan : Object {
 
     // ── the file ──
 
-    public string to_json () {
+    // Scenario revisions and import previews use the historical representation.
+    // Adding metadata to that snapshot would invalidate saved comparisons.
+    public string to_json () { return serialize (false); }
+
+    private string serialize (bool file_header) {
         var b = new Json.Builder ();
         b.begin_object ();
+        if (file_header) {
+            J.put (b, "format", Exchange.PLAN_FORMAT);
+            J.puti (b, "version", Exchange.PLAN_VERSION);
+        }
         J.put (b, "name", name);
         b.set_member_name ("products");
         b.begin_array ();
@@ -576,11 +585,7 @@ public class Plan : Object {
     }
 
     public static Plan from_json (string text) throws Error {
-        var parser = new Json.Parser ();
-        parser.load_from_data (text);
-        var root = parser.get_root ();
-        if (root == null || root.get_node_type () != Json.NodeType.OBJECT) throw new PlanError.INVALID ("The file holds no plan.");
-        var o = root.get_object ();
+        var o = Exchange.plan_document (text);
         var plan = new Plan ();
         plan.name = J.s (o, "name", "New plan");
         var ps = J.arr (o, "products");
@@ -707,14 +712,21 @@ public class Plan : Object {
         return plan;
     }
 
-    public void save (string path) throws Error {
-        Exchange.save_private (path, to_json ());
+    internal string file_text () { return serialize (true); }
+
+    public void save (string path, Crimson.Core.Recovery? recovery = null) throws Error {
+        working.save (path, file_text (), recovery);
+    }
+
+    internal string save_copy (string folder) throws Error {
+        return working.save_copy (folder, ".plan.json", file_text ());
     }
 
     public static Plan load (string path) throws Error {
-        string text;
-        FileUtils.get_contents (path, out text);
-        return from_json (text);
+        var text = Crimson.Core.read_text (path);
+        var plan = from_json (text);
+        plan.working = new Crimson.Core.WorkingFile.loaded (path, text);
+        return plan;
     }
 }
 

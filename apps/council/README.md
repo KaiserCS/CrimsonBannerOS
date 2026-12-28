@@ -74,7 +74,15 @@ after an amendment. Attaching evidence leaves the motion and vote unchanged.
 
 ## Files
 
-Each organisation is a file, `~/Documents/Council/NAME.council.json` (format `crimson-council`, open JSON). Exports go to
+If another window changed the file, [review both versions](../PLANNING-SUITE.md#when-another-window-changes-a-file).
+After a failed save or crash, [recover a separate copy](../PLANNING-SUITE.md#recover-an-interrupted-save).
+
+Each organisation is a file, `~/Documents/Council/NAME.council.json` (format `crimson-council`, open JSON).
+Council reads files without `format_version` as version 1 and records it on the
+next save. Newer file versions require an update. File versions are independent
+of the rules adopted for each meeting and vote.
+
+Exports go to
 `~/Documents/Council/Exports/`: minutes as Markdown or PDF, and a meeting's records as JSON
 (`crimson-council-meeting`).
 

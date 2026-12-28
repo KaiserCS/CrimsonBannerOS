@@ -86,7 +86,7 @@ private Gtk.Widget scenario_panel (PlannerWindow owner, Plan plan, int period) {
             try {
                 var file = dialog.open.end (res);
                 if (file.get_path () == null) throw new IOError.INVALID_DATA ("Choose a local comparison.");
-                var fields = Scenario.restore (plan, period, Exchange.read_text (file.get_path ()));
+                var fields = Scenario.restore (plan, period, Crimson.Core.read_text (file.get_path ()));
                 product.selected = plan.index_of (fields[5]);
                 cover.text = fields[3]; hours.text = fields[4]; cap.text = fields[6]; extra.text = fields[7];
                 saved_name = fields[0];

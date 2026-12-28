@@ -38,7 +38,9 @@ public class AuditEntry : Object {
 public errordomain CouncilError { REFUSED }
 
 public class Organization : Object {
+    internal Crimson.Core.WorkingFile working = new Crimson.Core.WorkingFile ();
     public const string FORMAT = "crimson-council";
+    public const int FORMAT_VERSION = 1;
     public string name = "";
     public string path = "";
     /// Who is recording: written with every audit entry.
@@ -676,7 +678,7 @@ public class Organization : Object {
         var b = new Json.Builder ();
         b.begin_object ();
         J.put (b, "format", FORMAT);
-        J.puti (b, "format_version", 1);
+        J.puti (b, "format_version", FORMAT_VERSION);
         J.put (b, "name", name);
         J.put (b, "recorder", recorder);
         J.put_map (b, "counters", counters);
@@ -700,6 +702,7 @@ public class Organization : Object {
         if (root == null || root.get_node_type () != Json.NodeType.OBJECT) throw new CouncilError.REFUSED ("This isn't a Council file.");
         var o = root.get_object ();
         if (J.s (o, "format") != FORMAT) throw new CouncilError.REFUSED ("This isn't a Council file.");
+        Crimson.Core.document_version (o, "format_version", FORMAT_VERSION, 1);
         var org = new Organization (J.s (o, "name", "Organisation"));
         org.recorder = J.s (o, "recorder");
         org.counters = J.map (o, "counters");
@@ -723,15 +726,19 @@ public class Organization : Object {
         foreach (var n in a.get_elements ()) if (n.get_node_type () == Json.NodeType.OBJECT) f (n.get_object ());
     }
 
-    public void save () throws Error {
+    public void save (Crimson.Core.Recovery? recovery = null) throws Error {
         if (path.length == 0) throw new CouncilError.REFUSED ("No file to save to.");
-        Exchange.save_private (path, to_json ());
+        working.save (path, to_json (), recovery);
+    }
+
+    internal void save_copy (string folder) throws Error {
+        path = working.save_copy (folder, ".council.json", to_json ());
     }
 
     public static Organization load (string path) throws Error {
-        string text;
-        FileUtils.get_contents (path, out text);
+        var text = Crimson.Core.read_text (path);
         var org = from_json (text);
+        org.working = new Crimson.Core.WorkingFile.loaded (path, text);
         org.path = path;
         return org;
     }

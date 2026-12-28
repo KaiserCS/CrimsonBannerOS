@@ -6,6 +6,7 @@ namespace Resources {
 
 public class ResourcesWindow : Gtk.ApplicationWindow {
     private Store store;
+    private Crimson.Core.Preferences preferences;
     private bool persist;
     private string page = "stock";
     private string selected = "";
@@ -15,7 +16,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
     private Gtk.Box nav = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
     private Gtk.Box nav_foot = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
     private Gtk.Label council_name = new Gtk.Label ("");
-    private Exchange.SaveWarning save_warning = new Exchange.SaveWarning ();
+    private Exchange.SaveWarning save_warning = new Exchange.SaveWarning ("crimson-resources");
     private Gtk.Label file_line = new Gtk.Label ("");
     private Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
 
@@ -54,15 +55,11 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         return Path.build_filename (docs, "Resources");
     }
 
-    public static void remember (string path) {
-        var dir = Path.build_filename (Environment.get_user_config_dir (), "crimson-resources");
-        try { Exchange.save_private (Path.build_filename (dir, "last"), path); } catch (Error e) { }
-    }
-
-    public ResourcesWindow (Gtk.Application app, Store store, bool persist) {
+    public ResourcesWindow (Gtk.Application app, Store store, bool persist, Crimson.Core.Preferences preferences) {
         Object (application: app, title: "Resources");
         this.store = store;
         this.persist = persist;
+        this.preferences = preferences;
         set_default_size (1240, 860);
         Crimson.glass_window (this);   // DESIGN.md, "Glass"
 
@@ -103,7 +100,33 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         file_line.max_width_chars = 24;
         foot.append (file_line);
         save_warning.retry.connect (() => { save (); });
+        save_warning.copy_requested.connect (() => {
+            try {
+                store.save_copy (folder ());
+                preferences.remember_document (store.path);
+                save_warning.recovery.finished ();
+                save_warning.visible = false;
+                say ("Saved a separate copy. Further edits will go to the copy.");
+                refresh ();
+            } catch (Error e) { save_warning.failed (e); }
+        });
+        save_warning.review_requested.connect (() => {
+            save_warning.resolve.begin (this, (out destination, out edits) => {
+                destination = store.path;
+                edits = store.to_json ();
+                return store.working;
+            }, (text) => {
+                var record = Store.from_json (text);
+                return "%s · %u items · %u movements · %u requests".printf (
+                    record.council, record.items.length, record.movements.length, record.requests.length);
+            });
+        });
+        save_warning.replaced.connect ((backup) => {
+            say ("Saved your edits. The previous file is beside it as " + backup);
+            refresh ();
+        });
         foot.append (save_warning);
+        close_request.connect (() => { save_warning.recovery.leave (); return false; });
         side.append (foot);
 
         scroll.hscrollbar_policy = Gtk.PolicyType.NEVER;
@@ -188,7 +211,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
     private bool save () {
         if (!persist) return true;
         try {
-            store.save ();
+            store.save (save_warning.recovery);
             save_warning.visible = false;
             return true;
         } catch (Error e) {
@@ -1650,7 +1673,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
             if (store != active) throw new IOError.BUSY ("The council file changed. Review this file again.");
             if (yield Exchange.review_import (this, preview, persist ? store.path : null)) {
                 store = preview.accept (store, persist);
-                if (persist) save_warning.visible = false;
+                if (persist) { save_warning.recovery.finished (); save_warning.visible = false; }
                 say ("Applied changes from %s. %s".printf (preview.source, preview.summary ()));
                 refresh ();
             }
@@ -2608,7 +2631,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
             store = fresh;
             persist = true;
             if (save ()) {
-                remember (fresh.path);
+                preferences.remember_document (fresh.path);
                 say ("Started. Add the places you keep things, then the things you keep.");
             }
             show_page ("setup");
@@ -2632,12 +2655,13 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
                 b.clicked.connect (() => {
                     try {
                         store = Store.load (path);
+                        save_warning.recovery.leave ();
                         save_warning.visible = false;
                         persist = true;
-                        remember (path);
+                        preferences.remember_document (path);
                         selected = "";
                         show_page ("stock");
-                    } catch (Error e) { say ("Couldn't open it: " + e.message, true); refresh (); }
+                    } catch (Error e) { say (Crimson.Core.DocumentAction.OPEN.report (e), true); refresh (); }
                 });
                 list.append (b);
             }

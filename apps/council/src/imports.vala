@@ -98,6 +98,7 @@ public class ImportPreview : Exchange.ImportReview {
         if (active != target || active.path != candidate.path)
             throw new IOError.BUSY ("The organisation changed. Review this file again.");
         check_current (active.to_json (), persist ? active.path : null);
+        candidate.working = active.working.copy ();
         if (persist) candidate.save ();
         finish ();
         return candidate;

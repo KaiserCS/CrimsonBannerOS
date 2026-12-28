@@ -195,6 +195,18 @@ same request across periods.
 
 ## Files
 
+If another window changed the file, [review both versions](../PLANNING-SUITE.md#when-another-window-changes-a-file).
+After a failed save or crash, [recover a separate copy](../PLANNING-SUITE.md#recover-an-interrupted-save).
+
+- Planner still opens older C# and Vala plans with a `products` array and
+  no header. The next save adds `"format": "crimson-planner"` and `"version": 1`.
+  The header stays outside the data used to identify saved scenarios. Planner
+  and Resources both reject incomplete headers and unsupported versions.
+- If the plan named on the command line cannot be opened, Planner stops before
+  importing reports. With no filename, Planner tries the newest plan. If that
+  file is unreadable, Planner shows a warning and an example that stays unsaved
+  until edited. With `--take-in`, Planner stops instead so the reports cannot
+  be applied to the fallback example.
 - Plans are saved after every change to `~/Documents/Plans/NAME.plan.json`: the one file every report is compiled
   into, with the ledger, the decisions, the proposals exported (`exports`) and the councils' decisions taken in
   (`answers`).
@@ -245,7 +257,7 @@ deliberately out of line, to show a recount.
 ## Building
 
 Planner 2.0 is written in Vala and GTK 4, on Crimson Banner's GTK theme (`crimson-gtk/`). Version 1 was C# and
-Avalonia. The plan files are the same: plans made with version 1 open, and their ledgers still check out.
+Avalonia. Plans made with version 1 open, and their ledgers still check out.
 
 - `src/plan.vala`: the plan and its file.
 - `src/ledger.vala`: the ledger.

@@ -41,7 +41,7 @@ public class ImportPreview : Exchange.ImportReview {
     }
 
     public static async ImportPreview decision (Plan plan, string path) throws Error {
-        var text = Exchange.read_text (path);
+        var text = Crimson.Core.read_text (path);
         var d = yield Exchange.Decision.verify (text);
         var preview = new ImportPreview.stage (plan, path, text, d.signer);
         preview.kind = "Council decision";
@@ -68,6 +68,7 @@ public class ImportPreview : Exchange.ImportReview {
     public Plan accept (Plan active, string? path = null) throws Error {
         if (target != active) throw new IOError.BUSY ("The open plan changed. Review the file again.");
         check_current (active.to_json (), path);
+        candidate.working = active.working.copy ();
         if (path != null) candidate.save (path);
         finish ();
         return candidate;

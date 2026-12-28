@@ -235,16 +235,25 @@ void check_report_review () throws Error {
         catch (FileError e) {}
         assert (first.applicable && Plan.load (path).to_json () == before && plan.to_json () == before);
         first.watch (path);
-        var other = reopen (plan);
+        var original = Crimson.Core.read_text (path);
+        var other = Plan.load (path);
         other.name = "Changed in a second window";
         other.save (path);
         try { first.accept (plan, path); error ("overwrote a newer file"); }
         catch (IOError.BUSY e) {}
         assert (Plan.load (path).name == other.name && plan.to_json () == before);
+        var late = preview (plan, csv);
+        late.watch (path);
+        try { late.accept (plan, path); error ("overwrote an edit made before review"); }
+        catch (Crimson.Core.DocumentError.CHANGED e) {}
+        assert (late.applicable && Plan.load (path).name == other.name && plan.to_json () == before);
         FileUtils.remove (path);
         try { first.accept (plan, path); error ("recreated a deleted file"); }
         catch (IOError.BUSY e) {}
-        plan.save (path);
+        try { plan.save (path); error ("autosave recreated a deleted file"); }
+        catch (Crimson.Core.DocumentError.CHANGED e) {}
+        // Simulate a drive returning with the exact original document.
+        Crimson.Core.save_private (path, original);
         var applied = first.accept (plan, path);
         assert (!first.applicable && applied.to_json () == Plan.load (path).to_json ());
         try { first.accept (plan); error ("used a review twice"); }
@@ -596,7 +605,13 @@ int main (string[] args) {
     Test.add_func ("/csharp-file", () => {
         // a plan the earlier (C#) Planner saved: it opens, its ledger still checks out, its decisions stand
         try {
-            var plan = Plan.load (Path.build_filename (Environment.get_variable ("PLANNER_TEST_DIR") ?? "test", "csharp.plan.json"));
+            var source = Path.build_filename (Environment.get_variable ("PLANNER_TEST_DIR") ?? "test", "csharp.plan.json");
+            var dir = DirUtils.make_tmp ("planner-migration-XXXXXX");
+            var path = Path.build_filename (dir, "old.plan.json");
+            string original = Crimson.Core.read_text (source);
+            Crimson.Core.save_private (path, original);
+            var plan = Plan.load (path);
+            assert (Crimson.Core.read_text (path) == original);
             assert (plan.name == "Made by the earlier Planner");
             assert (plan.products.length == 2 && plan.a (1, 0) == 0.4);
             var c = Ledger.verify (plan);
@@ -606,8 +621,18 @@ int main (string[] args) {
             assert (d.status == DecisionStatus.REJECTED && d.value == null);
             assert (plan.settings.labour_available == null);
             near ((double) Engine.last_enacted (plan, "grain", 2), 250.5, 1e-9, "the grain quota enacted");
-            var back = Plan.from_json (plan.to_json ());
-            assert (Ledger.verify (back).ok);
+            string snapshot = plan.to_json ();
+            assert (!Exchange.plan_document (snapshot).has_member ("format"));
+            plan.save (path);
+            var upgraded = Crimson.Core.read_text (path);
+            var header = Exchange.plan_document (upgraded);
+            assert (header.get_string_member ("format") == "crimson-planner" && header.get_int_member ("version") == 1);
+            var back = Plan.load (path);
+            assert (back.to_json () == snapshot && Ledger.verify (back).ok);
+            back.save (path);
+            assert (Crimson.Core.read_text (path) == upgraded);
+            FileUtils.remove (path);
+            DirUtils.remove (dir);
         } catch (Error e) { error ("%s", e.message); }
     });
 

@@ -13,6 +13,7 @@
 using Resources;
 
 int main (string[] args) {
+    var preferences = new Crimson.Core.Preferences ("crimson-resources");
     bool use_example = false, light = false;
     string? shot = null, file = null, start = null;
     double scroll = 0;
@@ -35,21 +36,17 @@ int main (string[] args) {
         store = Example.ashford ();
         persist = false;
     } else {
-        string? path = file;
-        if (path == null) {
-            string last;
-            try {
-                if (FileUtils.get_contents (Path.build_filename (Environment.get_user_config_dir (), "crimson-resources", "last"), out last)
-                    && FileUtils.test (last.strip (), FileTest.EXISTS)) path = last.strip ();
-            } catch (Error e) { }
-        }
+        string? path = file ?? preferences.last_document ();
         if (path != null) {
             try {
                 store = Store.load (path);
-                ResourcesWindow.remember (path);
+                preferences.remember_document (path);
             } catch (Error e) {
-                printerr ("crimson-resources: can't open %s: %s\n", path, e.message);
-                return 1;
+                Crimson.Core.DocumentAction.OPEN.report (e);
+                if (args.length != 1 || new Crimson.Core.Recovery ("crimson-resources").pending ().length == 0) return 1;
+                store = new Store ("No council open");
+                persist = false;
+                start = "councils";
             }
         } else {
             // nothing yet: an empty council until one is started or opened (it isn't written until then)
@@ -62,7 +59,7 @@ int main (string[] args) {
     var app = new Gtk.Application ("org.redstaros.Resources", ApplicationFlags.NON_UNIQUE);
     app.activate.connect (() => {
         if (light) Crimson.Theme.apply_mode (Crimson.Mode.LIGHT); else Crimson.Theme.apply ();
-        var win = new ResourcesWindow (app, store, persist);
+        var win = new ResourcesWindow (app, store, persist, preferences);
         if (start != null) {
             string sel = "";
             if (start == "item") {
@@ -81,6 +78,12 @@ int main (string[] args) {
             else win.show_page (start, sel);
         }
         win.present ();
+        if (args.length == 1) Exchange.offer_recovery.begin (win, "crimson-resources", ResourcesWindow.folder (),
+            ".resources.json", (text) => Store.from_json (text).council, (path) => {
+                var recovered = Store.load (path);
+                preferences.remember_document (path);
+                new ResourcesWindow (app, recovered, true, preferences).present ();
+            });
         if (scroll > 0) win.scroll_to (scroll);
         if (shot != null) Timeout.add (2500, () => { Crimson.save_screenshot (win, shot); app.quit (); return Source.REMOVE; });
     });

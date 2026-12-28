@@ -5,11 +5,11 @@
 # is a check.sh section; .github/scripts/changes.sh picks the parts a push touched, and they run side by side.
 #   tools/ci-part.sh PART [FOLDER]     FOLDER defaults to screens/PART
 # Parts: gtk (the theme, the login screen, the gallery, redstar-comp's window frames), installer, utilities, shell,
-# software, exchange, and each of our own apps by its folder's name, whose steps are ci_part in its checks.sh
+# software, core, exchange, and each of our own apps by its folder's name, whose steps are ci_part in its checks.sh
 # (apps/README.md, "Its checks"). Needs what CI's Arch container installs, and builds redstar-comp first if it isn't built.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PART="${1:?which part (gtk, installer, utilities, shell, software, exchange, or an app in apps/)}"
+PART="${1:?which part (gtk, installer, utilities, shell, software, core, exchange, or an app in apps/)}"
 OUT="${2:-screens/$PART}"
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
@@ -41,13 +41,17 @@ key_presser() {
 }
 
 case "$PART" in
-  gtk|installer|utilities|shell|software|exchange) ;;
+  core|gtk|installer|utilities|shell|software|exchange) ;;
   *) [[ $PART =~ ^[a-z0-9-]+$ && -f apps/$PART/checks.sh ]] || { echo "ci-part.sh: no part $PART" >&2; exit 2; } ;;
 esac
-# every part but the signed exchange is drawn inside redstar-comp
-[ "$PART" = exchange ] || [ -x compositor/build/redstar-comp ] || compositor/build.sh
+# Core and signed exchange tests run without a graphical session.
+[[ $PART = core || $PART = exchange ]] || [ -x compositor/build/redstar-comp ] || compositor/build.sh
 
 case "$PART" in
+core)
+  crimson-core/build.sh
+  meson test -C crimson-core/build --print-errorlogs
+  ;;
 gtk)
   crimson-gtk/build.sh
   greeter/build.sh

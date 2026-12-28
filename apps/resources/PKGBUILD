@@ -17,6 +17,9 @@ prepare() {
   # the parts of the tree Resources is built from, laid out as in it
   rm -rf "$srcdir/tree"
   mkdir -p "$srcdir/tree/apps"
+  mkdir -p "$srcdir/tree/crimson-core"
+  cp "$CRIMSON_TREE/crimson-core/storage.vala" "$CRIMSON_TREE/crimson-core/errors.vala" \
+    "$CRIMSON_TREE/crimson-core/documents.vala" "$CRIMSON_TREE/crimson-core/recovery.vala" "$srcdir/tree/crimson-core/"
   cp -a "$CRIMSON_TREE/crimson-gtk" "$srcdir/tree/"
   cp -a "$CRIMSON_TREE/apps/exchange" "$srcdir/tree/apps/"         # signed.vala, records.vala
   cp -a "$CRIMSON_TREE/apps/resources" "$srcdir/tree/apps/"

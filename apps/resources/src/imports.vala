@@ -17,13 +17,14 @@ public class ImportPreview : Exchange.ImportReview {
         if (target != active || active.path != candidate.path)
             throw new IOError.BUSY ("The council file changed. Review this file again.");
         check_current (active.to_json (), persist ? active.path : null);
+        candidate.working = active.working.copy ();
         if (persist) candidate.save ();
         finish ();
         return candidate;
     }
 
     public static async ImportPreview decision (Store store, string path) throws Error {
-        var text = Exchange.read_text (path);
+        var text = Crimson.Core.read_text (path);
         var d = yield Exchange.Decision.verify (text);
         var preview = new ImportPreview (store, path, text, d.signer);
         preview.kind = "Council decision";

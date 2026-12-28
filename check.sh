@@ -87,7 +87,8 @@ for f in apps/*/checks.sh; do
   . "$f"
   section "$app" "$CHECKS" "$(sed -n 's/^  "name": "\(.*\)",$/\1/p' "apps/$app/app.json") (apps/$app)" "$GTK_SHARED|^apps/$app/${ALSO:+|$ALSO}"
 done
-section exchange    "unit"                    "Signed files between the apps (apps/exchange)"  '^apps/(exchange|planner|resources|council)/'
+section core        "unit"                    "Shared private storage (crimson-core/)"        '^crimson-core/'
+section exchange    "unit"                    "Signed files between the apps (apps/exchange)"  '^apps/(exchange|planner|resources|council)/|^crimson-core/(storage|errors|documents|recovery)\.vala$'
 section software    "unit screenshot"         "Software (software/)"                           "$GTK_SHARED|$ASSETS|^software/|^utilities/src/settings|^shell/test/(app-accessibility\.py|keys\.c)$"
 section sounds      "unit"                    "System sounds (tools/make-sounds.py)"           '^(assets/sounds/|tools/make-sounds\.py$)'
 section checks      "unit"                    "Check selection, lint and desktop test helpers" '^(check\.sh|apps/[^/]+/checks\.sh|tools/(test-check-selection\.sh|test-check-helpers\.py|lint-vala\.py)|shell/test/wait-window\.py|crimson-gtk/test/render\.py)$'
@@ -385,6 +386,12 @@ sec_shell() {
         shell/test/in-session.sh "$LOGS/screen.png" "$PWD/shell/build/crimson-shell" "$PWD/utilities/build/crimson-files"
     fi
   fi
+}
+
+sec_core() {
+  requires "it needs Vala, Meson and Ninja" has valac meson ninja || return 0
+  needs_pkgs 'glib-2.0 >= 2.74' gobject-2.0 gio-2.0 || return 0
+  build_and_test "crimson-core" crimson-core
 }
 
 sec_exchange() {

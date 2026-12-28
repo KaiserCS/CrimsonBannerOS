@@ -2,7 +2,7 @@
 # shellcheck shell=bash disable=SC2034
 # How Council is checked: read by check.sh, tools/ci-part.sh and CI (apps/README.md, "Its checks").
 CHECKS="unit screenshot"
-ALSO='^apps/(exchange|models/client)/'
+ALSO='^crimson-core/(storage|errors|documents|recovery)\.vala$|^apps/(exchange|models/client)/'
 
 check_app() {
   requires "$GTK_NEEDS" gtk_ok || return 0

@@ -43,21 +43,37 @@ int main (string[] args) {
         else if (!args[i].has_prefix ("-")) file = args[i];
     }
 
+    // A failed open must never direct queued imports to the fallback example.
+    if (!use_example && file == null && take_in.length > 0) file = PlannerWindow.latest_plan ();
+    Plan? requested = null;
+    if (!use_example && file != null) {
+        try { requested = Plan.load (file); }
+        catch (Error e) {
+            Crimson.Core.DocumentAction.OPEN.report (e);
+            return 1;
+        }
+    }
+
     var app = new Gtk.Application ("org.redstaros.Planner", ApplicationFlags.NON_UNIQUE);
     app.activate.connect (() => {
         if (light) Crimson.Theme.apply_mode (Crimson.Mode.LIGHT); else Crimson.Theme.apply ();
-        var win = new PlannerWindow (app, use_example ? null : file, !use_example);
+        var win = new PlannerWindow (app, requested, file, !use_example);
         if (start != null || at_period > 0) win.sample (start ?? (win.simple ? "simple" : "overview"), at_period);
         foreach (var f in take_in) win.import_file (f);
         if (take_in.length > 0 && start == null) win.sample ("reports", 0);
         win.present ();
+        if (args.length == 1) Exchange.offer_recovery.begin (win, "crimson-planner", PlannerWindow.plans_folder (),
+            ".plan.json", (text) => Plan.from_json (text).name, (path) => {
+                var recovered = Plan.load (path);
+                new PlannerWindow (app, recovered, path, true).present ();
+            });
         if (scroll > 0) win.scroll_to (scroll);
         Gtk.Window drawn = win;
         if (explain != null) {
             var p = win.result ().find (explain);
             LocalExplainPanel.ask_at_once = locally;
             if (p != null) drawn = win.explain (p);
-            else printerr ("No product %s in this plan.\n", explain);
+            else printerr ("The requested product is missing from this plan.\n");
         }
         if (locally && drawn is ExplainWindow) {
             var w = (ExplainWindow) drawn;

@@ -226,7 +226,12 @@ A zero net change can include offsetting corrections. Inspect movements for deta
 
 ## The file
 
+If another window changed the file, [review both versions](../PLANNING-SUITE.md#when-another-window-changes-a-file).
+After a failed save or crash, [recover a separate copy](../PLANNING-SUITE.md#recover-an-interrupted-save).
+
 Each council keeps one JSON file at `~/Documents/Resources/NAME.resources.json`.
+Files without a version marker open as version 1. Resources checks any
+commitment history and its final reference even when the version is missing.
 Files without commitments stay at version 1 as in the example below.
 **The first commitment saves the local file as version 2.** Older Resources
 versions refuse to open it. Update all copies used for the council before

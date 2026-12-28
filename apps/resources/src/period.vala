@@ -93,13 +93,9 @@ private static bool same (string a, string b) { return a.strip ().casefold () ==
 /// Follows a Planner plan file: its products, its period calendar and the council's region. Gives what changed, in
 /// words. A calendar that would move a closed period is refused.
 public string follow_plan (Store s, string text, string path, string now = today ()) throws StoreError {
-    var parser = new Json.Parser ();
-    try { parser.load_from_data (text, -1); }
-    catch (Error e) { throw new StoreError.REFUSED ("This isn't a Planner plan file: it isn't JSON."); }
-    var root = parser.get_root ();
-    if (root == null || root.get_node_type () != Json.NodeType.OBJECT || !root.get_object ().has_member ("products"))
-        throw new StoreError.REFUSED ("This isn't a Planner plan file: it has no products.");
-    var o = root.get_object ();
+    Json.Object o;
+    try { o = Exchange.plan_document (text); }
+    catch (Crimson.Core.DocumentError e) { throw new StoreError.REFUSED (e.message); }
     var said = new GenericArray<string> ();
 
     var products = new GenericArray<PlanProduct> ();

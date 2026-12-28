@@ -795,7 +795,14 @@ void commitments () throws Error {
     var bolts = s.add_item ("Bolts", "units", "part");
     s.record (entry ("2026-01-01", "received", steel, 35, null, at));
     s.record (entry ("2026-01-01", "received", bolts, 8, null, at));
-    var old = Store.from_json (s.to_json ());
+    var parser = new Json.Parser ();
+    parser.load_from_data (s.to_json ());
+    var root = parser.get_root ();
+    check (root.get_object ().get_int_member ("version") == 1, "no commitments keeps version one");
+    root.get_object ().remove_member ("version");
+    var old = Store.from_json (Json.to_string (root, false));
+    check (old.to_json () == s.to_json () && old.broken_at () == 0, "legacy movement history survives");
+    s = old;
     check (old.commitments.entries.length == 0 && old.available (steel.id) == 35, "legacy stock is available");
     var report = report_csv (s, 1);
     var h = s.commitments.reserve (s, steel.id, at.id, "reserved", 10, "2026-01-03");
@@ -838,6 +845,15 @@ void commitments () throws Error {
     var back = Store.load (s.path);
     check (back.available (steel.id) == 25 && back.broken_at () == 0, "separate commitments survive reopening");
     check (back.commitments.entries.length == 7, "releases remain in the history");
+    parser.load_from_data (back.to_json ());
+    var committed = parser.get_root ();
+    check (committed.get_object ().get_int_member ("version") == 2, "commitments require version two");
+    committed.get_object ().remove_member ("version");
+    check (Store.from_json (Json.to_string (committed, false)).to_json () == back.to_json (),
+        "unmarked commitment history is verified and saved as version two");
+    committed.get_object ().remove_member ("commitments");
+    try { Store.from_json (Json.to_string (committed, false)); check (false, "orphan commitment head"); }
+    catch (StoreError e) {}
     FileUtils.remove (s.path);
     DirUtils.remove (dir);
     try { Store.from_json (s.to_json ().replace ("commitment-head", "missing-head")); check (false, "missing commitment head"); }

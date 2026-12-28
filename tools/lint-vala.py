@@ -3,12 +3,12 @@
 # A quick check of the Vala mistakes that only show at compile time, for when valac isn't to hand (a sandbox
 # without it): run before pushing, so CI's minutes go on what only CI can find. It isn't a compiler; a clean run
 # proves nothing, a warning is nearly always real.
-#   tools/lint-vala.py [DIR…]      (default: utilities, apps, greeter, crimson-gtk, software, browser, shell, installer)
+#   tools/lint-vala.py [DIR…]      (default: utilities, apps, greeter, crimson-core, crimson-gtk, software, browser, shell, installer)
 import os
 import re
 import sys
 
-dirs = sys.argv[1:] or ["utilities", "apps", "greeter", "crimson-gtk", "software", "browser", "shell", "installer"]
+dirs = sys.argv[1:] or ["utilities", "apps", "greeter", "crimson-core", "crimson-gtk", "software", "browser", "shell", "installer"]
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 problems = []
 

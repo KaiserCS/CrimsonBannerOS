@@ -13,7 +13,25 @@ int main () {
     var plan = Planner.Example.small_economy ();
     var x = Resources.Example.ashford ();
     try {
-        var words = Resources.follow_plan (x, plan.to_json (), "example.plan.json", "2026-12-16");
+        var dir = DirUtils.make_tmp ("plan-catalogue-XXXXXX");
+        var path = Path.build_filename (dir, "example.plan.json");
+        plan.save (path);
+        var document = Crimson.Core.read_text (path);
+        FileUtils.remove (path);
+        DirUtils.remove (dir);
+        string untouched = x.to_json ();
+        foreach (var bad in new string[] {
+            """{"format":"crimson-planner","version":2,"products":[{"id":"a","name":"A"}]}""",
+            """{"format":"crimson-council","products":[{"id":"a","name":"A"}]}""",
+            """{"format":"crimson-planner","products":[]}""", """{"products":null}""", "{}"
+        }) {
+            try { Planner.Plan.from_json (bad); check (false, "Planner accepted an incompatible file"); }
+            catch (Crimson.Core.DocumentError e) {}
+            try { Resources.follow_plan (x, bad, "other"); check (false, "Resources accepted an incompatible file"); }
+            catch (Resources.StoreError e) {}
+            check (x.to_json () == untouched, "an incompatible plan leaves Resources unchanged");
+        }
+        var words = Resources.follow_plan (x, document, "example.plan.json", "2026-12-16");
         check (x.region == "Northern Region" && x.plan_products.length == plan.products.length, "Ashford follows the plan: " + words);
         for (int i = 0; i < x.periods.length; i++) {
             var p = x.periods[i];

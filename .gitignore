@@ -9,6 +9,7 @@ compositor/build/
 browser/build/
 greeter/build/
 installer/build/
+crimson-core/build/
 crimson-gtk/build/
 compositor/test/comptest
 

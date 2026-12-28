@@ -25,6 +25,55 @@ The apps have independent files. Signed quota proposals travel from Planner to C
 Open work is in the [roadmap](../ROADMAP.md#p2--connect-resources-planner-and-council) and each app's plan.
 Keep standalone use and offline exchange by file or removable drive throughout.
 
+The three apps use [crimson-core](../crimson-core/README.md) for private working
+files, text validation and preferences. Run `./check.sh --app core --strict`
+for storage changes and `./check.sh --app exchange --strict` for the
+[round trips and rejected inputs](exchange/test.vala) across all three apps.
+
+## When another window changes a file
+
+If the original changed, disappeared or became read-only, choose **Save a copy**.
+The app saves your edits in a new private file in its normal documents folder.
+Further edits go to that copy. Compare the two records before sharing any figures
+or decisions. **Retry save** checks the original again and cannot force an overwrite.
+
+If you want your edits to replace a changed working file, choose **Review
+changes…**. Compare the document names, counts and list of changed sections.
+These are summaries. Use **Save a copy** to examine both complete records
+before deciding which to keep.
+
+Choose **Replace file…** and confirm **Replace file** to keep this window's
+version at the original path. Cancel is the default. The app checks both
+versions again and stops if either changed. Missing, read-only, linked and
+unrecognised files cannot be replaced through this review.
+
+The previous version is kept beside the document as `Before replacement … .bak`.
+This private file contains the full previous record. To restore it, copy it
+under a fresh name with the original app's extension (`.plan.json`,
+`.resources.json` or `.council.json`) and open that copy. Keep the backup
+until you have verified the restored record.
+
+When importing into a changed document, reopen the current file and review
+the import again. The app checks edits made before and during review.
+
+## Recover an interrupted save
+
+If a save fails, keep the window open, correct the problem and choose **Retry
+save**. The warning tells you whether the app kept a recovery copy.
+
+After an interruption, start the app normally without a filename or command
+options. If a recovery copy is available, check its document name and time.
+
+- **Recover a copy** opens a new file named `Recovered …` in the app's
+  documents folder. Compare the records before continuing work. The original
+  stays in place.
+- **Later** or Escape keeps the snapshot for the next ordinary launch.
+- **Discard…** requires confirmation. It deletes only that snapshot.
+
+If the app cannot read the snapshot, choose **Later** to keep it. Check for
+an update if the app reports a newer version. [Storage and limits](../crimson-core/README.md#interrupted-saves)
+explain which changes can be recovered and where private copies are kept.
+
 ## Order of work
 
 Keep the [Ashford exercise](#ashford-acceptance-exercise) passing as the three apps change.

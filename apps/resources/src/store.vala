@@ -347,6 +347,7 @@ public class Shipment : Object {
 }
 
 public class Store : Object {
+    internal Crimson.Core.WorkingFile working = new Crimson.Core.WorkingFile ();
     public Shipment? shipment (int number, string through = "") {
         var m = movement (number);
         if (m == null || m.kind != "sent" || !m.purpose.has_prefix ("@dispatch:") || m.reverses > 0
@@ -842,8 +843,7 @@ public class Store : Object {
         if (root == null || root.get_node_type () != Json.NodeType.OBJECT || J.s (root.get_object (), "format") != FORMAT)
             throw new StoreError.REFUSED ("This isn't a Resources file.");
         var o = root.get_object ();
-        if (J.i (o, "version", 1) > VERSION)
-            throw new StoreError.REFUSED ("This file was written by a newer Resources. Update Resources to open it.");
+        int version = Crimson.Core.document_version (o, "version", VERSION, 1);
         var s = new Store (J.s (o, "council", "Council"));
         s.region = J.s (o, "region");
         s.plan_file = J.s (o, "plan-file");
@@ -868,19 +868,25 @@ public class Store : Object {
         if (o.has_member ("council-keys") && o.get_member ("council-keys").get_node_type () == Json.NodeType.ARRAY)
             foreach (var n in o.get_array_member ("council-keys").get_elements ())
                 if (n.get_node_type () == Json.NodeType.VALUE && n.get_value_type () == typeof (string)) s.council_keys.add (n.get_string ());
-        if (J.i (o, "version", 1) == 2 || o.has_member ("commitments")) s.commitments.read (s, o);
+        // An early file with commitment data must still verify the entire history.
+        if (version == 2 || o.has_member ("commitments") || o.has_member ("commitment-head"))
+            s.commitments.read (s, o);
         return s;
     }
 
-    public void save () throws Error {
+    public void save (Crimson.Core.Recovery? recovery = null) throws Error {
         if (path.length == 0) throw new StoreError.REFUSED ("No file to save to.");
-        Exchange.save_private (path, to_json ());
+        working.save (path, to_json (), recovery);
+    }
+
+    internal void save_copy (string folder) throws Error {
+        path = working.save_copy (folder, ".resources.json", to_json ());
     }
 
     public static Store load (string path) throws Error {
-        string text;
-        FileUtils.get_contents (path, out text);
+        var text = Crimson.Core.read_text (path);
         var s = from_json (text);
+        s.working = new Crimson.Core.WorkingFile.loaded (path, text);
         s.path = path;
         return s;
     }

@@ -32,7 +32,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
 
     private Gtk.Box nav = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
     private Gtk.Box view_switch = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
-    private Exchange.SaveWarning save_warning = new Exchange.SaveWarning ();
+    private Exchange.SaveWarning save_warning = new Exchange.SaveWarning ("crimson-planner");
     private Gtk.Label file_line = new Gtk.Label ("");
     private Gtk.ScrolledWindow scroll = new Gtk.ScrolledWindow ();
     private SimplePages simple_pages;
@@ -45,8 +45,8 @@ public class PlannerWindow : Gtk.ApplicationWindow {
 
     public static string inbox_folder () { return Path.build_filename (plans_folder (), "Reports"); }
 
-    /// file: a plan to open (otherwise the newest in Plans, or the example). save false: the example, nothing written.
-    public PlannerWindow (Gtk.Application app, string? file, bool save = true) {
+    /// With no requested plan, open the newest in Plans. Example mode never saves.
+    public PlannerWindow (Gtk.Application app, Plan? requested, string? file, bool save) {
         Object (application: app, title: "Planner");
         set_default_size (1240, 820);
         Crimson.glass_window (this);   // DESIGN.md, "Glass"
@@ -55,7 +55,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         period_pages = new PeriodPages (this);
         plan = new Plan ();
         if (!save) { plan = Example.small_economy (); path = null; }
-        else if (file != null && FileUtils.test (file, FileTest.EXISTS)) open_file (file, true);
+        else if (requested != null) { plan = requested; path = file; }
         else {
             var recent = latest_plan ();
             if (recent != null) open_file (recent, true);
@@ -94,7 +94,32 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         file_line.max_width_chars = 26;
         foot.append (file_line);
         save_warning.retry.connect (() => { save_plan (); });
+        save_warning.copy_requested.connect (() => {
+            try {
+                path = plan.save_copy (plans_folder ());
+                save_warning.recovery.finished ();
+                save_warning.visible = false;
+                say ("Saved a separate copy. Further edits will go to the copy.");
+                refresh ();
+            } catch (Error e) { save_warning.failed (e); }
+        });
+        save_warning.review_requested.connect (() => {
+            save_warning.resolve.begin (this, (out destination, out edits) => {
+                destination = path ?? "";
+                edits = plan.file_text ();
+                return plan.working;
+            }, (text) => {
+                var record = Plan.from_json (text);
+                return "%s · %u products · %u reports · %u decisions".printf (
+                    record.name, record.products.length, record.reports.length, record.decisions.length);
+            });
+        });
+        save_warning.replaced.connect ((backup) => {
+            say ("Saved your edits. The previous file is beside it as " + backup);
+            refresh ();
+        });
         foot.append (save_warning);
+        close_request.connect (() => { save_warning.recovery.leave (); return false; });
         side.append (foot);
 
         // pages fit the window's width; only wide tables scroll sideways, each in its own panel
@@ -746,7 +771,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
                     if (yield Exchange.review_import (this, preview, autosave ? destination : null)) {
                         if (path != destination) throw new IOError.BUSY ("The plan file changed. Review this file again.");
                         plan = preview.accept (plan, autosave ? path : null);
-                        if (autosave && path != null) save_warning.visible = false;
+                        if (autosave && path != null) { save_warning.recovery.finished (); save_warning.visible = false; }
                         period = preview.period;
                         result_ = null;
                         say ("Applied changes from %s. %s".printf (preview.source, preview.summary ()));
@@ -1259,7 +1284,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         catch (Error e) { return ""; }
     }
 
-    private static string? latest_plan () {
+    internal static string? latest_plan () {
         var list = plan_files ();
         return list.length > 0 ? list[0] : null;
     }
@@ -1267,13 +1292,19 @@ public class PlannerWindow : Gtk.ApplicationWindow {
     internal void open_file (string file, bool quiet = false) {
         try {
             plan = Plan.load (file);
+            save_warning.recovery.leave ();
             save_warning.visible = false;
             path = file;
             result_ = null;
             if (!quiet) say ("Opened %s.".printf (Path.get_basename (file)));
         } catch (Error e) {
-            if (quiet) { plan = Example.small_economy (); path = path_for (plan); save_plan (); }
-            say ("%s couldn't be opened: %s".printf (Path.get_basename (file), e.message), true);
+            var failure = Crimson.Core.DocumentAction.OPEN.report (e);
+            if (quiet) {
+                plan = Example.small_economy ();
+                path = path_for (plan);
+                failure += " Showing the example instead.";
+            }
+            say (failure, true);
         }
     }
 
@@ -1291,31 +1322,22 @@ public class PlannerWindow : Gtk.ApplicationWindow {
     internal void save_plan () {
         if (!autosave || path == null) return;
         try {
-            plan.save (path);
+            plan.save (path, save_warning.recovery);
             save_warning.visible = false;
         } catch (Error e) { save_warning.failed (e); }
     }
 
     // ── the view: simple or advanced, remembered ──
 
-    private static string view_file () {
-        return Path.build_filename (Environment.get_user_config_dir (), "crimson-planner", "view");
-    }
+    private Crimson.Core.Preferences preferences = new Crimson.Core.Preferences ("crimson-planner");
 
-    /// The view last used on this computer (simple, unless the advanced one was chosen).
-    private static bool load_simple () {
-        string text;
-        try { return !FileUtils.get_contents (view_file (), out text) || text.strip () != "advanced"; }
-        catch (Error e) { return true; }
+    private bool load_simple () {
+        return preferences.read ("view")?.strip () != "advanced";
     }
 
     internal void set_view (bool simple_view, bool show = true) {
         simple = simple_view;
-        if (autosave)
-            try {
-                DirUtils.create_with_parents (Path.get_dirname (view_file ()), 0755);
-                FileUtils.set_contents (view_file (), simple_view ? "simple\n" : "advanced\n");
-            } catch (Error e) { }
+        if (autosave) preferences.write ("view", simple_view ? "simple\n" : "advanced\n");
         build_nav ();
         if (show) show_page (simple_view ? "simple" : "overview");
     }

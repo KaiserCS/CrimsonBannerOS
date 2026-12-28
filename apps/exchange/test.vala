@@ -243,7 +243,7 @@ async void needs_to_planner () throws Error {
     assert ((yield Exchange.ImportFile.load (paths[2])).signer == fpr);
     FileUtils.remove (upper);
     FileUtils.set_data (sidecar, new uint8[] { 'x', 0, 'y' });
-    try { Exchange.read_text (sidecar); error ("ignored text after embedded zero"); }
+    try { Crimson.Core.read_text (sidecar); error ("ignored text after embedded zero"); }
     catch (IOError.INVALID_DATA err) {}
     FileUtils.remove (sidecar);
     assert ((yield Exchange.Signed.verify (text, sig)) == fpr);
@@ -277,6 +277,7 @@ private void check_private (string path) throws Error {
 // The working documents contain the full internal history, unlike the files sent to other councils.
 private void storage () throws Error {
     var tmp = DirUtils.make_tmp ("crimson-records-XXXXXX");
+    Environment.set_variable ("XDG_STATE_HOME", tmp, true);
     var dir = Path.build_filename (tmp, "records");
     var plan = Planner.Example.small_economy ();
     var org = new Council.Organization ("Example committee");
@@ -296,14 +297,110 @@ private void storage () throws Error {
         assert (Council.Organization.load (org.path).name == org.name);
         assert (Resources.Store.load (store.path).council == store.council);
     }
+    // Two windows started from the same bytes. Ordinary saves and retries
+    // must not silently replace the other window's later edits.
+    var other_plan = Planner.Plan.load (file);
+    var other_org = Council.Organization.load (org.path);
+    var other_store = Resources.Store.load (store.path);
+    other_plan.name = other_org.name = other_store.council = "Second window";
+    other_plan.save (file);
+    other_org.save ();
+    other_store.save ();
+    var edited_plan = Planner.Plan.load (file);
+    var edited_org = Council.Organization.load (org.path);
+    var edited_store = Resources.Store.load (store.path);
+    plan.name = org.name = store.council = "Local edits";
+    try { plan.save (file); error ("Planner overwrote a changed file"); } catch (Crimson.Core.DocumentError.CHANGED e) {}
+    try { org.save (); error ("Council overwrote a changed file"); } catch (Crimson.Core.DocumentError.CHANGED e) {}
+    try { store.save (); error ("Resources overwrote a changed file"); } catch (Crimson.Core.DocumentError.CHANGED e) {}
+    var copy_path = plan.save_copy (dir);
+    org.save_copy (dir);
+    store.save_copy (dir);
+    assert (Planner.Plan.load (copy_path).name == "Local edits");
+    assert (Council.Organization.load (org.path).name == "Local edits");
+    assert (Resources.Store.load (store.path).council == "Local edits");
+    plan.name = org.name = store.council = "Further edits";
+    plan.save (copy_path);
+    org.save ();
+    store.save ();
+    foreach (var copy in new string[] { copy_path, org.path, store.path }) {
+        check_private (copy);
+        assert (Crimson.Core.read_text (copy).contains ("Further edits"));
+        assert (FileUtils.remove (copy) == 0);
+    }
+    assert (Planner.Plan.load (file).name == "Second window");
+    assert (Council.Organization.load (paths[1]).name == "Second window");
+    assert (Resources.Store.load (paths[2]).council == "Second window");
+    plan = edited_plan;
+    org = edited_org;
+    store = edited_store;
+    // Confirming a replacement keeps the disk version byte for byte, including
+    // Planner's on-disk header. The next ordinary save follows the new baseline.
+    other_plan.name = other_org.name = other_store.council = "Outside";
+    other_plan.save (file);
+    other_org.save ();
+    other_store.save ();
+    var plan_change = plan.working.review (file, plan.file_text ());
+    var org_change = org.working.review (org.path, org.to_json ());
+    var store_change = store.working.review (store.path, store.to_json ());
+    plan_change.confirm (plan.working, file, plan.file_text ());
+    org_change.confirm (org.working, org.path, org.to_json ());
+    store_change.confirm (store.working, store.path, store.to_json ());
+    assert (Planner.Plan.load (plan_change.backup).name == "Outside");
+    assert (Council.Organization.load (org_change.backup).name == "Outside");
+    assert (Resources.Store.load (store_change.backup).council == "Outside");
+    foreach (var change in new Crimson.Core.Replacement[] { plan_change, org_change, store_change }) {
+        check_private (change.backup);
+        assert (Crimson.Core.read_text (change.backup) == change.disk);
+        assert (FileUtils.remove (change.backup) == 0);
+    }
+    assert (Planner.Plan.load (file).name == "Second window");
+    assert (Council.Organization.load (org.path).name == "Second window");
+    assert (Resources.Store.load (store.path).council == "Second window");
+    plan.save (file);
+    org.save ();
+    store.save ();
+    // A valid-looking JSON prefix must never hide trailing data. Each app's
+    // loader must refuse it before a later autosave can discard those bytes.
+    foreach (var path in paths) {
+        string text = Crimson.Core.read_text (path);
+        var bytes = new uint8[text.length + 2];
+        Memory.copy (bytes, text.data, text.length);
+        bytes[text.length + 1] = 'x';
+        FileUtils.set_data (path, bytes);
+    }
+    try { Planner.Plan.load (file); error ("Planner ignored trailing bytes"); } catch (IOError.INVALID_DATA e) {}
+    try { Council.Organization.load (org.path); error ("Council ignored trailing bytes"); } catch (IOError.INVALID_DATA e) {}
+    try { Resources.Store.load (store.path); error ("Resources ignored trailing bytes"); } catch (IOError.INVALID_DATA e) {}
     // A directory at the destination makes the final replacement fail, even as root.
     org.path = store.path = dir;
-    try { org.save (); error ("Council ignored a failed save"); } catch (Error e) {}
-    try { store.save (); error ("Resources ignored a failed save"); } catch (Error e) {}
-    try { plan.save (dir); error ("Planner ignored a failed save"); } catch (Error e) {}
+    var council = new Crimson.Core.Recovery ("crimson-council");
+    var resources = new Crimson.Core.Recovery ("crimson-resources");
+    var planner = new Crimson.Core.Recovery ("crimson-planner");
+    try { org.save (council); error ("Council ignored a failed save"); } catch (FileError e) {}
+    try { store.save (resources); error ("Resources ignored a failed save"); } catch (FileError e) {}
+    try { plan.save (dir, planner); error ("Planner ignored a failed save"); } catch (FileError e) {}
+    string[] apps = { "crimson-council", "crimson-resources", "crimson-planner" };
+    foreach (var recovery in new Crimson.Core.Recovery[] { council, resources, planner }) {
+        assert (recovery.protected_copy && recovery.pending ().length == 0);
+        recovery.leave ();
+    }
+    foreach (var app in apps) {
+        var copies = new Crimson.Core.Recovery (app).pending ();
+        assert (copies.length == 1);
+        var data = copies[0].read ();
+        var copy = copies[0].restore (dir, ".json", data);
+        check_private (copy);
+        if (app == "crimson-council") assert (Council.Organization.load (copy).to_json () == org.to_json ());
+        if (app == "crimson-resources") assert (Resources.Store.load (copy).to_json () == store.to_json ());
+        if (app == "crimson-planner") assert (Planner.Plan.load (copy).to_json () == plan.to_json ());
+        assert (copies[0].discard () && FileUtils.remove (copy) == 0);
+        assert (DirUtils.remove (Path.build_filename (tmp, app, "recovery")) == 0);
+        assert (DirUtils.remove (Path.build_filename (tmp, app)) == 0);
+    }
     foreach (var path in paths) assert (FileUtils.remove (path) == 0);
     assert (DirUtils.remove (dir) == 0 && DirUtils.remove (tmp) == 0);
-    print ("Private record creation, replacement and failed saves passed.\n");
+    print ("Private record creation, replacement, failed saves and recovery passed.\n");
 }
 
 private async void exchanges () throws Error {

@@ -10,6 +10,7 @@ gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'Quota
 TEST_FINGERPRINT=$(gpg --batch --with-colons --list-keys | awk -F: '$1 == "fpr" {print $10; exit}')
 export TEST_FINGERPRINT
 valac --directory "$work" -o "$work/test" --pkg gio-2.0 --pkg json-glib-1.0 --pkg pangocairo -X -lm -X -w \
+    ../crimson-core/storage.vala ../crimson-core/recovery.vala ../crimson-core/errors.vala ../crimson-core/documents.vala \
     planner/src/plan.vala planner/src/ledger.vala planner/src/engine.vala planner/src/decisions.vala \
     planner/src/csv.vala planner/src/imports.vala planner/src/example.vala planner/src/needs.vala planner/src/results.vala planner/src/scenario.vala planner/src/closing.vala council/src/model.vala council/src/rules.vala \
     council/src/organization.vala council/src/imports.vala council/src/minutes.vala exchange/quota.vala exchange/signed.vala \
