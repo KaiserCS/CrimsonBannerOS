@@ -67,8 +67,7 @@ gtk)
   # the gallery, dark and light; then as any other program gets it: GTK's installed "Crimson Banner" theme, none of
   # our own styling; and a main menu and a drop-down drawn on their own
   G=crimson-gtk/build/crimson-gtk-gallery
-  draw gallery-dark $G
-  draw gallery-light $G --light
+  fixed_clock crimson-gtk/test/headless.sh --pair "$OUT/gallery-dark.png" "$OUT/gallery-light.png" "$G"
   cp -r crimson-gtk/build/theme-for-tests /usr/share/themes/CrimsonBanner
   draw gallery-other $G --as-other-program
   draw gallery-other-light $G --as-other-program --light
@@ -95,8 +94,7 @@ utilities)
   U=utilities/build
   export CRIMSON_AVATARS="$PWD/assets/avatars"   # Settings → Account's pictures to choose from
   for p in calculator clock notes voice-memos image-viewer paint settings camera screenshot screen-recorder calendar task-manager disks unpack studio sheets slides breaker minefield pong blocks chess mahjongg gems; do
-    draw util-$p $U/crimson-$p --sample
-    draw util-$p-light $U/crimson-$p --sample --light
+    fixed_clock crimson-gtk/test/headless.sh --pair "$OUT/util-$p.png" "$OUT/util-$p-light.png" "$U/crimson-$p" --sample
   done
   draw util-unpack-empty $U/crimson-unpack
   draw util-specifications $U/crimson-task-manager --sample crimson-task-manager:specifications

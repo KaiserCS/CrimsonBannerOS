@@ -166,8 +166,9 @@ all of these licences as free. Nothing here sends anything anywhere.
   the recovery key; add the backup drive's key file (only after the person allowed it); enrol or remove the TPM. It reads secrets only from standard input and checks that the
   device it's given is a LUKS device.
 - Disks: the "Encrypt it with a password" checkbox, and Unlock and Lock.
-- Tests: the model's unit tests, a backup and restore of a test folder to a loop device in CI (LUKS2 on a file,
-  which needs root: the ISO test job has it), and the timeline window in the screenshot test.
+- Run the [model tests and remount exercise](PHASE-I.md#backup-and-rollback) on
+  disposable media. The two-process check can restore from a read-only drive
+  after disconnecting it or closing and reopening its LUKS2 volume.
 
 ## Order of work
 

@@ -17,12 +17,13 @@ string tmp_dir (string pattern) {
 }
 
 /// Makes two backups of a small home folder and looks at what's on the "drive".
-async void two_backups (string tmp) throws Error {
+async void two_backups (string tmp, string drive) throws Error {
     var home = Path.build_filename (tmp, "home");
-    var drive = Path.build_filename (tmp, "drive");
+    // Never let the retention test operate on an existing backup tree.
+    if (DirUtils.create (drive, 0700) != 0)
+        throw new FileError.FAILED ("The test needs a new directory on a writable drive.");
     foreach (var d in new string[] { "Documents", "Downloads", ".cache/thumbs", "Films [old]", "Pictures" })
         DirUtils.create_with_parents (Path.build_filename (home, d), 0755);
-    DirUtils.create_with_parents (drive, 0755);
     FileUtils.set_contents (Path.build_filename (home, "Documents", "speech.odt"), "Comrades,");
     FileUtils.set_contents (Path.build_filename (home, "Downloads", "big.iso"), "iso");
     FileUtils.set_contents (Path.build_filename (home, ".cache", "thumbs", "a.png"), "png");
@@ -63,8 +64,9 @@ async void two_backups (string tmp) throws Error {
     yes (last_percent == 100, "the progress reached the end");
 
     // the backup made a minute later (renamed, as the stamp has a minute's precision) shares the unchanged files
-    FileUtils.rename (b1, Path.build_filename (mine, "2026-12-11 14.00"));
-    b1 = Path.build_filename (mine, "2026-12-11 14.00");
+    var earlier = Path.build_filename (mine, backup_stamp (backup_time (names[0]).add_minutes (-1)));
+    yes (FileUtils.rename (b1, earlier) == 0, "move the first backup back a minute");
+    b1 = earlier;
     FileUtils.set_contents (Path.build_filename (home, "Documents", "speech.odt"), "Comrades, friends,");
     var second = yield run.run ();
     yes (second.ok, "the second backup worked: " + second.message);
@@ -90,6 +92,37 @@ async void two_backups (string tmp) throws Error {
     yes (run.already_exists == (third.folder == second.folder), "a same-minute retry creates no new history entry");
     foreach (var n in list_names (mine)) yes (!n.has_suffix (BACKUP_PARTIAL), "the half-made backup is gone");
     Posix.chmod (Path.build_filename (home, "Pictures", "locked"), 0755);
+}
+
+// Run the read half in a new process after unplugging or locking and reopening
+// the test drive. Nothing in the original home is needed for this check.
+async void read_media (string drive) throws Error {
+    var mine = Path.build_filename (drive, BACKUP_TOP, "laptop - ana");
+    var names = backup_names (list_names (mine));
+    if (names.length == 0) throw new FileError.NOENT ("No complete test backup on this drive.");
+    var stamp = names[names.length - 1];
+    var saved = Path.build_filename (mine, stamp);
+    var single = tmp_dir ("backup-single-XXXXXX");
+    var r = new Restore (saved, single, backup_time (stamp));
+    yield r.run ({ "Pictures/march.jpg" });
+    string text;
+    FileUtils.get_contents (Path.build_filename (single, "Pictures", "march.jpg"), out text);
+    eq (text, "jpg", "the selected picture came back");
+    yes (!FileUtils.test (Path.build_filename (single, "Documents"), FileTest.EXISTS), "only the selection");
+    var fresh = tmp_dir ("backup-fresh-XXXXXX");
+    int code = yield rsync_with_progress (restore_all_args (saved, fresh), new Cancellable (), (pc) => { });
+    yes (code == 0, "restore the whole home after remounting");
+    FileUtils.get_contents (Path.build_filename (fresh, "Documents", "speech.odt"), out text);
+    eq (text, "Comrades, friends,", "the latest revision came back");
+    FileUtils.get_contents (Path.build_filename (fresh, "Pictures", "locked", "keep.txt"), out text);
+    eq (text, "keep", "the read-only folder came back");
+    foreach (var name in new string[] { "Downloads", ".cache", "Films [old]", BACKUP_APPS })
+        yes (!FileUtils.test (Path.build_filename (fresh, name), FileTest.EXISTS), name + " stayed out");
+}
+
+async void media_test (string mode, string drive) throws Error {
+    if (mode != "--read-media") yield two_backups (tmp_dir ("backup-run-XXXXXX"), drive);
+    if (mode != "--write-media") yield read_media (drive);
 }
 
 /// Puts files back from a backup into a home folder that has moved on, and the whole home folder after a reinstall.
@@ -177,9 +210,36 @@ async void getting_back (string tmp) throws Error {
     yes (!FileUtils.test (Path.build_filename (fresh, BACKUP_APPS), FileTest.EXISTS), "the list of apps stays on the drive");
 }
 
+bool run_media (string mode, string drive) {
+    var loop = new MainLoop ();
+    bool success = false;
+    media_test.begin (mode, drive, (o, r) => {
+        try {
+            media_test.end (r);
+            success = true;
+        } catch (Error e) { stderr.printf ("Backup media test failed. %s\n", e.message); }
+        loop.quit ();
+    });
+    loop.run ();
+    return success;
+}
+
 int main (string[] args) {
-    Test.init (ref args);
     Environment.set_variable ("XDG_CONFIG_HOME", tmp_dir ("backup-config-XXXXXX"), true);
+    if (args.length > 1 && (args[1] == "--write-media" || args[1] == "--read-media")) {
+        if (args.length != 3 || !Path.is_absolute (args[2])) {
+            stderr.printf ("Supply the absolute path of the mounted test volume.\n");
+            return 2;
+        }
+        if (Environment.find_program_in_path ("rsync") == null) {
+            stderr.printf ("The media test requires rsync.\n");
+            return 1;
+        }
+        if (!run_media (args[1], Path.build_filename (args[2], "crimson-backup-test"))) return 1;
+        print ("ok   %s\n", args[1]);
+        return 0;
+    }
+    Test.init (ref args);
 
     Test.add_func ("/backup/names", () => {
         var t = new DateTime.local (2026, 12, 11, 14, 0, 0);
@@ -420,13 +480,7 @@ int main (string[] args) {
 
     Test.add_func ("/backup/run", () => {
         if (Environment.find_program_in_path ("rsync") == null) { Test.skip ("rsync isn't installed"); return; }
-        var loop = new MainLoop ();
-        var tmp = tmp_dir ("backup-run-XXXXXX");
-        two_backups.begin (tmp, (o, r) => {
-            try { two_backups.end (r); } catch (Error e) { error ("backing up: %s", e.message); }
-            loop.quit ();
-        });
-        loop.run ();
+        yes (run_media ("both", Path.build_filename (tmp_dir ("backup-media-XXXXXX"), "drive")), "media round trip");
     });
 
     return Test.run ();

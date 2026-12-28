@@ -148,6 +148,22 @@ ninja -C shell/build -t commands all | grep -cE ' -c .*\.c$'
 
 ### Desktop and installation tests
 
+See the [Phase I verification record](PHASE-I.md) for the two-build offline
+exercise, the disposable signing test and the backup remount procedure.
+To check a dark and light pair with one compositor and two fresh profiles,
+run the following from the repository root with Calculator and redstar-comp built.
+
+```bash
+crimson-gtk/test/headless.sh --pair /tmp/calculator.png /tmp/calculator-light.png utilities/build/crimson-calculator --sample
+python3 -B tools/test-check-helpers.py
+```
+
+For a startup check, use a separate invocation for each launch. The
+[session runner](crimson-gtk/test/in-compositor.sh) returns the command's
+exit status and prints recent logs on failure. With out-of-tree builds set
+`REDSTAR_COMP`, `REDSTAR_TRUSTED_INPUT` and `REDSTAR_TEST_CAPTURE` to the
+absolute paths of redstar-comp, the test keyboard helper and grim respectively.
+
 To look at Task View, Alt+Tab and Snap Assist without wlroots 0.20, `shell/test/shots.sh OUT` runs the built
 desktop under Xvfb with `shell/test/fake-comp.py` playing redstar-comp's socket. It announces the windows in
 `shell/test/fixtures/windows/*.json`, uses the apps' screenshots as their pictures, and writes PNGs to OUT. It

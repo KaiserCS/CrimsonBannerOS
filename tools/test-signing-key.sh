@@ -34,18 +34,35 @@ sub=$(gpg --with-colons --list-keys | awk -F: '$1=="fpr"{f=$10} END{print f}')
 [[ $sub != "$key" ]]
 # Transfer just the signing subkey. The unrefreshed client must reject it.
 gpg --export-secret-subkeys "$sub!" | gpg --homedir "$t/signer" --import
-echo test > "$t/message"
-gpg --homedir "$t/signer" -u "$sub!" --detach-sign "$t/message"
-if gpg --homedir "$t/client" --verify "$t/message.sig" "$t/message" 2>/dev/null; then exit 1; fi
+# Deliver a signed test update through a directory standing in for removable
+# media. The client's trusted certificate comes through a separate channel.
+mkdir "$t/media" "$t/installed"
+echo before > "$t/installed/VERSION"
+tar -cf "$t/media/update.tar" VERSION tools/version.sh
+gpg --homedir "$t/signer" -u "$sub!" --detach-sign "$t/media/update.tar"
+install_test_update() {
+  gpg --homedir "$t/client" --no-auto-key-retrieve --verify \
+    "$t/media/update.tar.sig" "$t/media/update.tar" || return 1
+  tar -xf "$t/media/update.tar" -C "$t/installed"
+}
+if install_test_update 2>/dev/null; then exit 1; fi
+grep -qx before "$t/installed/VERSION"
 gpg --export "$key" | gpg --homedir "$t/client" --import
-gpg --homedir "$t/client" --verify "$t/message.sig" "$t/message"
+install_test_update
+cmp VERSION "$t/installed/VERSION"
+cmp tools/version.sh "$t/installed/tools/version.sh"
+printf 'changed in transit' >> "$t/media/update.tar"
+echo retained > "$t/installed/VERSION"
+if install_test_update 2>/dev/null; then exit 1; fi
+grep -qx retained "$t/installed/VERSION"
+echo 'Offline delivery accepted the signed fixture and rejected a changed copy.'
 if CI= GNUPGHOME="$t/signer" "$tool" backup "$t/stub" 2>/dev/null; then exit 1; fi
 if CI= "$tool" backup "$t/tree/unsafe" 2>/dev/null; then exit 1; fi
 CI= "$tool" backup "$t/backup"
 if CI= "$tool" backup "$t/backup" 2>/dev/null; then exit 1; fi
 "$tool" verify "$t/backup"
 # The drill cannot revoke the original.
-gpg -u "$key!" --detach-sign -o "$t/still-active" "$t/message"
+gpg -u "$key!" --detach-sign -o "$t/still-active" VERSION
 truncate -s 10 "$t/backup/revoke.asc.gpg"
 if "$tool" verify "$t/backup" 2>/dev/null; then exit 1; fi
 echo 'Offline signing-key drill passed.'

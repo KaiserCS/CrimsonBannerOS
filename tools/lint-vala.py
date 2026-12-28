@@ -3,12 +3,12 @@
 # A quick check of the Vala mistakes that only show at compile time, for when valac isn't to hand (a sandbox
 # without it): run before pushing, so CI's minutes go on what only CI can find. It isn't a compiler; a clean run
 # proves nothing, a warning is nearly always real.
-#   tools/lint-vala.py [DIR…]      (default: utilities, apps, greeter, crimson-gtk, software, browser, shell)
+#   tools/lint-vala.py [DIR…]      (default: utilities, apps, greeter, crimson-gtk, software, browser, shell, installer)
 import os
 import re
 import sys
 
-dirs = sys.argv[1:] or ["utilities", "apps", "greeter", "crimson-gtk", "software", "browser", "shell"]
+dirs = sys.argv[1:] or ["utilities", "apps", "greeter", "crimson-gtk", "software", "browser", "shell", "installer"]
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 problems = []
 
@@ -148,23 +148,32 @@ def nested_conditionals(path, text):
             "a nested ?: builds a string while another branch is a literal or a variable: valac frees it too early, use if/else")
 
 
-files = []
-for d in dirs:
-    for base, _, names in os.walk(os.path.join(root, d)):
-        if "/build" in base or "/." in base:
-            continue
-        files += [os.path.join(base, n) for n in names if n.endswith(".vala")]
-
-# names each build's sources share a namespace in: by directory
+# Group as before by source directory. Index the C names once, even when
+# several classes in the group have hundreds of methods between them.
+sources = {}
 by_dir = {}
-for f in files:
-    by_dir.setdefault(os.path.dirname(f), []).append(f)
+prefixes = {}
+functions = {}
+for d in dirs:
+    for base, children, names in os.walk(os.path.join(root, d)):
+        children[:] = [n for n in children if not n.startswith(("build", "."))]
+        for name in sorted(names):
+            f = os.path.join(base, name)
+            if not name.endswith(".vala") or f in sources:
+                continue
+            with open(f, encoding="utf-8") as source:
+                text = sources[f] = source.read()
+            by_dir.setdefault(base, []).append(f)
+            ns = re.search(r"^namespace (\w+)", text, re.M)
+            prefix = prefixes[f] = snake(ns.group(1)) + "_" if ns else ""
+            index = functions.setdefault(base, {})
+            for fn in re.findall(r"^(?:public |private |internal )?(?:static )?[\w.<>?\[\]]+ (\w+) \(", text, re.M):
+                index.setdefault(prefix + fn, set()).add(fn)
 
-for f in files:
-    text = open(f, encoding="utf-8").read()
+for f, text in sources.items():
     lines = text.split("\n")
-    ns = re.search(r"^namespace (\w+)", text, re.M)
-    prefix = snake(ns.group(1)) + "_" if ns else ""
+    prefix = prefixes[f]
+    index = functions[os.path.dirname(f)]
     for i, line in enumerate(lines, 1):
         code = line.split("//")[0]
         # names gcc predefines as macros (linux = 1): a field, variable or parameter called so won't compile
@@ -211,20 +220,14 @@ for f in files:
                     say(f, text[:start].count("\n") + 1, f"class {cls.group(1)}: method {acc} clashes with property {p}'s accessor")
         cname = prefix + snake(cls.group(1)) + "_"
         for m in methods:
-            others = [g for g in by_dir[os.path.dirname(f)] for _ in [0]]
-            for g in others:
-                gt = open(g, encoding="utf-8").read()
-                gns = re.search(r"^namespace (\w+)", gt, re.M)
-                gp = snake(gns.group(1)) + "_" if gns else ""
-                for fn in re.findall(r"^(?:public |private |internal )?(?:static )?[\w.<>?\[\]]+ (\w+) \(", gt, re.M):
-                    if gp + fn == cname + m:
-                        say(f, text[:start].count("\n") + 1, f"{cls.group(1)}.{m} and the function {fn} are both {cname + m} in C")
+            for fn in index.get(cname + m, ()):
+                say(f, text[:start].count("\n") + 1, f"{cls.group(1)}.{m} and the function {fn} are both {cname + m} in C")
 
 # top-level names twice in the sources built together
 for d, group in by_dir.items():
     seen = {}
     for f in group:
-        text = open(f, encoding="utf-8").read()
+        text = sources[f]
         if "int main (" in text:
             continue
         for m in re.finditer(r"^(?:public |internal )?(?:abstract )?(?:class|interface|struct|enum|delegate [\w.<>?\[\]]+|const [\w\[\]]+) (\w+)|^(?:public |internal )?(?:static )?[\w.<>?\[\]]+ (\w+) \(", text, re.M):
@@ -238,5 +241,5 @@ for d, group in by_dir.items():
 
 for p in sorted(set(problems)):
     print(p)
-print(f"lint-vala: {len(set(problems))} to look at in {len(files)} files", file=sys.stderr)
+print(f"lint-vala: {len(set(problems))} to look at in {len(sources)} files", file=sys.stderr)
 sys.exit(1 if problems else 0)

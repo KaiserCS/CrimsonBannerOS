@@ -104,7 +104,9 @@ jobs:
       - name: The Crimson Banner icon theme is whole (tools/test-icon-theme.sh)
         run: tools/test-icon-theme.sh
       - name: Vala's compile-time mistakes (tools/lint-vala.py)
-        run: python3 tools/lint-vala.py
+        run: |
+          python3 -B tools/test-check-helpers.py
+          python3 tools/lint-vala.py
       - name: Every shell script parses
         run: |
           git ls-files '*.sh' | while read -r f; do bash -n "$f" || exit 1; done
@@ -221,9 +223,9 @@ jobs:
 
       - uses: actions/checkout@v5
 
-      - name: What makes and plays Video's test DVD
+      - name: Backup transfers and Video's test DVD
         if: matrix.part == 'utilities'
-        run: pacman -S --noconfirm --needed dvdauthor ffmpeg cdrtools python gst-plugins-bad gst-plugins-ugly gst-libav
+        run: pacman -S --noconfirm --needed rsync dvdauthor ffmpeg cdrtools python gst-plugins-bad gst-plugins-ugly gst-libav
 
       - name: What only this app needs (PACMAN in its checks.sh)
         run: |

@@ -16,6 +16,24 @@ OUT="${1:?where to write the picture}"
 SHELL_BIN="${2:?crimson-shell}"
 shift 2
 HERE="$(cd "$(dirname "$0")" && pwd)"
+. "$HERE/session-helpers.sh"
+pid='' apps='' key_pid='' bus_pid=''
+cleanup() {
+  status=$?
+  trap - EXIT
+  stop_child "$key_pid"
+  for child in $apps; do stop_child "$child"; done
+  stop_child "$pid"
+  if [ -n "$bus_pid" ]; then kill "$bus_pid" 2>/dev/null || true; fi
+  if [ "$status" -ne 0 ]; then
+    for log in "$HOME"/shell.log "$HOME"/sample-*.log; do
+      if [ -s "$log" ]; then tail -n 40 "$log" >&2; fi
+    done
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac
 mkdir -p "$HOME/Desktop/Projects"
 echo "notes" > "$HOME/Desktop/Notes.txt"
@@ -29,6 +47,7 @@ export XDG_DATA_DIRS="$HERE/fixtures:/usr/share"
 had_bus="${DBUS_SESSION_BUS_ADDRESS:-}"
 if [ -z "$had_bus" ] && command -v dbus-daemon >/dev/null 2>&1; then
   DBUS_SESSION_BUS_ADDRESS="$(dbus-daemon --session --fork --print-address=1 --print-pid=3 3>"$HOME/bus.pid")"
+  bus_pid="$(cat "$HOME/bus.pid")"
   export DBUS_SESSION_BUS_ADDRESS
 fi
 # the browser, a stand-in that writes down what it was given
@@ -39,22 +58,33 @@ export PATH="$HOME/bin:$PATH"
 # without a screen reader's bus, which isn't always there (accessibility.py tests that)
 GTK_A11Y=none "$SHELL_BIN" >"$HOME/shell.log" 2>&1 &
 pid=$!
-sleep 4
-for app in "$@"; do "$app" --sample >/dev/null 2>&1 & sleep 2; done
-sleep 2
 alive() {
-  kill -0 "$pid" 2>/dev/null || { echo "crimson-shell stopped $1:"; cat "$HOME/shell.log"; exit 1; }
+  kill -0 "$pid" 2>/dev/null || { echo "crimson-shell stopped $1" >&2; exit 1; }
 }
+python3 "$HERE/wait-window.py" taskbar "$pid"
+if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v gdbus >/dev/null 2>&1; then
+  soon call PanelState >/dev/null 2>&1 || { echo "Shell service did not become ready" >&2; exit 1; }
+fi
+i=0
+for app in "$@"; do
+  i=$((i+1))
+  "$app" --sample >"$HOME/sample-$i.log" 2>&1 &
+  child=$!
+  apps="$apps $child"
+  python3 "$HERE/wait-window.py" "$app" "$child"
+done
 alive "at the start"
 grim "$OUT"
 KEYS="$(dirname "$SHELL_BIN")/keys"
 if [ "$#" -ge 2 ] && [ -x "$KEYS" ]; then
   # the picture is taken while Alt is still held, and while the key presser's keyboard is still there
   "$KEYS" +alt tab ~2500 -alt &
-  sleep 1.5; grim "${OUT%.png}-switcher.png"; wait $!
+  key_pid=$!
+  sleep 1.5; grim "${OUT%.png}-switcher.png"; wait "$key_pid"; key_pid=
   sleep 1; alive "after Alt+Tab"
   "$KEYS" +super tab -super ~2500 &
-  sleep 1.5; grim "${OUT%.png}-taskview.png"; wait $!
+  key_pid=$!
+  sleep 1.5; grim "${OUT%.png}-taskview.png"; wait "$key_pid"; key_pid=
   "$KEYS" esc; sleep 1; alive "after Task View"
   "$KEYS" super ~1500 c a l c ~1500
   grim "${OUT%.png}-start-search.png"
@@ -64,41 +94,63 @@ fi
 # the on-screen keyboard (Super+Ctrl+O), where Squeekboard and a session bus are there (OUT-keyboard.png)
 if [ -x "$KEYS" ] && command -v squeekboard >/dev/null 2>&1 && [ -n "$had_bus" ]; then
   "$KEYS" +super +ctrl o -ctrl -super
-  sleep 4; grim "${OUT%.png}-keyboard.png"; alive "after the on-screen keyboard"
-  pkill -x squeekboard || true
+  keyboard() {
+    gdbus call --session --timeout 2 --dest sm.puri.OSK0 --object-path /sm/puri/OSK0 --method "$@"
+  }
+  visible() { keyboard org.freedesktop.DBus.Properties.Get sm.puri.OSK0 Visible 2>/dev/null | grep -q '<true>'; }
+  soon visible || { echo "On-screen keyboard did not appear" >&2; exit 1; }
+  grim "${OUT%.png}-keyboard.png"; alive "after the on-screen keyboard"
+  keyboard sm.puri.OSK0.SetVisible false >/dev/null
 fi
 # a link, as Settings opens one: in the browser chosen in Default apps (Crimson Online, unless another was chosen)
 if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v gdbus >/dev/null 2>&1; then
   link="https://github.com/KaiserCS/CrimsonBannerOS/issues/new?title=A%20test&body=Line%20one%0A"
-  gdbus call --session --dest org.redstaros.Shell --object-path /org/redstaros/Shell \
-    --method org.redstaros.Shell.OpenUri "$link" >/dev/null || { echo "OpenUri: the shell didn't answer"; cat "$HOME/shell.log"; exit 1; }
-  sleep 1
-  [ "$(cat "$HOME/browser.args" 2>/dev/null)" = "$link" ] || { echo "OpenUri: the browser wasn't given the link (got: $(cat "$HOME/browser.args" 2>/dev/null))"; exit 1; }
+  call OpenUri "$link" >/dev/null
+  received() { [ "$(cat "$HOME/browser.args" 2>/dev/null)" = "$link" ]; }
+  soon received || { echo "OpenUri: the browser did not receive the original link" >&2; exit 1; }
   echo "ok   a link opens in the browser"
   alive "after opening a link"
   # a long notification after a short one closed looks as it does when it takes the short one's place on screen (it
   # was once as short as the one before it, its last lines cut off). Urgent ones, which stay until they're closed
-  notes() { gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
-    --method "org.freedesktop.Notifications.$@"; }
+  notes() {
+    method=$1
+    shift
+    gdbus call --session --timeout 2 --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+      --method "org.freedesktop.Notifications.$method" "$@"
+  }
   toast() {
     id="$(notes Notify Test 0 "" Reminder "$1" "['yes', 'Answer']" "{'urgency': <byte 2>}" -- -1 | sed 's/[^0-9]*uint32 \([0-9]*\).*/\1/')"
-    sleep 1
+    case "$id" in ""|*[!0-9]*) echo "Notify failed" >&2; exit 1 ;; esac
   }
   corner() { grim -t ppm -g "900,300 380x360" "$HOME/$1.ppm"; }
+  # Require a changed image and then two equal frames. Closing must return
+  # to the exact background. The second long toast must match the first.
+  changed() {
+    corner current || exit 1
+    if ! cmp -s "$HOME/current.ppm" "$HOME/none.ppm" &&
+       cmp -s "$HOME/current.ppm" "$HOME/$1.ppm"; then return 0; fi
+    cp "$HOME/current.ppm" "$HOME/$1.ppm" || exit 1
+    return 1
+  }
+  matches() { corner current || exit 1; cmp -s "$HOME/current.ppm" "$HOME/$1.ppm"; }
+  closed() {
+    notes CloseNotification "$id" >/dev/null
+    soon matches none || { echo "Notification did not close" >&2; exit 1; }
+  }
   long="The minutes of the meeting are ready: shall I read them out before the vote on the hall, or would you rather have them printed and handed round with the agenda?"
   corner none
-  toast "Ready."; corner short
-  notes CloseNotification "$id" >/dev/null; sleep 1
-  toast "$long"; corner opened; grim "${OUT%.png}-toast.png"
-  notes CloseNotification "$id" >/dev/null; sleep 1
-  toast "Ready."; toast "$long"; corner grown
-  notes CloseNotification "$id" >/dev/null
+  toast "Ready."; soon changed short || { echo "Short notification did not appear" >&2; exit 1; }
+  closed
+  toast "$long"; soon changed opened || { echo "Long notification did not appear" >&2; exit 1; }
+  grim "${OUT%.png}-toast.png"
+  closed
+  toast "Ready."; soon matches short || { echo "Short notification did not return" >&2; exit 1; }
+  toast "$long"; soon matches opened || { echo "Notification height changed after a short one" >&2; exit 1; }
+  closed
   alive "after the notifications"
-  ! cmp -s "$HOME/none.ppm" "$HOME/short.ppm" || { echo "a notification didn't pop up"; exit 1; }
-  cmp -s "$HOME/opened.ppm" "$HOME/grown.ppm" || { echo "a notification's pop-up isn't its own height after a shorter one (${OUT%.png}-toast.png)"; exit 1; }
   echo "ok   a notification is as tall as its text"
 fi
-kill "$pid" 2>/dev/null || true
-[ -s "$HOME/bus.pid" ] && kill "$(cat "$HOME/bus.pid")" 2>/dev/null || true
+stop_child "$pid"
+pid=
 grep -i "critical\|segfault" "$HOME/shell.log" && { echo "crimson-shell complained (above)"; exit 1; }
 [ -s "$OUT" ]

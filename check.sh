@@ -75,7 +75,7 @@ section icons       "static"                  "Icon theme (icons/CrimsonBanner)"
 section compositor  "desktop"                 "Wayland compositor (compositor/)"               '^compositor/'
 section browser     "unit desktop"            "Crimson Online (browser/)"                      "$GTK_SHARED|^(browser/|compositor/|apps/models/(client/|helper\.py$))"
 section gtk         "unit ui screenshot"      "GTK theme and login screen (crimson-gtk/, greeter/)" "$GTK_SHARED|$ASSETS|^greeter/"
-section installer   "unit ui screenshot"      "Installer (installer/)"                         "$GTK_SHARED|$ASSETS|^installer/(src/|data/|meson\.build$|build\.sh$|test/(ui-flow\.sh|unit\.vala)$)"
+section installer   "unit ui screenshot"      "Installer (installer/)"                         "$GTK_SHARED|$ASSETS|^installer/(src/|data/|meson\.build$|build\.sh$|test/(ui-flow\.sh|.*\.vala)$)"
 section installer-disk "disk"                 "Installer's disk work (crimson-install-system)" '^installer/(crimson-install-system|test/backend\.sh)$'
 section utilities   "unit screenshot"         "Utilities (utilities/)"                         "$GTK_SHARED|$ASSETS|^(utilities|apps/models/client)/|^shell/test/(office-accessibility\.py|music-pages\.py|keys\.c)$"
 section shell       "unit desktop"            "Desktop (shell/)"                               "$GTK_SHARED|$ASSETS|^(shell/|utilities/|apps/quotes/src/quotes\.vala$|apps/weather/src/(forecast|alerts|skyart)\.vala$|apps/models/(client/helper|src/(assistant|desktop|system|speech|microphone))\.vala$)"
@@ -90,7 +90,7 @@ done
 section exchange    "unit"                    "Signed files between the apps (apps/exchange)"  '^apps/(exchange|planner|resources|council)/'
 section software    "unit screenshot"         "Software (software/)"                           "$GTK_SHARED|$ASSETS|^software/|^utilities/src/settings|^shell/test/(app-accessibility\.py|keys\.c)$"
 section sounds      "unit"                    "System sounds (tools/make-sounds.py)"           '^(assets/sounds/|tools/make-sounds\.py$)'
-section checks      "unit"                    "check.sh's selection of sections"              '^(check\.sh|apps/[^/]+/checks\.sh|tools/test-check-selection\.sh)$'
+section checks      "unit"                    "Check selection, lint and desktop test helpers" '^(check\.sh|apps/[^/]+/checks\.sh|tools/(test-check-selection\.sh|test-check-helpers\.py|lint-vala\.py)|shell/test/wait-window\.py|crimson-gtk/test/render\.py)$'
 section packaging   "static packages"         "Arch packaging"                                 '^(packaging/|iso/|install-arch\.sh$|tools/(repo|iso)\.sh$|installer/crimson-install-system$|\.github/scripts/iso-|crimson-gtk/data/themes/)'
 
 # ── which sections ──
@@ -402,6 +402,7 @@ sec_software() {
 
 sec_checks() {
   check unit "the sections a change selects (tools/test-check-selection.sh)" tools/test-check-selection.sh
+  check unit "lint, window readiness and failed screenshots" python3 -B tools/test-check-helpers.py
 }
 
 sec_sounds() {

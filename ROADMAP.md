@@ -34,6 +34,10 @@ Signing the 26.12.7 ISO was dropped on 23 Dec 2026, when the owner decided that 
 
 ## P1 — Shorten the development cycle
 
+The [Phase I verification record](PHASE-I.md) covers offline builds, signed
+test delivery, desktop sessions, backup and rollback. Its open checks require
+an installed system, physical equipment or an independent maintainer.
+
 Start with the [local checks](check.sh), [change detector](.github/scripts/changes.sh)
 and [CI workflow](.github/workflows/check.yml). A change to the Resources stocktake
 screen should build Resources, run its model tests and render that screen. It should
@@ -53,9 +57,11 @@ leave unrelated utilities and installer disk tests alone.
   has each check's outcome, time and repeat command. Clean and incremental timings
   on a prepared machine are still to be recorded; so far only utilities, in a
   four-core cloud container (below).*
-- [ ] Index Vala files, namespaces and functions once per compilation group in
-  [the linter](tools/lint-vala.py). Include the installer. Check known collisions
-  and valid fixtures before comparing diagnostics and timing across the tree.
+- [x] Index sources, namespaces and function names once per source directory in
+  [the linter](tools/lint-vala.py). Include the installer. The
+  [helper tests](tools/test-check-helpers.py) check collisions and valid names.
+  [Both runs](PHASE-I.md#desktop-and-test-reliability) returned zero diagnostics
+  for 616 files.
 - [x] ~~Keep plain `./check.sh` as the authoritative local run. Add `--list`, `--quick`,
   `--changed`, `--app NAME` and selectable unit, desktop, UI and screenshot groups.
   Keep `--packages`, reject unknown options and provide a strict run that fails
@@ -114,19 +120,24 @@ Record baselines before adopting budgets. Keep required checks even when they ex
   41 named GLib cases. Clean C compilation steps fell from 142 to 103 for the
   graphical build including tests. Running only the desktop suite takes 9 steps.
   Building all tests without GTK takes 59 steps, up from 50.
-- [ ] Share small fixtures for temporary profiles, clocks, documents, local servers,
-  signing keyrings, process cleanup and logs. Replace fixed waits in the
-  [shell session test](shell/test/in-session.sh) with bounded readiness checks.
-  Keep deliberate timing tests for keyboard and window behavior.
+- [x] Use [bounded readiness checks](shell/test/wait-window.py) in the
+  [shell session test](shell/test/in-session.sh). Share [D-Bus helpers and
+  cleanup](shell/test/session-helpers.sh) with the wake-word test. Keep deliberate
+  timing tests for keyboard and window behavior.
+- [ ] Share more fixtures for clocks, documents, local servers, signing keyrings
+  and logs where multiple tests need them.
 - [ ] Render changed screens on ordinary pushes and representative light and dark
   screens for theme changes. Generate the full gallery on scheduled, manual and
   release runs. Upload images as artifacts and capture failures without embedding
   Base64 images in logs. *16 Dec 2026: the Vala parts draw only when touched and
   upload their pictures as `screens-PART` artifacts; a theme change still redraws
   every part, side by side.*
-- [ ] Batch compatible [headless renders](crimson-gtk/test/headless.sh) with isolated
-  profiles. Keep fresh sessions for startup tests. Check exit status, image dimensions
-  and GTK errors. Assert the intended UI state in interaction tests.
+- [x] Batch compatible light and dark [headless renders](crimson-gtk/test/headless.sh)
+  with isolated profiles. Keep fresh sessions for startup tests. Check exit
+  status, image dimensions and GTK errors. See the
+  [desktop results](PHASE-I.md#desktop-and-test-reliability).
+- [ ] Extend UI state assertions beyond the shell session to the remaining
+  interaction tests.
 
 **Coverage to preserve.** Keep real disk, encrypted installation, Btrfs and ext4
 recovery, signed upgrade and publication checks. Retain lock, input, Wayland,
@@ -142,9 +153,10 @@ runs before retiring any duplicate job.
   package issues, backup age and recovery actions in Diagnostics. Offer a local
   event history and a report the user can review before sharing.
 - [ ] **Backup and restore.** [Backup](BACKUP-PLAN.md), file restore and Welcome's
-  restore entry point already have folder-based tests. Exercise plain and encrypted
-  USB drives, hourly runs, a verified file restore and a whole-home restore after
-  reinstall. Show exclusions, conflicts and space before restoring. Add selective
+  restore entry point already have folder-based tests. [Plain and encrypted
+  virtual USB drives](PHASE-I.md#backup-and-rollback) passed remount and restore.
+  Exercise physical drives, hourly runs and a whole-home restore after reinstall.
+  Show exclusions, conflicts and space before restoring. Add selective
   settings restore and reminders after repeated failures.
 - [ ] **Encryption and installation.** Finish optional disk and removable-drive
   encryption controls, recovery keys and optional TPM unlock. Extend the

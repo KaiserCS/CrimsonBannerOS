@@ -14,13 +14,17 @@ mkdir -p "$WORK/runtime" "$WORK/home"
 chmod 700 "$WORK/runtime"
 unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS
 export XDG_RUNTIME_DIR="$WORK/runtime" HOME="$WORK/home" XDG_CONFIG_HOME="$WORK/home/.config"
-export REDSTAR_TRUSTED_INPUT="$HERE/../../shell/build/keys"
-export REDSTAR_TEST_CAPTURE=/usr/bin/grim
+export XDG_CACHE_HOME="$HOME/.cache" XDG_DATA_HOME="$HOME/.local/share" XDG_STATE_HOME="$HOME/.local/state"
+export REDSTAR_TRUSTED_INPUT="${REDSTAR_TRUSTED_INPUT:-$HERE/../../shell/build/keys}"
+export REDSTAR_TEST_CAPTURE="${REDSTAR_TEST_CAPTURE:-/usr/bin/grim}"
 export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 WLR_HEADLESS_OUTPUTS=1
 export GSK_RENDERER=cairo LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=wayland NO_AT_BRIDGE=1 CRIMSON_GTK_REQUIRE_DISPLAY=1
-cmd=""
-for a in "$@"; do cmd="$cmd \"$a\""; done
-timeout 120 "$COMP" -- sh -c "$cmd; echo \$? > \"$WORK/code\"" 2>"$WORK/err.log" || true
-code="$(cat "$WORK/code" 2>/dev/null || echo 1)"
-[ "$code" = 0 ] || grep -v "^\s*$" "$WORK/err.log" | tail -n 40
+# redstar-comp propagates the child's exit or signal status. Pass argv intact,
+# including spaces and shell metacharacters in paths and sample documents.
+code=0
+timeout --kill-after=5 120 "$COMP" -- "$@" 2>"$WORK/err.log" || code=$?
+if [ "$code" -ne 0 ]; then
+  echo "Headless command $1 failed ($code)" >&2
+  tail -n 40 "$WORK/err.log" >&2
+fi
 exit "$code"

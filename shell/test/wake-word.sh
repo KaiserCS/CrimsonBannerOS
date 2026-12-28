@@ -7,7 +7,9 @@
 set -e
 SHELL_BIN="${1:?crimson-shell}"
 OUT="${2:-}"
-export XDG_DATA_DIRS="$(cd "$(dirname "$0")" && pwd)/fixtures:/usr/share"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+. "$HERE/session-helpers.sh"
+export XDG_DATA_DIRS="$HERE/fixtures:/usr/share"
 mkdir -p "$HOME/bin" "$XDG_CONFIG_HOME/crimson-models"
 # the microphone: the process that holds it, then a second of loud sound and quiet, again and again
 cat > "$HOME/bin/ffmpeg" <<'X'
@@ -36,11 +38,11 @@ echo "Turn on Do Not Disturb, please." > "$HOME/said"
 
 "$SHELL_BIN" > "$HOME/shell.log" 2>&1 &
 pid=$!
-fail() { echo "wake word: $1" >&2; cat "$HOME/shell.log" >&2; kill "$pid" 2>/dev/null || true; exit 1; }
-call() { gdbus call --session --dest org.redstaros.Shell --object-path /org/redstaros/Shell --method "org.redstaros.Shell.$@"; }
+models=
+trap 'stop_child "$models"; stop_child "$pid"' EXIT
+fail() { echo "wake word: $1" >&2; cat "$HOME/shell.log" >&2; exit 1; }
 # the microphone is open, or closed; soon: within ten seconds
 open_now() { [ -s "$HOME/microphone" ] && kill -0 "$(cat "$HOME/microphone")" 2>/dev/null; }
-soon() { n=0; until "$@"; do n=$((n + 1)); [ "$n" -lt 100 ] || return 1; sleep .1; done; }
 closed() { ! open_now; }
 stays_closed() { soon closed && sleep 1.5 && closed; }
 dnd() { call PanelState | grep -q "'dnd': '$1'"; }
@@ -75,7 +77,8 @@ soon open_now || fail "it isn't listening after the second answer"
 dbus-test-tool echo --name=org.crimsonbanner.Models.Voice &
 models=$!
 stays_closed || fail "it listens while Models uses the microphone"
-kill "$models"
+stop_child "$models"
+models=
 soon open_now || fail "it isn't listening after Models"
 
 call SetSetting VoiceWakeWord false > /dev/null
@@ -85,7 +88,7 @@ soon open_now || fail "it isn't listening after being turned on again"
 call PanelAction lock > /dev/null
 stays_closed || fail "it listens on the lock screen"
 kill -0 "$pid" 2>/dev/null || fail "crimson-shell stopped"
-kill "$pid"
-wait "$pid" 2>/dev/null || true
+stop_child "$pid"
+pid=
 soon closed || fail "the microphone outlived the desktop"
 echo "wake word: heard from the desktop, and only then"
