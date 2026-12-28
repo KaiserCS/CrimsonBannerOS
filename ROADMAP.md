@@ -3,6 +3,8 @@
 **First, test and release 27.1.0, codename Monoceros. The major system apps' features are frozen until then.**
 Afterwards shorten the time it takes to check a change, consolidate shared application code
 and finish the exchange of records between Resources, Planner and Council.
+Build towards our own graphical toolkit and a compatible, additive downstream Vala compiler,
+without making either a condition of the Monoceros release.
 
 Security incidents, data loss and regressions take precedence throughout.
 The [archived roadmap](ROADMAP-ARCHIVE.md) preserves earlier decisions, release evidence
@@ -201,6 +203,44 @@ both before moving another application.
   rendering and window management under existing behavior tests. Separate navigation,
   document state and operations from the windows in Software, Files, Music, Crimson
   Online, Office, Paint, Installer and Resources.
+
+### Native graphics and a compatible Vala fork
+
+On 28 Dec 2026 the owner chose to retain Vala and develop Crimson UI, with a
+downstream Vala fork that adds features and improvements while remaining compatible
+with the current stack. This is post-Monoceros work, progressing as each stage is
+demonstrated rather than by a fixed quarterly deadline.
+
+- [ ] **Shared foundation.** Build on `crimson-core` and the shared controls in
+  `crimson-gtk`. Keep application state and operations independent of the toolkit;
+  expose common windows, layouts, input, dialogs and accessibility through a
+  toolkit-neutral interface. Prove it with two consumers before expanding.
+- [ ] **Crimson UI.** Develop a Vala-native graphical toolkit that can eventually
+  run first-party apps without GTK. Reuse the existing Wayland compositor and
+  proven free libraries for rendering, fonts, text shaping and accessibility.
+  Preserve the [Monoceros glass and deck](DESIGN.md#glass), theme packs,
+  compositor blur and frames, light and dark appearances, high contrast,
+  keyboard navigation, Orca, touch and scaling.
+- [ ] **Compatible Vala fork.** Preserve a known upstream compiler revision,
+  its source, build inputs, licence and tests, and build it offline. Keep
+  standard Vala syntax, semantics, C interoperability and VAPI bindings
+  compatible: existing Vala source and GTK applications must compile unchanged.
+  Add improvements such as diagnostics, tooling and language features only
+  where the need is established; additions must not require changing otherwise
+  compatible application code. Keep the upstream changes and our patches
+  identifiable, retain the compiler's LGPL terms, and bring in upstream fixes.
+  Run the upstream suite and compare representative existing builds with
+  unmodified Vala before proposing it as the default compiler. Record the
+  dependency and its maintenance and exit path in [Principles](PRINCIPLES.md)
+  when introducing the fork. Offer applicable fixes upstream.
+- [ ] **Gradual migration.** Start with a native widget gallery and Calculator,
+  then Notes and a selected Settings view. Compare the same workflows with the
+  GTK implementations on the same hardware: startup, proportional RAM,
+  rendering speed, GPU usage, appearance, input and accessibility. Keep GTK
+  available for existing apps, including WebKitGTK and VTE users, and third-party
+  applications. Extend the native toolkit to the shell, other system utilities
+  and optional packages only as functional parity and recovery are demonstrated.
+  Preserve file formats, app IDs, settings, and a working fallback.
 
 ## P2 — Connect Resources, Planner and Council
 
