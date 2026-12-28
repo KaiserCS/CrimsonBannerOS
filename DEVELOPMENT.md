@@ -56,6 +56,27 @@ apps/resources/build.sh
 meson test -C apps/resources/build --print-errorlogs
 ```
 
+### Distribution portability audit
+
+The first [Phase III](ROADMAP.md#phase-iii--distribution-independence) goal is
+a local, read-only audit. Use the [dependency register](PRINCIPLES.md#dependency-register)
+for governance and replacement plans. For the technical inventory, trace each
+requirement from a component to its build files, runtime callers and packaging.
+
+| Inspect | What to record |
+| --- | --- |
+| Meson files and build scripts | Library or tool, minimum version, required or optional status and package names by distribution |
+| Desktop, utilities and Software | External commands, D-Bus services, PAM rules, fixed paths and behaviour when a provider is missing |
+| Package recipes, ISO lists and installer | Base packages, kernel and firmware requirements, hooks, repository configuration and live-only dependencies |
+| CI, signing and publication | Toolchain versions, source archives, remote services and which steps can run offline |
+
+Compare declared requirements with actual use. For example, distinguish the
+compositor's `wlroots-0.20` requirement from Arch's `wlroots0.20` package name.
+Flag a pacman invocation separately from a package hint in a comment.
+Record the revision, distribution, architecture, versions, commands, failures
+and skipped checks. Keep build results separate from login, installation and
+recovery evidence. Start with the existing [offline shell build](tools/test-offline-build.sh).
+
 ### Utilities models and tests
 
 Use the existing graphical build to test one app or several. Meson builds the

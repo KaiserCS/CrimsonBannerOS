@@ -10,6 +10,9 @@ Security incidents, data loss and regressions take precedence throughout.
 The [archived roadmap](ROADMAP-ARCHIVE.md) preserves earlier decisions, release evidence
 and the scope of [Gates A, B and C](ROADMAP-ARCHIVE.md#8-after-the-conversion-depth-before-breadth).
 
+[Phase III](#phase-iii--distribution-independence) tracks the longer-term work
+to run the desktop across distributions and maintain the base independently.
+
 ## P0 — Release 27.1.0 (Monoceros)
 
 On 23 Dec 2026 the owner froze features and settled the next release: it is 27.1.0, no release
@@ -17,19 +20,51 @@ takes place before January 2027, and the codename Monoceros opens a new era afte
 Fixes continue. The new features listed further down wait until after it. On 26 Dec 2026 the owner made clear that
 the freeze is for the major system apps, so an optional app that isn't on the ISO can be published before the release.
 
+[Check on f5f2c964](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/52401474958)
+passed all 30 jobs, including the signed testing-channel upgrade from 26.12.7
+in a disposable Arch container. The installed upgrade and ISO checks below
+remain open. Record the candidate revision with each result.
+
 - [ ] **Installation.** Run the [ISO workflow](.github/workflows/iso.yml) on `main` with `publish` off and
   `test_encryption` on. A release tag doesn't run the encrypted install, so start that one by hand.
-  Then install the image on a real computer.
+  Leave `mac` off for the Linux run. Record the run URL and image checksum.
+  Download the [one-day ISO artifact](iso/README.md#how-ci-checks-recovery)
+  and verify the checksum before writing the USB drive. Install on a spare disk and complete the
+  [release worksheet](HARDWARE.md#monoceros-release-checks).
 - [ ] **Upgrade.** Take a computer from 26.12.7 through an update, a restart and a graphical login, with
   its settings and files intact.
 - [ ] **AMD desktop.** Repeat the [hardware checklist](HARDWARE.md), and try passkeys, rooms, the VPN page,
   switching people, and installing and removing a program in Software.
 - [ ] **Accessibility.** Check the installer, Crimson Online, Software and Settings by keyboard and with Orca.
   This and an older Intel laptop can follow the release.
-- [ ] **Release notes.** Bring the [27.1.0 changelog](CHANGELOG.md) up to date with any later fix before tagging.
+- [ ] **Release notes.** The [27.1.0 draft](CHANGELOG.md) covers changes through
+  `f5f2c964`. Check for subsequent fixes before tagging.
 - [ ] **Dependencies.** Review the entries the [register](PRINCIPLES.md#dependency-register) still marks as proposed.
 - [ ] **Optional apps.** Publish them again with the release. All 16 were last published on 26 Dec 2026.
-  Since then Lessons, Quizzes and Whiteboard have changed, and so has the theme that every app is built with.
+  Changes include Lessons, Quizzes, Whiteboard, People's Archive, Encyclopedia,
+  Council, Planner, Resources and the shared theme. Check that previous installations
+  receive the rebuilt packages through Software.
+- [ ] **Release and verification.** Follow the [release procedure](DEVELOPMENT.md#versions)
+  with the explicit version `27.1.0`. Verify the signed tag, the tag's own Check
+  and ISO runs, and the [stable repository](SIGNING.md#stable-package-publication).
+  Verify the published image checksum and test the distributed update.
+
+### Monoceros dependency review
+
+The [register](PRINCIPLES.md#dependency-register) records 15 proposals awaiting
+the committee head's review. Poppler was approved on 26 Dec 2026. Record each
+decision, date and conditions in the register. These are review questions.
+
+| Scope | Entries | Decision to record |
+| --- | --- | --- |
+| Crimson Online | libfido2 | Review stewardship, USB security key support and the cost of changing the library. |
+| Emoji panel | Noto Color Emoji, Unicode emoji data and CLDR annotations, fontTools | Check redistribution terms for the font and data, and whether the font can be rebuilt offline. |
+| VPN | OpenVPN and NetworkManager's plugin | Confirm the plugin remains optional and the page explains what happens on disconnection. |
+| Firefox theme | Mozilla add-on signing | Decide whether dependence on external signing is acceptable for the optional theme. |
+| Weather | Open-Meteo, National Weather Service alerts | Review location disclosure, attribution and service terms for each provider. |
+| Theater Mode | Noto Sans ExtraCondensed Bold, suggested sites | Check the bundled font licence and whether users can remove the suggestions. |
+| Encyclopedia | Kiwix and openZIM, Zstandard, Xapian | Review archive availability and the reader's compression and search dependencies separately. |
+| People's Archive and Encyclopedia | ProleWiki library, ProleWiki website | Review both uses separately. Keep unlicensed texts out of distributed packages and mirrors. |
 
 Signing the 26.12.7 ISO was dropped on 23 Dec 2026, when the owner decided that installer images need
 [no signature of their own](SIGNING.md#installer-iso-signatures).
@@ -453,6 +488,62 @@ The checks left over from 26.12.6 were dropped on 21 Dec 2026, because 26.12.7 r
 The 26.12.6 ISO was never signed, and the upgrade from 26.12.4 was never followed through
 to a reboot and graphical login. The [handoff record](ROADMAP-ARCHIVE.md#26126-release-handoff)
 is in the archive.
+
+## Phase III — Distribution independence
+
+The long-term test is whether another maintainer can build, distribute, update
+and recover Crimson Banner OS if the upstream distribution becomes unavailable.
+Keep pacman and our signed repositories under the existing
+[base decision](PRINCIPLES.md#dependency-register). Keep working with upstream
+projects and isolate assumptions about how a distribution packages them.
+
+Start III-A during the Monoceros freeze. The existing P1 Arch snapshot work
+is the first milestone of III-D and can proceed independently of the desktop
+changes. The phase letters group related work. Monoceros remains the release priority.
+
+- [ ] **III-A — Inventory and audit.** Create a machine-readable inventory of
+  build, runtime, installation and release dependencies. Link each critical
+  capability to its provider, failure impact and tested alternatives. Automate
+  the [portability audit](DEVELOPMENT.md#distribution-portability-audit)
+  and record a baseline so later reviews can identify new assumptions.
+- [ ] **III-B — Package management.** Give the shell and Settings a shared
+  toolkit-independent interface in `crimson-core` for detecting capabilities
+  and listing updates. Verify both before extending it to Software and Backup.
+  Cover queries, installation, removal and updates through pacman, PackageKit
+  and Flatpak where supported. Keep authorisation, signature verification
+  and transaction safeguards with each backend. Test missing backends offline.
+- [ ] **III-C — Portable builds.** Map library requirements to distribution
+  packages and test the same source revision on Arch and a non-Arch system.
+  Build the compositor, shell and representative apps from archived inputs
+  offline. Verify graphical login, locking, unlocking and logout on both.
+- [ ] **III-D — Independent repositories.** Agree on committee-controlled
+  hosting and mirrors. Archive sources, build recipes, signatures and dated,
+  immutable base package sets. Promote tested snapshots from `os-testing` to
+  stable after installation, upgrade and login checks. Retain the previous
+  working set. Exercise offline upgrades, rollback and urgent security fixes.
+- [ ] **III-E — Portable recovery.** Record application identities, package
+  origins, versions, settings and required capabilities in a backup manifest.
+  Restore documents and desktop preferences on a different distribution.
+  Report unavailable apps and ask before installing replacements. Keep older
+  backups readable.
+- [ ] **III-F — Installer profiles.** Separate filesystem copying and data
+  preservation from kernel selection, initramfs generation, service activation,
+  live package removal and repository setup. Test two profiles on disposable
+  disks, including encrypted boot and preservation of an existing home.
+- [ ] **III-G — Independent images.** Define the image contents and boot
+  requirements separately from archiso. Build a bootable image from a pinned
+  local repository with upstream mirrors unavailable. Verify offline install,
+  first boot and recovery. Record hardware-specific firmware requirements.
+- [ ] **III-H — Base packages and toolchain.** Document the bootstrap tools,
+  source provenance, patches and build order. Assign maintainers for security
+  fixes and rebuilds. Have a second maintainer rebuild the toolchain and base,
+  produce an image and deliver a verified update without fetching another
+  distribution's binary packages.
+
+Track **desktop portability** through III-B and III-C, **operational independence**
+through III-D to III-G, and **distribution independence** through III-H.
+For each claim, link the [independence exercise](PRINCIPLES.md#4-build-and-verify-without-the-platforms)
+with its inputs, results, limitations and recovery steps.
 
 ## Later work and dependencies
 

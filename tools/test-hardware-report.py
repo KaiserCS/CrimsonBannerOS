@@ -54,8 +54,21 @@ class HardwareReport(unittest.TestCase):
     def test_no_automatic_pass(self):
         result = subprocess.check_output([tool], text=True, env={"USER": "private-user"})
         self.assertNotIn("private-user", result)
-        self.assertEqual(result.count("| untested |"), 31)
+        self.assertEqual(result.count("| untested |"), 44)
+        self.assertEqual(result.count("| Installer | untested |"), 2)
+        self.assertEqual(result.count("| Crimson Online | untested |"), 2)
+        self.assertIn("| Upgrade from 26.12.7, reboot and graphical login | untested |", result)
         self.assertNotIn("| pass |", result)
+
+    def test_separate_install_and_upgrade(self):
+        # A clean installation provides no evidence about preserving an old account.
+        answers = [""] * 4 + [""] * 35 + ["p", "b separate machine"] + [""] * 7
+        result = subprocess.check_output([tool, "--record"], input="\n".join(answers) + "\n",
+                                         stderr=subprocess.PIPE, text=True)
+        self.assertIn("| Fresh install on a physical disk and first graphical login | pass |", result)
+        self.assertIn("| Upgrade from 26.12.7, reboot and graphical login | blocked | separate machine |", result)
+        self.assertIn("| Files and settings preserved after upgrade | untested |", result)
+        self.assertEqual(result.count("| pass |"), 1)
 
     def test_record(self):
         with contextlib.redirect_stderr(io.StringIO()), patch("builtins.input",

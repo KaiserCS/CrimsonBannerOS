@@ -149,6 +149,15 @@ These come from Software and update separately from the system.
   a wake word is off until you turn it on.
 - **Atlas** plans routes by car, by bicycle or on foot, measures distances and shows street names. Your routes stay on the computer.
 - **News and Weather** are redesigned. Weather shows official alerts in the United States.
+- **Encyclopedia** reads and searches local ZIM files offline. Download a copy from Kiwix
+  or choose **Copy ProleWiki** to make one on your computer.
+- **Planner, Council and Resources** show what would change before importing a record.
+  Reopen a recent document from outside the usual folder or choose **Clear history**
+  to forget the paths while keeping the files.
+- **Resources** distinguishes stock on hand from stock available after reservations.
+  Track dispatches and receipts between stores.
+- **Planner** compares labour and reserve choices without changing the plan. Council
+  can attach a signed comparison to a proposal for members to review.
 - **Planner and Council** can explain plans and motions and draft notes and agenda items with a local model. A person
   reviews every draft.
 - **People's Archive** finds texts in ProleWiki's library and makes them into books on your computer. Its row of sources is no longer
@@ -157,8 +166,17 @@ These come from Software and update separately from the system.
 
 ### Fixed
 
+- **Writer** keeps a recovery copy if it cannot reopen it or save a fresh checkpoint.
+  Closing the recovery prompt leaves the copy for the next launch. Writer also warns
+  when a newer document version needs a newer reader.
+- **Writer, Slides and Sheets** reject embedded zero bytes in native Writer and Slides
+  files and in delimited spreadsheets. This prevents opening only part of the file.
 - **Planner, Council and Resources** save working records with owner-only permissions on Linux
   filesystems. A failed save leaves a warning and a **Retry save** button in the sidebar.
+  If another window changed the file, save a separate copy or review the changes before
+  replacing it. A confirmed replacement keeps the previous file alongside it as a backup.
+  After an interruption, open the app without a filename to recover any available
+  checkpoint into a separate file.
 - **Btrfs recovery.** The live ISO can check a snapshot before replacing the system.
   On new installations with the standard layout, upgrades require a GRUB
   entry that references the new snapshot's kernel, initramfs and root together.

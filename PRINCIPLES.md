@@ -302,6 +302,11 @@ whether the project can continue operating.
 
 ## Dependency register
 
+[Phase III](ROADMAP.md#phase-iii--distribution-independence) tracks the goals
+for desktop portability, control of the update supply and rebuilding the base
+from source. Record tested alternatives here as evidence becomes available.
+Planned replacements do not change the current layer scores.
+
 The table groups related tools. The control column names upstream stewards or
 service operators. Where funding or replacement effort is unspecified it remains
 unverified. Record it as each entry is reviewed. References to the

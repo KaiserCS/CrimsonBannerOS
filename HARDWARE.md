@@ -1,7 +1,8 @@
 # Hardware checks
 
 **Gate B passed for the maintainer’s Ryzen 7 5700X / Radeon RX 7600 desktop.**
-The next priority is an older, affordable Intel Mesa laptop.
+For 27.1.0 repeat the [Monoceros checks](#monoceros-release-checks) on that
+desktop. An older Intel Mesa laptop can follow the release.
 
 ## How to test
 Use a test account and harmless sample data. Record each result as pass,
@@ -35,6 +36,31 @@ Orca outcomes. The command reads local facts and your answers. It never
 starts a call, changes settings, captures screenshots, collects logs or
 uploads anything. Review all fields before publishing. Keep blocked and
 untested rows visible in the published record.
+
+## Monoceros release checks
+
+Use a separate record for each installation path. Identify the candidate by
+commit or package version and record the ISO checksum for a fresh install.
+The December desktop results below predate this candidate.
+
+- **Fresh install.** Use a spare physical disk with no personal data. Boot the
+  installed system without the USB drive and sign in to the desktop.
+- **Upgrade.** Start with a separate 26.12.7 system. Create a test document,
+  record its checksum and change a visible setting. Apply the candidate update,
+  restart, sign in and compare the file and setting. Mark preservation untested
+  if the upgrade did not reach the desktop.
+- **AMD desktop.** Repeat the desktop checklist. In Crimson Online use test
+  accounts to check passkey sign-in after restarting the browser and separate
+  sign-ins to one site in two rooms. Inspect a test profile in Settings → VPN.
+  Switch to a second user, then verify that the first session requires unlocking
+  and still has its work open. In Software install, launch and remove an optional
+  test program and confirm that it is gone.
+- **Accessibility.** Record keyboard and Orca separately for the installer,
+  Crimson Online, Software and Settings. Test installer navigation from the live
+  session and stop before writing to disk. These checks can follow the release.
+
+Use public test details only. Omit account names, VPN endpoints and credentials.
+The worksheet records observations and performs none of these operations itself.
 
 ## Published results
 
@@ -146,6 +172,13 @@ of each dialog, and no spoken passwords.
       package. Check the spoken source and description. Press Escape and
       confirm the same result has focus. Open a build review and cancel
       before installation. Confirm no transaction starts.
+
+- [ ] In the live installer, navigate to the disk and layout choices.
+      Verify that the selected disk, capacity and warnings are announced.
+      Go back and exit without starting installation.
+- [ ] In Crimson Online follow the [browser checklist](ACCESSIBILITY.md#crimson-online-with-a-screen-reader).
+      Confirm that focus moves between the address bar and the page and
+      returns to the page after dismissing a dialog.
 
 In each office app, save with Ctrl+S, close and reopen with Ctrl+O.
 Check that the saved content is spoken and can be edited again.

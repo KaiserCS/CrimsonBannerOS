@@ -12,7 +12,7 @@ import subprocess
 import sys
 import time
 
-PACKAGES = ("crimson-banner-shell", "crimson-banner-greeter", "redstar-comp",
+PACKAGES = ("crimson-banner", "crimson-online", "crimson-banner-shell", "crimson-banner-greeter", "redstar-comp",
             "mesa", "pipewire", "xdg-desktop-portal", "xdg-desktop-portal-wlr",
             "orca", "speech-dispatcher", "espeak-ng")
 HARDWARE = (
@@ -24,6 +24,17 @@ HARDWARE = (
     "HiDPI and mixed scales with native and Xwayland apps",
     "Both displays locked, pixels and input protected",
 )
+RELEASE = (
+    "Fresh install on a physical disk and first graphical login",
+    "Upgrade from 26.12.7, reboot and graphical login",
+    "Files and settings preserved after upgrade",
+    "Crimson Online signs in with a passkey after restart",
+    "Crimson Online keeps two accounts separate in different rooms",
+    "Settings opens the VPN page and shows the test connection",
+    "Switch users and return to the locked first session",
+    "Install and launch a test program from Software",
+    "Remove the test program in Software and verify removal",
+)
 CALL = (
     "Cancel before sharing",
     "Covered window and duplicate titles",
@@ -34,7 +45,7 @@ CALL = (
 )
 ACCESS = ("Greeter and failed login", "Lock and failed unlock", "Start, taskbar and tray",
           "Sidebar, notifications and sharing prompt", "Settings", "Software",
-          "Writer", "Sheets", "Slides")
+          "Writer", "Sheets", "Slides", "Installer", "Crimson Online")
 
 
 def read(path):
@@ -147,7 +158,8 @@ def report(record):
             value = input().strip()
         print("-", field, "—", value or "unrecorded")
     for section, checks in (("Desktop and hardware", HARDWARE), ("Real call", CALL),
-                            ("Keyboard alone", ACCESS), ("Keyboard with Orca", ACCESS)):
+                            ("Keyboard alone", ACCESS), ("Keyboard with Orca", ACCESS),
+                            ("Monoceros release checks", RELEASE)):
         print(f"\n## {section}\n\n| Check | Result | Notes or issue |\n| --- | --- | --- |")
         for check in checks:
             state, note = observation(section + " — " + check, record)
