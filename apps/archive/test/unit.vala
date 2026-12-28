@@ -226,14 +226,14 @@ Before the &lt;first&gt; heading.</p></section>
 async void prolewiki_test () throws Error {
     var stand = new Stand ((url, msg) => {
         string? body = null;
-        switch (url) {
+        switch (url) {          // libsoup's server has decoded it: %26 is & by now
         case "/robots.txt": body = "User-agent: *\nDisallow: /w/api.php\nDisallow: /wiki/Library:Secret\nAllow: /\n"; break;
         case "/wiki/ProleWiki:Library": body = wiki_page ("ProleWiki:Library", WIKI_FRONT); break;
         case "/wiki/Category:Library_works_by_Karl_Marx": body = wiki_page ("Category:Library_works_by_Karl_Marx", WIKI_MARX); break;
         case "/wiki/Category:Capital_volume_I": body = wiki_page ("Category:Capital_volume_I", WIKI_CAPITAL); break;
         case "/wiki/Category:Library_works_about_China": body = wiki_page ("x", WIKI_MARX.replace ("Wage_labour_%26_capital", "Red_star").replace ("Wage labour &amp; capital", "Red star over China")); break;
         case "/wiki/Category:Interviews": body = wiki_page ("x", ""); break;
-        case "/wiki/Library:Wage_labour_%26_capital": body = wiki_page ("Library:Wage_labour_\\u0026_capital", WIKI_TEXT); break;
+        case "/wiki/Library:Wage_labour_&_capital": body = wiki_page ("Library:Wage_labour_\\u0026_capital", WIKI_TEXT); break;
         case "/wiki/Library:Karl_Marx/Capital,_vol._I": body = wiki_page ("Library:Karl_Marx/Capital,_vol._I",
             "<ul><li><a href=\"/wiki/Library:Capital,_vol._I/Money\">Money</a><ul><li><a href=\"/wiki/Library:Capital,_vol._I/Money/One\">1 One</a></li></ul></li>" +
             "<li><a href=\"/wiki/Library:Capital,_vol._I/Lost\">Lost</a></li><li><a href=\"/wiki/Library:Capital,_vol._I/Moved\">Moved</a></li></ul>"); break;
