@@ -10,7 +10,7 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 
 # the items, places and ledger, the stocktake, equipment and capacity, periods, requests and the Overview's words: no
 # GTK, so the tests run anywhere
-model = files('src/store.vala', 'src/commitments.vala', 'src/stocktake.vala', 'src/equipment.vala', 'src/overview.vala', 'src/period.vala',
+model = files('src/store.vala', 'src/trends.vala', 'src/commitments.vala', 'src/stocktake.vala', 'src/equipment.vala', 'src/overview.vala', 'src/period.vala',
               'src/requests.vala', 'src/imports.vala', 'src/example.vala')
 # detached signatures for a closed period's files, and the signed requests and decisions exchanged with Council
 # (apps/exchange, copied into the build as the theme is)

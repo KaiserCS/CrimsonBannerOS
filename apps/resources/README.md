@@ -187,6 +187,22 @@ including the effect on later days. If a count or equipment service would use
 committed stock, none of its lines are posted. Reconcile the commitment and
 record the operation again.
 
+### Review stock trends
+
+Open **Stock**, choose an item and expand **Review stock trends** under **By period**.
+The newest finished period appears first. Periods before the first movement and
+the period still in progress are excluded. The figures reflect the ledger as
+it stands today, so corrections to open periods can change the result.
+
+Available stock at each period end excludes commitments still in effect then.
+The target is the higher of today's floor and today's cover multiplied by average
+use over the last three observed periods ending there, or fewer when starting out.
+Use includes production inputs and handouts, including recorded reversals.
+A period with no use after the first movement contributes zero. A surplus requires
+positive cover and use, the floor met and stock above both three times cover and
+two periods of use. Net count change sums signed count adjustments and reversals.
+A zero net change can include offsetting corrections. Inspect movements for detail.
+
 ## The file
 
 Each council keeps one JSON file at `~/Documents/Resources/NAME.resources.json`.

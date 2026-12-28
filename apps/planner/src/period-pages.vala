@@ -311,6 +311,7 @@ public class PeriodPages : Object {
             "A positive difference means the actual amount exceeded the plan. A dash means the comparison is unavailable or no reason applies.");
         col.append (w.period_picker ());
         var v = Results.period (plan, t);
+        col.append (scenario_panel (plan, t));
         if (v.councils_missing.length > 0)
             col.append (in_panel (plain ("Still to report for period %d: %s. Their figures are missing, not zero.".printf (t, PlannerWindow.join (v.councils_missing)))));
 

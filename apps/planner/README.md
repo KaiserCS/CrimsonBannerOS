@@ -157,6 +157,21 @@ the page says what's missing (`src/copilot.vala`, `src/copilot-page.vala`; the `
 Where the document speaks of A.I., Planner uses these transparent methods instead, so that every quota can be
 explained to the council deciding it. Encrypting plan files is left for a later version.
 
+### Compare a planning scenario
+
+In **Advanced → Results**, choose the reporting period and expand **Compare a
+planning scenario**. Try 150% to increase every product’s reserve cover by half.
+Enter available labour hours, including zero, or clear the field to remove the
+labour limit. Select **Compare** to recalculate the next period’s proposals.
+
+Both runs use private copies of the current plan, including the current capacity
+estimates. Even when viewing a closed period, this compares calculations under
+today’s settings. The original decision remains in Results. Compare the hours,
+binding limits, target stock, gross output required, proposed output and remaining
+production gap for each product in its own unit. The gap includes intermediate
+inputs and cannot measure undelivered essential requests on its own.
+Editing either input clears the comparison. Leaving the page discards the trial.
+
 ## Files
 
 - Plans are saved after every change to `~/Documents/Plans/NAME.plan.json`: the one file every report is compiled

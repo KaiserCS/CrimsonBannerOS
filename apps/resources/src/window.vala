@@ -2017,15 +2017,43 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         if (store.periods.length > 0) {
             var per = Crimson.panel ();
             per.append (Crimson.kicker ("By period"));
+            var history = stock_history (store, it, now);
+            if (history.length > 0) {
+                int shortages = 0, surpluses = 0, observed = 0;
+                var trends = new Gtk.Grid ();
+                trends.column_spacing = 18;
+                trends.row_spacing = 5;
+                string[] titles = { "Period", "Available", "Target", "Net count change", "Standing" };
+                for (int j = 0; j < titles.length; j++) trends.attach (Crimson.kicker (titles[j]), j, 0);
+                for (int j = history.length - 1; j >= 0; j--) {
+                    var h = history[j];
+                    if (!h.known) continue;
+                    observed++;
+                    if (h.shortfall) shortages++;
+                    if (h.surplus) surpluses++;
+                    string[] values = { h.period.to_string (), quantity_text (h.available), quantity_text (h.target),
+                        quantity_text (h.adjustment), h.shortfall ? "Short" : h.surplus ? "Surplus" : h.target > 0 ? "Enough" : "No target" };
+                    for (int k = 0; k < values.length; k++) trends.attach (plain (values[k]), k, observed);
+                }
+                if (observed > 0) {
+                    per.append (plain ("Across %d past periods with records · %d short · %d surplus".printf (observed, shortages, surpluses)));
+                    var detail = new Gtk.Expander ("Review stock trends (%s)".printf (it.unit));
+                    var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+                    box.append (Crimson.muted ("Period-end stock excludes quantities set aside. Today’s floor or cover target applies, whichever is higher. Cover uses average use over up to three periods ending in that row. Count changes include reversals. Open records can change."));
+                    box.append (trends);
+                    detail.child = box;
+                    per.append (detail);
+                }
+            }
             var grid = new Gtk.Grid ();
             grid.column_spacing = 28;
             grid.row_spacing = 4;
             string[] heads = { "Period", "Came in", "Made", "Used", "Handed out", "Sent or lost", "Stock at its end" };
             for (int c = 0; c < heads.length; c++) grid.attach (Crimson.kicker (heads[c]), c, 0);
-            int cur = store.current_period (now);
+            int cur = store.period_of (now);
             for (int i = 0; i < store.periods.length; i++) {
                 var p = store.periods[i];
-                if (p.number > cur && cur > 0) break;
+                if (p.start > now) break;
                 string[] cells = {
                     "%d%s".printf (p.number, p.number == cur ? " (now)" : ""),
                     quantity_text (store.total (it.id, "received", p.number)),
@@ -2033,7 +2061,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
                     quantity_text (store.total (it.id, "used", p.number)),
                     quantity_text (store.total (it.id, "handed-out", p.number)),
                     quantity_text (store.total (it.id, "sent", p.number) + store.total (it.id, "lost", p.number)),
-                    quantity_text (store.on_hand (it.id, "", p.number == cur ? "" : p.end))
+                    quantity_text (store.on_hand (it.id, "", p.number == cur ? now : p.end))
                 };
                 for (int c = 0; c < cells.length; c++) {
                     var l = plain (cells[c]);

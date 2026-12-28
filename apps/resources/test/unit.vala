@@ -849,9 +849,31 @@ void commitments () throws Error {
     catch (StoreError e) {}
 }
 
+void trends () throws Error {
+    var s = new Store ("Ashford");
+    s.set_calendar ("2026-01-01", 10, 5);
+    var place = s.add_place ("Warehouse");
+    var it = s.add_item ("Steel", "t", "goods", "steel", 2, 6);
+    s.record (entry ("2026-01-11", "received", it, 40, null, place));
+    s.record (entry ("2026-01-20", "handed-out", it, 10, place, null));
+    var h = s.commitments.reserve (s, it.id, place.id, "reserved", 18, "2026-01-20");
+    var m = s.record (entry ("2026-01-20", "counted", it, 2, place, null, null, "count correction"));
+    s.reverse (m.number, "recount", "", "2026-01-21");
+    s.commitments.release (s, h, 18, "2026-01-31");
+    var rows = stock_history (s, it, "2026-02-10");
+    check (rows.length == 4 && !rows[0].known, "omit current period and distinguish absent history");
+    check (rows[1].shortfall && rows[1].available == 10 && rows[1].target == 20, "end date includes holds");
+    check (rows[1].adjustment == -2 && rows[2].adjustment == 2, "net count changes follow reversal dates");
+    check (rows[2].available == 12 && rows[2].target == 10 && !rows[2].shortfall, "zero use after first record");
+    check (rows[3].surplus && rows[3].available == 30, "later release only affects later availability");
+    var later = stock_history (s, it, "2026-02-20");
+    check (later.length == 5 && later[4].target == 6 && !later[4].surplus, "floor remains after use leaves the rolling window");
+}
+
 int main () {
     try {
         stock_and_reversals ();
+        trends ();
         commitments ();
         chain ();
         planner_figures ();

@@ -320,6 +320,26 @@ void check_figures_review () throws Error {
 
 int main (string[] args) {
     Test.init (ref args);
+    Test.add_func ("/scenario", () => {
+        try {
+            var p = ashford_plan ();
+            take_report (p, "council,period,product,produced,depleted,stock,lost\nAshford,1,steel,80,60,35,5\n");
+            Closings.close (p, 1, "Planning committee");
+            var before = p.to_json ();
+            var trial = new Scenario (p, 1, 200, 150);
+            assert (near_enough (trial.base_case.products[0].target_stock, 30));
+            assert (near_enough (trial.alternative.products[0].target_stock, 60));
+            assert (trial.alternative.limited_by ("labour"));
+            assert (near_enough (trial.alternative.products[0].proposed, 10));
+            var same = new Scenario (p, 1, 100, null);
+            assert (same.base_case.products[0].proposed == same.alternative.products[0].proposed);
+            var stopped = new Scenario (p, 1, 100, 0);
+            assert (stopped.alternative.products[0].proposed == 0);
+            try { new Scenario (p, 1, -1, null); assert_not_reached (); } catch (IOError.INVALID_ARGUMENT e) {}
+            try { new Scenario (p, 1, 100, double.NAN); assert_not_reached (); } catch (IOError.INVALID_ARGUMENT e) {}
+            assert (p.to_json () == before && Closings.is_closed (p, 1));
+        } catch (Error e) { error ("%s", e.message); }
+    });
     Test.add_func ("/import-review/reports", () => {
         try { check_report_review (); } catch (Error e) { error ("%s", e.message); }
     });

@@ -215,6 +215,9 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
 
 - [x] ~~Equipment, upkeep and stated capacity~~ (16 Dec 2026, [step 3](apps/resources/README.md#equipment), `8e3508e`).
 - [ ] Track shortages, trends and discrepancies across periods.
+  [Stock trends](apps/resources/README.md#review-stock-trends) show each item's
+  period-end availability, shortages, surpluses and net count adjustments against
+  current targets. Reserve breach forecasts and recurring production gaps remain open.
 - [x] ~~Put the common period calendar in Planner. Close periods in Resources and
   exchange signed stock and capacity reports and approved quotas. Support version 2
   losses, expected losses and capacity constraints~~ (16 Dec 2026, [step 4](apps/resources/README.md#periods)).
@@ -230,6 +233,9 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   cancellation, failed writes, stored originals and replay. The current signed
   proposals carry no revision order. Council flags related motions for review.*
 - [ ] Compare scenarios and explain unmet targets.
+  [Temporary comparisons](apps/planner/README.md#compare-a-planning-scenario)
+  vary reserve cover and labour hours, showing production gaps and binding limits.
+  Named revisions, essential coverage and export for Council review remain open.
 - [x] ~~Return signed decisions to Planner against the exact proposal, including
   amendments and recounts. Preserve Planner's separate quorum of councils.
   Send resource requests to Council and record decisions back in Resources~~
