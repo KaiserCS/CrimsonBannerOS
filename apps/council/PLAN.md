@@ -14,9 +14,12 @@ The work below extends the existing process.
 
 ## 1. Make proposals readable before submission
 
-- [ ] In [window.vala](src/window.vala) show origin, period, product, unit,
+- [x] In [window.vala](src/window.vala) show origin, period, product, unit,
   proposed target and verification details together. Link to the original
   record. Let the secretary cancel or review before creating a motion.
+  *28 Dec 2026. [Signed import reviews](src/imports.vala) show related motions
+  and key changes. New imports retain the signed original for rechecking.
+  [The exchange tests](../exchange/test.vala) cover reopening and duplicates.*
 - [ ] When supplied, show the previous target, absolute and percentage changes,
   reason, material, energy and labour requirements, shortages, alternatives and
   consequences of rejection. Mark absent evidence as unavailable. A zero

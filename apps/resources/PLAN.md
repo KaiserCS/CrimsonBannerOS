@@ -12,9 +12,8 @@ calendar followed, checks before closing, signed report (version 2) and capacity
 and quotas shown against capacity and stock. Step 5 (16 Dec 2026) covers
 [requests to Council](README.md#requests): signed requests, Council's signed decisions
 matched to them, and receipts recorded against them.
-The following enhancements are proposals; in section 3, what step 4 doesn't yet do is
-an import preview before following a plan, corrected re-exports referencing the closing,
-and transfer reconciliation.
+Unchecked enhancements below are proposals. Corrected exports referencing
+the closing and transfer reconciliation remain open.
 
 ## 1. Equipment and capacity
 
@@ -34,10 +33,14 @@ shortage explanation survives reopening and is the figure sent to Planner.
 
 ## 2. Stock available for allocation
 
-- [ ] Keep physical stock derived from movements. Represent reservations as
+- [x] Keep physical stock derived from movements. Represent reservations as
   commitments. Separate reserved, emergency, quarantined and damaged quantities
   without overlapping deductions. A loss already removed from stock cannot
   also count as damaged stock on hand.
+  *28 Dec 2026. [Commitments](src/commitments.vala) and partial releases
+  restrict availability by item and place. The [unit tests](test/unit.vala)
+  cover overlapping holds, failed counts, upkeep and corrections. The
+  [Ashford exercise](../exchange/ashford.vala) checks the physical report.*
 - [ ] Show confirmed incoming and in-transit goods separately. Give transfers
   stable references with dispatch, partial receipt, discrepancy and completion.
   Only accepted quantities enter the receiving store. Replayed receipts add nothing.
@@ -56,9 +59,12 @@ a batch leaves all balances unchanged. Corrections retain both movements.
 
 ## 3. Period closing and requests
 
-- [ ] Read Planner's product definitions and calendar with an import preview.
+- [x] Read Planner's product definitions and calendar with an import preview.
   Keep the existing standalone calendar usable. Resolve mismatches explicitly.
   Never rewrite sealed movements to shift historical period boundaries.
+  *28 Dec 2026. [The preview](src/imports.vala) lists changed dates, product
+  links, cover and units. [Tests](test/unit.vala) cover conflicts, missing
+  dates, unchanged sealed movements and all-or-nothing quota replacements.*
 - [ ] Preview each linked product's totals and unlinked items. Use the
   [movement mapping](README.md#recording). Keep production inputs, transfers,
   losses, count corrections and final distribution distinct. Do not count a

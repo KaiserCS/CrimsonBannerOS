@@ -290,12 +290,15 @@ public class Plan : Object {
     public GenericArray<GenericArray<double?>> inputs = new GenericArray<GenericArray<double?>> ();
     public GenericArray<Region> regions = new GenericArray<Region> ();
     public GenericArray<Report> reports = new GenericArray<Report> ();
+    public Exchange.ImportHistory imports = new Exchange.ImportHistory ();
     public GenericArray<LedgerEntry> ledger = new GenericArray<LedgerEntry> ();
     public GenericArray<QuotaDecision> decisions = new GenericArray<QuotaDecision> ();
     public GenericArray<ExportedProposal> exports = new GenericArray<ExportedProposal> ();
     public GenericArray<CouncilAnswer> answers = new GenericArray<CouncilAnswer> ();
     /// What councils have asked for that isn't met yet (needs.vala).
     public GenericArray<Need> needs = new GenericArray<Need> ();
+    /// Explanations for open periods only. Closing moves them into the sealed figures.
+    public GenericArray<Results.Comparison> variance_reasons = new GenericArray<Results.Comparison> ();
     /// Periods closed and reopened, in order (closing.vala).
     public GenericArray<PeriodRecord> closings = new GenericArray<PeriodRecord> ();
     public PlanSettings settings = new PlanSettings ();
@@ -541,6 +544,8 @@ public class Plan : Object {
             b.end_array ();
         }
         Needs.write (b, this);
+        imports.write (b);
+        Results.write (b, this);
         Closings.write (b, this);
         var s = settings;
         b.set_member_name ("settings");
@@ -678,7 +683,9 @@ public class Plan : Object {
             plan.answers.add (a);
         }
         Needs.read_plan (o, plan);
+        plan.imports.read (o);
         Closings.read_plan (o, plan);
+        Results.read_plan (o, plan);
         var so = J.obj (o, "settings");
         if (so != null) {
             var s = plan.settings;

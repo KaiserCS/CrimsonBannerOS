@@ -1,7 +1,7 @@
 # Planning suite implementation guide
 
-**The exchange between the three apps is built. Closing one full period end to end is still
-to be exercised.** Start with [Planner](planner/PLAN.md), [Resources](resources/PLAN.md)
+**The three apps now exercise a complete offline period together.** Start with
+[Planner](planner/PLAN.md), [Resources](resources/PLAN.md)
 or [Council](council/PLAN.md) for app-specific tasks. This page owns shared
 terminology, handoffs and acceptance tests. Read [agent guidance](../AGENTS.md)
 and the [roadmap](../ROADMAP.md) first. Preserve the decisions in
@@ -27,15 +27,18 @@ Keep standalone use and offline exchange by file or removable drive throughout.
 
 ## Order of work
 
-The calendar, version 2 reports, capacity, needs, explanations, signed decisions and signed
-requests were built on 16 and 17 Dec 2026. What remains, in order:
+Keep the [Ashford exercise](#ashford-acceptance-exercise) passing as the three apps change.
+Planner's [Results page](planner/README.md#how-a-plan-is-worked-out) now compares
+actual quantities with the previous close and records reasons for differences.
+The [variance test](planner/test/unit.vala) covers corrections and older plans.
 
-1. Exercise one complete offline period with the [Ashford example](#ashford-acceptance-exercise),
-   including cancellation, repeated imports, a correction and reopening saved files.
-2. Record reasons for variances and compare forecasts with actual requirements.
-3. Preview imports, and identify obsolete or duplicate records before they are committed.
-4. Pilot with volunteers before optimising production or extending [optional AI](../LOCAL-AI-PLAN.md)
-   beyond what the owner has asked for there.
+All three apps now [review files before importing](exchange/README.md#review-an-import).
+The reviews compare individual records and identify repeats and known earlier
+figures. The current signed proposals do not carry a revision sequence. Review
+related motions with the sender before submitting another one.
+
+Pilot with volunteers before optimising production or extending
+[optional AI](../LOCAL-AI-PLAN.md) beyond what the owner has asked for there.
 
 For each handoff, agree the smallest example and rejection cases first. Change
 the reader and its tests before enabling the writer. Document version, units,
@@ -88,7 +91,8 @@ Reopening and importing the same file again must never duplicate an effect.
 
 Use these **synthetic values** in a dedicated test case alongside the existing
 Ashford examples. They are independent of the examples' generated quantities.
-Use product `steel`, tonnes and two consecutive periods.
+Use product `steel`, tonnes and two consecutive reporting periods. Follow the enacted
+target into the third period, when it applies.
 
 1. Resources opens with 40 t. Make 80, use 20 as an input, hand out 60 and lose
    5. Closing physical stock is **35 t**. Moving 10 between stores changes no
@@ -107,13 +111,25 @@ Use product `steel`, tonnes and two consecutive periods.
    decision and verify the effective revision remains unchanged. Repeat with
    cancellation, a broken signature and a corrected stocktake.
 
-**Where it stands (17 Dec 2026).** Planner's part is the `/ashford` test in
-[apps/planner/test/unit.vala](planner/test/unit.vala): steps 1–3 in full, the
-85 t amended quota standing against 80 t capacity with the 5 t gap shown, the
-decision unchanged after reopening, and a cancellation closing a need. Still to
-cover: the amendment leaving the main motion undecided (Council's part), the
-gap resolved in a reviewed revision, a broken signature and a corrected stocktake
-in the same exercise.
+**Verified offline on 28 Dec 2026.** Run `sh apps/exchange/test.sh` from the
+repository root. The [three-app exercise](exchange/ashford.vala) uses the actual
+models, a temporary keyring and synthetic records. Planner's [arithmetic test](planner/test/unit.vala)
+also covers the gap and a later delivery separately.
+
+Three members vote by secret ballot. Their decision counts as one council approval.
+The example sets a one-council quorum at the start. A copy requiring two councils
+refuses the same decision. The original close records 85 t. Reopening it for the
+capacity shortfall, voting again and reviewing the change yields a linked 80 t
+revision. Both quota filenames identify period 3, when Resources records 80 t made.
+
+A recount cancels the remaining 15 t and preserves the 60 t received. Planner
+shows 15 t planned and 0 t required, and the cancellation reason survives closing
+and reopening the file. A new count
+corrects 175 t to 173 t without changing the previous period's report. After all
+three files reopen, the test checks the histories and refuses both superseded
+outcomes. The 10 t moved in step 1 is also [reserved](resources/README.md#stock)
+at its destination. Availability is 25 t after that reservation and 163 t
+after the final count. The volunteer pilot remains open.
 
 Extend this example with delayed deliveries, breakdowns, poor harvests and
 surpluses only as the corresponding features land. Keep routine tests small.

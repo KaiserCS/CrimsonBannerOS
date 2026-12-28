@@ -11,12 +11,13 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 # the plan, its ledger and its arithmetic: no GTK, so the tests run anywhere
 model = files('src/plan.vala', 'src/ledger.vala', 'src/engine.vala', 'src/decisions.vala', 'src/csv.vala',
               'src/example.vala', 'src/trace.vala', 'src/local.vala', 'src/copilot.vala',
-              'src/needs.vala', 'src/results.vala', 'src/closing.vala')
+              'src/imports.vala', 'src/needs.vala', 'src/results.vala', 'src/closing.vala')
 
 model += [configure_file(input: get_option('tree') / 'apps/exchange/quota.vala', output: 'quota.vala', copy: true)]
 # detached signatures, for the councils' signed reports and capacity files, and the councils' signed decisions on the
 # plan's proposals (records.vala; copied as quota.vala is)
-model += [configure_file(input: get_option('tree') / 'apps/exchange/signed.vala', output: 'signed.vala', copy: true),
+model += [configure_file(input: get_option('tree') / 'apps/exchange/imports.vala', output: 'exchange-imports.vala', copy: true),
+          configure_file(input: get_option('tree') / 'apps/exchange/signed.vala', output: 'signed.vala', copy: true),
           configure_file(input: get_option('tree') / 'apps/exchange/records.vala', output: 'records.vala', copy: true)]
 
 unit = executable('planner-unit', model, 'test/unit.vala', dependencies: base)
@@ -37,7 +38,7 @@ fs = import('fs')
 res_src = get_option('tree') / 'apps/resources/src'
 if fs.exists(res_src / 'requests.vala')
   res_model = []
-  foreach f : ['store', 'stocktake', 'equipment', 'overview', 'period', 'requests', 'example']
+  foreach f : ['store', 'commitments', 'stocktake', 'equipment', 'overview', 'period', 'requests', 'imports', 'example']
     res_model += [configure_file(input: res_src / f + '.vala', output: 'resources-' + f + '.vala', copy: true)]
   endforeach
   round_trip = executable('planner-resources', model, res_model, 'test/resources.vala', dependencies: base)
@@ -54,8 +55,9 @@ if get_option('app')
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
   answer_sheet = configure_file(input: tree / 'apps/models/client/answer.vala', output: 'models-answer.vala', copy: true)
+  review = configure_file(input: tree / 'apps/exchange/review.vala', output: 'review.vala', copy: true)
   save_warning = configure_file(input: tree / 'apps/exchange/save-warning.vala', output: 'save-warning.vala', copy: true)
-  executable('crimson-planner', model, save_warning, theme, theme_resources, models_client, answer_sheet, 'src/parts.vala',
+  executable('crimson-planner', model, save_warning, review, theme, theme_resources, models_client, answer_sheet, 'src/parts.vala',
     'src/window.vala', 'src/simple.vala', 'src/explain.vala', 'src/local-panel.vala', 'src/copilot-page.vala', 'src/period-pages.vala',
     'src/main.vala',
     dependencies: base + [gtk], install: true)

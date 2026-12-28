@@ -110,13 +110,13 @@ public GenericArray<Attention> attention (Store s, string now = today ()) {
     for (int i = 0; i < items.length; i++) {
         var it = items[i];
         if (s.standing (it, now) != Standing.SHORT) continue;
-        double have = s.on_hand (it.id);
+        double have = s.available (it.id, "", now);
         string why;
         if (it.floor > 0 && have < it.floor)
             why = "below its floor of %s %s".printf (quantity_text (it.floor), it.unit);
         else
             why = "lasts %s; it should hold %s".printf (lasts_text (s.lasts (it.id, now)), periods_words (it.cover));
-        list.add (new Attention ("short", it.id, "%s: %s %s, %s".printf (it.name, quantity_text (have), it.unit, why)));
+        list.add (new Attention ("short", it.id, "%s: %s %s%s, %s".printf (it.name, quantity_text (have), it.unit, s.commitments.total (it.id, "", now) > 0 ? " available" : "", why)));
     }
     // the equipment: out of service, needing repair, upkeep due; then capacity stated above what's working
     var ms = active_machines (s);
@@ -190,8 +190,8 @@ public GenericArray<Attention> attention (Store s, string now = today ()) {
     for (int i = 0; i < items.length; i++) {
         var it = items[i];
         if (s.standing (it, now) != Standing.SURPLUS) continue;
-        list.add (new Attention ("surplus", it.id, "%s: %s %s, %s' worth; it should hold %s".printf (
-            it.name, quantity_text (s.on_hand (it.id)), it.unit, lasts_text (s.lasts (it.id, now)), periods_words (it.cover))));
+        list.add (new Attention ("surplus", it.id, "%s: %s %s%s, %s' worth; it should hold %s".printf (
+            it.name, quantity_text (s.available (it.id, "", now)), it.unit, s.commitments.total (it.id, "", now) > 0 ? " available" : "", lasts_text (s.lasts (it.id, now)), periods_words (it.cover))));
     }
     return list;
 }

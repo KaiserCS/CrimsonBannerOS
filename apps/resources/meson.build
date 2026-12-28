@@ -10,11 +10,12 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
 
 # the items, places and ledger, the stocktake, equipment and capacity, periods, requests and the Overview's words: no
 # GTK, so the tests run anywhere
-model = files('src/store.vala', 'src/stocktake.vala', 'src/equipment.vala', 'src/overview.vala', 'src/period.vala',
-              'src/requests.vala', 'src/example.vala')
+model = files('src/store.vala', 'src/commitments.vala', 'src/stocktake.vala', 'src/equipment.vala', 'src/overview.vala', 'src/period.vala',
+              'src/requests.vala', 'src/imports.vala', 'src/example.vala')
 # detached signatures for a closed period's files, and the signed requests and decisions exchanged with Council
 # (apps/exchange, copied into the build as the theme is)
-model += [configure_file(input: get_option('tree') / 'apps/exchange/signed.vala', output: 'signed.vala', copy: true),
+model += [configure_file(input: get_option('tree') / 'apps/exchange/imports.vala', output: 'exchange-imports.vala', copy: true),
+          configure_file(input: get_option('tree') / 'apps/exchange/signed.vala', output: 'signed.vala', copy: true),
           configure_file(input: get_option('tree') / 'apps/exchange/records.vala', output: 'records.vala', copy: true)]
 
 unit = executable('resources-unit', model, 'test/unit.vala', dependencies: base)
@@ -29,8 +30,9 @@ if get_option('app')
   theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
+  review = configure_file(input: tree / 'apps/exchange/review.vala', output: 'review.vala', copy: true)
   save_warning = configure_file(input: tree / 'apps/exchange/save-warning.vala', output: 'save-warning.vala', copy: true)
-  executable('crimson-resources', model, save_warning, theme, theme_resources, 'src/window.vala', 'src/main.vala',
+  executable('crimson-resources', model, save_warning, review, theme, theme_resources, 'src/window.vala', 'src/commitment-panel.vala', 'src/main.vala',
     dependencies: base + [gtk], install: true)
   install_data('crimson-resources.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-resources.png')

@@ -86,6 +86,8 @@ void closing () throws Error {
     // nothing more for a closed period: a recount, a decision, a need's figures
     var recount = PlanCsv.read_reports (plan, head + "Ashford,1,steel,90,60,35,5\n", "recount.csv");
     assert (recount.reports.length == 0 && recount.problems[0].contains ("closed on 1 Aug 2026 by The planning committee"));
+    assert (preview (plan, head + "Ashford,1,steel,80,60,35,5\n").duplicates == 1);
+    assert (!preview (plan, head + "Ashford,1,steel,90,60,35,5\n").applicable);
     var r1 = Engine.run (plan, 1);
     assert (Decisions.decide (plan, 1, r1.products[0], DecisionStatus.RATIFIED, null, "Ashford").contains ("closed"));
     var late_need = Needs.read (plan, "council,period,request,product,unit,amount,due,delivered,cancelled\nAshford,1,R-1,steel,t,5,2,0,0\n", "x");
@@ -129,8 +131,201 @@ void closing () throws Error {
     assert (Closings.can_close (plan, 3));
 }
 
+void variances () throws Error {
+    var plan = ashford_plan ();
+    plan.settings.smoothing = 0.5;
+    report (plan, 1, "Ashford", { "steel" }, { 80, 60, 35 });
+    var first = Closings.close (plan, 1, "Planning committee");
+    assert (Results.period (plan, 1).rows[0].use.planned == null);
+    // Old closings have no baseline. A newer engine must not invent one from today's settings.
+    var legacy = reopen (plan);
+    var old = legacy.closings[0];
+    foreach (var field in new string[] { "unit,t", "forecast,60", "planned-needs,0", "required,0" })
+        old.figures = old.figures.replace ("product,steel," + field + "\n", "");
+    old.hash = old.seal ();
+    assert (Closings.figures (legacy, 1) == old.figures && Closings.verify (legacy).length == 0);
+    assert (Results.period (legacy, 2).rows[0].use.planned == null);
+    assert (first.figures.contains ("product,steel,forecast,60\n"));
+
+    report (plan, 2, "Ashford", { "steel" }, { 70, 40, 50 });
+    var head = Needs.HEADER + "\n";
+    Needs.apply (plan, Needs.read (plan, head + "Ashford,2,R1,steel,t,75,3,60,0\n", "before.csv"));
+    var engine = Engine.run (plan, 2).products[0];
+    assert (Decisions.decide (plan, 2, engine, DecisionStatus.AMENDED, 85, "Ashford", 3, 0) == null);
+    var second = Closings.close (plan, 2, "Planning committee");
+    plan.settings.smoothing = 1;
+    assert (second.figures == Closings.figures (plan, 2));
+    var pending = Results.period (plan, 3).rows[0];
+    assert (pending.production.difference () == null && pending.use.difference () == null && pending.requests.difference () == null);
+
+    report (plan, 3, "Ashford", { "steel" }, { 78, 55, 49 });
+    var data = head + "Ashford,3,R1,steel,t,75,3,70,3\nAshford,3,R2,steel,t,7,3,2,0\nAshford,3,R3,steel,t,6,3,0,0\n";
+    Needs.apply (plan, Needs.read (plan, data, "after.csv"));
+    Needs.find (plan, "Ashford", "R3").in_forecast = true;
+    var row = Results.period (plan, 3).rows[0];
+    assert (row.production.difference () == -7 && row.use.planned == 50 && row.use.planned == engine.expected_demand);
+    assert (row.use.difference () == 5 && row.requests.planned == 15);
+    // 75 less the prior 60 and the cancelled 3, plus a new 7. The 10 received in period 3 still had to be supplied.
+    assert (row.requests.actual == 19 && row.requests.difference () == 4);
+    var partial = reopen (plan);
+    var another = new Council ();
+    another.name = "Brightwater";
+    partial.regions[0].councils.add (another);
+    var missing = Results.period (partial, 3).rows[0];
+    assert (missing.made_share () == null && missing.production.difference () == null && missing.use.difference () == null);
+    partial.products[0].unit = "kg";
+    partial.regions[0].councils.remove_index (1);
+    assert (Results.period (partial, 3).rows[0].use.difference () == null);
+
+    try { Results.record_reason (plan, row.production, "a name"); error ("free text accepted"); }
+    catch (IOError.INVALID_DATA e) {}
+    Results.record_reason (plan, row.production, "materials");
+    Results.record_reason (plan, row.production, "equipment");
+    Results.record_reason (plan, row.use, "demand");
+    Results.record_reason (plan, row.use, "");
+    Results.record_reason (plan, row.requests, "requests");
+    plan = reopen (plan);
+    row = Results.period (plan, 3).rows[0];
+    assert (plan.variance_reasons.length == 2 && row.production.reason == "equipment" && row.use.reason == "");
+    assert (row.requests.reason == "requests");
+    var third = Closings.close (plan, 3, "Planning committee");
+    assert (third.figures.contains ("product,steel,reason-production,equipment\n") && plan.variance_reasons.length == 0);
+    plan = reopen (plan);
+    Needs.find (plan, "Ashford", "R3").in_forecast = false;
+    row = Results.period (plan, 3).rows[0];
+    assert (row.production.reason == "equipment" && row.requests.actual == 19 && row.requests.reason == "requests");
+    try { Results.record_reason (plan, row.production, "weather"); error ("closed reason changed"); }
+    catch (IOError.INVALID_DATA e) {}
+    Closings.reopen (plan, 3, "Planning committee", "Recount");
+    assert (Results.period (plan, 3).rows[0].production.reason == "equipment");
+    report (plan, 3, "Ashford", { "steel" }, { 86, 55, 57 });
+    try { Results.record_reason (plan, row.production, "energy"); error ("stale figures accepted"); }
+    catch (IOError.INVALID_DATA e) {}
+    var corrected = Results.period (plan, 3).rows[0];
+    assert (corrected.production.difference () == 1 && corrected.production.reason == "" && corrected.requests.reason == "");
+    Results.record_reason (plan, corrected.production, "correction");
+    var revision = Closings.close (plan, 3, "Planning committee");
+    assert (revision.revises == third.hash && revision.changes.contains ("Equipment or upkeep → Reporting correction"));
+    assert (Closings.verify (plan).length == 0 && Ledger.verify (plan).ok);
+    plan.closings[1].figures = second.figures.replace ("forecast,50", "forecast,100");
+    assert (Closings.verify (plan).length > 0 && Results.period (plan, 3).rows[0].use.planned == null);
+}
+
+ImportPreview preview (Plan plan, string text, string file = "council.csv") throws Error {
+    return new ImportPreview (plan, new Exchange.ImportFile (file, text));
+}
+
+void check_report_review () throws Error {
+    var plan = two ();
+    string csv = PlanCsv.REPORT_HEADER + ",lost\nC,1,Grain,10,8,4,1\nC,1,tools,5,4,2,0\n";
+    var before = plan.to_json ();
+    var first = preview (plan, csv + "C,1,grain,10.0,8,4,1\n", "/from/C/report.csv");
+    assert (first.applicable && first.changes == 1 && first.duplicates == 1 && first.version == 2);
+    assert (first.body ().contains ("stock 4, lost 1") && first.body ().contains ("PROPOSALS"));
+    assert (plan.to_json () == before && plan.ledger.length == 0);
+    try { first.accept (reopen (plan)); error ("used preview on another document"); }
+    catch (IOError.BUSY e) {}
+    var dir = DirUtils.make_tmp ("plan-review-XXXXXX");
+    var path = Path.build_filename (dir, "plan.json");
+    plan.save (path);
+    try {
+        try { first.accept (plan, Path.build_filename (path, "cannot-save")); error ("write to a regular file as directory"); }
+        catch (FileError e) {}
+        assert (first.applicable && Plan.load (path).to_json () == before && plan.to_json () == before);
+        first.watch (path);
+        var other = reopen (plan);
+        other.name = "Changed in a second window";
+        other.save (path);
+        try { first.accept (plan, path); error ("overwrote a newer file"); }
+        catch (IOError.BUSY e) {}
+        assert (Plan.load (path).name == other.name && plan.to_json () == before);
+        FileUtils.remove (path);
+        try { first.accept (plan, path); error ("recreated a deleted file"); }
+        catch (IOError.BUSY e) {}
+        plan.save (path);
+        var applied = first.accept (plan, path);
+        assert (!first.applicable && applied.to_json () == Plan.load (path).to_json ());
+        try { first.accept (plan); error ("used a review twice"); }
+        catch (IOError.INVALID_DATA e) {}
+        plan = Plan.load (path);
+    } finally { FileUtils.remove (path); DirUtils.remove (dir); }
+    assert (plan.ledger.length == 1 && Ledger.verify (plan).ok && plan.imports.entries.length == 1);
+    var record = plan.imports.entries[0];
+    assert (record.revision == plan.ledger[0].report && record.prior == "" && record.period == 1);
+    assert (record.source == "report.csv" && record.signer == "" && !plan.imports.describe ().contains ("/from/"));
+    var again = preview (plan, PlanCsv.REPORT_HEADER + ",lost\nC,1,Tools,5,4,2,0\nC,1,grain,10,8,4,1\n", "renamed.csv");
+    assert (again.duplicates == 1 && !again.applicable && plan.ledger.length == 1);
+    Decisions.exported (plan, Decisions.proposal (plan, 1, "grain"));
+    string replacement = csv.replace (",8,4,1", ",8,1,1");
+    var change = preview (plan, replacement);
+    assert (change.body ().contains ("review the proposal already sent"));
+    var stale = preview (plan, replacement);
+    plan.settings.smoothing = 0.6;
+    try { stale.accept (plan); error ("applied after a setting changed"); }
+    catch (IOError.BUSY e) {}
+    plan = reopen (preview (plan, replacement).accept (plan));
+    assert (plan.imports.entries[1].prior == record.revision && plan.exports.length == 1);
+    assert (plan.ledger.length == 2 && Ledger.verify (plan).ok);
+    var old = preview (plan, csv);
+    assert (old.obsolete == 1 && !old.applicable);
+    before = plan.to_json ();
+    foreach (string bad in new string[] {
+        csv + "C,1,grain,11,8,4,1\n", csv + "D,1,grain,1,1,1,0\n",
+        PlanCsv.REPORT_HEADER + "\nC,1,grain,11,8,4\n",
+        csv.replace ("stock,lost", "stock,stock"), csv + "C,2,grain,11,8,4,1,2\n",
+        csv.replace ("Grain", "\"Grain"), csv.replace ("Grain", "Gr\"ai\"n"), csv.replace ("Grain", "absent")
+    }) {
+        var invalid = preview (plan, bad);
+        assert (invalid.problems > 0 && !invalid.applicable);
+        try { invalid.accept (plan); error ("part of a damaged file accepted"); }
+        catch (IOError.INVALID_DATA e) {}
+    }
+    assert (plan.to_json () == before);
+    plan.settings.trusted_keys.add ("00112233");
+    assert (preview (plan, csv).problems > 0);
+    plan.settings.trusted_keys.remove_index (0);
+    plan.reports[0].line ("grain").stock = 100;
+    assert (!Ledger.verify (plan).ok);
+    plan = preview (plan, replacement).accept (plan);
+    assert (Ledger.verify (plan).ok);
+    plan.ledger[0].hash = Ledger.GENESIS;
+    assert (!preview (plan, replacement).applicable);
+}
+
+void check_figures_review () throws Error {
+    var plan = ashford_plan ();
+    take_report (plan, PlanCsv.REPORT_HEADER + "\nAshford,1,steel,80,60,35\n");
+    string cap = PlanCsv.CAPACITY_HEADER + "\nAshford,1,steel,80\n";
+    var changed = preview (plan, cap + "Ashford,2,steel,0\nAshford,2,Steel,0.0\n");
+    assert (changed.duplicates == 1 && changed.obsolete == 1 && changed.changes == 1);
+    assert (changed.body ().contains ("Not stated → 0 t") && !plan.councils ()[0].has ("steel"));
+    plan = reopen (changed.accept (plan));
+    assert (plan.councils ()[0].has ("steel") && plan.councils ()[0].cap ("steel") == 0);
+    assert (preview (plan, cap).obsolete == 1);
+    assert (preview (plan, cap + "Ashford,2,steel,0\n").duplicates == 1);
+    assert (!preview (plan, cap + "Ashford,2,steel,10\n").applicable);
+    assert (!preview (plan, cap + "Ashford,3,steel,80\nAshford,3,steel,70\n").applicable);
+    string needs = Needs.HEADER + "\nAshford,1,R-1,steel,t,75,2,60,0\n";
+    var requests = preview (plan, needs);
+    assert (requests.changes == 1 && requests.body ().contains ("→ 15 t") && plan.needs.length == 0);
+    plan = reopen (requests.accept (plan));
+    assert (preview (plan, needs).duplicates == 1 && Needs.added (plan, "steel", 1) == 15);
+    var updated = preview (plan, needs.replace ("Ashford,1", "Ashford,3").replace ("60,0", "67,3"));
+    assert (updated.body ().contains ("15 t → 5 t"));
+    plan = reopen (updated.accept (plan));
+    assert (Needs.added (plan, "steel", 3) == 5 && plan.imports.entries[2].prior == plan.imports.entries[1].revision);
+    assert (preview (plan, needs.replace ("Ashford,1", "Ashford,2")).obsolete == 1);
+    assert (!preview (plan, needs + "Ashford,2,R-2,steel,kg,75,2,60,0\n").applicable);
+}
+
 int main (string[] args) {
     Test.init (ref args);
+    Test.add_func ("/import-review/reports", () => {
+        try { check_report_review (); } catch (Error e) { error ("%s", e.message); }
+    });
+    Test.add_func ("/import-review/capacity-needs", () => {
+        try { check_figures_review (); } catch (Error e) { error ("%s", e.message); }
+    });
 
     Test.add_func ("/shared-limits", () => {
         var p = two (new double[] { 0, 0, 0, 0 });
@@ -479,6 +674,11 @@ int main (string[] args) {
             changed.proposed = q.amount + 1;
             try { Decisions.take_answer (plan, changed, "FPR"); error ("a different amount proposed accepted"); }
             catch (IOError.INVALID_DATA e) {}
+            changed.proposed = q.amount;
+            changed.unit = "kg";
+            try { Decisions.take_answer (plan, changed, "FPR"); error ("a decision in a different unit accepted"); }
+            catch (IOError.INVALID_DATA e) {}
+            assert (plan.answers.length == 0);
             plan.settings.trusted_keys.add ("OTHER");
             try { Decisions.take_answer (plan, ashford, "FPR"); error ("untrusted key accepted"); }
             catch (IOError.PERMISSION_DENIED e) {}
@@ -535,7 +735,8 @@ int main (string[] args) {
             var dir = DirUtils.make_tmp ("planner-test-XXXXXX");
             var files = PlanCsv.export_quotas (plan, 3, dir);
             assert (files.length == 1 + councils.length);
-            assert (FileUtils.test (Path.build_filename (dir, "Northern Region", "Ashford.csv"), FileTest.EXISTS));
+            assert (Path.get_basename (files[0]) == "quotas-period-4.csv");
+            assert (FileUtils.test (Path.build_filename (dir, "Northern Region", "quotas-period-4-Ashford.csv"), FileTest.EXISTS));
         } catch (Error e) { error ("%s", e.message); }
     });
 
@@ -841,8 +1042,8 @@ int main (string[] args) {
         other.name = "Brightwater";
         plan.regions[0].councils.add (other);
         var theirs = Needs.read (plan, "council,period,request,product,unit,amount,due,delivered,cancelled\nBrightwater,2,R-2026-001,steel,t,40,3,0,0\nBrightwater,2,R-2026-001,steel,t,40,3,0,0\n", "brightwater.csv");
-        assert (theirs.added.length == 1 && theirs.problems.length == 1 && theirs.problems[0].contains ("twice"));
-        Needs.apply (plan, theirs);
+        assert (theirs.added.length == 1 && theirs.problems.length == 0 && theirs.duplicates.length == 1);
+        assert (Needs.apply (plan, theirs) == 1 && Needs.apply (plan, theirs) == 0);
         assert (Needs.find (plan, "Brightwater", "R-2026-001").amount == 40 && Needs.find (plan, "Ashford", "R-2026-001").amount == 1000);
         // kept in the plan file
         var copy = reopen (plan);
@@ -916,6 +1117,9 @@ int main (string[] args) {
 
     Test.add_func ("/closing", () => {
         try { closing (); } catch (Error e) { error ("%s", e.message); }
+    });
+    Test.add_func ("/variances", () => {
+        try { variances (); } catch (Error e) { error ("%s", e.message); }
     });
     Test.add_func ("/words", () => {
         assert (Engine.fmt (12345.6) == "12,346");

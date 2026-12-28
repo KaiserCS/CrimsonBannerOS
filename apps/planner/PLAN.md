@@ -52,8 +52,11 @@ silently reduce an estimate to zero.
   isn't shown yet, and overrides keep no baseline.*
   Smooth losses separately and add them once. Preserve the baseline forecast
   and the reason for each override.
-- [ ] Preview changed stock, confirmed capacity and affected proposals before
+- [x] Preview changed stock, confirmed capacity and affected proposals before
   committing imports. A new report makes dependent calculations stale.
+  *28 Dec 2026. [Import reviews](src/imports.vala) compare a private copy with
+  the current plan. The [tests](test/unit.vala) cover conflicting rows, stale
+  reviews, failed writes and replays after reopening.*
 
 **Check:** 1,000 requested and 700 delivered leaves 300 outstanding even if
 inventory was exhausted. Reimporting the request cannot raise demand to 1,300.
@@ -90,8 +93,9 @@ inventory was exhausted. Reimporting the request cannot raise demand to 1,300.
   match a returned decision to the exact proposal. Recalculate amendments and
   check the existing major-shift quorum separately. Rejection retains the last
   enacted quota where one exists. No signed decision can silently rewrite a plan.
-  (16 Dec 2026: `take_answer` and `from_answers`, the `/council-answers` test and
-  `apps/exchange/test.sh`. The 80 t constraint from the Ashford exercise is still to do.)
+  The `/council-answers` test covers `take_answer` and `from_answers`. The
+  [offline exercise](../exchange/ashford.vala) checks the 5 t gap, a second vote
+  and the reviewed revision to 80 t.
 
 **Check:** cover the 90 → 85 t amendment and 80 t constraint in the
 [Ashford exercise](../PLANNING-SUITE.md#ashford-acceptance-exercise).
@@ -103,14 +107,13 @@ Add worked arithmetic cases in [unit.vala](test/unit.vala) before changing the e
   delivery dates or production methods without writing to the official ledger.
   Compare shortages, essential coverage, labour hours, energy and reserves.
   Preserve assumptions when exporting a scenario for Council review.
-- [ ] Show approved, produced, accepted, required, lost and outstanding by product.
-  *17 Dec 2026: the Results page ([results.vala](src/results.vala), `/ashford`)
-  shows the quota that stood, made, made ÷ quota, lost, capacity and its gap,
-  delivered and outstanding, with essential shortages first. Variance reasons and
-  forecast against actual requirements are still to do.*
-  Record reasons for variances and compare forecast with actual requirements.
-  Explain denominators and leave undefined rates unavailable. Report essential
-  shortages separately. Never sum incompatible units into a coverage figure.
+- [x] Show approved, produced, accepted, required, lost and outstanding by product.
+  Record reasons for variances and compare forecasts with actual requirements.
+  *28 Dec 2026. [Results](src/results.vala) compares production with the enacted
+  quota, handouts with expected use and additional requests with the balance
+  planned at the previous close. Essential shortages remain separate. The
+  [tests](test/unit.vala) cover missing data, separate units, old closings,
+  corrections and recorded reasons (`/variances`, `/ashford`).*
 - [x] Carry unresolved requests once into the next period. Keep closed plans
   inspectable. Require a linked correction and review before revising a close.
   *17 Dec 2026: done: carrying once (`/needs`, `/ashford`); closing a period,

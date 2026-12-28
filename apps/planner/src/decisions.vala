@@ -78,7 +78,8 @@ namespace Decisions {
     public CouncilAnswer take_answer (Plan plan, Exchange.Decision d, string signer) throws Error {
         if (d.answers != Exchange.Decision.PLANNER) throw new IOError.INVALID_DATA ("This decision answers a Resources request, not a Planner proposal.");
         if (d.recipient != plan.name) throw new IOError.INVALID_DATA ("This decision is for the plan “%s”, not “%s”.".printf (d.recipient, plan.name));
-        if (signer == "") throw new IOError.INVALID_DATA ("Check the decision's signature first.");
+        if (signer == "" || (d.signer != "" && (d.signer != signer || !d.verified ())))
+            throw new IOError.INVALID_DATA ("Check the decision's signature first.");
         var reference = d.reference ();
         for (int i = 0; i < plan.answers.length; i++)
             if (plan.answers[i].reference == reference) throw new IOError.EXISTS ("%s's decision on %s was already taken in on %s.".printf (d.issuer, d.motion, plan.answers[i].taken.substring (0, 10)));
@@ -87,6 +88,9 @@ namespace Decisions {
         if (sent == null) throw new IOError.NOT_FOUND ("This answers a proposal this plan has no record of sending (period %d, %s). Check it came from this plan.".printf (d.period, d.name));
         if (sent.period != d.period || sent.product != d.item || Math.fabs (sent.amount - d.proposed) > 1e-9)
             throw new IOError.INVALID_DATA ("The decision's period, product or amount proposed doesn't match the proposal it names.");
+        var product = plan.product (sent.product);
+        if (product == null || d.unit != product.unit)
+            throw new IOError.INVALID_DATA ("The decision's product or unit doesn't match the plan. Check the proposal before recording it.");
         if (!Exchange.Signed.trusted (signer, plan.settings.trusted_keys))
             throw new IOError.PERMISSION_DENIED ("It's signed by %s, which isn't one of this plan's trusted keys (Economy).".printf (Exchange.Signed.spaced (signer)));
         CouncilAnswer? replaced = null;
@@ -108,17 +112,18 @@ namespace Decisions {
         return n;
     }
 
+    public string? latest_export (Plan plan, int period, string product) {
+        for (int i = plan.exports.length - 1; i >= 0; i--) {
+            var sent = plan.exports[i];
+            if (sent.period == period && sent.product == product) return sent.reference;
+        }
+        return null;
+    }
+
     /// The councils' decisions on the latest distinct export for this product and period.
     public GenericArray<CouncilAnswer> answers (Plan plan, int period, string product) {
         var list = new GenericArray<CouncilAnswer> ();
-        string? active = null;
-        for (int i = plan.exports.length - 1; i >= 0; i--) {
-            var sent = plan.exports[i];
-            if (sent.period == period && sent.product == product) {
-                active = sent.reference;
-                break;
-            }
-        }
+        var active = latest_export (plan, period, product);
         if (active == null) return list;
         for (int i = 0; i < plan.answers.length; i++) {
             var a = plan.answers[i];

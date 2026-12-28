@@ -68,11 +68,29 @@ namespace Closings {
 
     private string n (double? v) { return v == null ? "none" : Ledger.r ((double) v); }
 
+    /// Read only a standing, intact close. An older plan may have no forecast to compare against.
+    public HashTable<string, string> product_figures (Plan plan, int t) {
+        var values = new HashTable<string, string> (str_hash, str_equal);
+        var record = standing (plan, t);
+        if (record == null || record.hash != record.seal ()) return values;
+        foreach (var line in record.figures.split ("\n")) {
+            if (!line.has_prefix ("product,")) continue;
+            int cut = line.last_index_of_char (',');
+            if (cut > 8) values.insert (line.substring (8, cut - 8), line.substring (cut + 1));
+        }
+        return values;
+    }
+
     /// The period's figures, one per line: `product,steel,made,78`, `council,Ashford,reported,yes`,
     /// `need,Ashford/R-2026-004,delivered,75`. Lines are sorted, so the same figures read the same.
     public string figures (Plan plan, int t) {
         var lines = new GenericArray<string> ();
         var v = Results.period (plan, t);
+        bool closed = is_closed (plan, t);
+        var saved = product_figures (plan, t);
+        double[] losses;
+        double[]? forecast = null;
+        if (!closed) forecast = Engine.forecast (plan, t, out losses);
         var councils = plan.councils ();
         for (int c = 0; c < councils.length; c++)
             lines.add ("council,%s,reported,%s".printf (councils[c].name, Engine.contains (v.councils_missing, councils[c].name) ? "no" : "yes"));
@@ -86,6 +104,20 @@ namespace Closings {
             lines.add ("product,%s,capacity,%s".printf (id, n (r.capacity)));
             lines.add ("product,%s,delivered,%s".printf (id, n (r.delivered)));
             lines.add ("product,%s,owed,%s".printf (id, n (r.outstanding)));
+            // Keep historical forecasts independent of later settings and changes to "In usual use".
+            if (closed) {
+                foreach (var field in new string[] { "unit", "forecast", "planned-needs", "required" }) {
+                    var value = saved.lookup (id + "," + field);
+                    if (value != null) lines.add ("product,%s,%s,%s".printf (id, field, value));
+                }
+            } else {
+                lines.add ("product,%s,unit,%s".printf (id, Uri.escape_string (r.product.unit)));
+                lines.add ("product,%s,forecast,%s".printf (id, r.reported ? Ledger.r (forecast[i]) : "none"));
+                lines.add ("product,%s,planned-needs,%s".printf (id, Ledger.r (Needs.added (plan, id, t))));
+                lines.add ("product,%s,required,%s".printf (id, n (r.requests.actual)));
+            }
+            foreach (var change in r.comparisons ())
+                if (change.reason != "") lines.add ("product,%s,reason-%s,%s".printf (id, change.measure, change.reason));
             var d = Decisions.find (plan, t, id);
             // (if/else: valac 0.56 miscompiles a nested ?: here)
             string decided = "none";
@@ -114,6 +146,12 @@ namespace Closings {
         case "capacity": return "can make";
         case "owed": return "still owed";
         case "decided": return "quota decided";
+        case "forecast": return "next period's expected handouts";
+        case "planned-needs": return "extra requests planned for next period";
+        case "required": return "extra requests required";
+        case "reason-production": return "reason for production difference";
+        case "reason-use": return "reason for handout difference";
+        case "reason-requests": return "reason for request difference";
         default: return f;
         }
     }
@@ -148,6 +186,10 @@ namespace Closings {
             if (a == b) continue;
             var parts = keys[i].split (",");
             if (parts.length < 3) continue;
+            if (parts[2].has_prefix ("reason-")) {
+                a = Results.reason_label (a);
+                b = Results.reason_label (b);
+            }
             list.add ("%s, %s: %s → %s".printf (thing_words (plan, parts[0], parts[1]), field_words (parts[2]), words (a), words (b)));
         }
         return list;
@@ -236,6 +278,7 @@ namespace Closings {
             r.changes = string.joinv ("\n", differences (plan, old.figures, r.figures).data);
         }
         seal_onto (plan, r);
+        Results.clear_drafts (plan, t);
         return r;
     }
 
@@ -251,6 +294,10 @@ namespace Closings {
         if (why.length > 400 || why.contains ("\n")) throw new IOError.INVALID_ARGUMENT ("Keep the correction to a line or two, on one line.");
         var r = new PeriodRecord ();
         r.kind = "reopened"; r.period = t; r.when = when == "" ? now_iso () : when; r.by = by.strip (); r.reason = why;
+        var review = Results.period (plan, t);
+        for (int i = 0; i < review.rows.length; i++)
+            foreach (var change in review.rows[i].comparisons ())
+                if (change.reason != "") plan.variance_reasons.add (change);
         seal_onto (plan, r);
         return r;
     }

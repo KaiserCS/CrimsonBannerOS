@@ -14,11 +14,33 @@ async void exercise () throws Error {
     var q = yield Exchange.Quota.verify (data);
     assert (q.signer == Environment.get_variable ("TEST_FINGERPRINT"));
     assert (q.amount == proposal.amount && q.period == 4 && q.product == product.product.id);
-    var motion = org.submit_quota (q);
+    var saved = org.to_json ();
+    var preview = yield Council.ImportPreview.read (org, "plan.quota", data);
+    assert (preview.applicable && preview.body ().contains ("no previous target") && org.to_json () == saved);
+    var failed = new Council.Organization (org.name);
+    failed.path = DirUtils.make_tmp ("council-write-XXXXXX");
+    var retry = yield Council.ImportPreview.read (failed, "plan.quota", data);
+    try { retry.accept (failed, true); error ("wrote over a directory"); } catch (FileError e) {}
+    assert (failed.proposals.length == 0 && failed.audit.length == 0 && retry.applicable);
+    DirUtils.remove (failed.path);
+    failed.recorder = "Recording committee";
+    try { retry.accept (failed); error ("stale review accepted"); } catch (IOError.BUSY e) {}
+    org = preview.accept (org);
+    var motion = org.proposal (preview.motion);
     assert (motion.status == "submitted" && org.decisions.length == 0);
     var reopened = Council.Organization.from_json (org.to_json ());
     assert (reopened.broken_at () == 0 && reopened.proposals.length == 1);
     assert (reopened.proposals[0].resolution == proposal.resolution ());
+    assert (reopened.imports.entries.length == 1 && reopened.imports.entries[0].signer == q.signer);
+    var stored = reopened.proposals[0].source;
+    assert ((yield Council.checked_original (stored)) == data);
+    stored.amount++;
+    try { yield Council.checked_original (stored); error ("different amount shown as verified"); }
+    catch (IOError.INVALID_DATA e) {}
+    stored.amount = q.amount;
+    var duplicate = yield Council.ImportPreview.read (reopened, "same.quota", data);
+    assert (duplicate.duplicates == 1 && !duplicate.applicable);
+    reopened.proposals[0].explanation = "Updated background";
     try { reopened.submit_quota (q); error ("duplicate quota accepted"); }
     catch (IOError.EXISTS e) {}
     q.period++;
@@ -26,6 +48,13 @@ async void exercise () throws Error {
     catch (IOError.INVALID_DATA e) {}
     var original = proposal.body ();
     proposal.amount += 1;
+    var another = yield Council.ImportPreview.read (reopened, "different.quota", yield proposal.sign ());
+    assert (another.applicable && another.body ().contains (motion.id) && another.body ().contains ("no revision order"));
+    assert (reopened.proposals.length == 1 && reopened.audit.length == org.audit.length);
+    proposal.period--;
+    var older = yield Council.ImportPreview.read (reopened, "old.quota", yield proposal.sign ());
+    assert (older.obsolete == 1 && older.body ().contains ("earlier period"));
+    proposal.period++;
     try { yield Exchange.Quota.verify (proposal.body () + data.substring (original.length)); error ("tamper accepted"); }
     catch (IOError.FAILED e) {}
     try { yield Exchange.Quota.verify (original); error ("missing signature accepted"); }
@@ -68,7 +97,19 @@ async void decisions_back () throws Error {
     assert (back.signer == fpr && back.amount == 85 && back.proposed == 90 && back.outcome == "adopted" && back.how == "authority");
     assert (back.summary () == "Ashford, motion %s: Steel, period 4, adopted, amended to 85 t (proposed 90), by the named authority under rules version 1.".printf (p.id));
     plan.settings.trusted_keys.add (fpr);
-    var answer = Planner.Decisions.take_answer (plan, back, back.signer);
+    var dir = DirUtils.make_tmp ("decision-reviews-XXXXXX");
+    var decision_path = Path.build_filename (dir, "planner.decision");
+    FileUtils.set_contents (decision_path, file);
+    var decision = yield Planner.ImportPreview.decision (plan, decision_path);
+    assert (decision.applicable && plan.answers.length == 0);
+    back.amount++;
+    try { Planner.Decisions.take_answer (plan, back, back.signer); error ("post-verification change taken in"); }
+    catch (IOError.INVALID_DATA e) {}
+    back.amount = 85;
+    plan = Planner.Plan.from_json (decision.accept (plan).to_json ());
+    assert (plan.imports.entries[0].revision == d.reference ());
+    assert ((yield Planner.ImportPreview.decision (plan, decision_path)).duplicates == 1);
+    var answer = plan.answers[0];
     assert (answer.amount == 85 && answer.proposal == q.reference () && Planner.Decisions.find (plan, 4, "steel") == null);
     try { Planner.Decisions.take_answer (plan, back, back.signer); error ("replayed decision taken in"); }
     catch (IOError.EXISTS e) {}
@@ -98,7 +139,17 @@ async void decisions_back () throws Error {
     Resources.request_sent (s, req, x, "2026-11-05");
     var incoming = yield Exchange.Request.verify (signed_request);
     assert (incoming.signer == fpr && incoming.reference () == req.reference);
-    var rp = org.submit_request (incoming);
+    incoming.period++;
+    try { org.submit_request (incoming); error ("changed request submitted after verification"); }
+    catch (IOError.INVALID_DATA e) {}
+    incoming.period--;
+    var request = yield Council.ImportPreview.read (org, "ore.request", signed_request);
+    assert (request.applicable && request.body ().contains ("900 t") && org.proposals.length == 1);
+    org = request.accept (org);
+    var rp = org.proposal (request.motion);
+    assert ((yield Council.checked_original (rp.source)) == signed_request);
+    var seen = yield Council.ImportPreview.read (Council.Organization.from_json (org.to_json ()), "ore.request", signed_request);
+    assert (!seen.applicable && seen.duplicates == 1);
     try { org.submit_request (incoming); error ("duplicate request accepted"); }
     catch (IOError.EXISTS e) {}
     try { yield Exchange.Request.verify (signed_request.replace ("\n900\n", "\n9000\n")); error ("changed request accepted"); }
@@ -114,7 +165,22 @@ async void decisions_back () throws Error {
     s.council_keys.add (fpr);
     try { Planner.Decisions.take_answer (plan, rback, rback.signer); error ("Planner took in a Resources decision"); }
     catch (IOError.INVALID_DATA e) {}
-    Resources.take_request_decision (s, rback, rback.signer);
+    var reply_path = Path.build_filename (dir, "resources.decision");
+    FileUtils.set_contents (reply_path, rfile);
+    assert (!(yield Planner.ImportPreview.decision (plan, reply_path)).applicable);
+    assert (!(yield Resources.ImportPreview.decision (s, decision_path)).applicable);
+    var reply = yield Resources.ImportPreview.decision (s, reply_path);
+    assert (reply.applicable && req.state == "sent" && s.imports.entries.length == 0);
+    rback.period++;
+    try { Resources.take_request_decision (s, rback, rback.signer); error ("changed decision taken in"); }
+    catch (Resources.StoreError e) {}
+    rback.period--;
+    s = Resources.Store.from_json (reply.accept (s).to_json ());
+    req = Resources.find_request (s, req.number);
+    assert (s.imports.entries[0].revision == rd.reference () && (yield Resources.ImportPreview.decision (s, reply_path)).duplicates == 1);
+    FileUtils.remove (reply_path);
+    FileUtils.remove (decision_path);
+    DirUtils.remove (dir);
     assert (req.state == "agreed" && req.agreed == 750 && Resources.outstanding (s, req) == 750 && s.on_hand (ore.id) == 0);
     try { Resources.take_request_decision (s, rback, rback.signer); error ("replayed decision taken in by Resources"); }
     catch (Resources.StoreError e) {}
@@ -156,6 +222,30 @@ async void needs_to_planner () throws Error {
     // Planner: the signature first, then the file
     var plan = Planner.Example.small_economy ();
     plan.needs = new GenericArray<Planner.Need> ();       // the example's own R-2026-001 for Ashford is another request
+    string sidecar = paths[2] + ".asc";
+    try { yield Exchange.ImportFile.load (sidecar); error ("missing signature taken as unsigned"); }
+    catch (FileError.NOENT err) {}
+    FileUtils.set_contents (sidecar, "broken");
+    try { yield Exchange.ImportFile.load (paths[2]); error ("broken signature taken as unsigned"); }
+    catch (IOError.INVALID_DATA err) {}
+    FileUtils.set_contents (sidecar, sig);
+    var checked = yield Exchange.ImportFile.load (sidecar);
+    assert (checked.signer == fpr && checked.text == text && checked.path == paths[2]);
+    plan.settings.trusted_keys.add ("UNRELATED");
+    assert (!new Planner.ImportPreview (plan, checked).applicable);
+    plan.settings.trusted_keys.add (fpr);
+    assert (new Planner.ImportPreview (plan, checked).applicable);
+    string upper = paths[2] + ".ASC";
+    FileUtils.set_contents (upper, sig);
+    try { yield Exchange.ImportFile.load (paths[2]); error ("ambiguous signatures"); }
+    catch (IOError.INVALID_DATA err) {}
+    FileUtils.remove (sidecar);
+    assert ((yield Exchange.ImportFile.load (paths[2])).signer == fpr);
+    FileUtils.remove (upper);
+    FileUtils.set_data (sidecar, new uint8[] { 'x', 0, 'y' });
+    try { Exchange.read_text (sidecar); error ("ignored text after embedded zero"); }
+    catch (IOError.INVALID_DATA err) {}
+    FileUtils.remove (sidecar);
     assert ((yield Exchange.Signed.verify (text, sig)) == fpr);
     try { yield Exchange.Signed.verify (text.replace (",60,", ",0,"), sig); error ("a changed needs file accepted"); }
     catch (Error err) {}
@@ -216,6 +306,13 @@ private void storage () throws Error {
     print ("Private record creation, replacement and failed saves passed.\n");
 }
 
+private async void exchanges () throws Error {
+    yield exercise ();
+    yield decisions_back ();
+    yield needs_to_planner ();
+    yield Ashford.run (DirUtils.make_tmp ("ashford-XXXXXX"));
+}
+
 int main (string[] args) {
     if (args.length == 2 && args[1] == "--storage-only") {
         try { storage (); } catch (Error e) { error ("%s", e.message); }
@@ -223,15 +320,9 @@ int main (string[] args) {
     }
     if (Environment.get_variable ("TEST_FINGERPRINT") == null) return 2;
     var loop = new MainLoop ();
-    exercise.begin ((o, r) => {
-        try { exercise.end (r); } catch (Error e) { error ("%s", e.message); }
-        decisions_back.begin ((o2, r2) => {
-            try { decisions_back.end (r2); } catch (Error e) { error ("%s", e.message); }
-            needs_to_planner.begin ((o3, r3) => {
-                try { needs_to_planner.end (r3); } catch (Error e) { error ("%s", e.message); }
-                loop.quit ();
-            });
-        });
+    exchanges.begin ((o, r) => {
+        try { exchanges.end (r); } catch (Error e) { error ("%s", e.message); }
+        loop.quit ();
     });
     loop.run ();
     print ("Signed Planner to Council exchange, decisions back to Planner and Resources, and needs to Planner, passed.\n");

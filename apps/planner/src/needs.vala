@@ -163,7 +163,7 @@ namespace Needs {
             p.problems.add ("The first line has to name the columns: " + HEADER);
             return p;
         }
-        var seen = new GenericArray<string> ();
+        var seen = new HashTable<string, Line> (str_hash, str_equal);
         for (int i = start + 1; i < lines.length; i++) {
             var raw = lines[i];
             if (raw.strip () == "" || raw.chug ().has_prefix ("#")) continue;
@@ -177,9 +177,6 @@ namespace Needs {
             if (council == null) { p.problems.add ("Line %d: no council called \"%s\" (add it in Councils first).".printf (at, PlanCsv.get (f, c_c))); continue; }
             l.council = council.name;
             string key = l.council + "\n" + l.id;
-            bool twice = false;
-            for (int k = 0; k < seen.length; k++) if (seen[k] == key) twice = true;
-            if (twice) { p.problems.add ("Line %d: %s's %s is in the file twice; the first is kept.".printf (at, l.council, l.id)); continue; }
             var prod_name = PlanCsv.get (f, c_pr);
             Product? product = plan.product (prod_name);
             if (product == null)
@@ -198,8 +195,6 @@ namespace Needs {
                 p.problems.add ("Line %d: the period and the period it's due have to be whole numbers from 1.".printf (at));
                 continue;
             }
-            var closed = Closings.refused (plan, l.period);
-            if (closed != null) { p.problems.add ("Line %d: %s".printf (at, closed)); continue; }
             if (!PlanCsv.num (PlanCsv.get (f, c_a), out l.amount) || !PlanCsv.num (PlanCsv.get (f, c_del), out l.delivered)
                 || !PlanCsv.num (PlanCsv.get (f, c_can), out l.cancelled) || l.amount <= 0) {
                 p.problems.add ("Line %d: the amount has to be a number above 0, and delivered and cancelled numbers from 0.".printf (at));
@@ -215,10 +210,23 @@ namespace Needs {
                 if (!known_kind (l.kind)) { p.problems.add ("Line %d: \"%s\" isn't a kind of need (%s).".printf (at, l.kind, string.joinv (", ", KINDS))); continue; }
             }
             if (c_n >= 0) l.note = PlanCsv.get (f, c_n);
-            seen.add (key);
+            var earlier = seen[key];
+            if (earlier != null) {
+                if (earlier.product == l.product && earlier.period == l.period && earlier.due == l.due &&
+                    earlier.amount == l.amount && earlier.delivered == l.delivered && earlier.cancelled == l.cancelled &&
+                    earlier.kind == l.kind && earlier.note == l.note) p.duplicates.add (l);
+                else p.problems.add ("Line %d gives different terms or figures for %s's %s in the same file.".printf (at, l.council, l.id));
+                continue;
+            }
+            seen[key] = l;
 
             var held = find (plan, l.council, l.id);
-            if (held == null) { p.added.add (l); continue; }
+            var closed = Closings.refused (plan, l.period);
+            if (held == null) {
+                if (closed != null) p.problems.add ("Line %d: %s".printf (at, closed));
+                else p.added.add (l);
+                continue;
+            }
             if (held.product != l.product || !same (held.amount, l.amount) || held.due != l.due) {
                 p.problems.add ("Line %d: %s differs from the request held (%s %s of %s, due in period %d). A changed request needs a new reference.".printf (
                     at, l.id, Engine.fmt (held.amount), product.unit, product.name, held.due));
@@ -237,6 +245,7 @@ namespace Needs {
                 continue;
             }
             if (l.period < newest) { p.obsolete.add (l); continue; }
+            if (closed != null) { p.problems.add ("Line %d: %s".printf (at, closed)); continue; }
             var before = held.at (l.period);
             if (before != null && (l.delivered < before.delivered - 1e-9 || l.cancelled < before.cancelled - 1e-9)) {
                 p.problems.add ("Line %d: %s shows less delivered or cancelled than period %d did. Running totals never fall; correct it by hand if they should.".printf (
@@ -250,6 +259,14 @@ namespace Needs {
 
     /// Takes the previewed changes in. Returns how many needs changed.
     public int apply (Plan plan, Preview p) {
+        if (p.problems.length > 0) return 0;
+        foreach (var l in p.added)
+            if (find (plan, l.council, l.id) != null || Closings.is_closed (plan, l.period)) return 0;
+        foreach (var l in p.updated) {
+            var n = find (plan, l.council, l.id);
+            if (n == null || Closings.is_closed (plan, l.period)) return 0;
+            foreach (var update in n.updates) if (update.period >= l.period) return 0;
+        }
         string when = now_iso ();
         for (int i = 0; i < p.added.length; i++) {
             var l = p.added[i];

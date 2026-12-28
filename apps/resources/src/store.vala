@@ -7,7 +7,7 @@
 namespace Resources {
 
 public const string FORMAT = "crimson-resources";
-public const int VERSION = 1;
+public const int VERSION = 2;
 public const string DEFAULT_HANDLER = "The organisation";
 
 public errordomain StoreError { REFUSED }
@@ -168,7 +168,7 @@ public string today () {
 }
 
 public bool is_date (string s) {
-    if (s.length != 10 || s[4] != '-' || s[7] != '-') return false;
+    if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.match (s) || s.length != 10) return false;
     int y = int.parse (s.substring (0, 4)), m = int.parse (s.substring (5, 2)), d = int.parse (s.substring (8, 2));
     return y > 1900 && m >= 1 && m <= 12 && d >= 1 && d <= Date.get_days_in_month ((DateMonth) m, (DateYear) y);
 }
@@ -345,6 +345,7 @@ public class Store : Object {
     public GenericArray<Item> items = new GenericArray<Item> ();
     public GenericArray<Place> places = new GenericArray<Place> ();
     public GenericArray<Period> periods = new GenericArray<Period> ();
+    public Commitments commitments = new Commitments ();
     public GenericArray<Movement> movements = new GenericArray<Movement> ();
     /// The stocktakes: when, which places, how many lines and differences (the differences are `counted` movements).
     public GenericArray<Stocktake> stocktakes = new GenericArray<Stocktake> ();
@@ -364,6 +365,7 @@ public class Store : Object {
     public GenericArray<string> council_keys = new GenericArray<string> ();
     /// Where it's saved; "" for the example.
     public string path = "";
+    public Exchange.ImportHistory imports = new Exchange.ImportHistory ();
 
     public Store (string council) {
         this.council = council;
@@ -484,6 +486,8 @@ public class Store : Object {
     public void set_calendar (string first_day, int days, int count) throws StoreError {
         if (!is_date (first_day)) throw new StoreError.REFUSED ("Give the first day as 2026-07-01.");
         if (days < 1 || count < 1) throw new StoreError.REFUSED ("A period needs at least a day.");
+        if ((int64) days * count - 1 > days_between (first_day, "9999-12-31"))
+            throw new StoreError.REFUSED ("The calendar goes beyond the last supported date. Check its start and period length.");
         for (int i = 0; i < closings.length; i++) {
             int n = closings[i].period;
             var was = period (n);
@@ -541,10 +545,24 @@ public class Store : Object {
             if (e.quantity > there + 1e-9)
                 throw new StoreError.REFUSED ("There's only %s %s of %s at %s. Record what came in first, or count it.".printf (
                     quantity_text (there), it.unit, it.name, place_name (from)));
+            check_available (it.id, from, e.quantity, date);
         }
         return seal (date, e.kind, it.id, e.quantity, from, to, e.workplace, e.purpose.strip (),
                      e.handler.strip ().length > 0 ? e.handler.strip () : (handlers.length > 0 ? handlers[0] : DEFAULT_HANDLER),
                      e.note.strip (), 0);
+    }
+
+    /// Validate the running balance for every line. No caller sees an incomplete stocktake or parts list.
+    internal GenericArray<Movement> record_batch (GenericArray<Entry> batch) throws StoreError {
+        var posted = new GenericArray<Movement> ();
+        int start = movements.length;
+        try {
+            foreach (var line in batch) posted.add (record (line));
+        } catch (StoreError e) {
+            while (movements.length > start) movements.remove_index (movements.length - 1);
+            throw e;
+        }
+        return posted;
     }
 
     private Movement seal (string date, string kind, string item_id, double quantity, string from, string to, string workplace,
@@ -587,6 +605,7 @@ public class Store : Object {
         var d = date.length > 0 ? date : today ();
         if (d < m.date) d = m.date;
         open_for (d);
+        if (m.to != "") check_available (m.item, m.to, m.quantity, d);
         return seal (d, m.kind, m.item, m.quantity, m.to, m.from, m.workplace, m.purpose,
                      handler.strip ().length > 0 ? handler.strip () : m.handler, reason.strip (), number);
     }
@@ -614,6 +633,19 @@ public class Store : Object {
             if (m.from.length > 0 && (place_id.length == 0 || m.from == place_id)) total -= m.quantity;
         }
         return Math.fabs (total) < 1e-9 ? 0 : total;
+    }
+
+    public double available (string item_id, string place_id = "", string upto = "") {
+        double free = on_hand (item_id, place_id, upto) - commitments.total (item_id, place_id, upto);
+        return Math.fabs (free) < 1e-9 ? 0 : free;
+    }
+
+    private void check_available (string item, string place, double quantity, string date) throws StoreError {
+        if (commitments.entries.length == 0) return;
+        double free = commitments.minimum (this, item, place, date);
+        if (free <= 0 || quantity - free >= 1e-9)
+            throw new StoreError.REFUSED ("Only %s is available at %s on that date after allowing for later movements and commitments. Check Stock before releasing anything.".printf (
+                quantity_text (free), place_name (place)));
     }
 
     /// Where an item is: the places holding any, most first.
@@ -657,11 +689,11 @@ public class Store : Object {
     public double lasts (string item_id, string now = today ()) {
         double rate = use_rate (item_id, now);
         if (rate <= 0) return -1;
-        return on_hand (item_id) / rate;
+        return available (item_id, "", now) / rate;
     }
 
     public Standing standing (Item it, string now = today ()) {
-        double have = on_hand (it.id);
+        double have = available (it.id, "", now);
         if (it.floor > 0 && have < it.floor) return Standing.SHORT;
         double l = lasts (it.id, now);
         if (l < 0) return have > 0 || it.floor > 0 ? Standing.ENOUGH : Standing.UNUSED;
@@ -700,10 +732,17 @@ public class Store : Object {
         var b = new Json.Builder ();
         b.begin_object ();
         J.put (b, "format", FORMAT);
-        J.puti (b, "version", VERSION);
+        J.puti (b, "version", commitments.entries.length == 0 ? 1 : VERSION);
+        if (commitments.entries.length > 0) {
+            J.put (b, "commitment-head", commitments.entries[commitments.entries.length - 1].hash);
+            b.set_member_name ("commitments"); b.begin_array ();
+            foreach (var h in commitments.entries) h.write (b);
+            b.end_array ();
+        }
         J.put (b, "council", council);
         J.put (b, "region", region);
         J.put (b, "plan-file", plan_file);
+        imports.write (b);
         b.set_member_name ("handlers"); b.begin_array ();
         for (int i = 0; i < handlers.length; i++) b.add_string_value (handlers[i]);
         b.end_array ();
@@ -745,6 +784,7 @@ public class Store : Object {
         var s = new Store (J.s (o, "council", "Council"));
         s.region = J.s (o, "region");
         s.plan_file = J.s (o, "plan-file");
+        s.imports.read (o);
         if (o.has_member ("handlers") && o.get_member ("handlers").get_node_type () == Json.NodeType.ARRAY) {
             s.handlers = new GenericArray<string> ();
             foreach (var n in o.get_array_member ("handlers").get_elements ())
@@ -765,6 +805,7 @@ public class Store : Object {
         if (o.has_member ("council-keys") && o.get_member ("council-keys").get_node_type () == Json.NodeType.ARRAY)
             foreach (var n in o.get_array_member ("council-keys").get_elements ())
                 if (n.get_node_type () == Json.NodeType.VALUE && n.get_value_type () == typeof (string)) s.council_keys.add (n.get_string ());
+        if (J.i (o, "version", 1) == 2 || o.has_member ("commitments")) s.commitments.read (s, o);
         return s;
     }
 

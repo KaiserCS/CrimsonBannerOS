@@ -10,12 +10,13 @@ base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), d
         cc.find_library('m', required: false)]
 
 # the records, the rules and the minutes: no GTK, so the tests run anywhere
-model = files('src/model.vala', 'src/rules.vala', 'src/organization.vala', 'src/minutes.vala',
+model = files('src/model.vala', 'src/rules.vala', 'src/organization.vala', 'src/imports.vala', 'src/minutes.vala',
                 'src/example.vala', 'src/local.vala')
 
 model += [configure_file(input: get_option('tree') / 'apps/exchange/quota.vala', output: 'quota.vala', copy: true)]
 # signed requests from Resources and decisions sent back (records.vala), and the detached signing they use
-model += [configure_file(input: get_option('tree') / 'apps/exchange/signed.vala', output: 'signed.vala', copy: true),
+model += [configure_file(input: get_option('tree') / 'apps/exchange/imports.vala', output: 'exchange-imports.vala', copy: true),
+          configure_file(input: get_option('tree') / 'apps/exchange/signed.vala', output: 'signed.vala', copy: true),
           configure_file(input: get_option('tree') / 'apps/exchange/records.vala', output: 'records.vala', copy: true)]
 
 unit = executable('council-unit', model, 'test/unit.vala', dependencies: base)
@@ -35,8 +36,9 @@ if get_option('app')
   foreach f : ['helper', 'answer', 'picker']
     models_client += configure_file(input: tree / 'apps/models/client' / f + '.vala', output: 'models-' + f + '.vala', copy: true)
   endforeach
+  review = configure_file(input: tree / 'apps/exchange/review.vala', output: 'review.vala', copy: true)
   save_warning = configure_file(input: tree / 'apps/exchange/save-warning.vala', output: 'save-warning.vala', copy: true)
-  executable('crimson-council', model, save_warning, theme, theme_resources, models_client, 'src/window.vala', 'src/local-panel.vala',
+  executable('crimson-council', model, save_warning, review, theme, theme_resources, models_client, 'src/window.vala', 'src/local-panel.vala',
     'src/main.vala',
     dependencies: base + [gtk], install: true)
   install_data('crimson-council.desktop', install_dir: get_option('datadir') / 'applications')

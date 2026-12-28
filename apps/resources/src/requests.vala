@@ -24,6 +24,8 @@ public class Request : Object {
     /// The signed request's reference (SHA-256), once sent, and when it was signed.
     public string reference = "";
     public string sent_on = "";
+    /// Period on the signed record, including 0 for no calendar. Older files didn't keep it separately.
+    public int sent_period = -1;
     /// Council's decision: its record's reference, the key that signed it, the motion and decision numbers, the
     /// amount agreed (as amended), how it was decided, and the day.
     public string decision = "";
@@ -43,6 +45,7 @@ public class Request : Object {
         J.put (b, "number", number); J.put (b, "date", date); J.put (b, "item", item); J.putd (b, "quantity", quantity);
         J.put (b, "needed-by", needed_by); J.put (b, "workplace", workplace); J.put (b, "reason", reason); J.put (b, "state", state);
         J.put (b, "reference", reference); J.put (b, "sent-on", sent_on); J.put (b, "decision", decision); J.put (b, "signer", signer);
+        if (sent_period >= 0) J.puti (b, "sent-period", sent_period);
         J.put (b, "motion", motion); J.put (b, "decision-id", decision_id); J.putd (b, "agreed", agreed); J.put (b, "how", how);
         J.put (b, "decided-on", decided_on);
         if (planner_due > 0) { J.putd (b, "planner-amount", planner_amount); J.puti (b, "planner-due", planner_due); }
@@ -56,6 +59,7 @@ public class Request : Object {
         var st = J.s (o, "state", "asked");
         r.state = st in new string[] { "asked", "sent", "agreed", "refused", "withdrawn" } ? st : "asked";
         r.reference = J.s (o, "reference"); r.sent_on = J.s (o, "sent-on"); r.decision = J.s (o, "decision"); r.signer = J.s (o, "signer");
+        r.sent_period = J.i (o, "sent-period", -1);
         r.motion = J.s (o, "motion"); r.decision_id = J.s (o, "decision-id"); r.agreed = J.d (o, "agreed"); r.how = J.s (o, "how");
         r.decided_on = J.s (o, "decided-on");
         r.planner_amount = J.d (o, "planner-amount"); r.planner_due = J.i (o, "planner-due");
@@ -104,7 +108,8 @@ public Exchange.Request request_record (Store s, Request r) throws Error {
     var it = s.item (r.item);
     if (it == null) throw new StoreError.REFUSED ("%s's item isn't in this file any more.".printf (r.number));
     var x = new Exchange.Request ();
-    x.council = s.council; x.number = r.number; x.period = s.period_of (r.date); x.item = it.id; x.name = it.name; x.unit = it.unit;
+    x.council = s.council; x.number = r.number; x.period = r.sent_period >= 0 ? r.sent_period : s.period_of (r.date);
+    x.item = it.id; x.name = it.name; x.unit = it.unit;
     x.quantity = r.quantity; x.needed_by = r.needed_by; x.for_whom = r.workplace.length > 0 ? s.place_name (r.workplace) : "";
     x.reason = r.reason; x.product = it.product; x.date = r.date;
     x.body ();
@@ -116,6 +121,7 @@ public void request_sent (Store s, Request r, Exchange.Request x, string date = 
     var reference = x.reference ();
     if (r.reference.length > 0 && r.reference != reference) throw new StoreError.REFUSED ("That isn't %s's record.".printf (r.number));
     r.reference = reference;
+    r.sent_period = x.period;
     if (r.state == "asked") { r.state = "sent"; r.sent_on = date; }
 }
 
@@ -133,14 +139,20 @@ public void withdraw_request (Store s, Request r) throws StoreError {
 public Request take_request_decision (Store s, Exchange.Decision d, string signer) throws Error {
     if (d.answers != Exchange.Decision.RESOURCES) throw new StoreError.REFUSED ("This decision answers a Planner proposal: take it in in Planner.");
     if (d.recipient != s.council) throw new StoreError.REFUSED ("This decision is for %s, not %s.".printf (d.recipient, s.council));
-    if (signer.length == 0) throw new StoreError.REFUSED ("Check the decision's signature first.");
+    if (signer == "" || (d.signer != "" && (d.signer != signer || !d.verified ())))
+        throw new StoreError.REFUSED ("Check the decision's signature first.");
     if (s.council_keys.length > 0 && !Exchange.Signed.trusted (signer, s.council_keys))
         throw new StoreError.REFUSED ("It's signed by %s, which isn't one of the council's keys (Requests).".printf (Exchange.Signed.spaced (signer)));
     Request? r = null;
     for (int i = 0; i < s.requests.length; i++) if (s.requests[i].reference == d.proposal && d.proposal.length > 0) r = s.requests[i];
     if (r == null) throw new StoreError.REFUSED ("It answers a request this file has no record of sending (%s, %s).".printf (d.motion, d.name));
+    if (d.period != (r.sent_period >= 0 ? r.sent_period : s.period_of (r.date)))
+        throw new StoreError.REFUSED ("The decision's period doesn't match %s. Check the signed request with Council.".printf (r.number));
     if (d.item != r.item || Math.fabs (d.proposed - r.quantity) > 1e-9)
         throw new StoreError.REFUSED ("The decision's item or amount asked for doesn't match %s.".printf (r.number));
+    var it = s.item (r.item);
+    if (it == null || d.unit != it.unit)
+        throw new StoreError.REFUSED ("The decision's unit doesn't match the item on %s. Check the request with Council.".printf (r.number));
     var reference = d.reference ();
     if (r.decision == reference) throw new StoreError.REFUSED ("This decision on %s was already taken in.".printf (r.number));
     if (r.decision.length > 0 && d.supersedes != r.decision)

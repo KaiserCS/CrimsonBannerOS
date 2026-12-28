@@ -460,8 +460,31 @@ void periods () throws Error {
     var r = read_quotas (s, q, 2, "quotas-period-2.csv");
     check (r.lines.length == 1 && r.problems.length == 1 && r.others == 1 && r.lines[0].product == "steel", "this council's quotas, by the plan's names");
     take_quotas (s, r);
+    check (quotas_for (s, 2).length == 0, "a partial import cannot replace this period's quotas");
+    q = q.replace ("Western Region,Ashby,Bread,t,4\n", "");
+    take_quotas (s, read_quotas (s, q, 2, "quotas-period-2.csv"));
+    take_quotas (s, r);
+    check (quotas_for (s, 2).length == 1 && quotas_for (s, 2)[0].amount == 180, "an incomplete replacement leaves all existing quotas in place");
     take_quotas (s, read_quotas (s, q.replace ("180", "170"), 2, "again.csv"));
     check (quotas_for (s, 2).length == 1 && quotas_for (s, 2)[0].amount == 170, "a period's quotas replaced");
+    var mixed = "council,product,unit,quota\nAshby,Grain,t,50\nAshby,Steel,kg,9000\n";
+    var conflict = read_quotas (s, mixed, 2, "mixed.csv");
+    check (conflict.lines.length == 0 && conflict.problems.length == 1 && conflict.problems[0].contains ("kg"),
+           "a conflicting unit refuses the entire replacement");
+    take_quotas (s, conflict);
+    check (quotas_for (s, 2).length == 1 && quotas_for (s, 2)[0].amount == 170, "the earlier quota is intact");
+    var legacy = read_quotas (s, "council,product,quota\nAshby,Steel,80\n", 2, "old.csv");
+    check (legacy.lines.length == 1 && legacy.lines[0].unit == "t", "a file without a unit column uses the plan unit");
+    check (read_quotas (s, mixed.replace ("kg", ""), 2, "empty.csv").lines.length == 0, "a blank unit is refused");
+    var local = new Store ("Ashby");
+    local.add_item ("Steel", "t", "goods", "steel");
+    check (read_quotas (local, "council,product,unit,quota\nAshby,Steel,kg,9000\n", 2, "local.csv").lines.length == 0,
+           "a linked item's unit is checked without a plan file");
+    follow_plan (local, plan, "plan.json", "2026-09-10");
+    local.add_item ("Offcuts", "kg", "material", "steel");
+    var links = read_quotas (local, q, 2, "stock.csv");
+    check (links.lines.length == 0 && links.problems[0].contains ("Offcuts"),
+           "a second linked item in a different unit would distort the stock comparison");
     near (capacity_for (s, "steel", 2), 200, "set against the capacity stated");
     near (held (s, "steel"), 125, "and the stock held");
     check (read_quotas (s, "a,b\n", 2, "x").problems[0].contains ("isn't a Planner quota file"), "not a quota file");
@@ -526,6 +549,17 @@ void requests () throws Error {
     check (r.state == "sent" && r.sent_on == "2026-08-02" && r.reference == x.reference (), "sent once; signing it again keeps it");
     try { withdraw_request (s, r); check (false, "withdrawn here after it was sent"); } catch (StoreError e) {}
 
+    var wrong_period = decision_on (x, "adopted", 75);
+    wrong_period.period++;
+    check (request_refused (s, wrong_period, "FPR", "period"), "a decision on the wrong period");
+    var calendar = Store.from_json (s.to_json ());
+    calendar.set_calendar ("2026-07-01", 15, 6);
+    check (request_record (calendar, calendar.requests[0]).reference () == x.reference (), "the original signing period survives a calendar change");
+    take_request_decision (calendar, decision_on (x, "adopted", 75), "FPR");
+    var old_request = Store.from_json (s.to_json ().replace ("sent-period", "missing-period"));
+    check (request_refused (old_request, wrong_period, "FPR", "period"), "legacy request dates checked");
+    take_request_decision (old_request, decision_on (x, "adopted", 75), "FPR");
+
     var planner = decision_on (x, "adopted", 75);
     planner.answers = Exchange.Decision.PLANNER;
     check (request_refused (s, planner, "FPR", "Planner"), "a Planner decision");
@@ -535,6 +569,10 @@ void requests () throws Error {
     var changed = decision_on (x, "adopted", 75);
     changed.proposed = 80;
     check (request_refused (s, changed, "FPR", "doesn't match"), "a different amount asked for");
+    changed.proposed = x.quantity;
+    changed.unit = "kg";
+    check (request_refused (s, changed, "FPR", "unit") && r.state == "sent" && r.decision == "",
+           "a different unit leaves the request unanswered");
     check (request_refused (s, decision_on (x, "adopted", 75), "", "signature"), "unsigned");
     s.council_keys.add ("COUNCILKEY");
     check (request_refused (s, decision_on (x, "adopted", 75), "OTHERKEY", "isn't one of the council's keys"), "an untrusted key");
@@ -665,9 +703,156 @@ void needs_file () throws Error {
     check (Store.from_json (s.to_json ().replace ("\"needs\"", "\"old-needs\"")).closing (2).needs == "", "older closings open");
 }
 
+void reviews () throws Error {
+    var s = new Store ("Ashford");
+    var steel = s.add_item ("Steel", "t", "goods", "steel", 0.4);
+    s.add_item ("Oil", "l", "material");
+    s.record (entry ("2026-08-01", "made", steel, 35, null, s.add_place ("Store")));
+    var plan = """{"name":"West","products":[{"id":"steel","name":"Steel","unit":"t","stockCover":0.75},
+        {"id":"grain","name":"Grain","unit":"t","stockCover":0.3}],
+        "regions":[{"name":"Western Region","councils":[{"name":"Ashford"}]}],"calendar":{"start":"2026-07-01","days":30}}""";
+    var now = "2026-08-04";
+    var file = new Exchange.ImportFile ("/plans/west.plan.json", plan);
+    var before = s.to_json ();
+    var follow = new ImportPreview.plan (s, file, now);
+    check (follow.applicable && follow.body ().contains ("unlinked") && follow.body ().contains ("0.4 → 0.75")
+        && follow.body ().contains ("2026-07-31"), "plan dates, product links, cover and unlinked items previewed");
+    check (s.to_json () == before && s.plan_file == "", "a preview doesn't touch the council's records");
+    s = Store.from_json (follow.accept (s).to_json ());
+    check (s.plan_file == file.path && s.periods.length == 3 && s.items[0].cover == 0.75, "accepted catalogue survives reopening");
+    check (s.movements[0].period == 0 && s.period_of (s.movements[0].date) == 2 && s.broken_at () == 0, "the sealed movement stays as recorded");
+    check (new ImportPreview.plan (s, file, now).duplicates == 1, "a repeated plan is identified");
+    foreach (var bad in new string[] {
+        plan.replace ("2026-07-01", "2026-07-10"), plan.replace ("2026-07-01", "2026-07-00"),
+        plan.replace ("2026-07-01", "9999-12-31"), plan.replace ("30}", "1.5}"),
+        plan.replace ("grain", "steel"), plan.replace ("Grain", "STEEL"),
+        plan.replace ("steel", "mill"), plan.replace ("\"t\"", "\"kg\""), plan.replace ("\"id\":\"grain\"", "\"id\":\"\"")
+    }) {
+        var invalid = new ImportPreview.plan (s, new Exchange.ImportFile ("other.json", bad), now);
+        check (!invalid.applicable && invalid.problems > 0, "unresolved date, ID or link refused");
+    }
+    var changed = new ImportPreview.plan (s, new Exchange.ImportFile ("change.json", plan.replace ("0.75", "0.8")), now);
+    s = Store.from_json (changed.accept (s).to_json ());
+    check (new ImportPreview.plan (s, file, now).obsolete == 1, "superseded catalogue skipped");
+    var standalone = new ImportPreview.plan (s, new Exchange.ImportFile ("older.json",
+        """{"products":[{"id":"steel","name":"Steel","unit":"t"}]}"""), now);
+    check (standalone.applicable && standalone.accept (s).periods.length == 3, "a plan without dates keeps the existing calendar");
+
+    var csv = "council,product,unit,quota\nAshford,Steel,t,80\nAshford,grain,t,10\nOther,Steel,t,1\n";
+    var quotas = new Exchange.ImportFile ("quotas-period-3.csv", csv + "Ashford,steel,t,80\n");
+    var original = new ImportPreview.quotas (s, quotas, now);
+    check (original.duplicates == 1 && original.body ().contains ("Held 35 t") && original.body ().contains ("period 3"), "one row per product and the period in the name");
+    var tmp = DirUtils.make_tmp ("resources-preview-XXXXXX");
+    var local = Path.build_filename (tmp, "test.resources");
+    s.path = local;
+    try {
+        try { original.accept (s); check (false, "a changed destination"); } catch (IOError.BUSY e) {}
+        s.save ();
+        before = s.to_json ();
+        s.path = Path.build_filename (local, "child");
+        var failure = new ImportPreview.quotas (s, quotas, now);
+        try { failure.accept (s, true); check (false, "an impossible write"); } catch (FileError e) {}
+        check (s.to_json () == before && Store.load (local).to_json () == before, "failed save keeps memory and the previous file intact");
+        s.path = local;
+        var first = new ImportPreview.quotas (s, quotas, now);
+        var applied = first.accept (s, true);
+        check (!first.applicable && applied.to_json () == Store.load (local).to_json (), "only the accepted figures saved");
+        s = Store.load (local);
+    } finally { FileUtils.remove (local); DirUtils.remove (tmp); }
+    var reordered = "council,product,unit,quota\nAshford,Grain,t,10.0\nAshford,steel,t,80\n";
+    var duplicate = new ImportPreview.quotas (s, new Exchange.ImportFile ("quotas-period-3-Ashford.csv", reordered), now);
+    check (!duplicate.applicable && duplicate.duplicates == 1, "council share is a duplicate of combined quotas");
+    before = s.to_json ();
+    foreach (var bad in new string[] {
+        csv.replace ("grain", "paper"), csv.replace ("grain,t,10", "grain,kg,10"),
+        csv + "Ashford,Steel,t,81\n", csv.replace ("Ashford,grain,t,10\n", ""),
+        csv.replace ("unit,quota", "quota,quota"), csv.replace ("Steel,t,80", "Steel,t,8,0"),
+        "period,council,product,unit,quota\n4,Ashford,steel,t,75\n4,Ashford,grain,t,10\n"
+    }) {
+        var invalid = new ImportPreview.quotas (s, new Exchange.ImportFile (quotas.path, bad), now);
+        check (!invalid.applicable && invalid.problems > 0, "no partial or conflicting quota replacement");
+        try { invalid.accept (s); check (false, "accepted a partial replacement"); } catch (IOError.INVALID_DATA e) {}
+    }
+    check (s.to_json () == before, "all original quotas and movements remain");
+    var next = new ImportPreview.quotas (s, new Exchange.ImportFile (quotas.path, csv.replace ("80", "75")), now);
+    check (next.body ().contains ("80 t → 75 t"), "the quota correction is visible");
+    var held = Store.from_json (next.accept (s).to_json ());
+    check (new ImportPreview.quotas (held, quotas, now).obsolete == 1 && held.quotas[0].amount == 75, "a replay can't roll back a quota correction");
+    check (held.imports.entries[3].prior == held.imports.entries[2].revision, "references survive reopening");
+    var legacy = new ImportPreview.quotas (held, new Exchange.ImportFile ("old.csv", "council,product,quota\nAshford,steel,45\n"), now);
+    check (legacy.body ().contains ("suggested period 2") && legacy.body ().contains ("omits units"), "legacy assumptions must be visible");
+    held.add_place ("Warehouse");
+    try { legacy.accept (held); check (false, "accepted a stale review"); } catch (IOError.BUSY e) {}
+    check (held.broken_at () == 0 && held.movements.length == 1 && held.on_hand (steel.id) == 35, "only the recorded movement changed stock");
+}
+
+void commitments () throws Error {
+    var s = new Store ("Ashford");
+    s.set_calendar ("2026-01-01", 30, 3);
+    var at = s.add_place ("Main store");
+    var other = s.add_place ("Yard");
+    var steel = s.add_item ("Steel", "t", "goods", "steel");
+    var bolts = s.add_item ("Bolts", "units", "part");
+    s.record (entry ("2026-01-01", "received", steel, 35, null, at));
+    s.record (entry ("2026-01-01", "received", bolts, 8, null, at));
+    var old = Store.from_json (s.to_json ());
+    check (old.commitments.entries.length == 0 && old.available (steel.id) == 35, "legacy stock is available");
+    var report = report_csv (s, 1);
+    var h = s.commitments.reserve (s, steel.id, at.id, "reserved", 10, "2026-01-03");
+    check (s.on_hand (steel.id) == 35 && s.available (steel.id) == 25 && s.movements.length == 2, "reserve without withdrawal");
+    check (s.available (steel.id, at.id, "2026-01-02") == 35 && report == report_csv (s, 1), "history and physical figures stay intact");
+    foreach (var kind in HOLD_KINDS) {
+        try { s.commitments.reserve (s, steel.id, at.id, kind, 26, "2026-01-04"); check (false, "overlap"); }
+        catch (StoreError e) {}
+    }
+    try { s.commitments.reserve (s, steel.id, other.id, "emergency", 1, "2026-01-04"); check (false, "wrong place"); }
+    catch (StoreError e) {}
+    check (refused (s, entry ("2026-01-04", "moved", steel, 26, at, other), "available"), "transfer blocked");
+    try { s.reverse (1, "recheck", "", "2026-01-04"); check (false, "reverse committed stock"); } catch (StoreError e) {}
+    var places = new GenericArray<string> ();
+    places.add (at.id);
+    var sheet = count_sheet (s, places, "2026-01-05");
+    foreach (var line in sheet) { line.counted = 5; line.reason = "Recount"; }
+    try { record_count (s, sheet, "", "2026-01-05"); check (false, "count below commitment"); } catch (StoreError e) {}
+    check (s.movements.length == 2 && s.stocktakes.length == 0 && s.on_hand (bolts.id) == 8, "no partial count");
+    var machine = add_machine (s, "Mill", at.id);
+    var parts = new GenericArray<PartUse> ();
+    parts.add (new PartUse (bolts.id, 2, at.id));
+    parts.add (new PartUse (steel.id, 26, at.id));
+    try { record_upkeep (s, machine, "2026-01-05", "Repair", parts); check (false, "used reserved part"); } catch (StoreError e) {}
+    check (s.movements.length == 2 && machine.log.length == 0, "no partial upkeep");
+    s.commitments.release (s, h, 2.5, "2026-01-06");
+    near (s.available (steel.id), 27.5, "partial release");
+    check (refused (s, entry ("2026-01-02", "used", steel, 26, at, null), "available"), "backdating cannot spend a later commitment");
+    s.commitments.release (s, h, 7.5, "2026-01-07");
+    try { s.commitments.release (s, h, 1, "2026-01-08"); check (false, "double release"); } catch (StoreError e) {}
+    var damaged = s.commitments.reserve (s, steel.id, at.id, "damaged", 3, "2026-01-08");
+    s.commitments.release (s, damaged, 3, "2026-01-09");
+    s.record (entry ("2026-01-09", "lost", steel, 3, at, null, null, "Damaged beyond repair"));
+    check (s.available (steel.id) == 32 && s.on_hand (steel.id) == 32, "loss deducted once");
+    s.commitments.reserve (s, steel.id, at.id, "quarantined", 2, "2026-01-10");
+    s.commitments.reserve (s, steel.id, at.id, "emergency", 5, "2026-01-11");
+    var dir = DirUtils.make_tmp ("resources-holds-XXXXXX");
+    s.path = Path.build_filename (dir, "ashford.resources.json");
+    s.save ();
+    var back = Store.load (s.path);
+    check (back.available (steel.id) == 25 && back.broken_at () == 0, "separate commitments survive reopening");
+    check (back.commitments.entries.length == 7, "releases remain in the history");
+    FileUtils.remove (s.path);
+    DirUtils.remove (dir);
+    try { Store.from_json (s.to_json ().replace ("commitment-head", "missing-head")); check (false, "missing commitment head"); }
+    catch (StoreError e) {}
+    try { Store.from_json (s.to_json ().replace ("emergency", "reserved")); check (false, "changed commitment accepted"); }
+    catch (StoreError e) {}
+    close_period (s, 1, "Stores", "2026-02-01");
+    try { s.commitments.reserve (s, steel.id, at.id, "reserved", 2, "2026-01-12"); check (false, "closed period"); }
+    catch (StoreError e) {}
+}
+
 int main () {
     try {
         stock_and_reversals ();
+        commitments ();
         chain ();
         planner_figures ();
         words ();
@@ -676,6 +861,7 @@ int main () {
         overview ();
         equipment ();
         periods ();
+        reviews ();
         requests ();
         needs_file ();
     } catch (Error e) {

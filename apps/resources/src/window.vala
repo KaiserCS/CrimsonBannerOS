@@ -1357,7 +1357,12 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         var follow = Crimson.pill (store.plan_products.length == 0 ? "Follow a plan file…" : "Follow the plan file again…");
         follow.halign = Gtk.Align.START;
         follow.clicked.connect (() => choose_plan ());
-        plan.append (follow);
+        var history = Crimson.pill ("Import history");
+        history.clicked.connect (() => Exchange.show_history.begin (this, store.imports));
+        var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        actions.append (follow);
+        actions.append (history);
+        plan.append (actions);
         col.append (plan);
 
         if (store.periods.length == 0) return col;
@@ -1607,54 +1612,49 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         return box;
     }
 
-    private void choose_plan () {
+    private void choose_plan () { choose_import ("Choose the plan file", "Planner plan files", "*.json"); }
+    private void choose_quotas () { choose_import ("Choose Planner's quota file", "Quota files (CSV)", "*.csv"); }
+    private void choose_decision () { choose_import ("Choose Council's decision", "Council decisions", "*.decision"); }
+
+    private void choose_import (string title, string description, string pattern) {
         var d = new Gtk.FileDialog ();
-        d.title = "Choose the plan file";
+        d.title = title;
         var filter = new Gtk.FileFilter ();
-        filter.name = "Planner plan files";
-        filter.add_pattern ("*.json");
+        filter.name = description;
+        filter.add_pattern (pattern);
         var filters = new ListStore (typeof (Gtk.FileFilter));
         filters.append (filter);
         d.filters = filters;
         d.open.begin (this, null, (o, res) => {
             try {
-                var f = d.open.end (res);
-                var path = f.get_path ();
-                if (path == null) return;
-                string text;
-                FileUtils.get_contents (path, out text);
-                string words = "";
-                if (act (() => { words = follow_plan (store, text, path); }) && words.length > 0) { say (words); refresh (); }
-            } catch (Error e) { /* cancelled, or unreadable: said by act when it's the file */ }
+                var path = d.open.end (res).get_path ();
+                if (path == null) throw new IOError.NOT_SUPPORTED ("Choose a local file to review.");
+                review_file.begin (path, pattern);
+            } catch (Gtk.DialogError.DISMISSED e) { /* cancelled */ }
+            catch (Error e) { say (e.message, true); refresh (); }
         });
     }
 
-    private void choose_quotas () {
-        var d = new Gtk.FileDialog ();
-        d.title = "Choose Planner's quota file";
-        var filter = new Gtk.FileFilter ();
-        filter.name = "Quota files (CSV)";
-        filter.add_pattern ("*.csv");
-        var filters = new ListStore (typeof (Gtk.FileFilter));
-        filters.append (filter);
-        d.filters = filters;
-        d.open.begin (this, null, (o, res) => {
-            try {
-                var f = d.open.end (res);
-                var path = f.get_path ();
-                if (path == null) return;
-                string text;
-                FileUtils.get_contents (path, out text);
-                var name = Path.get_basename (path);
-                int period = quota_period_from_name (name);
-                if (period == 0) period = int.max (store.current_period (), 1);
-                var r = read_quotas (store, text, period, name);
-                if (r.lines.length == 0) { say ("%s: %s".printf (name, r.problems[0]), true); refresh (); return; }
-                string words = "Took in %d quota%s for period %d from %s.".printf (r.lines.length, r.lines.length == 1 ? "" : "s", period, name);
-                if (r.problems.length > 0) words += " Left out %d line%s: %s".printf (r.problems.length, r.problems.length == 1 ? "" : "s", r.problems[0]);
-                act (() => { take_quotas (store, r); }, words);
-            } catch (Error e) { /* cancelled */ }
-        });
+    private async void review_file (string path, string pattern) {
+        try {
+            var active = store;
+            ImportPreview preview;
+            if (pattern == "*.decision") preview = yield ImportPreview.decision (active, path);
+            else {
+                var file = yield Exchange.ImportFile.load (path);
+                if (pattern == "*.json") preview = new ImportPreview.plan (active, file);
+                else preview = new ImportPreview.quotas (active, file);
+            }
+            if (store != active) throw new IOError.BUSY ("The council file changed. Review this file again.");
+            if (yield Exchange.review_import (this, preview, persist ? store.path : null)) {
+                store = preview.accept (store, persist);
+                if (persist) save_warning.visible = false;
+                say ("Applied changes from %s. %s".printf (preview.source, preview.summary ()));
+                refresh ();
+            }
+        } catch (Error e) {
+            yield Exchange.review (this, "Import failed", Path.get_basename (path), e.message);
+        }
     }
 
     // ── Requests ──
@@ -1833,45 +1833,6 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         }
     }
 
-    private void choose_decision () {
-        var d = new Gtk.FileDialog ();
-        d.title = "Choose Council's decision";
-        var filter = new Gtk.FileFilter ();
-        filter.name = "Council decisions";
-        filter.add_pattern ("*.decision");
-        var filters = new ListStore (typeof (Gtk.FileFilter));
-        filters.append (filter);
-        d.filters = filters;
-        d.open.begin (this, null, (o, res) => {
-            try {
-                var f = d.open.end (res);
-                if (f.get_path () != null) take_decision.begin (f.get_path (), (o2, r2) => { take_decision.end (r2); refresh (); });
-            } catch (Error e) { /* cancelled */ }
-        });
-    }
-
-    /// Checks a decision (signature, this council, the exact request, the council's keys, not seen before), shows it,
-    /// and keeps it with the request.
-    private async void take_decision (string path) {
-        var name = Path.get_basename (path);
-        try {
-            string text;
-            FileUtils.get_contents (path, out text);
-            var d = yield Exchange.Decision.verify (text);
-            if (d.answers == Exchange.Decision.RESOURCES && d.recipient == store.council) {
-                int answer = yield Crimson.ask (this, "Take in this decision?",
-                    d.summary () + "\n\nSigned by %s. It's kept with the request; nothing is received until it's recorded.".printf (Exchange.Signed.spaced (d.signer)),
-                    { "Cancel", "Take it in" }, 0, 1, false);
-                if (answer != 1) return;
-            }
-            Request? r = null;
-            if (act (() => { r = take_request_decision (store, d, d.signer); }) && r != null)
-                say ("%s: %s.".printf (r.number, request_words (store, r)));
-        } catch (Error e) {
-            say ("%s wasn't taken in: %s".printf (name, e.message), true);
-        }
-    }
-
     // ── Stock ──
 
     private Gtk.Widget stock_page () {
@@ -1982,7 +1943,10 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
             string id = it.id;
             name.clicked.connect (() => show_page ("item", id));
             grid.attach (name, 0, r);
-            var q = plain (amount (it.id, have));
+            var shown = amount (it.id, have);
+            if (store.commitments.total (it.id, at) > 0)
+                shown += "\n" + amount (it.id, store.available (it.id, at)) + " available";
+            var q = plain (shown);
             q.wrap = false;
             q.xalign = 1;
             q.halign = Gtk.Align.END;
@@ -2033,6 +1997,9 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         col.append (plain ("Lasts %s.%s".printf (lasts_text (store.lasts (it.id, now)),
             st == Standing.SHORT ? " It's short." : st == Standing.SURPLUS ? " That's more than it needs." : "")));
 
+        var commitments = new CommitmentPanel (store, it);
+        commitments.recorded.connect (() => { save (); refresh (); });
+        col.append (commitments);
         var by_place = Crimson.panel ();
         by_place.append (Crimson.kicker ("Where it is"));
         var held = store.where (it.id);
@@ -2406,7 +2373,12 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
             r.append (sp);
             var b = new Gtk.Button.with_label (p.away ? "Bring back" : "Put away");
             b.add_css_class ("flat");
-            b.clicked.connect (() => act (() => { p.away = !p.away; }));
+            b.clicked.connect (() => act (() => {
+                foreach (var item in store.items)
+                    if (!p.away && store.commitments.total (item.id, p.id) > 0)
+                        throw new StoreError.REFUSED ("Release the stock set aside here before putting this place away.");
+                p.away = !p.away;
+            }));
             r.append (b);
             pl.append (r);
         }
@@ -2445,7 +2417,11 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
             grid.attach (caption (it.floor > 0 ? quantity_text (it.floor) : "—"), 5, i + 1);
             var b = new Gtk.Button.with_label (it.away ? "Bring back" : "Put away");
             b.add_css_class ("flat");
-            b.clicked.connect (() => act (() => { it.away = !it.away; }));
+            b.clicked.connect (() => act (() => {
+                if (!it.away && store.commitments.total (it.id) > 0)
+                    throw new StoreError.REFUSED ("Release this item's commitments before putting it away.");
+                it.away = !it.away;
+            }));
             grid.attach (b, 6, i + 1);
         }
         if (store.items.length > 0) its.append (grid);

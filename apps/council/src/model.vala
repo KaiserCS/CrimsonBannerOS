@@ -304,6 +304,8 @@ public class MotionSource : Object {
     /// The SHA-256 of the signed record (its reference), and who signed it.
     public string reference = "";
     public string signer = "";
+    /// The exact signed file retained privately on submission. Older motions keep their original metadata only.
+    public string signed_record = "";
     /// The plan's name, or the council that sent the request: who the decision goes back to.
     public string issuer = "";
     /// The request's own number (R-2026-001), or "" for a quota.
@@ -319,6 +321,7 @@ public class MotionSource : Object {
     public void write (Json.Builder b) {
         b.begin_object ();
         J.put (b, "kind", kind); J.put (b, "reference", reference); J.put (b, "signer", signer); J.put (b, "issuer", issuer);
+        if (signed_record != "") J.put (b, "signedRecord", signed_record);
         J.put (b, "number", number); J.puti (b, "period", period); J.put (b, "item", item); J.put (b, "name", name);
         J.put (b, "unit", unit); J.putd (b, "amount", amount); J.put_strs (b, "returned", returned);
         b.end_object ();
@@ -327,6 +330,7 @@ public class MotionSource : Object {
     public static MotionSource read (Json.Object o) {
         var s = new MotionSource ();
         s.kind = J.s (o, "kind"); s.reference = J.s (o, "reference"); s.signer = J.s (o, "signer"); s.issuer = J.s (o, "issuer");
+        s.signed_record = J.s (o, "signedRecord");
         s.number = J.s (o, "number"); s.period = J.i (o, "period"); s.item = J.s (o, "item"); s.name = J.s (o, "name");
         s.unit = J.s (o, "unit"); s.amount = J.d (o, "amount"); s.returned = J.strs (o, "returned");
         return s;

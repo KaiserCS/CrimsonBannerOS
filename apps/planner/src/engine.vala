@@ -125,6 +125,28 @@ namespace Engine {
         return a;
     }
 
+    /// Expected final use and losses for t + 1. Closing uses the same smoothing as the plan, without solving
+    /// the input-output model or letting reports from after t enter the forecast.
+    public double[] forecast (Plan plan, int t, out double[] losses) {
+        int n = plan.products.length;
+        var expected = new double[n];
+        losses = new double[n];
+        double weight = plan.settings.smoothing;
+        bool first = true;
+        var periods = plan.periods ();
+        for (int k = periods.length - 1; k >= 0; k--) {
+            if (periods[k] > t) continue;
+            var d = sum (plan, periods[k], 1);
+            var g = sum (plan, periods[k], 3);
+            for (int i = 0; i < n; i++) {
+                expected[i] = first ? d[i] : weight * d[i] + (1 - weight) * expected[i];
+                losses[i] = first ? g[i] : weight * g[i] + (1 - weight) * losses[i];
+            }
+            first = false;
+        }
+        return expected;
+    }
+
     /// Works out a period's plan (period 0: the latest reported).
     public PlanResult run (Plan plan, int period = 0) {
         plan.normalise ();
@@ -137,31 +159,20 @@ namespace Engine {
         if (n == 0) { res.problem = "There are no products yet (Economy)."; return res; }
 
         // ── 1. logging: the period's figures per product, and every earlier period's depletion for smoothing ──
-        var all = plan.periods ();
-        var periods = new GenericArray<int?> ();
-        for (int k = all.length - 1; k >= 0; k--) if (all[k] <= t) periods.add (all[k]);     // oldest first
         var produced = sum (plan, t, 0);
         var depleted = sum (plan, t, 1);
         var stock = sum (plan, t, 2);
         var lost = sum (plan, t, 3);
-        int prev_period = int.MIN;
-        for (int k = 0; k < periods.length; k++) if (periods[k] < t && periods[k] > prev_period) prev_period = periods[k];
-        double[]? prev_stock = prev_period == int.MIN ? null : sum (plan, prev_period, 2);
+        double[]? prev_stock = null;
+        foreach (int previous in plan.periods ()) {
+            if (previous >= t) continue;
+            prev_stock = sum (plan, previous, 2);
+            break;
+        }
 
         // ── 2. sorting: expected demand (smoothed), turnover and the stock correction → final demand ──
-        // losses are smoothed the same way, and made good on top of demand: what is lost has to be made too
-        var expected = new double[n];
-        var expected_lost = new double[n];
-        bool first = true;
-        for (int k = 0; k < periods.length; k++) {
-            var d = sum (plan, periods[k], 1);
-            var g = sum (plan, periods[k], 3);
-            for (int i = 0; i < n; i++) {
-                expected[i] = first ? d[i] : s.smoothing * d[i] + (1 - s.smoothing) * expected[i];
-                expected_lost[i] = first ? g[i] : s.smoothing * g[i] + (1 - s.smoothing) * expected_lost[i];
-            }
-            first = false;
-        }
+        double[] expected_lost;
+        var expected = forecast (plan, t, out expected_lost);
         var final_d = new double[n];
         var turnover = new double[n];
         var target = new double[n];

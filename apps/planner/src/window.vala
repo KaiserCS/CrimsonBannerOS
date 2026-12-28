@@ -658,7 +658,9 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         choose.clicked.connect (() => choose_reports ());
         var blank = Crimson.pill ("Write a blank report form");
         blank.clicked.connect (() => { write_form (); refresh (); });
-        r1.append (choose); r1.append (blank);
+        var history = Crimson.pill ("Import history");
+        history.clicked.connect (() => Exchange.show_history.begin (this, plan.imports));
+        r1.append (choose); r1.append (blank); r1.append (history);
         imp.append (r1);
         try {
             var dir = Dir.open (inbox_folder ());
@@ -714,105 +716,48 @@ public class PlannerWindow : Gtk.ApplicationWindow {
         return col;
     }
 
-    /// Takes in a file: a plan opens, a CSV is read as councils' reports and recorded, or as their capacity. A
-    /// signature beside it (FILE.asc) is checked first, and the plan's trusted keys decide whether it's taken in.
+    // Multi-select, drop and --take-in all pass through the same queue. Review each file against the plan
+    // left by the preceding choice, even when checking a signature takes time.
+    private Queue<string> pending = new Queue<string> ();
+    private bool importing;
+
     internal void import_file (string file) {
-        if (!FileUtils.test (file, FileTest.EXISTS)) { say ("There's no file %s.".printf (file), true); return; }
-        if (file.down ().has_suffix (".json")) { open_file (file); period = plan.latest_period (); return; }
-        if (file.down ().has_suffix (".decision")) { take_decision.begin (file, (o, r) => { take_decision.end (r); refresh (); }); return; }
-        string target = file.down ().has_suffix (".asc") ? file.substring (0, file.length - 4) : file;
-        import_checked.begin (target, (o, r) => { import_checked.end (r); refresh (); });
+        pending.push_tail (file);
+        if (importing) return;
+        importing = true;
+        Idle.add (() => { review_files.begin (); return Source.REMOVE; });
     }
 
-    private async void import_checked (string file) {
-        var name = Path.get_basename (file);
-        string text;
-        try { FileUtils.get_contents (file, out text); }
-        catch (Error e) { say ("%s couldn't be read: %s".printf (name, e.message), true); return; }
-        string signer = "";
-        var sig_path = file + ".asc";
-        if (FileUtils.test (sig_path, FileTest.EXISTS)) {
+    private async void review_files () {
+        while (!pending.is_empty ()) {
+            var file = pending.pop_head ();
             try {
-                string sig;
-                FileUtils.get_contents (sig_path, out sig);
-                signer = yield Exchange.Signed.verify (text, sig);
+                if (file.down ().has_suffix (".json")) {
+                    open_file (file);
+                    period = plan.latest_period ();
+                } else {
+                    var active = plan;
+                    var destination = path;
+                    ImportPreview preview;
+                    if (file.down ().has_suffix (".decision")) preview = yield ImportPreview.decision (active, file);
+                    else preview = new ImportPreview (active, yield Exchange.ImportFile.load (file), period);
+                    if (active != plan || path != destination)
+                        throw new IOError.BUSY ("The open plan changed. Review this file again.");
+                    if (yield Exchange.review_import (this, preview, autosave ? destination : null)) {
+                        if (path != destination) throw new IOError.BUSY ("The plan file changed. Review this file again.");
+                        plan = preview.accept (plan, autosave ? path : null);
+                        if (autosave && path != null) save_warning.visible = false;
+                        period = preview.period;
+                        result_ = null;
+                        say ("Applied changes from %s. %s".printf (preview.source, preview.summary ()));
+                    }
+                }
             } catch (Error e) {
-                say ("%s wasn't taken in: %s".printf (name, e.message), true);
-                return;
+                yield Exchange.review (this, "Import failed", Path.get_basename (file), e.message);
             }
+            refresh ();
         }
-        if (plan.settings.trusted_keys.length > 0 && (signer == "" || !Exchange.Signed.trusted (signer, plan.settings.trusted_keys))) {
-            say (signer == ""
-                ? "%s wasn't taken in: it isn't signed, and this plan only takes files signed by its trusted keys (Economy).".printf (name)
-                : "%s wasn't taken in: it's signed by %s, which isn't one of this plan's trusted keys (Economy).".printf (name, Exchange.Signed.spaced (signer)), true);
-            return;
-        }
-        var from = signer == "" ? name + " · unsigned" : "%s · signed by …%s".printf (name, signer.substring (signer.length - 8));
-        var first = text.replace ("\r", "").split ("\n");
-        string head = "";
-        foreach (var l in first) if (l.strip () != "" && !l.chug ().has_prefix ("#")) { head = l.down (); break; }
-        if (head.contains ("request") && head.contains ("amount")) {
-            var preview = Needs.read (plan, text, from);
-            if (preview.changes > 0 && autosave) {
-                var more = new StringBuilder (preview.summary () + ".");
-                for (int i = 0; i < preview.problems.length && i < 4; i++) more.append ("\n\n" + preview.problems[i]);
-                if (preview.problems.length > 4) more.append ("\n\n…and %d more.".printf (preview.problems.length - 4));
-                int answer = yield Crimson.ask (this, "Take in %s?".printf (name), more.str, { "Cancel", "Take them in" }, 0, 1, false);
-                if (answer != 1) return;
-            }
-            int n = Needs.apply (plan, preview);
-            if (n > 0) changed ();
-            var took = "From %s: %s".printf (from, preview.summary ());
-            if (preview.problems.length == 0) say (took + ".");
-            else say (took + ". " + preview.problems[0], true);
-            return;
-        }
-        if (head.contains ("capacity") && !head.contains ("depleted")) {
-            var cap = PlanCsv.read_capacity (plan, text);
-            int n = PlanCsv.apply_capacity (plan, cap);
-            if (n > 0) changed ();
-            var took = "Set %d capacit%s from %s".printf (n, n == 1 ? "y" : "ies", from);
-            if (cap.problems.length == 0) say (took + ".");
-            else say (took + ", and left out %d line%s: %s".printf (cap.problems.length, cap.problems.length == 1 ? "" : "s", cap.problems[0]), true);
-            return;
-        }
-        {
-            var res = PlanCsv.read_reports (plan, text, from);
-            int newest = period;
-            for (int i = 0; i < res.reports.length; i++) { Ledger.record (plan, res.reports[i]); newest = int.max (newest, res.reports[i].period); }
-            if (res.reports.length > 0) { period = newest; changed (); }
-            var took = "Took in %d report%s from %s".printf (res.reports.length, res.reports.length == 1 ? "" : "s", from);
-            if (res.problems.length == 0) say (took + ".");
-            else {
-                var some = new StringBuilder ();
-                for (int i = 0; i < res.problems.length && i < 5; i++) { if (i > 0) some.append (" "); some.append (res.problems[i]); }
-                say (took + ", and left out %d line%s: %s%s".printf (res.problems.length, res.problems.length == 1 ? "" : "s", some.str, res.problems.length > 5 ? " …" : ""), true);
-            }
-        }
-    }
-
-    /// Takes in a council's signed decision on a proposal this plan exported. It's checked (signature, this plan,
-    /// the exact proposal, trusted key, not seen before) and shown before it's kept; it changes no quota: the
-    /// planners record the decision, with the councils' answers beside the proposal.
-    private async void take_decision (string file) {
-        var name = Path.get_basename (file);
-        try {
-            string text;
-            FileUtils.get_contents (file, out text);
-            var d = yield Exchange.Decision.verify (text);
-            if (d.answers == Exchange.Decision.PLANNER && d.recipient == plan.name) {
-                int answer = yield Crimson.ask (this, "Take in this decision?",
-                    d.summary () + "\n\nSigned by " + Exchange.Signed.spaced (d.signer) + ". It's kept beside the proposal; no quota changes until it's recorded in Plan.",
-                    { "Cancel", "Take it in" }, 0, 1, false);
-                if (answer != 1) return;
-            }
-            var a = Decisions.take_answer (plan, d, d.signer);
-            period = a.period;
-            changed ();
-            say ("Took in %s's decision on period %d, %s: %s.".printf (a.council, a.period, d.name, a.outcome));
-        } catch (Error e) {
-            say ("%s wasn't taken in: %s".printf (name, e.message), true);
-        }
+        importing = false;
     }
 
     internal void write_form () {
@@ -1179,7 +1124,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
 
     // ── Quotas ──
     private Gtk.Widget quotas_page () {
-        var col = page_box ("3 · EXECUTION · QUOTAS ENACTED", "Period %d: quotas by council".printf (period),
+        var col = page_box ("3 · EXECUTION · QUOTAS ENACTED", "Quotas for period %d decided in period %d".printf (period + 1, period),
             "What the councils enacted, shared among the local councils in proportion to what each can make, region by region. Export writes one file per council, to send to its workplaces.");
         col.append (period_picker ());
         var sum = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
@@ -1204,7 +1149,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
 
         var quotas = Engine.disaggregate (plan, period);
         if (quotas.length == 0) {
-            col.append (in_panel (muted ("No quota has been enacted for this period yet: ratify or amend the proposals in Plan.")));
+            col.append (in_panel (muted ("No quota has been enacted in this period yet. Ratify or amend the proposals in Plan.")));
             return col;
         }
         var regions = new GenericArray<string> ();
@@ -1243,7 +1188,7 @@ public class PlannerWindow : Gtk.ApplicationWindow {
     }
 
     internal void export_quotas () {
-        var folder = Path.build_filename (plans_folder (), "Quotas", PlanCsv.safe (plan.name), "period-%d".printf (period));
+        var folder = Path.build_filename (plans_folder (), "Quotas", PlanCsv.safe (plan.name), "for-period-%d".printf (period + 1));
         try {
             var files = PlanCsv.export_quotas (plan, period, folder);
             say ("Wrote %d files to %s: one for everything, and one for each council in its region's folder.".printf (files.length, folder));

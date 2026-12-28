@@ -218,6 +218,7 @@ public ServiceEntry record_upkeep (Store s, Machine m, string date, string what,
     e.kind = "upkeep";
     e.what = what.strip ();
     e.hours = hours;
+    var batch = new GenericArray<Entry> ();
     for (int i = 0; i < parts.length; i++) {
         var en = new Entry ();
         en.date = date;
@@ -229,8 +230,9 @@ public ServiceEntry record_upkeep (Store s, Machine m, string date, string what,
         en.purpose = m.name;
         en.handler = handler;
         en.note = "Upkeep of %s: %s".printf (m.name, e.what);
-        e.parts.add (s.record (en).number);
+        batch.add (en);
     }
+    foreach (var movement in s.record_batch (batch)) e.parts.add (movement.number);
     m.log.add (e);
     if (m.last_upkeep.length == 0 || date >= m.last_upkeep) m.last_upkeep = date;
     if (hours >= 0) { m.hours = hours; m.hours_at_upkeep = hours; }

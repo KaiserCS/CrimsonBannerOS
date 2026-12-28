@@ -7,6 +7,56 @@ namespace Planner {
 
 namespace Results {
 
+    // A fixed set of group-level explanations. No names, free text or inferred causes.
+    public const string[] REASONS = { "", "materials", "equipment", "energy", "transport", "weather",
+                                      "demand", "stocks", "requests", "correction" };
+
+    public string reason_label (string code) {
+        switch (code) {
+        case "materials": return "Material supply";
+        case "equipment": return "Equipment or upkeep";
+        case "energy": return "Energy supply";
+        case "transport": return "Transport or delivery";
+        case "weather": return "Weather or harvest";
+        case "demand": return "Change in usual use";
+        case "stocks": return "Stock availability";
+        case "requests": return "New or cancelled requests";
+        case "correction": return "Reporting correction";
+        default: return "No reason recorded";
+        }
+    }
+
+    public class Comparison : Object {
+        public int period;
+        public string product;
+        public string unit;
+        public string measure;
+        public double? planned;
+        public double? actual;
+        public string reason = "";
+
+        public Comparison (int period, Product p, string measure, double? planned, double? actual) {
+            this.period = period; product = p.id; unit = p.unit; this.measure = measure;
+            this.planned = planned; this.actual = actual;
+        }
+
+        public double? difference () {
+            if (planned == null || actual == null) return null;
+            double delta = (double) actual - (double) planned;
+            return Math.fabs (delta) < 1e-9 ? 0 : delta;
+        }
+
+        public bool differs () {
+            var d = difference ();
+            return d != null && (double) d != 0;
+        }
+
+        public bool same_figures (Comparison other) {
+            return period == other.period && product == other.product && measure == other.measure
+                && unit == other.unit && planned == other.planned && actual == other.actual;
+        }
+    }
+
     public class Row : Object {
         public Product product;
         /// The quota that stood in the period: the one enacted before it, or null when none ever was.
@@ -25,10 +75,16 @@ namespace Results {
         public double delivered;
         public double outstanding;
         public double essential_outstanding;
+        public bool unit_changed;
+        public Comparison production;
+        public Comparison use;
+        public Comparison requests;
+
+        public Comparison[] comparisons () { return { production, use, requests }; }
 
         /// Made against the quota (produced ÷ quota), or null when there's nothing to divide by.
         public double? made_share () {
-            if (quota == null || (double) quota <= 0 || !reported) return null;
+            if (quota == null || (double) quota <= 0 || production.actual == null) return null;
             return produced / (double) quota;
         }
 
@@ -55,6 +111,9 @@ namespace Results {
     public Review period (Plan plan, int t) {
         var v = new Review ();
         v.period = t;
+        var previous = Closings.product_figures (plan, t - 1);
+        var closed = Closings.is_closed (plan, t);
+        var current = Closings.product_figures (plan, t);
         var councils = plan.councils ();
         var reported_by = new GenericArray<string> ();
         for (int i = 0; i < plan.reports.length; i++) {
@@ -89,12 +148,17 @@ namespace Results {
             for (int c = 0; c < councils.length; c++) if (councils[c].has (p.id)) { any = true; total += councils[c].cap (p.id); }
             row.capacity = any ? (double?) total : null;
 
+            double required = 0;
             for (int i = 0; i < plan.needs.length; i++) {
                 var n = plan.needs[i];
                 if (n.product != p.id || n.at (t) == null) continue;
                 if (n.due == t) row.due += n.amount;
                 row.delivered += n.delivered_by (t) - n.delivered_by (t - 1);
                 if (n.due <= t) {
+                    // Extra demand that fell to this period, including accrued arrears. Deliveries in t
+                    // met part of this requirement. Earlier deliveries and all cancellations are excluded.
+                    if (!n.in_forecast)
+                        required += double.max (0, n.amount - n.delivered_by (t - 1) - n.cancelled_by (t));
                     double owed = n.outstanding (t);
                     row.outstanding += owed;
                     if (n.kind == "essential" && owed > 1e-9) {
@@ -104,9 +168,98 @@ namespace Results {
                     }
                 }
             }
+            string key = p.id + ",";
+            string unit = Uri.escape_string (p.unit);
+            row.unit_changed = (previous.contains (key + "unit") && previous[key + "unit"] != unit)
+                            || (current.contains (key + "unit") && current[key + "unit"] != unit);
+            bool complete = row.reported && v.councils_missing.length == 0;
+            double? observed = closed ? figure (current, key + "required") : (double?) required;
+            row.production = new Comparison (t, p, "production", row.quota, complete ? (double?) row.produced : null);
+            row.use = new Comparison (t, p, "use", figure (previous, key + "forecast"), complete ? (double?) row.depleted : null);
+            row.requests = new Comparison (t, p, "requests", figure (previous, key + "planned-needs"),
+                                           v.councils_missing.length == 0 ? observed : null);
+            foreach (var change in row.comparisons ()) {
+                if (row.unit_changed) { change.planned = null; change.actual = null; continue; }
+                if (!change.differs ()) continue;
+                if (closed) {
+                    var code = current.lookup (key + "reason-" + change.measure);
+                    if (code != null && code in REASONS) change.reason = code;
+                } else {
+                    for (int i = 0; i < plan.variance_reasons.length; i++) {
+                        var saved = plan.variance_reasons[i];
+                        if (change.same_figures (saved)) change.reason = saved.reason;
+                    }
+                }
+            }
             v.rows.add (row);
         }
         return v;
+    }
+
+    private double? figure (HashTable<string, string> values, string key) {
+        var text = values.lookup (key);
+        double x = 0;
+        if (text == null || !double.try_parse (text, out x) || !x.is_finite () || x < 0) return null;
+        return x;
+    }
+
+    /// A correction to either number invalidates the previous explanation. Recheck the displayed figures
+    /// before saving, including when a report arrived while the choice was open.
+    public void record_reason (Plan plan, Comparison shown, string code) throws Error {
+        var closed = Closings.refused (plan, shown.period);
+        if (closed != null) throw new IOError.INVALID_DATA (closed);
+        if (!(code in REASONS)) throw new IOError.INVALID_DATA ("Choose a reason from the list.");
+        var row = period (plan, shown.period).find (shown.product);
+        Comparison? match = null;
+        if (row != null) foreach (var c in row.comparisons ()) if (c.same_figures (shown) && c.differs ()) match = c;
+        if (match == null) throw new IOError.INVALID_DATA ("Review the latest figures before recording a reason for a difference.");
+        for (int i = plan.variance_reasons.length - 1; i >= 0; i--) {
+            var old = plan.variance_reasons[i];
+            if (old.period == shown.period && old.product == shown.product && old.measure == shown.measure)
+                plan.variance_reasons.remove_index (i);
+        }
+        match.reason = code;
+        if (code != "") plan.variance_reasons.add (match);
+        shown.reason = code;
+    }
+
+    public void clear_drafts (Plan plan, int t) {
+        for (int i = plan.variance_reasons.length - 1; i >= 0; i--)
+            if (plan.variance_reasons[i].period == t) plan.variance_reasons.remove_index (i);
+    }
+
+    public void write (Json.Builder b, Plan plan) {
+        if (plan.variance_reasons.length == 0) return;
+        b.set_member_name ("varianceReasons");
+        b.begin_array ();
+        for (int i = 0; i < plan.variance_reasons.length; i++) {
+            var c = plan.variance_reasons[i];
+            b.begin_object ();
+            J.puti (b, "period", c.period); J.put (b, "product", c.product); J.put (b, "unit", c.unit);
+            J.put (b, "measure", c.measure); J.putd (b, "planned", c.planned); J.putd (b, "actual", c.actual);
+            J.put (b, "reason", c.reason);
+            b.end_object ();
+        }
+        b.end_array ();
+    }
+
+    public void read_plan (Json.Object o, Plan plan) {
+        var list = J.arr (o, "varianceReasons");
+        if (list == null) return;
+        foreach (var node in list.get_elements ()) {
+            if (node.get_node_type () != Json.NodeType.OBJECT) continue;
+            var data = node.get_object ();
+            var p = plan.product (J.s (data, "product"));
+            int t = J.i (data, "period");
+            var measure = J.s (data, "measure");
+            var code = J.s (data, "reason");
+            if (p == null || p.unit != J.s (data, "unit") || t < 1 || Closings.is_closed (plan, t)) continue;
+            if (!(measure in new string[] { "production", "use", "requests" }) || code == "" || !(code in REASONS)) continue;
+            var c = new Comparison (t, p, measure, J.dn (data, "planned"), J.dn (data, "actual"));
+            if (!c.differs () || !((double) c.planned).is_finite () || !((double) c.actual).is_finite ()) continue;
+            c.reason = code;
+            plan.variance_reasons.add (c);
+        }
     }
 }
 

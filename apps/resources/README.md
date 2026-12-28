@@ -87,8 +87,13 @@ is above what the working equipment can make.
 
 **Following the plan:** "Follow a plan file…" reads a Planner plan file (`NAME.plan.json`) for its products (by id,
 name and unit, with their stock cover, which linked items then hold), its period calendar (enough periods to cover
-today and the next), and the council's region. What changed is said in a sentence, and what doesn't fit (an item
-linked to a product the plan doesn't have, a council the plan doesn't list) is said too, not guessed at.
+today and the next), and the council's region. [Review import](../exchange/README.md#review-an-import)
+shows dates, linked items, changes to cover and items without a link. Resolve
+an ambiguous product, missing link or conflicting unit first. An incoming plan
+without dates leaves the local calendar in place. A calendar may cover
+movements that had no period. It cannot move an existing movement from
+one period to another or change a closed period. The sealed ledger stays intact.
+Find accepted records under **Periods → Import history**.
 
 **Closing a period:** once a period is over, the Periods page shows what goes to Planner: per product, what was made,
 handed out, held on its last day and lost, and what the council can make. Checks come first: a period still running,
@@ -117,10 +122,19 @@ there's no key, or GnuPG can't sign, the files are kept unsigned and the page sa
 again" tries once more. The closing keeps the files' text exactly as sent. Planner takes them in by dropping them on
 its window (see its README).
 
-**Quotas in:** "Take in a quota file…" reads Planner's quota file (`region,council,product,unit,quota`), keeps this
-council's lines (products matched by the plan's names), and takes the period from Planner's file name
-(`quotas-period-6.csv`). Each quota is shown against what the council can make and what it holds, and one above
-capacity is marked, for the council to raise with the planners.
+**Quotas in.** "Take in a quota file…" reads Planner's allocation CSV
+(`region,council,product,unit,quota`) and keeps this council's lines. Both
+`quotas-period-6.csv` and `quotas-period-6-Ashford.csv` apply to period 6.
+Without a period in the filename the review suggests the current period.
+Confirm the period with the planners before applying the file.
+Ask for [fresh exports](../exchange/README.md#return-enacted-allocations-to-resources)
+if the files predate this naming convention.
+
+Resources checks the unit against the plan product and every linked stock item.
+A blank or conflicting unit, unknown product, omitted existing quota or
+conflicting quantity for this council stops the whole replacement.
+Older files without a unit column use the local unit. Each quota is shown against
+capacity and stock. Raise any marked shortfall with the planners.
 
 ## Requests
 
@@ -135,13 +149,15 @@ Requests are numbered by year (R-2026-001). "Ask for more…" beside a shortage 
 item. **Send to Council…** signs it with your OpenPGP key and writes `~/Documents/Resources/To Council/NUMBER.request`.
 Council takes it in as a motion and decides it under its adopted rules; Resources decides nothing.
 
-**Take in Council's decision…** checks the signed `.decision` file. It's refused if:
+**Take in Council's decision…** checks the signed `.decision` file before review.
+New requests keep the exact period used when signing, including zero if there was
+no calendar. Older records use the request date and local calendar. Resources
+refuses a decision if any of these checks fail.
 
-- it's for another council;
-- it doesn't answer a request this file sent, exactly as sent;
-- it's been taken in before;
-- it's a second decision that doesn't say it replaces the first;
-- it isn't signed by one of **The council's keys**, when any are listed.
+- The council, period and reference match a request this file sent.
+- The item, quantity and unit match the request and stock records.
+- The decision is new. A correction names the decision it replaces.
+- The signature matches one of **The council's keys** when any are listed.
 
 An agreement changes no stock. What comes in is recorded with **Something came in**, choosing the request under
 **Against request**. What's still to come is worked out from those receipts, less any that were put right, and
@@ -150,16 +166,37 @@ come, and requests not sent yet.
 
 ## Stock
 
-Each item: how much is on hand and where, how long it lasts at the rate it was used and handed out over the last
-three periods ("about half a period"), and whether it's short (below its floor, or lasting less than it should hold)
-or more than it needs (over three times what it should hold). An item's own page shows it by place, by period, and
-its movements.
+Each item shows the physical quantity on hand by place. The Overview and Stock
+pages use the available quantity to estimate how long the stock will last,
+based on use and handouts over the last three complete periods. Stock counts
+and reports to Planner still use the physical quantity.
+
+Open an item and choose the place under **Available to allocate**. Select
+**Reserved**, **Emergency**, **Quarantined** or **Damaged**, enter the amount
+and choose **Set aside**. These categories share the same available balance.
+Setting aside 10 t out of 35 t leaves 25 t available. No movement is recorded.
+
+To return all or part to availability, enter the amount beside the commitment
+and choose **Release**. For goods actually used, transferred or lost, release
+the corresponding amount first, then record the movement once. A loss already
+recorded has already left the store. Only mark damaged goods still on hand.
+**Commitment history** keeps the original quantities and dated releases.
+
+Resources checks withdrawals and reversals against the balance at that place,
+including the effect on later days. If a count or equipment service would use
+committed stock, none of its lines are posted. Reconcile the commitment and
+record the operation again.
 
 ## The file
 
-One file per council, `~/Documents/Resources/NAME.resources.json`: open JSON, format `crimson-resources`, version 1
-(the plan's products, closings and quotas were added in step 4, requests and the council's keys in step 5; a file
-without them reads as before).
+Each council keeps one JSON file at `~/Documents/Resources/NAME.resources.json`.
+Files without commitments stay at version 1 as in the example below.
+**The first commitment saves the local file as version 2.** Older Resources
+versions refuse to open it. Update all copies used for the council before
+setting stock aside. Version 2 retains a separate chain of commitments and
+releases, including after every commitment has been released. Its final
+reference is stored in `commitment-head`. Existing movement seals and the
+formats exchanged with Planner and Council stay unchanged.
 
 ```json
 {

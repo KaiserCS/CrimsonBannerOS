@@ -122,6 +122,7 @@ public Stocktake record_count (Store s, GenericArray<CountLine> lines, string ha
     if (counted == 0) throw new StoreError.REFUSED ("Type at least one count. Lines left empty aren't counted.");
     var t = new Stocktake ();
     t.date = d;
+    var batch = new GenericArray<Entry> ();
     t.places = places;
     t.lines = counted;
     t.differences = differing;
@@ -137,7 +138,9 @@ public Stocktake record_count (Store s, GenericArray<CountLine> lines, string ha
         if (l.difference () > 0) e.to = l.place; else e.from = l.place;
         e.handler = t.handler;
         e.note = l.reason.strip ();
-        var m = s.record (e);
+        batch.add (e);
+    }
+    foreach (var m in s.record_batch (batch)) {
         if (t.first == 0) t.first = m.number;
         t.last = m.number;
     }

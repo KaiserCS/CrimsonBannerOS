@@ -105,18 +105,38 @@ public string follow_plan (Store s, string text, string path, string now = today
     var products = new GenericArray<PlanProduct> ();
     J.each (o, "products", (x) => {
         var p = new PlanProduct ();
-        p.id = J.s (x, "id"); p.name = J.s (x, "name"); p.unit = J.s (x, "unit"); p.cover = J.d (x, "stockCover", 0.5);
+        p.id = J.s (x, "id"); p.name = J.s (x, "name"); p.unit = J.s (x, "unit");
+        p.cover = x.has_member ("stockCover") ? J.d (x, "stockCover", -1) : 0.5;
         if (p.id.length > 0) products.add (p);
     });
     if (products.length == 0) throw new StoreError.REFUSED ("The plan file has no products yet. Ask the planners to add them (Planner, Economy).");
+    if (o.get_array_member ("products").get_length () != products.length)
+        throw new StoreError.REFUSED ("A product in the plan has no ID. Ask for the complete catalogue.");
+    var keys = new HashTable<string, string> (str_hash, str_equal);
+    foreach (var p in products) {
+        if (p.name.strip () == "" || p.id.strip () == "" || !p.cover.is_finite () || p.cover < 0)
+            throw new StoreError.REFUSED ("Check the name, ID and stock cover of every product in the plan.");
+        if (keys.contains (p.id.strip ().casefold ()))
+            throw new StoreError.REFUSED ("The product ID “%s” matches another product in the plan.".printf (p.id));
+        foreach (var key in new string[] { p.id, p.name }) {
+            var folded = key.strip ().casefold ();
+            if (keys.contains (folded) && keys[folded] != p.id)
+                throw new StoreError.REFUSED ("“%s” names more than one product in the plan. Check the product links first.".printf (key));
+            keys[folded] = p.id;
+        }
+    }
 
     // the calendar first: if it's refused, nothing else has changed
     bool calendar = false;
-    if (o.has_member ("calendar") && o.get_member ("calendar").get_node_type () == Json.NodeType.OBJECT) {
+    if (o.has_member ("calendar")) {
+        if (o.get_member ("calendar").get_node_type () != Json.NodeType.OBJECT)
+            throw new StoreError.REFUSED ("The plan's calendar is unreadable. Check the start date and period length.");
         var c = o.get_object_member ("calendar");
         var start = J.s (c, "start");
-        int days = J.i (c, "days", 30);
-        if (is_date (start) && days >= 1) {
+        int days = c.has_member ("days") ? J.i (c, "days") : 30;
+        if (start != "") {
+            if (!is_date (start) || days < 1 || (c.has_member ("days") && J.d (c, "days") != days))
+                throw new StoreError.REFUSED ("Check the plan's calendar start and number of days in a period.");
             int upto = days_between (start, now) / days + 2;         // today's period and the next
             for (int i = 0; i < s.closings.length; i++) upto = int.max (upto, s.closings[i].period);
             s.set_calendar (start, days, int.max (upto, 1));
@@ -429,6 +449,7 @@ public string period_status (Store s, int n, string now = today ()) {
 public class QuotaResult : Object {
     public GenericArray<QuotaLine> lines = new GenericArray<QuotaLine> ();
     public GenericArray<string> problems = new GenericArray<string> ();
+    public int repeated;
     /// Lines for other councils, left out.
     public int others;
 }
@@ -442,6 +463,19 @@ public int quota_period_from_name (string name) {
 
 private string field (GenericArray<string> f, int c) { return c >= 0 && c < f.length ? f[c].strip () : ""; }
 
+// The quota is compared with all stock linked to this product. Every quantity in that comparison needs the same unit.
+private string? quota_unit_problem (Store s, string id, string name, string expected, string unit) {
+    if (expected == "") return "Check the unit for %s in the plan or its linked items.".printf (name);
+    if (unit == "") return "The unit for %s is missing. Expected %s.".printf (name, expected);
+    if (unit != expected) return "The quota for %s is in %s. Expected %s.".printf (name, unit, expected);
+    for (int i = 0; i < s.items.length; i++) {
+        var it = s.items[i];
+        if (it.product == id && it.unit != unit)
+            return "The quota for %s is in %s, but %s is stocked in %s. Check the product link.".printf (name, unit, it.name, it.unit);
+    }
+    return null;
+}
+
 /// Reads Planner's quotas (region,council,product,unit,quota) for this council, for a period. Products are matched by
 /// the plan's names (or the items linked to them); what can't be matched is listed, not guessed at.
 public QuotaResult read_quotas (Store s, string text, int period, string source) {
@@ -451,28 +485,56 @@ public QuotaResult read_quotas (Store s, string text, int period, string source)
     while (start < lines.length && (lines[start].strip () == "" || lines[start].chug ().has_prefix ("#"))) start++;
     if (start >= lines.length) { res.problems.add ("The file is empty."); return res; }
     var head = csv_split (lines[start]);
-    int c_c = -1, c_p = -1, c_u = -1, c_q = -1;
+    int c_c = -1, c_p = -1, c_u = -1, c_q = -1, c_period = -1;
     for (int i = 0; i < head.length; i++) {
         var h = head[i].strip ().down ();
         if (h == "council") c_c = i; else if (h == "product") c_p = i; else if (h == "unit") c_u = i; else if (h == "quota") c_q = i;
+        else if (h == "period") c_period = i;
     }
     if (c_c < 0 || c_p < 0 || c_q < 0) { res.problems.add ("This isn't a Planner quota file: its first line has to name council, product and quota."); return res; }
     if (period < 1) { res.problems.add ("Choose the period the quotas are for."); return res; }
     for (int i = start + 1; i < lines.length; i++) {
         if (lines[i].strip () == "" || lines[i].chug ().has_prefix ("#")) continue;
         var f = csv_split (lines[i]);
+        if (field (f, c_c) == "") { res.problems.add ("Line %d has no council.".printf (i + 1)); continue; }
         if (!same (field (f, c_c), s.council)) { res.others++; continue; }
+        int stated_period = 0;
+        if (c_period >= 0 && (!int.try_parse (field (f, c_period), out stated_period) || stated_period != period)) {
+            res.problems.add ("Line %d doesn't match period %d. Check the file and its name.".printf (i + 1, period));
+            continue;
+        }
         var name = field (f, c_p);
         string id = "";
         var pp = plan_product (s, name);
         if (pp != null) id = pp.id;
-        else for (int k = 0; k < s.items.length; k++)
-            if (s.items[k].product.length > 0 && (same (s.items[k].name, name) || same (s.items[k].product, name))) { id = s.items[k].product; break; }
+        else for (int k = 0; k < s.items.length; k++) {
+            var it = s.items[k];
+            if (it.product.length == 0 || !(same (it.name, name) || same (it.product, name))) continue;
+            id = it.product;
+            pp = plan_product (s, id);
+            break;
+        }
         if (id.length == 0) { res.problems.add ("Line %d: no product called \"%s\". Follow the plan file again to get its products.".printf (i + 1, name)); continue; }
+        // Older files omit the unit column. A conflict in a replacement file must leave the whole period intact.
+        string expected = pp != null && pp.unit != "" ? pp.unit : product_unit (s, id);
+        string unit = c_u < 0 ? expected : field (f, c_u);
+        var problem = quota_unit_problem (s, id, name, expected, unit);
+        if (problem != null) {
+            var refused = new QuotaResult ();
+            refused.problems.add ("Line %d. %s No quotas were replaced.".printf (i + 1, problem));
+            return refused;
+        }
         double q = 0;
         if (!double.try_parse (field (f, c_q), out q) || q < 0 || !q.is_finite ()) { res.problems.add ("Line %d: the quota isn't a number.".printf (i + 1)); continue; }
+        QuotaLine? earlier = null;
+        foreach (var previous in res.lines) if (previous.product == id) earlier = previous;
+        if (earlier != null) {
+            if (earlier.amount == q) res.repeated++;
+            else res.problems.add ("Line %d gives a different quota for %s in the same file.".printf (i + 1, name));
+            continue;
+        }
         var l = new QuotaLine ();
-        l.period = period; l.product = id; l.name = pp != null ? pp.name : name; l.unit = field (f, c_u); l.amount = q; l.source = source;
+        l.period = period; l.product = id; l.name = pp != null ? pp.name : name; l.unit = unit; l.amount = q; l.source = source;
         res.lines.add (l);
     }
     if (res.lines.length == 0 && res.problems.length == 0)
@@ -482,7 +544,7 @@ public QuotaResult read_quotas (Store s, string text, int period, string source)
 
 /// Puts quotas in, in place of any for the same period.
 public void take_quotas (Store s, QuotaResult res) {
-    if (res.lines.length == 0) return;
+    if (res.lines.length == 0 || res.problems.length > 0) return;
     int period = res.lines[0].period;
     for (int i = s.quotas.length - 1; i >= 0; i--) if (s.quotas[i].period == period) s.quotas.remove_index (i);
     for (int i = 0; i < res.lines.length; i++) s.quotas.add (res.lines[i]);
@@ -518,22 +580,7 @@ public double held (Store s, string product) {
 
 /// One CSV line into its fields (quotes, and doubled quotes inside them).
 public GenericArray<string> csv_split (string line) {
-    var fields = new GenericArray<string> ();
-    var sb = new StringBuilder ();
-    bool quoted = false;
-    for (int i = 0; i < line.length; i++) {
-        char c = line[i];
-        if (quoted) {
-            if (c == '"' && i + 1 < line.length && line[i + 1] == '"') { sb.append_c ('"'); i++; }
-            else if (c == '"') quoted = false;
-            else sb.append_c (c);
-        }
-        else if (c == '"') quoted = true;
-        else if (c == ',') { fields.add (sb.str); sb.truncate (0); }
-        else sb.append_c (c);
-    }
-    fields.add (sb.str);
-    return fields;
+    return Exchange.csv_fields (line);
 }
 
 }

@@ -202,11 +202,113 @@ public class PeriodPages : Object {
 
     // ── Results ──
 
+    private string selected_measure = "production";
+
+    private Gtk.Widget reason_field (Results.Comparison c, string name, string title, bool closed) {
+        if (!c.differs ()) return cell ("–");
+        if (closed) return cell (Results.reason_label (c.reason));
+        string[] labels = {};
+        uint selected = 0;
+        foreach (var code in Results.REASONS) {
+            if (c.reason == code) selected = labels.length;
+            labels += Results.reason_label (code);
+        }
+        var choice = new Gtk.DropDown.from_strings (labels);
+        choice.selected = selected;
+        choice.update_property (Gtk.AccessibleProperty.LABEL,
+            "Reason for the difference in %s for %s in period %d".printf (title.down (), name, c.period), -1);
+        choice.notify["selected"].connect (() => {
+            uint index = choice.selected;
+            if (index >= Results.REASONS.length) return;
+            try {
+                Results.record_reason (w.plan, c, Results.REASONS[index]);
+                w.changed (Closings.revising (w.plan, c.period) != null);
+            } catch (Error e) { w.say (e.message, true); w.refresh (); }
+        });
+        return choice;
+    }
+
+    // Use the same precision on both sides of a comparison and its difference, including thousands.
+    private string quantity (double? value) {
+        if (value == null) return "–";
+        double x = (double) value;
+        if (x > 0 && x < 0.000001) return "<0.000001";
+        string[] parts = Engine.fixed (x, x < 0.01 ? 6 : 3).split (".");
+        var whole = Engine.grouped (double.parse (parts[0]));
+        return parts.length == 1 ? whole : whole + "." + parts[1];
+    }
+
+    private string difference_text (Results.Comparison c) {
+        var delta = c.difference ();
+        if (delta == null) return "–";
+        double d = (double) delta;
+        if (d == 0) return "0";
+        return (d > 0 ? "+" : "−") + quantity (Math.fabs (d));
+    }
+
+    private Gtk.Widget comparison_panel (Results.Review v) {
+        var panel = Crimson.panel (Gtk.Orientation.VERTICAL, 10);
+        var stack = new Gtk.Stack ();
+        stack.hhomogeneous = false;
+        stack.vhomogeneous = false;
+        var tabs = new Gtk.StackSwitcher ();
+        tabs.stack = stack;
+        tabs.halign = Gtk.Align.START;
+        panel.append (tabs);
+        bool closed = Closings.is_closed (w.plan, v.period);
+        string[] measures = { "production", "use", "requests" };
+        string[] titles = { "Production", "Handouts", "Extra requests" };
+        string[] headers = { "Quota,Made", "Forecast,Handed out", "Planned,Required" };
+        string[] captions = {
+            "Compare what councils made with the quota in force. Quota met is production divided by a positive quota.",
+            "The previous close saved the forecast of final use. Handouts show what people received. A shortage can limit handouts even when demand is high.",
+            "Extra requests exclude usual use. Required includes arrears and new requests due by this period, less earlier deliveries and cancellations. Deliveries this period count towards meeting that requirement."
+        };
+        for (int k = 0; k < measures.length; k++) {
+            var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
+            string caption = captions[k];
+            bool baseline = false;
+            for (int i = 0; i < v.rows.length; i++)
+                if (v.rows[i].comparisons ()[k].planned != null) baseline = true;
+            if (k > 0 && !baseline) caption += " No forecast was saved for this period.";
+            box.append (muted (caption));
+            var grid = table ("Product,Unit," + headers[k] + ",Difference," + (k == 0 ? "Quota met," : "") + "Reason");
+            for (int i = 0; i < v.rows.length; i++) {
+                var r = v.rows[i];
+                var change = r.comparisons ()[k];
+                int line = i + 1;
+                var target = cell (quantity (change.planned), true);
+                if (k == 0) {
+                    target.tooltip_text = r.quota_how;
+                    target.update_property (Gtk.AccessibleProperty.DESCRIPTION, r.quota_how, -1);
+                }
+                string actual = quantity (change.actual);
+                if (r.unit_changed) actual = "Check unit";
+                else if (v.councils_missing.length > 0 && r.reported && k < 2)
+                    actual = quantity (k == 0 ? r.produced : r.depleted) + " so far";
+                cells (grid, line, { cell (r.product.name, false, true), cell (r.product.unit), target,
+                                     cell (actual, true), cell (difference_text (change), true, change.differs ()) });
+                if (k == 0) {
+                    var share = r.made_share ();
+                    grid.attach (cell (share == null ? "–" : Engine.percent ((double) share), true), 5, line);
+                }
+                grid.attach (reason_field (change, r.product.name, titles[k], closed), k == 0 ? 6 : 5, line);
+            }
+            box.append (wide (grid));
+            stack.add_titled (box, measures[k], titles[k]);
+        }
+        stack.visible_child_name = selected_measure;
+        stack.notify["visible-child-name"].connect (() => { selected_measure = stack.visible_child_name ?? "production"; });
+        panel.append (stack);
+        if (!closed) panel.append (muted ("Choose a reason only when the cause is known. A change to either figure calls for a fresh review."));
+        return panel;
+    }
+
     public Gtk.Widget results_page () {
         var plan = w.plan;
         int t = w.period;
-        var col = w.page_box ("4 · PLANNED AGAINST ACTUAL", "Period %d: planned against actual".printf (t),
-            "Each product's quota that stood in the period (enacted on the period before), against what the councils reported, and what was asked for and delivered. Nothing is added up across products, as their units differ. \"Made against the quota\" is made ÷ quota; without a quota there's nothing to divide by, so it's left blank.");
+        var col = w.page_box ("4 · RESULTS", "Period %d · Planned against actual".printf (t),
+            "A positive difference means the actual amount exceeded the plan. A dash means the comparison is unavailable or no reason applies.");
         col.append (w.period_picker ());
         var v = Results.period (plan, t);
         if (v.councils_missing.length > 0)
@@ -218,38 +320,26 @@ public class PeriodPages : Object {
         else for (int i = 0; i < v.essential_short.length; i++) short.append (plain (v.essential_short[i] + "."));
         col.append (short);
 
+        col.append (comparison_panel (v));
+
         var panel = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
-        panel.append (Crimson.kicker ("BY PRODUCT"));
-        var g = table ("Product,Unit,Quota that stood,Made,Made against the quota,Lost,Can make,Delivered on needs,Still owed");
+        panel.append (Crimson.kicker ("CAPACITY AND FULFILMENT"));
+        var g = table ("Product,Unit,Lost,Can make,Delivered on needs,Still owed");
         for (int i = 0; i < v.rows.length; i++) {
             var r = v.rows[i];
             int row = i + 1;
-            var share = r.made_share ();
-            g.attach (cell (r.product.name, false, true), 0, row);
-            g.attach (cell (r.product.unit), 1, row);
-            var quota = cell (r.quota == null ? "none" : Engine.fmt ((double) r.quota), true);
-            quota.tooltip_text = r.quota_how;
-            quota.update_property (Gtk.AccessibleProperty.DESCRIPTION, r.quota_how, -1);
-            g.attach (quota, 2, row);
-            g.attach (cell (r.reported ? Engine.fmt (r.produced) : "not reported", true), 3, row);
-            g.attach (cell (share == null ? "–" : Engine.percent ((double) share), true), 4, row);
-            g.attach (cell (r.reported ? Engine.fmt (r.lost) : "–", true), 5, row);
+            cells (g, row, { cell (r.product.name, false, true), cell (r.product.unit), cell (r.reported ? Engine.fmt (r.lost) : "–", true) });
             double gap = r.capacity_gap ();
             string can = r.capacity == null ? "not stated" : Engine.fmt ((double) r.capacity);
             if (gap > 1e-9) can += " (quota %s above)".printf (Engine.fmt (gap));
             var capacity = cell (can, true, gap > 1e-9);
             if (gap > 1e-9) capacity.update_property (Gtk.AccessibleProperty.DESCRIPTION, "The quota that stood is %s %s above what the councils can make.".printf (Engine.fmt (gap), r.product.unit), -1);
-            g.attach (capacity, 6, row);
-            g.attach (cell (r.delivered > 0 ? Engine.fmt (r.delivered) : "–", true), 7, row);
-            g.attach (cell (r.outstanding > 1e-9 ? Engine.fmt (r.outstanding) : "–", true, r.outstanding > 1e-9), 8, row);
+            g.attach (capacity, 3, row);
+            g.attach (cell (Engine.fmt (r.delivered), true), 4, row);
+            g.attach (cell (Engine.fmt (r.outstanding), true, r.outstanding > 1e-9), 5, row);
         }
         panel.append (wide (g));
-        string how = "";
-        bool alike = v.rows.length > 0;
-        for (int i = 0; i < v.rows.length; i++) if (v.rows[i].quota_how != v.rows[0].quota_how) alike = false;
-        if (alike) how = "Every quota here: " + v.rows[0].quota_how.substring (0, 1).down () + v.rows[0].quota_how.substring (1) + " ";
-        else how = "Point at a quota to see how it came to stand. ";
-        panel.append (muted (how + "Where a quota is above what the councils can make, the gap is shown beside what they can make and the decision stands as it was made: resolving it is a new decision, in a later period."));
+        panel.append (muted ("Capacity is the latest estimate. A shortfall leaves the decision in force until councils agree on a revision."));
         col.append (panel);
         col.append (closing_panel (t));
         return col;
@@ -364,7 +454,7 @@ public class PeriodPages : Object {
         });
         r.append (close);
         box.append (r);
-        box.append (muted ("Closing seals the period's figures above, with each council's report, the quota decided for period %d and every need's delivered and cancelled. Nothing more is taken in for it afterwards.".printf (t + 1)));
+        box.append (muted ("Closing seals these figures and reasons, the councils' reports and decisions, and the forecast for period %d. Reopen the period to make corrections.".printf (t + 1)));
         return box;
     }
 

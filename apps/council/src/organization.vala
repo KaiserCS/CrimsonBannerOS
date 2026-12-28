@@ -48,6 +48,7 @@ public class Organization : Object {
     public GenericArray<Ruleset> rulesets = new GenericArray<Ruleset> ();
     public GenericArray<Meeting> meetings = new GenericArray<Meeting> ();
     public GenericArray<Proposal> proposals = new GenericArray<Proposal> ();
+    public Exchange.ImportHistory imports = new Exchange.ImportHistory ();
     public GenericArray<Vote> votes = new GenericArray<Vote> ();
     public GenericArray<Decision> decisions = new GenericArray<Decision> ();
     public GenericArray<TaskItem> tasks = new GenericArray<TaskItem> ();
@@ -279,14 +280,15 @@ public class Organization : Object {
     public Proposal submit_quota (Exchange.Quota q) throws Error {
         if (!q.verified ()) throw new IOError.INVALID_DATA ("Verify the Planner signature first.");
         if (broken_at () != 0) throw new IOError.INVALID_DATA ("Check the organisation's audit history first.");
-        string ref_line = "Planner quota " + q.reference ();
+        var reference = q.reference ();
+        string ref_line = "Planner quota " + reference;
         foreach (var p in proposals)
-            if (p.explanation.has_prefix (ref_line + "\n"))
+            if ((p.source != null && p.source.reference == reference) || p.explanation.has_prefix (ref_line + "\n"))
                 throw new IOError.EXISTS ("This proposal is already recorded as " + p.id + ".");
         var motion = propose ("Period %d · %s".printf (q.period, q.name), "OpenPGP " + q.signer,
                               q.resolution (), ref_line + "\nLedger " + q.ledger);
         var s = new MotionSource ();
-        s.kind = Exchange.Decision.PLANNER; s.reference = q.reference (); s.signer = q.signer; s.issuer = q.plan;
+        s.kind = Exchange.Decision.PLANNER; s.reference = reference; s.signer = q.signer; s.issuer = q.plan;
         s.period = q.period; s.item = q.product; s.name = q.name; s.unit = q.unit; s.amount = q.amount;
         motion.source = s;
         record ("Planner quota submitted", motion.id + " " + ref_line + " signed by " + q.signer);
@@ -295,7 +297,7 @@ public class Organization : Object {
 
     /// A council's signed request from Resources, as a motion; decided under the organisation's rules like any other.
     public Proposal submit_request (Exchange.Request r) throws Error {
-        if (r.signer == "") throw new IOError.INVALID_DATA ("Verify the request's signature first.");
+        if (!r.verified ()) throw new IOError.INVALID_DATA ("Verify the request's signature first.");
         if (broken_at () != 0) throw new IOError.INVALID_DATA ("Check the organisation's audit history first.");
         var reference = r.reference ();
         foreach (var p in proposals)
@@ -682,6 +684,7 @@ public class Organization : Object {
         b.set_member_name ("rulesets"); b.begin_array (); for (int i = 0; i < rulesets.length; i++) rulesets[i].write (b); b.end_array ();
         b.set_member_name ("meetings"); b.begin_array (); for (int i = 0; i < meetings.length; i++) meetings[i].write (b); b.end_array ();
         b.set_member_name ("proposals"); b.begin_array (); for (int i = 0; i < proposals.length; i++) proposals[i].write (b); b.end_array ();
+        imports.write (b);
         b.set_member_name ("votes"); b.begin_array (); for (int i = 0; i < votes.length; i++) votes[i].write (b); b.end_array ();
         b.set_member_name ("decisions"); b.begin_array (); for (int i = 0; i < decisions.length; i++) decisions[i].write (b); b.end_array ();
         b.set_member_name ("tasks"); b.begin_array (); for (int i = 0; i < tasks.length; i++) tasks[i].write (b); b.end_array ();
@@ -704,6 +707,7 @@ public class Organization : Object {
         each (o, "rulesets", (n) => org.rulesets.add (Ruleset.read (n)));
         each (o, "meetings", (n) => org.meetings.add (Meeting.read (n)));
         each (o, "proposals", (n) => org.proposals.add (Proposal.read (n)));
+        org.imports.read (o);
         each (o, "votes", (n) => org.votes.add (Vote.read (n)));
         each (o, "decisions", (n) => org.decisions.add (Decision.read (n)));
         each (o, "tasks", (n) => org.tasks.add (TaskItem.read (n)));

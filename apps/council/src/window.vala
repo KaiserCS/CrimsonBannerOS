@@ -63,7 +63,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         foot.append (Crimson.kicker ("Recorded by"));
         recorder.text = org.recorder;
         recorder.placeholder_text = "Your name";
-        recorder.changed.connect (() => { org.recorder = recorder.text.strip (); });
+        recorder.changed.connect (() => { this.org.recorder = recorder.text.strip (); });
         recorder.activate.connect (() => save ());
         foot.append (recorder);
         var open_b = Crimson.pill ("Open or new…");
@@ -653,6 +653,7 @@ public class CouncilWindow : Gtk.ApplicationWindow {
             filters.append (filter);
             dialog.filters = filters;
             var file = yield dialog.open (this, null);
+            var active = org;
             var stream = yield file.read_async ();
             uint8[] data = new uint8[65537];
             size_t count;
@@ -662,22 +663,25 @@ public class CouncilWindow : Gtk.ApplicationWindow {
                 throw new IOError.INVALID_DATA ("Choose a UTF-8 signed file up to 64 KiB.");
             data[count] = 0;
             var text = (string) data;
-            string check = "\n\nCompare the full fingerprint with the sender's through a separate trusted channel. Submission leaves the decision open.";
-            if (text.has_prefix (Exchange.Request.HEADER + "\n")) {
-                var r = yield Exchange.Request.verify (text);
-                int answer = yield Crimson.ask (this, "Submit this request to %s?".printf (org.name),
-                    r.resolution () + "\n\nSigning key\n" + r.signer + check, { "Cancel", "Submit request" }, 0, 1, true);
-                if (answer != 1) return;
-                act (() => { org.submit_request (r); }, "Resources request submitted for consideration.");
-                return;
-            }
-            var q = yield Exchange.Quota.verify (text);
-            int answer = yield Crimson.ask (this, "Submit this proposal to %s?".printf (org.name),
-                q.resolution () + "\n\nSigning key\n" + q.signer + check, { "Cancel", "Submit proposal" }, 0, 1, true);
-            if (answer != 1) return;
-            act (() => { org.submit_quota (q); }, "Planner quota submitted for consideration.");
+            var preview = yield ImportPreview.read (active, file.get_basename (), text);
+            if (active != org) throw new IOError.BUSY ("The organisation changed. Review this file again.");
+            if (!(yield Exchange.review_import (this, preview, persist ? org.path : null, "Submit motion"))) return;
+            org = preview.accept (org, persist);
+            if (persist) save_warning.visible = false;
+            drop_panels ();
+            say ("Submitted for consideration. The motion is open.");
+            show_page ("proposal", preview.motion);
         } catch (Error e) {
-            if (!(e is Gtk.DialogError.DISMISSED)) yield Crimson.tell (this, "Couldn't import it", e.message);
+            if (!(e is Gtk.DialogError.DISMISSED)) yield Exchange.review (this, "Import failed", "No motion was created.", e.message);
+        }
+    }
+
+    private async void show_original (MotionSource source) {
+        try {
+            var text = yield checked_original (source);
+            yield Exchange.review (this, "Signed original", "Signature checked against " + Exchange.Signed.spaced (source.signer), text);
+        } catch (Error e) {
+            yield Exchange.review (this, "Original could not be verified", "Check the motion with the sender.", e.message);
         }
     }
 
@@ -734,6 +738,12 @@ public class CouncilWindow : Gtk.ApplicationWindow {
             g.attach (v, 1, i);
         }
         box.append (g);
+        if (s.signed_record != "") {
+            var original = Crimson.pill ("Check signed original");
+            original.halign = Gtk.Align.START;
+            original.clicked.connect (() => show_original.begin (s));
+            box.append (original);
+        } else box.append (Crimson.muted ("The signed original isn't stored with this earlier motion."));
         if (s.returned.length > 0)
             box.append (Crimson.muted ("Decision record%s signed and sent back: %d. The last: %s.".printf (s.returned.length == 1 ? "" : "s", s.returned.length, s.returned[s.returned.length - 1].substring (0, 16))));
         if (p.status in new string[] { "adopted", "rejected", "withdrawn" }) {
@@ -751,7 +761,12 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         var load_quota = Crimson.pill ("Import from Planner or Resources…");
         load_quota.halign = Gtk.Align.START;
         load_quota.clicked.connect (() => import_signed.begin ());
-        add.append (load_quota);
+        var history = Crimson.pill ("Import history");
+        history.clicked.connect (() => Exchange.show_history.begin (this, org.imports));
+        var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
+        actions.append (load_quota);
+        actions.append (history);
+        add.append (actions);
         add.append (Crimson.kicker ("Submit a proposal"));
         var title = entry ("Title", "", 420);
         var author = entry ("Author or submitting committee", org.recorder, 420);

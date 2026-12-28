@@ -218,24 +218,30 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
 - [x] ~~Put the common period calendar in Planner. Close periods in Resources and
   exchange signed stock and capacity reports and approved quotas. Support version 2
   losses, expected losses and capacity constraints~~ (16 Dec 2026, [step 4](apps/resources/README.md#periods)).
-- [ ] Show planned against actual results per period.
-  *17 Dec 2026: Planner's Results page and Needs, carried once
-  ([README](apps/planner/README.md#how-a-plan-is-worked-out), `/needs`, `/ashford`).
-  Resources writes the needs file at each close (`needs_file` test, `apps/exchange/test.sh`).
-  Open: variance reasons.*
-- [ ] Preview imports, identify obsolete or duplicate records and retain version,
-  origin, period and prior references. Compare scenarios and explain unmet targets.
+- [x] Show planned against actual results per period.
+  *28 Dec 2026. Planner's [Results page](apps/planner/README.md#how-a-plan-is-worked-out)
+  compares production, handouts and extra requests with saved targets and forecasts.
+  The [variance tests](apps/planner/test/unit.vala) and [Ashford exercise](apps/exchange/ashford.vala)
+  verify that reasons survive closing, reopening and corrections.*
+- [x] Preview imports, identify repeats and known older records, and retain
+  available version, origin, period and prior references.
+  *28 Dec 2026. [Import reviews](apps/exchange/README.md#review-an-import)
+  cover all three apps. The [signed exercise](apps/exchange/test.vala) checks
+  cancellation, failed writes, stored originals and replay. The current signed
+  proposals carry no revision order. Council flags related motions for review.*
+- [ ] Compare scenarios and explain unmet targets.
 - [x] ~~Return signed decisions to Planner against the exact proposal, including
   amendments and recounts. Preserve Planner's separate quorum of councils.
   Send resource requests to Council and record decisions back in Resources~~
   (16 Dec 2026, [step 5](apps/exchange/README.md#send-a-decision-back): Council's
   `/figures-back`, Planner's `/council-answers`, Resources' `requests` tests and
   `apps/exchange/test.sh`).
-- [ ] Exercise one complete offline period with the Ashford example, including
+- [x] Exercise one complete offline period with the Ashford example, including
   cancellation, repeated imports, a correction and reopening saved files.
-  *17 Dec 2026: Planner's part is the `/ashford` test (see the
-  [suite guide](apps/PLANNING-SUITE.md#ashford-acceptance-exercise)). A
-  correction to a closed period, by reopening it, is the `/closing` test.*
+  *28 Dec 2026. The [signed exchange test](apps/exchange/ashford.vala) passed
+  with networking disabled. It follows the decision through a fresh vote and
+  verifies the revised target against production in the next period. See the
+  [exercise and its limits](apps/PLANNING-SUITE.md#ashford-acceptance-exercise).*
 
 ## P3 — Improve daily work
 

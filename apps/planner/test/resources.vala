@@ -45,7 +45,10 @@ int main () {
         var files = Planner.PlanCsv.export_quotas (plan, 3, folder);
         string all;
         FileUtils.get_contents (files[0], out all);
-        var q = Resources.read_quotas (x, all, 5, Path.get_basename (files[0]));
+        var source = Path.get_basename (files[0]);
+        int period = Resources.quota_period_from_name (source);
+        check (period == 4, "the shares decided in period 3 apply in period 4");
+        var q = Resources.read_quotas (x, all, period, source);
         if (q.problems.length > 0) printerr ("  %s\n", q.problems[0]);
         check (q.problems.length == 0 && q.lines.length > 0 && q.others > 0, "Planner's quotas back in Ashford, the other councils' left out");
         for (int i = 0; i < files.length; i++) FileUtils.remove (files[i]);

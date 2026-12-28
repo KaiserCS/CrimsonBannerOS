@@ -86,6 +86,12 @@ namespace Exchange {
 
         public bool amended { get { return outcome == "adopted" && amount != proposed; } }
 
+        private string? verified_reference;
+
+        public bool verified () throws Error {
+            return verified_reference != null && verified_reference == reference ();
+        }
+
         public string body () throws Error {
             check_line (issuer, "The organisation's name");
             check_line (recipient, "Who it's for");
@@ -148,6 +154,7 @@ namespace Exchange {
             split_signed (data, out text, out sig);
             var d = parse (text);
             d.signer = yield Signed.verify (text, sig);
+            d.verified_reference = d.reference ();
             return d;
         }
     }
@@ -174,6 +181,11 @@ namespace Exchange {
         public string product = "";
         public string date = "";
         public string signer { get; private set; default = ""; }
+        private string? verified_reference;
+
+        public bool verified () throws Error {
+            return verified_reference != null && verified_reference == reference ();
+        }
 
         public string body () throws Error {
             check_line (council, "The council's name");
@@ -224,6 +236,7 @@ namespace Exchange {
             split_signed (data, out text, out sig);
             var r = parse (text);
             r.signer = yield Signed.verify (text, sig);
+            r.verified_reference = r.reference ();
             return r;
         }
     }

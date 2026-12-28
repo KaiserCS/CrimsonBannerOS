@@ -10,6 +10,7 @@ namespace Planner {
 public class ImportResult : Object {
     public GenericArray<Report> reports = new GenericArray<Report> ();
     public GenericArray<string> problems = new GenericArray<string> ();
+    public int repeated;
 }
 
 namespace PlanCsv {
@@ -18,6 +19,18 @@ namespace PlanCsv {
 
     /// Reads councils' reports. Unknown councils or products, and bad lines, are listed, not guessed at.
     public ImportResult read_reports (Plan plan, string text, string source) {
+        var res = inspect_reports (plan, text, source);
+        for (int i = res.reports.length - 1; i >= 0; i--) {
+            var closed = Closings.refused (plan, res.reports[i].period);
+            if (closed == null) continue;
+            res.problems.add (closed);
+            res.reports.remove_index (i);
+        }
+        return res;
+    }
+
+    /// Read before checking the close so the preview can identify an unchanged resubmission of a sealed report.
+    internal ImportResult inspect_reports (Plan plan, string text, string source) {
         var res = new ImportResult ();
         var lines = text.replace ("\r\n", "\n").split ("\n");
         int start = 0;
@@ -44,8 +57,6 @@ namespace PlanCsv {
                 res.problems.add ("Line %d: the period has to be a whole number from 1 (got \"%s\").".printf (i + 1, get (f, c_p)));
                 continue;
             }
-            var closed = Closings.refused (plan, period);
-            if (closed != null) { res.problems.add ("Line %d: %s".printf (i + 1, closed)); continue; }
             var prod_name = get (f, c_pr);
             Product? product = plan.product (prod_name);
             if (product == null)
@@ -67,7 +78,14 @@ namespace PlanCsv {
                 r.council = match.name; r.period = period; r.imported = now_iso (); r.source = source;
                 res.reports.add (r);
             }
-            for (int k = r.lines.length - 1; k >= 0; k--) if (r.lines[k].product == product.id) r.lines.remove_index (k);
+            var earlier = r.line (product.id);
+            if (earlier != null) {
+                if (earlier.produced == made && earlier.depleted == dep && earlier.stock == st && earlier.lost == lost)
+                    res.repeated++;
+                else res.problems.add ("Line %d gives different figures for %s, period %d, %s in the same file.".printf (
+                    i + 1, match.name, period, product.name));
+                continue;
+            }
             var l = new ReportLine ();
             l.product = product.id; l.produced = made; l.depleted = dep; l.stock = st; l.lost = lost;
             r.lines.add (l);
@@ -88,6 +106,7 @@ namespace PlanCsv {
     public class CapacityResult : Object {
         public GenericArray<CapacityLine> lines = new GenericArray<CapacityLine> ();
         public GenericArray<string> problems = new GenericArray<string> ();
+        public int repeated;
     }
 
     /// Reads what councils say they can make (Resources writes these when a period closes). apply_capacity then
@@ -126,6 +145,15 @@ namespace PlanCsv {
             if (product == null) { res.problems.add ("Line %d: no product called \"%s\" (Economy lists them).".printf (i + 1, prod_name)); continue; }
             double cap = 0;
             if (!num (get (f, c_cap), out cap)) { res.problems.add ("Line %d: the capacity has to be a number, not below 0.".printf (i + 1)); continue; }
+            CapacityLine? earlier = null;
+            foreach (var entry in res.lines)
+                if (entry.council == council.name && entry.product == product.id && entry.period == period) earlier = entry;
+            if (earlier != null) {
+                if (earlier.capacity == cap) res.repeated++;
+                else res.problems.add ("Line %d gives a different capacity for %s, period %d, %s in the same file.".printf (
+                    i + 1, council.name, period, product.name));
+                continue;
+            }
             var l = new CapacityLine ();
             l.council = council.name; l.period = period; l.product = product.id; l.capacity = cap;
             l.basis = get (f, c_b); l.note = get (f, c_n);
@@ -134,22 +162,30 @@ namespace PlanCsv {
         return res;
     }
 
+    public enum CapacityState { NEWER, DUPLICATE, OBSOLETE, EARLIER_IN_FILE, CONFLICT }
+
+    public CapacityState capacity_state (Council c, CapacityLine l, CapacityResult cap) {
+        foreach (var entry in cap.lines)
+            if (entry.council == l.council && entry.product == l.product && entry.period > l.period)
+                return CapacityState.EARLIER_IN_FILE;
+        int latest = c.capacity_period.get (l.product);
+        if (l.period > latest) return CapacityState.NEWER;
+        if (l.period < latest) return CapacityState.OBSOLETE;
+        return c.cap (l.product) == l.capacity ? CapacityState.DUPLICATE : CapacityState.CONFLICT;
+    }
+
     /// Puts capacity lines into the councils' capacity: for each council and product, the latest period's line wins.
     public int apply_capacity (Plan plan, CapacityResult cap) {
         int applied = 0;
         for (int i = 0; i < cap.lines.length; i++) {
             var l = cap.lines[i];
-            bool later = false;
-            for (int k = 0; k < cap.lines.length; k++)
-                if (cap.lines[k].council == l.council && cap.lines[k].product == l.product && cap.lines[k].period > l.period) later = true;
-            if (later) continue;
             var c = plan.council_named (l.council, true);
             if (c == null) continue;
-            int latest = c.capacity_period.get (l.product);
-            if (l.period <= latest) {
-                if (l.period == latest && c.cap (l.product) == l.capacity) continue;
+            var state = capacity_state (c, l, cap);
+            if (state == CapacityState.EARLIER_IN_FILE || state == CapacityState.DUPLICATE) continue;
+            if (state != CapacityState.NEWER) {
                 cap.problems.add ("%s already has a capacity for %s from period %d. Check it in Councils.".printf (
-                    l.council, l.product, latest));
+                    l.council, l.product, c.capacity_period.get (l.product)));
                 continue;
             }
             c.capacity_period.insert (l.product, l.period);
@@ -191,15 +227,17 @@ namespace PlanCsv {
         return sb.str;
     }
 
-    /// The quotas for a period: everything in one file, and one file per council, in region folders.
+    /// The decision belongs to this period. Its shares apply next period, even if a council opens its file later.
     public GenericArray<string> export_quotas (Plan plan, int period, string folder) throws Error {
+        if (period < 1 || period == int.MAX) throw new IOError.INVALID_ARGUMENT ("Choose a valid decision period.");
         var quotas = Engine.disaggregate (plan, period);
+        var prefix = "quotas-period-%d".printf (period + 1);
         var written = new GenericArray<string> ();
         DirUtils.create_with_parents (folder, 0755);
         const string HEADER = "region,council,product,unit,quota\n";
         var all = new StringBuilder (HEADER);
         for (int i = 0; i < quotas.length; i++) all.append (line (plan, quotas[i]));
-        var all_path = Path.build_filename (folder, "quotas-period-%d.csv".printf (period));
+        var all_path = Path.build_filename (folder, prefix + ".csv");
         FileUtils.set_contents (all_path, all.str);
         written.add (all_path);
         // one file per council, in the order they first come
@@ -213,7 +251,7 @@ namespace PlanCsv {
                 if (quotas[k].region == quotas[i].region && quotas[k].council == quotas[i].council) sb.append (line (plan, quotas[k]));
             var dir = Path.build_filename (folder, safe (quotas[i].region));
             DirUtils.create_with_parents (dir, 0755);
-            var file = Path.build_filename (dir, safe (quotas[i].council) + ".csv");
+            var file = Path.build_filename (dir, prefix + "-" + safe (quotas[i].council) + ".csv");
             FileUtils.set_contents (file, sb.str);
             written.add (file);
         }
@@ -248,22 +286,7 @@ namespace PlanCsv {
 
     /// One CSV line into its fields (quotes, and doubled quotes inside them).
     public GenericArray<string> split (string line) {
-        var fields = new GenericArray<string> ();
-        var sb = new StringBuilder ();
-        bool quoted = false;
-        for (int i = 0; i < line.length; i++) {
-            char c = line[i];
-            if (quoted) {
-                if (c == '"' && i + 1 < line.length && line[i + 1] == '"') { sb.append_c ('"'); i++; }
-                else if (c == '"') quoted = false;
-                else sb.append_c (c);
-            }
-            else if (c == '"') quoted = true;
-            else if (c == ',') { fields.add (sb.str); sb.truncate (0); }
-            else sb.append_c (c);
-        }
-        fields.add (sb.str);
-        return fields;
+        return Exchange.csv_fields (line);
     }
 }
 

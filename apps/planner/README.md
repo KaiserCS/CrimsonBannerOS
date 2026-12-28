@@ -49,11 +49,40 @@ and isn't ticked **In usual use** (part of what people already take out, which e
 cancelled are running totals, so taking the same file in again changes nothing: 1,000 asked for and 700 delivered
 adds 300, never 1,300. "How was this calculated?" shows it as its own step.
 
-**Planned against actual.** The Results page shows, for a period, each product's quota that stood in it (decided the
-period before, and how), what was made, made ÷ quota (left blank without a quota), what was lost, what the councils
-can make with any part of the quota above that, what was delivered on needs and what's still owed. Essential needs
-still owed and councils yet to report are listed first. Nothing is added up across products, whose units differ, and
-a quota above capacity is shown, not rewritten.
+**Planned against actual.** Open **Advanced → Results** and select a period. Planner
+lists missing councils and essential shortages first. Each comparison uses one
+product's unit. The difference is actual minus planned.
+
+| View | Planned | Actual |
+| --- | --- | --- |
+| Production | The quota in force for this period | What councils made. Quota met is made divided by a positive quota. |
+| Handouts | Expected final use saved at the previous close | Reported final use. Shortages can limit what people receive. |
+| Extra requests | The outstanding balance due by this period at the previous close | Requests on record due by this period, less earlier deliveries and all cancellations through this period. |
+
+Extra requests exclude those marked **In usual use**. For example, 75 t requested
+with 60 t delivered before this period leaves 15 t planned. If 3 t are cancelled
+and another 7 t requested for this period, the requirement is 19 t. Deliveries
+during this period help meet those 19 t. The table below shows deliveries, losses,
+current capacity and outstanding quantities. A capacity gap leaves the quota in force.
+
+While councils are still reporting, Planner labels partial production and handouts
+and withholds differences and percentages. A dash indicates an unavailable figure
+or a reason that does not apply. A zero quota allows a difference but no percentage.
+If the unit has changed since the close, check the product before comparing it.
+
+For a nonzero difference, choose a **Reason** only when the cause is known.
+Reasons describe conditions such as equipment availability or changes in requests.
+Planner accepts no names or free text here. The selection applies to one product,
+measure, period and pair of figures. A corrected quantity needs a fresh review.
+Choose **No reason recorded** to clear the selection before closing.
+
+Open explanations live in the plan's optional `varianceReasons` list. Closing moves
+them into the sealed figures alongside the forecast for the next period and the
+current extra requirement. Corrections follow the usual reopening procedure.
+Changing the smoothing setting later leaves the saved forecast intact. Older
+closings without a saved forecast show a dash. Their seals and the exchange files
+are unchanged. Older versions of Planner may discard reasons for open periods
+when saving the plan.
 
 **Closing a period.** At the bottom of the Results page, a period whose councils have all reported is closed by
 the council or committee named. Periods close in order. Closing seals the period's figures as they stand: each
@@ -135,6 +164,11 @@ explained to the council deciding it. Encrypting plan files is left for a later 
   (`answers`).
 - Reports can be dropped on the window, chosen with "Choose report files", or put in `~/Documents/Plans/Reports`. Reports → "Write a blank
   report form" writes one to fill in.
+- [Review import](../exchange/README.md#review-an-import) shows the incoming figures,
+  what they replace and the recalculated proposals for the selected and latest
+  periods and any open proposals already sent. **Apply changes** saves the file
+  as a whole. Existing decisions stay in force. **Reports → Import history**
+  shows the sources and references. An identical report adds no ledger entry.
 - **Capacity** files from Resources (`council,period,product,capacity[,basis,note]`) are taken in the same ways: each
   council's latest line per product becomes its capacity (Councils). The plan saves the imported period in
   `capacityPeriods`. Older lines and conflicting figures for the same period are flagged. Identical repeats
@@ -148,7 +182,8 @@ explained to the council deciding it. Encrypting plan files is left for a later 
 - **Councils' decisions:** "Export for Council…" writes a signed `.quota` file, and the plan keeps its reference.
   When a council sends back its signed decision (`.decision`, from Council), dropping it on the window checks it.
   The decision is kept beside the proposal in Plan only if it's for this plan and answers a proposal the plan
-  exported. It's refused if it's been taken in before, if a trusted key didn't sign it, or if it's a second decision
+  exported. Its unit must match the current product. It's refused if it's been taken in before,
+  if a trusted key didn't sign it, or if it's a second decision
   from the same council that doesn't name the first. It enacts nothing. "Record the councils' decision" records the
   amount most councils adopted, each council one vote, and the plan's quorum still applies to a major shift.
   Only replies to the latest distinct proposal exported for that product and period count. Earlier replies
@@ -162,8 +197,11 @@ explained to the council deciding it. Encrypting plan files is left for a later 
   file (`"needs"`), with where each figure came from. A reference is the council's own: two councils can each have
   an R-2026-001. Resources writes this file when a council closes a period (see its README).
 - `crimson-planner --take-in FILE` takes in a report, capacity, needs or decision file as dropping it on the window does.
-- Quotas are exported to `~/Documents/Plans/Quotas/PLAN/period-N/`: everything in one file, and a file per council in
-  its region's folder.
+- Quotas are exported to `~/Documents/Plans/Quotas/PLAN/for-period-N/`, where N is the period the
+  target applies to. A decision in period 2 produces `quotas-period-3.csv` and council files such as
+  `Northern Region/quotas-period-3-Ashford.csv`. Keep the period in the filename for Resources.
+  [Re-export older allocations](../exchange/README.md#return-enacted-allocations-to-resources)
+  before distribution.
 
 An example economy is included, with five sectors, two regions and four periods. The last period has one report
 deliberately out of line, to show a recount.

@@ -18,6 +18,36 @@ If **Changes not saved** appears, keep the file open, check available space
 and folder permissions, then choose **Retry save**. The changes are still in
 memory. Opening another record or closing the app can lose them.
 
+## Review an import
+
+Each file opens a review before it changes the working document. In Planner,
+several selected files appear in order. Each review starts from the result of
+the previous choice. Escape or **Cancel** leaves that file out. A rejected file
+shows the problems and offers only **Close**. Fix the source and review it
+again. A failed import save leaves the previous document in place. If another
+window saves the file during review, reopen the document and review it again.
+
+| Where | What to check before accepting |
+| --- | --- |
+| Planner → Reports | Check each council and period, the old and new figures, outstanding requests and the effect on proposals. A change to a closed period needs a correction first. |
+| Resources → Periods | Check product links, units, date boundaries, quotas, capacity and stock. A calendar cannot shift movements to a different period. |
+| Council → Proposals | Check the submitting organisation, terms, key and any related motion. A different proposal for the same period needs checking with the sender. |
+| Planner or Resources → returned decisions | Check the recipient, original proposal or request, period, unit and any decision being replaced. |
+
+**Import history** on Reports, Periods or Proposals lists accepted records
+newest first. Each entry keeps the filename, file and record digests, time,
+sender or council, the period and format version when known, and the verified
+fingerprint or an unsigned label. A replacement names the earlier record where
+known. These local references do not add signed fields to the exchange. The
+optional JSON list is called `imports`. Older documents open without it.
+
+The apps recognise repeated figures even if CSV rows move or the file is
+renamed. Conflicting quantities in one file, incomplete replacements and
+ambiguous columns stop that import. Known superseded report or allocation
+figures cannot silently replace the current ones. An unseen file without a
+signed revision sequence may still be out of date. Confirm it with the sender.
+Keep copies of the signed files in a protected place.
+
 ## Send a proposed quota to Council
 
 Use one signed file per product so the council can decide each motion under its own rules.
@@ -34,9 +64,10 @@ The file is readable by anyone who receives it. Share it over an appropriate cha
    `.quota` file. Council verifies the signature locally. Check the full signing
    fingerprint against the agreed one and the figures against the current plan.
    Cancel if the key is unfamiliar, the proposal is obsolete or the plan is unclear.
-4. **Submit proposal** creates a pending motion. Council records the fingerprint,
-   ledger reference and SHA-256 digest of the proposal. Keep the original signed file
-   for later verification. The organisation file stores the motion and references.
+4. **Submit motion** creates a pending motion. Council records the fingerprint,
+   ledger reference and SHA-256 digest of the proposal. New imports also keep
+   the signed original in the private organisation file. **Check signed original**
+   verifies that file again and compares the figures with the motion's source.
 5. Use Council's usual meeting or authority process. A quota from Planner is amended by
    its amount (the motion's page asks for the figure), never by rewording it, so the
    decision goes back as a number. Council member votes and Planner's council quorum are
@@ -73,6 +104,10 @@ record names the reference of the one it replaces.
   the only ones accepted. With none listed, any valid signature is accepted and its key is
   shown. An agreement changes no stock.
 
+Both apps check the unit on a returned decision against the current product or item.
+If the unit changed while the proposal was with Council, reconcile the records
+before proceeding. Neither app converts the signed quantity.
+
 The decision record (`Crimson Council decision 1`) has 18 newline-terminated UTF-8 lines:
 
 1. the format identifier;
@@ -98,8 +133,9 @@ On **Requests**, **Ask** writes a request down: the item, the amount, the day it
 the workplace it's for and the reason. The reason goes to Council exactly as written, so say
 what the item is for, not who asked. **Send to Council…** signs the request with your default
 GnuPG key and writes it to `~/Documents/Resources/To Council/R-2026-001.request`. In Council,
-**Import from Planner or Resources…** opens it as a motion, and the council's own adopted rules
-decide it. A request is amended by its amount, as a quota is.
+**Import from Planner or Resources…** opens it for review. **Submit motion**
+puts it before the council under its own adopted rules. A request is amended
+by its amount, as a quota is.
 
 Once the decision comes back, receipts are recorded against the request with **Something came
 in**, **Against request**. Whatever is still to come is worked out from those receipts. Only a
@@ -121,20 +157,38 @@ The signed quota record (version 1) is unchanged.
 
 ## Send a closed period's report and capacity to Planner
 
-Resources signs the two files it writes when a period closes (`NAME-period-N.report.csv` and
-`NAME-period-N.capacity.csv`), each with a detached armoured signature beside it (`.asc`), using
-the logistics team's default GnuPG key (`signed.vala`). Send all four files to the planners.
+When a period closes, Resources writes `NAME-period-N.report.csv` and
+`NAME-period-N.capacity.csv`. It adds `NAME-period-N.needs.csv` when there are
+requests to report. Resources signs each file with the logistics team's default
+GnuPG key. Send each CSV and its detached `.asc` signature together.
 Planner checks each signature before it takes the file in, and refuses a file changed after
 signing. If the planners list fingerprints under Economy → Trusted keys, only those keys are
 taken, and unsigned files are refused; with none listed, any file is taken and shows who signed
 it, if anyone. Agree on the fingerprint through a separate trusted channel, as for quotas.
 
+## Return enacted allocations to Resources
+
+The signed proposal and decision name the period in which the council decides.
+The allocation CSV names the period in which the workplaces will produce the goods.
+For a decision in period 2, Planner exports `quotas-period-3.csv` and files such as
+`quotas-period-3-Ashford.csv`. The columns remain `region,council,product,unit,quota`.
+These CSVs are unsigned. Keep the filenames intact and check the period and sender
+before importing. Earlier exports used the decision period in the combined filename
+and omitted it in council filenames. Regenerate those files from the original plan
+before distributing them. Existing saved records are unchanged.
+
+## Run the offline exercise
+
 Run `sh apps/exchange/test.sh` at the repository root with the apps' build dependencies
-and GnuPG installed. The test uses a temporary keyring and the example economy. It covers:
+and GnuPG installed. The test uses one temporary signing key for synthetic data.
+It checks the file exchanges and the models. Independently confirming each real
+organisation's key remains the councils' responsibility.
 
 - a quota sent to Council, amended from 90 t to 85 t and adopted, with the decision signed and
   taken in by Planner;
 - a Resources request decided and taken in by Resources, with 600 of 750 t received;
 - refusals for a replay, another recipient, a changed record and a decision for a proposal
   that was never sent;
-- a signed and checked period file.
+- the [Ashford exercise](../PLANNING-SUITE.md#ashford-acceptance-exercise), including
+  separate amendment and main votes, quorum, a capacity shortfall, a new vote,
+  cancellation, a stock correction and replay after reopening the three working files.

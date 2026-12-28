@@ -33,7 +33,11 @@ GPL-3.0-or-later. It works offline, and nothing goes over the network.
 - **Proposals.** Each proposal has a number (P-2026-001) and an author. It records the exact resolution, the explanation,
   documents and status. The status is draft, submitted, under discussion, amended, adopted, rejected, withdrawn or deferred. Amendments are recorded on their own, linked to the motion, and are decided first, each with its own outcome.
 - **Motions from Planner and Resources.** **Import from Planner or Resources…** opens a signed quota (`.quota`) or
-  request (`.request`), checks its signature and shows it before it's submitted. The motion keeps its figures: the
+  request (`.request`) and checks its signature. [Review the terms](../exchange/README.md#review-an-import)
+  and compare the full fingerprint with the sender. A related motion stays
+  separate. **Submit motion** keeps the signed file with the new motion.
+  **Check signed original** rechecks the signature and figures. **Import history**
+  is on Proposals. The motion keeps its figures including the
   period, the product or item, its unit, the amount proposed and who signed it. It's amended by its amount, never by
   rewording, and decided under the rules like any other motion. Once it's adopted, rejected or withdrawn, **Sign the
   decision for Planner** (or Resources) writes a signed `.decision` file. That file carries the outcome as figures,
