@@ -800,7 +800,7 @@ void commitments () throws Error {
     var report = report_csv (s, 1);
     var h = s.commitments.reserve (s, steel.id, at.id, "reserved", 10, "2026-01-03");
     check (s.on_hand (steel.id) == 35 && s.available (steel.id) == 25 && s.movements.length == 2, "reserve without withdrawal");
-    check (s.available (steel.id, at.id, "2026-01-02") == 35 && report == report_csv (s, 1), "history and physical figures stay intact");
+    check (s.available (steel.id, at.id, "2026-01-02") == 35 && report != report_csv (s, 1) && report_csv (s, 1).contains (",25,0,35,10\n"), "report separates availability and physical stock");
     foreach (var kind in HOLD_KINDS) {
         try { s.commitments.reserve (s, steel.id, at.id, kind, 26, "2026-01-04"); check (false, "overlap"); }
         catch (StoreError e) {}
@@ -849,6 +849,43 @@ void commitments () throws Error {
     catch (StoreError e) {}
 }
 
+void shipment_test () throws Error {
+    var s = new Store ("Ashford");
+    s.set_calendar ("2026-01-01", 10, 5);
+    var start = s.add_place ("Mill");
+    var end = s.add_place ("Yard");
+    var item = s.add_item ("Steel", "t");
+    s.record (entry ("2026-01-01", "received", item, 20, null, start));
+    var sending = entry ("2026-01-02", "sent", item, 15, start, null);
+    sending.purpose = "@dispatch:" + end.id;
+    var dispatch = s.record (sending);
+    var delivery = entry ("2026-01-12", "received", item, 6, null, end);
+    string key = "@receipt:%d:".printf (dispatch.number);
+    delivery.purpose = key + "A";
+    s.record (delivery);
+    s = Store.from_json (s.to_json ());
+    bool flagged = false;
+    foreach (var warning in period_checks (s, 1, "2026-01-22"))
+        if (!warning.blocks && warning.text.contains ("15 t of Steel still in transit")) flagged = true;
+    check (flagged, "period review excludes future deliveries");
+    check (s.shipment (dispatch.number, "2026-01-10").remaining () == 15 && s.on_hand (item.id) == 11, "transit crosses calendar");
+    check (refused (s, delivery, "already"), "duplicate receipt");
+    delivery.purpose = key + "B";
+    delivery.quantity = 10;
+    check (refused (s, delivery, "exceeds"), "dispatch overrun");
+    delivery.quantity = 9;
+    delivery.to = start.id;
+    check (refused (s, delivery, "destination"), "wrong destination");
+    delivery.to = end.id;
+    var last = s.record (delivery);
+    check (s.shipment (dispatch.number).remaining () == 0 && s.on_hand (item.id) == 20, "partial + final receipt");
+    try { s.reverse (dispatch.number, "mistake"); check (false, "reverse received dispatch"); } catch (StoreError e) {}
+    s.reverse (last.number, "miscount", "", "2026-01-15");
+    delivery.purpose = key + "C";
+    check (refused (s, delivery, "backdated"), "cannot reuse corrected allocation early");
+    check (s.shipment (dispatch.number).remaining () == 9 && s.broken_at () == 0, "receipt correction reopens balance");
+}
+
 void trends () throws Error {
     var s = new Store ("Ashford");
     s.set_calendar ("2026-01-01", 10, 5);
@@ -866,6 +903,8 @@ void trends () throws Error {
     check (rows[1].adjustment == -2 && rows[2].adjustment == 2, "net count changes follow reversal dates");
     check (rows[2].available == 12 && rows[2].target == 10 && !rows[2].shortfall, "zero use after first record");
     check (rows[3].surplus && rows[3].available == 30, "later release only affects later availability");
+    var prediction = reserve_forecast (s, it, rows, "2026-02-10");
+    check (prediction.contains ("2026-04-22") && prediction.contains ("2026-05-11"), "reserve breach and exhaustion dates " + prediction);
     var later = stock_history (s, it, "2026-02-20");
     check (later.length == 5 && later[4].target == 6 && !later[4].surplus, "floor remains after use leaves the rolling window");
 }
@@ -873,6 +912,7 @@ void trends () throws Error {
 int main () {
     try {
         stock_and_reversals ();
+        shipment_test ();
         trends ();
         commitments ();
         chain ();

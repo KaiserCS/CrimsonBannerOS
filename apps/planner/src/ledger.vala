@@ -61,6 +61,7 @@ namespace Ledger {
               .append (r (l.depleted)).append_c (',').append (r (l.stock));
             // version 2's losses, only where there are any: version 1 reports already in a ledger still check out
             if (l.lost != 0) sb.append_c (',').append (r (l.lost));
+            if (l.reserved != null) sb.append (",reserved=").append (r ((double) l.reserved));
             sb.append_c ('\n');
         }
         return sb.str;

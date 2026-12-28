@@ -2,6 +2,19 @@
 // A verified source can be considered by the organisation. Verification confers no voting or decision authority.
 namespace Council {
 
+public async string scenario_evidence (string data, MotionSource? source = null) throws Error {
+    int split = data.index_of (Exchange.Signed.ARMOR);
+    if (!data.has_prefix ("Planner scenario v1\n") || split <= 0 || split > 65536 || !data.validate ())
+        throw new IOError.INVALID_DATA ("Choose a signed Planner scenario.");
+    string body = data.substring (0, split);
+    string signer = yield Exchange.Signed.verify (body, data.substring (split));
+    if (source != null && (source.kind != Exchange.Decision.PLANNER || source.signer != signer ||
+        !body.contains ("\nProposal " + source.reference + "\n")))
+        throw new IOError.INVALID_DATA ("The comparison must identify this exact proposal and its signing key.");
+    return "Advisory comparison · check the signing key with the sender before relying on these figures.\nKey %s\nSource %s\n%s".printf (
+        Exchange.Signed.spaced (signer), Exchange.sha256 (data), body);
+}
+
 public class ImportPreview : Exchange.ImportReview {
     private Organization target;
     private Organization candidate;

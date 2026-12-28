@@ -214,10 +214,13 @@ to Council. [Signed quotas](apps/exchange/README.md) travel from Planner to Coun
 Council's signed decisions travel back to Planner and Resources. Follow the [agreed design](RESOURCES-PLAN.md) in order.
 
 - [x] ~~Equipment, upkeep and stated capacity~~ (16 Dec 2026, [step 3](apps/resources/README.md#equipment), `8e3508e`).
-- [ ] Track shortages, trends and discrepancies across periods.
+- [x] Track shortages, trends and discrepancies across periods.
   [Stock trends](apps/resources/README.md#review-stock-trends) show each item's
   period-end availability, shortages, surpluses and net count adjustments against
-  current targets. Reserve breach forecasts and recurring production gaps remain open.
+  current targets. [Forecast and transfer tests](apps/resources/test/unit.vala)
+  cover reserve breach, depletion and delayed receipts. [Planner history](apps/planner/README.md#review-closed-periods)
+  follows shortfalls, capacity and recurring requests across councils
+  ([tests](apps/planner/test/unit.vala), `/variances` and `/recurring-needs`).
 - [x] ~~Put the common period calendar in Planner. Close periods in Resources and
   exchange signed stock and capacity reports and approved quotas. Support version 2
   losses, expected losses and capacity constraints~~ (16 Dec 2026, [step 4](apps/resources/README.md#periods)).
@@ -232,10 +235,15 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
   cover all three apps. The [signed exercise](apps/exchange/test.vala) checks
   cancellation, failed writes, stored originals and replay. The current signed
   proposals carry no revision order. Council flags related motions for review.*
-- [ ] Compare scenarios and explain unmet targets.
-  [Temporary comparisons](apps/planner/README.md#compare-a-planning-scenario)
-  vary reserve cover and labour hours, showing production gaps and binding limits.
-  Named revisions, essential coverage and export for Council review remain open.
+- [x] Compare scenarios and explain unmet targets.
+  [Named comparisons](apps/planner/README.md#compare-a-planning-scenario)
+  vary reserve cover, labour hours, one product's supply ceiling and added demand.
+  [Planner tests](apps/planner/test/unit.vala) check essential coverage, revision
+  matching and unchanged records. [Signed Ashford](apps/exchange/ashford.vala)
+  checks available stock and exact proposal matching. Binding limits explain the
+  calculation. A separate recorded reason explains a reported production miss.
+- [ ] Run the [volunteer exercise](apps/PLANNING-PILOT.md) and retest issues
+  identified by participants before wider use.
 - [x] ~~Return signed decisions to Planner against the exact proposal, including
   amendments and recounts. Preserve Planner's separate quorum of councils.
   Send resource requests to Council and record decisions back in Resources~~

@@ -112,7 +112,7 @@ namespace Explain {
 
         e.steps.add (new TraceStep ("produced", "Made", p.produced, u, "Added up from %s for period %d.".printf (from, r.period)));
         e.steps.add (new TraceStep ("depleted", "Used up or handed out", p.depleted, u, "Added up from the same reports."));
-        e.steps.add (new TraceStep ("stock", "Left in stock", p.stock, u, "At the end of period %d.".printf (r.period)));
+        e.steps.add (new TraceStep ("stock", "Planning stock", p.stock, u, "At the end of period %d. Split reports exclude reserved quantities. Older reports give no split.".printf (r.period)));
         e.steps.add (new TraceStep ("lost", "Lost, spoilt or broken", p.lost, u, "Added up from the same reports (a report without losses counts none)."));
         e.steps.add (new TraceStep ("expected_demand", "Expected demand", p.expected_demand, u,
             "What was used up, smoothed with the periods before: each new period counts %s, everything before it %s.".printf (

@@ -107,6 +107,10 @@ Add worked arithmetic cases in [unit.vala](test/unit.vala) before changing the e
   delivery dates or production methods without writing to the official ledger.
   Compare shortages, essential coverage, labour hours, energy and reserves.
   Preserve assumptions when exporting a scenario for Council review.
+  [Comparisons](README.md#compare-a-planning-scenario) now save assumptions for
+  an exact source revision, vary labour, reserve cover, demand and a product
+  ceiling, and sign the result for Council. Energy can be a product. Separate
+  delivery calendars and alternative production methods remain open.
 - [x] Show approved, produced, accepted, required, lost and outstanding by product.
   Record reasons for variances and compare forecasts with actual requirements.
   *28 Dec 2026. [Results](src/results.vala) compares production with the enacted

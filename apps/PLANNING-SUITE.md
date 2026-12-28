@@ -97,8 +97,8 @@ target into the third period, when it applies.
 1. Resources opens with 40 t. Make 80, use 20 as an input, hand out 60 and lose
    5. Closing physical stock is **35 t**. Moving 10 between stores changes no
    council total. Reserve 10 of the remaining 35, leaving **25 t available**.
-2. Export produced 80, depleted 60, stock 35 and lost 5. For this fixture report
-   physical stock, keeping availability separate. Check that Planner counts
+2. Export produced 80, depleted 60, available stock 25, lost 5, physical 35
+   and reserved 10. Check that Planner counts
    neither inputs as final use nor reservations as a second withdrawal.
 3. In the next period, record a requirement for 75 t against 60 t fulfilled
    for that request. Carry **15 t outstanding** once. Test a duplicate import,
@@ -129,7 +129,7 @@ corrects 175 t to 173 t without changing the previous period's report. After all
 three files reopen, the test checks the histories and refuses both superseded
 outcomes. The 10 t moved in step 1 is also [reserved](resources/README.md#stock)
 at its destination. Availability is 25 t after that reservation and 163 t
-after the final count. The volunteer pilot remains open.
+after the final count. The [volunteer pilot](PLANNING-PILOT.md) remains open.
 
 Extend this example with delayed deliveries, breakdowns, poor harvests and
 surpluses only as the corresponding features land. Keep routine tests small.

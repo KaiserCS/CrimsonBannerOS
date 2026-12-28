@@ -69,7 +69,7 @@ public string kind_words (string kind) {
     case "made": return "We made it";
     case "used": return "Used to make something";
     case "handed-out": return "Handed out";
-    case "sent": return "Sent to another council";
+    case "sent": return "Dispatched";
     case "moved": return "Moved between our places";
     case "lost": return "Lost, spoilt or broken";
     case "counted": return "Counted it";
@@ -84,7 +84,7 @@ public string kind_hint (string kind) {
     case "made": return "Made by one of our workplaces. Counts towards what Planner sees as produced.";
     case "used": return "Used up to make something here. Planner already counts inputs, so this isn't handed out.";
     case "handed-out": return "To people, a shop or a canteen. Counts towards what Planner sees as taken (depleted).";
-    case "sent": return "To another council. They record it coming in.";
+    case "sent": return "Send externally, or select a local destination to track goods until receipt.";
     case "moved": return "From one of our places to another. The total stays the same.";
     case "lost": return "Say why: spoilt, broken, missing. Planner plans for expected losses.";
     case "counted": return "A difference found when the stock was counted. Say what was found.";
@@ -333,10 +333,64 @@ public class Figures : Object {
     public double produced;
     public double depleted;
     public double stock;
+    public double reserved;
     public double lost;
 }
 
+// A tracked dispatch leaves stock until an actual receipt returns it at another
+// place in this file. References live in the sealed movement, across periods.
+public class Shipment : Object {
+    public Movement dispatch;
+    public double accepted;
+    public double remaining () { return double.max (0, dispatch.quantity - accepted); }
+    public string destination () { return dispatch.purpose.substring ("@dispatch:".length); }
+}
+
 public class Store : Object {
+    public Shipment? shipment (int number, string through = "") {
+        var m = movement (number);
+        if (m == null || m.kind != "sent" || !m.purpose.has_prefix ("@dispatch:") || m.reverses > 0
+            || (through != "" && m.date > through)) return null;
+        var result = new Shipment ();
+        result.dispatch = m;
+        string prefix = "@receipt:%d:".printf (number);
+        foreach (var line in movements) {
+            if (through != "" && line.date > through) continue;
+            if (line.reverses == number) return null;
+            if (line.kind == "received" && line.purpose.has_prefix (prefix))
+                result.accepted += line.sign () * line.quantity;
+        }
+        return result;
+    }
+
+    private void check_shipment (Entry e, string date) throws StoreError {
+        var key = e.purpose.strip ();
+        if (key.has_prefix ("@dispatch:")) {
+            var dest = place (key.substring ("@dispatch:".length));
+            if (e.kind != "sent" || dest == null || dest.away || dest.id == e.from)
+                throw new StoreError.REFUSED ("Choose another active destination for this shipment.");
+        } else if (key.has_prefix ("@receipt:")) {
+            var parts = key.split (":");
+            int n = 0;
+            if (e.kind != "received" || parts.length != 3 || !int.try_parse (parts[1], out n)
+                || n.to_string () != parts[1] || parts[2].strip () == "")
+                throw new StoreError.REFUSED ("Give the dispatch number and a separate delivery reference.");
+            var batch = shipment (n);
+            if (batch == null || batch.dispatch.item != e.item || batch.destination () != e.to || date < batch.dispatch.date)
+                throw new StoreError.REFUSED ("Check the dispatch number, item, destination and receipt date.");
+            foreach (var line in movements) if (line.purpose == key)
+                throw new StoreError.REFUSED ("This delivery reference has already been recorded for this dispatch.");
+            if (batch.remaining () <= 0 || e.quantity > batch.remaining () + 1e-9)
+                throw new StoreError.REFUSED ("The receipt exceeds the quantity still in transit.");
+            foreach (var line in movements) {
+                if (line.reverses == 0 || line.date <= date || !line.purpose.has_prefix ("@receipt:%d:".printf (n))) continue;
+                var before = shipment (n, add_days (line.date, -1));
+                if (before != null && e.quantity > before.remaining () + 1e-9)
+                    throw new StoreError.REFUSED ("This backdated receipt would exceed the dispatch before a correction.");
+            }
+        }
+    }
+
     public string council = "";
     public string region = "";
     /// The Planner plan file whose period calendar this council follows (RESOURCES-PLAN.md, "Periods").
@@ -547,6 +601,7 @@ public class Store : Object {
                     quantity_text (there), it.unit, it.name, place_name (from)));
             check_available (it.id, from, e.quantity, date);
         }
+        check_shipment (e, date);
         return seal (date, e.kind, it.id, e.quantity, from, to, e.workplace, e.purpose.strip (),
                      e.handler.strip ().length > 0 ? e.handler.strip () : (handlers.length > 0 ? handlers[0] : DEFAULT_HANDLER),
                      e.note.strip (), 0);
@@ -595,6 +650,13 @@ public class Store : Object {
         var done = reversal_of (number);
         if (done != null) throw new StoreError.REFUSED ("Movement %d was already put right by %d.".printf (number, done.number));
         if (reason.strip ().length == 0) throw new StoreError.REFUSED ("Say why it's being put right.");
+        var batch = shipment (number);
+        if (batch != null) {
+            string effective = date == "" ? today () : date;
+            foreach (var receipt in movements)
+                if (receipt.purpose.has_prefix ("@receipt:%d:".printf (number)) && (batch.accepted > 1e-9 || receipt.date > effective))
+                    throw new StoreError.REFUSED ("Reverse the receipts first and use a date after their corrections.");
+        }
         // what was added is taken back from where it went
         if (m.to.length > 0) {
             double there = on_hand (m.item, m.to);
@@ -722,6 +784,7 @@ public class Store : Object {
             f.depleted += total (it.id, "handed-out", period_number);
             f.lost += total (it.id, "lost", period_number);
             f.stock += on_hand (it.id, "", end);
+            f.reserved += commitments.total (it.id, "", end);
         }
         return list;
     }

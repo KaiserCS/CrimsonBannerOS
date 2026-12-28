@@ -57,6 +57,22 @@ short (See it, Record what came in), equipment out of service or needing repair 
 ready to close (Close period N…), a quota from Planner above what the council can make (See the quotas), a stocktake due
 because nothing was counted this period (Count the stock), and what's more than needed. When nothing does: "Nothing needs attention. Stock was counted 3 days ago."
 
+## Goods in transit
+
+For a delayed transfer within this file, select **Record → Dispatched**, enter
+the amount and source, and choose the local destination. The dispatch number
+is the movement number. Stock leaves the source immediately. Open the item
+to see amounts sent, accepted and still in transit. Closing a period reports
+outstanding dispatches in its checks. Goods in transit are excluded from
+both stores until received. An immediate move still uses **Moved between our places**.
+
+For each delivery use **Something came in**, the same item, destination, dispatch
+number and a unique delivery reference without colons. Leave the external request
+blank. Record only the amount accepted. A short delivery remains outstanding.
+Reverse a mistaken receipt and give the replacement a fresh reference. Reverse
+all receipts before reversing a dispatch. Ordinary external shipments and
+external request receipts keep their separate workflows.
+
 ## Stocktake
 
 "Count the stock…" (on Overview and Stock): choose the places (the stores holding anything are chosen to start
@@ -169,7 +185,8 @@ come, and requests not sent yet.
 Each item shows the physical quantity on hand by place. The Overview and Stock
 pages use the available quantity to estimate how long the stock will last,
 based on use and handouts over the last three complete periods. Stock counts
-and reports to Planner still use the physical quantity.
+use physical quantities. Split reports send the available balance to Planner
+alongside physical stock and reservations. See the [exchange format](../exchange/README.md#stock-and-availability).
 
 Open an item and choose the place under **Available to allocate**. Select
 **Reserved**, **Emergency**, **Quarantined** or **Damaged**, enter the amount
@@ -190,6 +207,10 @@ record the operation again.
 ### Review stock trends
 
 Open **Stock**, choose an item and expand **Review stock trends** under **By period**.
+The forecast assumes steady use with no arrivals or releases. It shows the
+first day below the reserve target and the day available stock runs out.
+No positive net use means there is no projected exhaustion date.
+
 The newest finished period appears first. Periods before the first movement and
 the period still in progress are excluded. The figures reflect the ledger as
 it stands today, so corrections to open periods can change the result.

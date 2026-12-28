@@ -755,6 +755,35 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         return box;
     }
 
+    private async void attach_scenario (Gtk.TextBuffer? notes, Proposal? proposal = null) {
+        try {
+            var dialog = new Gtk.FileDialog ();
+            var active = org;
+            dialog.title = "Choose a signed Planner scenario";
+            var file = yield dialog.open (this, null);
+            string? path = file.get_path ();
+            if (path == null) throw new IOError.INVALID_ARGUMENT ("Choose a local scenario file.");
+            var data = Exchange.read_text (path);
+            string evidence = yield scenario_evidence (data, proposal == null ? null : proposal.source);
+            string digest = Exchange.sha256 (data);
+            if ((proposal == null ? notes.text : proposal.explanation).contains (digest))
+                throw new IOError.EXISTS ("This comparison is already in the explanation.");
+            if (!(yield Exchange.review (this, "Add comparison to the explanation?",
+                "The resolution and voting rules stay unchanged.", evidence, "Add comparison"))) return;
+            if (org != active) throw new IOError.BUSY ("The organisation changed. Review the comparison again.");
+            if (proposal == null) notes.text = (notes.text + "\n\n" + evidence).strip ();
+            else act (() => {
+                if (!proposal.open || org.proposal (proposal.id) != proposal || proposal.explanation.contains (digest))
+                    throw new IOError.BUSY ("Check the proposal before attaching this comparison.");
+                proposal.explanation += "\n\n" + evidence;
+                proposal.log ("Comparison attached " + digest);
+                org.record ("scenario", proposal.id + " " + digest);
+            });
+        } catch (Error e) {
+            if (!(e is Gtk.DialogError.DISMISSED)) yield Crimson.tell (this, "Could not attach comparison", e.message);
+        }
+    }
+
     private Gtk.Widget proposals_page () {
         var col = page_box ("Proposals", "Proposals and motions", "Each has a number, its author, the exact resolution, and its history. They're decided in meetings, amendments first.");
         var add = Crimson.panel ();
@@ -775,6 +804,10 @@ public class CouncilWindow : Gtk.ApplicationWindow {
         Gtk.TextBuffer res_buf, ex_buf;
         add.append (labelled ("The exact resolution proposed", form_area ("", 80, out res_buf)));
         add.append (labelled ("Explanation", form_area ("", 60, out ex_buf)));
+        var attach = Crimson.pill ("Add signed scenario…");
+        attach.halign = Gtk.Align.START;
+        attach.clicked.connect (() => attach_scenario.begin (ex_buf));
+        add.append (attach);
         var b = Crimson.pill ("Submit", true);
         b.halign = Gtk.Align.START;
         b.clicked.connect (() => {
@@ -815,6 +848,12 @@ public class CouncilWindow : Gtk.ApplicationWindow {
             w.append (quoted (p.original));
         }
         if (p.explanation.length > 0) w.append (plain (p.explanation));
+        if (p.open && p.source != null && p.source.kind == Exchange.Decision.PLANNER) {
+            var comparison = Crimson.pill ("Add signed comparison for this quota…");
+            comparison.halign = Gtk.Align.START;
+            comparison.clicked.connect (() => attach_scenario.begin (null, p));
+            w.append (comparison);
+        }
         if (p.documents.length > 0) for (int i = 0; i < p.documents.length; i++) w.append (Crimson.muted (p.documents[i]));
         var attach = Crimson.pill ("Attach a document…");
         attach.halign = Gtk.Align.START;

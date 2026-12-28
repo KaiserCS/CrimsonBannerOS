@@ -40,10 +40,12 @@ shortage explanation survives reopening and is the figure sent to Planner.
   *28 Dec 2026. [Commitments](src/commitments.vala) and partial releases
   restrict availability by item and place. The [unit tests](test/unit.vala)
   cover overlapping holds, failed counts, upkeep and corrections. The
-  [Ashford exercise](../exchange/ashford.vala) checks the physical report.*
+  [Ashford exercise](../exchange/ashford.vala) checks the physical, reserved and available quantities in the signed report.*
 - [ ] Show confirmed incoming and in-transit goods separately. Give transfers
   stable references with dispatch, partial receipt, discrepancy and completion.
   Only accepted quantities enter the receiving store. Replayed receipts add nothing.
+  [Local transfers](README.md#goods-in-transit) now use sealed dispatch numbers and
+  unique delivery references. Cross-file dispatch matching remains open.
 - [ ] In [window.vala](src/window.vala), preview balances before recording.
   Add repeat-as-draft, batch entry and movement templates. Validate every line
   against the running balance before committing a batch. Support location-based
@@ -52,6 +54,8 @@ shortage explanation survives reopening and is the figure sent to Planner.
   scheduled receipts and surpluses. Explain the time window and assumptions.
   Distinguish no usage history from zero consumption. Consider barcode lookup
   after IDs and units are stable.
+  [Stock trends](README.md#review-stock-trends) project both dates under steady
+  use. Scheduled arrivals are outside that forecast.
 
 **Check:** run the [Ashford exercise](../PLANNING-SUITE.md#ashford-acceptance-exercise).
 A reservation changes availability without changing physical stock. Cancelling

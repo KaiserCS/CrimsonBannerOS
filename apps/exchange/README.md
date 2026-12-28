@@ -166,6 +166,38 @@ signing. If the planners list fingerprints under Economy → Trusted keys, only 
 taken, and unsigned files are refused; with none listed, any file is taken and shows who signed
 it, if anyone. Agree on the fingerprint through a separate trusted channel, as for quotas.
 
+## Stock and availability
+
+Version 3 appends `physical,reserved` to the version 2 report when linked stock
+is set aside. The `stock` field carries **available** quantity. For example,
+`Ashford,1,steel,80,60,25,5,35,10` reports 35 physical tonnes including 10
+reserved. Reserved includes emergency, quarantine and damaged holds. Releases
+count from their effective dates. A transfer in transit is absent from on-hand
+inventory until accepted.
+
+Planner checks that available plus reserved equals physical, preserves the
+split in the report ledger and uses availability for turnover and planning.
+Earlier reports keep their original stock and ledger interpretation. A combined
+Planner export uses `unknown,unknown` for older rows without split information.
+Older readers that ignore extra columns receive the available amount but cannot
+verify or preserve split evidence. Use an updated Planner for plans containing
+split reports and keep the original signed files.
+
+## Scenario evidence
+
+A local comparison is UTF-8 text with the name, source revision, period, inputs,
+current and alternative results and baseline quota references. **Sign for Council**
+appends one OpenPGP signature to the reviewed text in a `.scenario` file.
+The comparison contains aggregate quantities and can identify missing councils.
+Check names and quantities for sensitive information before sharing. A signature
+provides no encryption. Keep local drafts separate from signed copies.
+
+Council verifies the signature and shows the key and evidence digest. An open
+Planner quota also requires its exact reference and the original signing key.
+Confirm key ownership separately. Council retains the explanation and digest.
+Keep the original signed file for rechecking. Ordinary draft explanations remain
+editable. An alternative requires a separate amendment or proposal and vote.
+
 ## Return enacted allocations to Resources
 
 The signed proposal and decision name the period in which the council decides.

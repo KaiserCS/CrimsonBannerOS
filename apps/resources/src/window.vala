@@ -1414,7 +1414,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         var grid = new Gtk.Grid ();
         grid.column_spacing = 22;
         grid.row_spacing = 6;
-        string[] heads = { "Product", "Made", "Handed out", "Held at the end", "Lost", "Can make" };
+        string[] heads = { "Product", "Made", "Handed out", report.has_prefix (REPORT_HEADER + ",physical,reserved") ? "Available" : "Held at the end", "Lost", "Can make" };
         for (int k = 0; k < heads.length; k++) grid.attach (Crimson.kicker (heads[k]), k, 0);
         var caps = new HashTable<string, string> (str_hash, str_equal);
         var cap_lines = (c != null ? c.capacity : capacity_csv (store, n)).split ("\n");
@@ -1434,6 +1434,8 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
                 double v = 0;
                 double.try_parse (f[k], out v);
                 var l = plain (k == 6 && v == 0 ? "—" : "%s %s".printf (quantity_text (v), unit));
+                if (k == 5 && f.length >= 9)
+                    l.label += "\n%s physical\n%s reserved".printf (f[7], f[8]);
                 l.wrap = false;
                 l.xalign = 1;
                 grid.attach (l, k - 2, rown);
@@ -2000,6 +2002,14 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         var commitments = new CommitmentPanel (store, it);
         commitments.recorded.connect (() => { save (); refresh (); });
         col.append (commitments);
+        foreach (var line in store.movements) {
+            if (line.item != it.id || line.kind != "sent") continue;
+            var batch = store.shipment (line.number);
+            if (batch == null) continue;
+            col.append (plain ("Dispatch #%d · %s to %s · %s %s sent · %s accepted · %s in transit".printf (
+                line.number, line.date, store.place_name (batch.destination ()), quantity_text (line.quantity),
+                it.unit, quantity_text (batch.accepted), quantity_text (batch.remaining ()))));
+        }
         var by_place = Crimson.panel ();
         by_place.append (Crimson.kicker ("Where it is"));
         var held = store.where (it.id);
@@ -2018,6 +2028,7 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
             var per = Crimson.panel ();
             per.append (Crimson.kicker ("By period"));
             var history = stock_history (store, it, now);
+            per.append (Crimson.muted (reserve_forecast (store, it, history, now)));
             if (history.length > 0) {
                 int shortages = 0, surpluses = 0, observed = 0;
                 var trends = new Gtk.Grid ();
@@ -2216,6 +2227,26 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
         var handler = drop (handler_labels, h_sel);
         third.append (field ("Handled by", handler));
         form.append (third);
+        var dispatch = entry ("Number", "", 110);
+        var delivery = entry ("Unique delivery reference", "", 190);
+        var destinations = new string[0];
+        destinations += "Ordinary external shipment";
+        foreach (var place in places) destinations += place.name;
+        var destination = drop (destinations, 0);
+        if (rec_kind == "sent") {
+            destination.update_property (Gtk.AccessibleProperty.LABEL, "Shipment destination", -1);
+            destination.notify["selected"].connect (() => { purpose.sensitive = destination.selected == 0; });
+            form.append (field ("Track in transit to a local destination", destination));
+        }
+        if (rec_kind == "received") {
+            var tracking = row (14);
+            dispatch.width_request = 215;
+            dispatch.update_property (Gtk.AccessibleProperty.LABEL, "Local dispatch number", -1);
+            delivery.update_property (Gtk.AccessibleProperty.LABEL, "Delivery reference", -1);
+            tracking.append (field ("Local dispatch number", dispatch));
+            tracking.append (field ("Delivery reference", delivery));
+            form.append (tracking);
+        }
 
         var go_row = row (12);
         var go = Crimson.pill ("Record", true);
@@ -2257,6 +2288,15 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
                 var rq = to_receive[(int) req_drop.selected - 1];
                 if (rq.item != e.item) { say ("%s is for %s: choose that item, or no request.".printf (rq.number, store.item_name (rq.item)), true); refresh (); return; }
                 e.purpose = rq.number;
+            }
+            if (e.purpose.strip ().has_prefix ("@dispatch:") || e.purpose.strip ().has_prefix ("@receipt:")) {
+                say ("Use the tracking fields for a local shipment.", true); return;
+            }
+            if (rec_kind == "sent" && destination.selected > 0)
+                e.purpose = "@dispatch:" + places[(int) destination.selected - 1].id;
+            if (rec_kind == "received" && (dispatch.text.strip () != "" || delivery.text.strip () != "")) {
+                if (e.purpose != "") { say ("Choose a local dispatch or an external request.", true); return; }
+                e.purpose = "@receipt:" + dispatch.text.strip () + ":" + delivery.text.strip ();
             }
             e.note = note.text;
             e.handler = store.handlers[(int) handler.selected];
@@ -2405,6 +2445,11 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
                 foreach (var item in store.items)
                     if (!p.away && store.commitments.total (item.id, p.id) > 0)
                         throw new StoreError.REFUSED ("Release the stock set aside here before putting this place away.");
+                if (!p.away) foreach (var line in store.movements) {
+                    var batch = store.shipment (line.number);
+                    if (batch != null && batch.destination () == p.id && batch.remaining () > 1e-9)
+                        throw new StoreError.REFUSED ("Receive outstanding shipments before archiving this place.");
+                }
                 p.away = !p.away;
             }));
             r.append (b);
@@ -2448,6 +2493,12 @@ public class ResourcesWindow : Gtk.ApplicationWindow {
             b.clicked.connect (() => act (() => {
                 if (!it.away && store.commitments.total (it.id) > 0)
                     throw new StoreError.REFUSED ("Release this item's commitments before putting it away.");
+                if (!it.away) foreach (var line in store.movements) {
+                    if (line.item != it.id) continue;
+                    var batch = store.shipment (line.number);
+                    if (batch != null && batch.remaining () > 1e-9)
+                        throw new StoreError.REFUSED ("Receive outstanding shipments before archiving this item.");
+                }
                 it.away = !it.away;
             }));
             grid.attach (b, 6, i + 1);

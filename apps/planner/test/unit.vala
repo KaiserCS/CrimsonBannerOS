@@ -189,6 +189,7 @@ void variances () throws Error {
     assert (plan.variance_reasons.length == 2 && row.production.reason == "equipment" && row.use.reason == "");
     assert (row.requests.reason == "requests");
     var third = Closings.close (plan, 3, "Planning committee");
+    assert (Results.history (plan, 3).contains ("missed 1 of 1 targets") && Results.history (plan, 3).contains ("gap 7"));
     assert (third.figures.contains ("product,steel,reason-production,equipment\n") && plan.variance_reasons.length == 0);
     plan = reopen (plan);
     Needs.find (plan, "Ashford", "R3").in_forecast = false;
@@ -205,6 +206,7 @@ void variances () throws Error {
     assert (corrected.production.difference () == 1 && corrected.production.reason == "" && corrected.requests.reason == "");
     Results.record_reason (plan, corrected.production, "correction");
     var revision = Closings.close (plan, 3, "Planning committee");
+    assert (!Results.history (plan, 3).contains ("gap 7"));
     assert (revision.revises == third.hash && revision.changes.contains ("Equipment or upkeep → Reporting correction"));
     assert (Closings.verify (plan).length == 0 && Ledger.verify (plan).ok);
     plan.closings[1].figures = second.figures.replace ("forecast,50", "forecast,100");
@@ -320,6 +322,42 @@ void check_figures_review () throws Error {
 
 int main (string[] args) {
     Test.init (ref args);
+    Test.add_func ("/recurring-needs", () => {
+        try {
+            var plan = ashford_plan ();
+            var other = new Council ();
+            other.name = "Brook";
+            plan.regions[0].councils.add (other);
+            for (int t = 1; t <= 2; t++) {
+                report (plan, t, "Ashford", { "steel" }, { 80, 60, 35 });
+                report (plan, t, "Brook", { "steel" }, { 50, 40, 5 });
+                if (t == 1)
+                    Needs.apply (plan, Needs.read (plan, Needs.HEADER + "\nAshford,1,R1,steel,t,15,1,0,0\nBrook,1,R1,steel,t,10,1,2,0\n", "orders"));
+                Closings.close (plan, t, "Committee");
+            }
+            var history = Results.history (reopen (plan), 2);
+            assert (history.contains ("Ashford · Steel still owed (t)  P2 · 15  P1 · 15"));
+            assert (history.contains ("Brook · Steel still owed (t)  P2 · 8  P1 · 8"));
+            assert (!Results.history (plan, 1).contains ("still owed"));
+        } catch (Error e) { error ("%s", e.message); }
+    });
+    Test.add_func ("/split-stock", () => {
+        try {
+            var p = ashford_plan ();
+            string h = PlanCsv.REPORT_HEADER + ",lost,physical,reserved\n";
+            string sample = h + "Ashford,1,steel,80,60,25,5,35,10\n";
+            var x = preview (p, sample);
+            assert (x.applicable && x.version == 3);
+            var back = reopen (x.accept (p));
+            assert (Ledger.verify (back).ok && back.reports[0].lines[0].reserved == 10);
+            assert (PlanCsv.write_reports (back, back.reports) == sample);
+            assert (!preview (p, sample.replace ("35,10", "35,12")).applicable);
+            assert (!preview (p, sample.replace ("35,10", "35,-10")).applicable);
+            assert (!preview (p, sample.replace (",reserved", "")).applicable);
+            back.reports[0].lines[0].reserved = 1;
+            assert (!Ledger.verify (back).ok);
+        } catch (Error e) { error ("%s", e.message); }
+    });
     Test.add_func ("/scenario", () => {
         try {
             var p = ashford_plan ();
@@ -327,6 +365,25 @@ int main (string[] args) {
             Closings.close (p, 1, "Planning committee");
             var before = p.to_json ();
             var trial = new Scenario (p, 1, 200, 150);
+            var disruption = new Scenario (p, 1, 100, null, "steel", 0, 40);
+            assert (disruption.alternative.products[0].proposed == 0);
+            assert (disruption.alternative.products[0].gross_output == disruption.base_case.products[0].gross_output + 40);
+            var saved = disruption.brief ("Shutdown");
+            assert (saved.contains ("output ceiling 0"));
+            var fields = Scenario.restore (reopen (p), 1, saved);
+            assert (fields[0] == "Shutdown" && fields[5] == "steel" && fields[6] == "0" && fields[7] == "40");
+            try { Scenario.restore (p, 2, saved); assert_not_reached (); } catch (IOError.INVALID_DATA e) {}
+            var stress = ashford_plan ();
+            report (stress, 1, "Ashford", { "steel" }, { 80, 60, 0 });
+            Needs.apply (stress, Needs.read (stress, Needs.HEADER + "\nAshford,1,R1,steel,t,15,2,0,0\n", "orders"));
+            var shortage = new Scenario (stress, 1, 100, null, "steel", 10);
+            assert (shortage.essential[0] == 15 && shortage.baseline_coverage[0] == 15 && shortage.trial_coverage[0] == 0);
+            var energy = Example.small_economy ();
+            var harvest = new Scenario (energy, 4, 100, null, energy.products[0].id, 1000);
+            assert (harvest.alternative.products[0].proposed <= 1000.00001 && harvest.trial_coverage[0] == 0);
+            assert (harvest.baseline_coverage[0] == 150);
+            var outage = new Scenario (energy, 4, 100, null, energy.products[1].id, 0);
+            assert (outage.alternative.products[1].proposed < 1e-6);
             assert (near_enough (trial.base_case.products[0].target_stock, 30));
             assert (near_enough (trial.alternative.products[0].target_stock, 60));
             assert (trial.alternative.limited_by ("labour"));

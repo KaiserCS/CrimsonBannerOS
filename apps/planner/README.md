@@ -24,7 +24,7 @@ The three steps follow the document's computational logging, sorting and executi
 
 **1. Logging.** Each local council reports, per product, what was made, what people took out of stock (sold or handed
 out: the period's final demand) and what's left in stock. A report is a CSV file
-(`council,period,product,produced,depleted,stock`, and `lost` in version 2, the report Resources writes); one file can
+(`council,period,product,produced,depleted,stock`, `lost` in version 2 and [split stock](../exchange/README.md#stock-and-availability) in version 3); one file can
 hold a whole region's. Every report is sealed in the
 **verification ledger** as it's taken in: a SHA-256 of its figures, chained to the entry before it. A report changed
 later no longer matches its entry, and an entry changed or removed breaks the chain. A version 2 report's losses are
@@ -170,7 +170,28 @@ today’s settings. The original decision remains in Results. Compare the hours,
 binding limits, target stock, gross output required, proposed output and remaining
 production gap for each product in its own unit. The gap includes intermediate
 inputs and cannot measure undelivered essential requests on its own.
-Editing either input clears the comparison. Leaving the page discards the trial.
+Select a product and set an optional ceiling on its gross output. Zero
+simulates an outage. A ceiling can tighten a reported limit but cannot increase
+it. Use an energy product for energy constraints. Additional demand is a
+one-period increment in the product’s unit. Essential coverage is the amount
+of outstanding essential requests due by the next period that could be met
+after inputs for the fitted output, expected losses and target reserves. Other
+competing uses may reduce it. No delivery or priority decision is recorded.
+
+Name the trial and choose **Save comparison**. Reopen the text file from the
+same reporting period and exact original plan using **Open saved comparison**.
+The original plan is still required. Planner reads the assumptions and recalculates
+the figures. Keep a copy of the source revision. For Council, use **Sign for Council**
+and review the [signed comparison](../exchange/README.md#scenario-evidence).
+
+### Review closed periods
+
+Under Results expand **Review closed periods and persistent needs**. The comparison
+uses standing, intact closes with matching units, recorded quotas and production.
+It lists reported capacity issues, recorded reasons, council responses and the next
+period’s gap when comparable. A change in the gap alone cannot establish cause.
+Repeated outstanding balances are shown by council and product without summing the
+same request across periods.
 
 ## Files
 

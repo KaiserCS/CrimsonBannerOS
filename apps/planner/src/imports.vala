@@ -34,7 +34,7 @@ public class ImportPreview : Exchange.ImportReview {
             }
             if (needs) preview_needs (file.text, from);
             else if (capacity) preview_capacity (file.text);
-            else preview_reports (file.text, from, PlanCsv.col (head, "lost") >= 0);
+            else preview_reports (file.text, from, PlanCsv.col (head, "reserved") >= 0 ? 3 : PlanCsv.col (head, "lost") >= 0 ? 2 : 1);
             if (applicable) compare_proposals (selected);
             else if (problems == 0 && duplicates + obsolete == 0) reject ("There are no figures in the file.");
         } catch (Error e) { reject (e.message); }
@@ -81,12 +81,14 @@ public class ImportPreview : Exchange.ImportReview {
 
     private static string figures (ReportLine line) {
         return "made %s, handed out %s, stock %s, lost %s".printf (Ledger.r (line.produced),
-            Ledger.r (line.depleted), Ledger.r (line.stock), Ledger.r (line.lost));
+            Ledger.r (line.depleted), Ledger.r (line.stock), Ledger.r (line.lost)) + (line.reserved == null ? " (reservation status unknown)" :
+                " (available stock, %s reserved, %s physical)".printf (Ledger.r ((double) line.reserved),
+                Ledger.r (line.stock + (double) line.reserved)));
     }
 
-    private void preview_reports (string text, string from, bool has_losses) {
+    private void preview_reports (string text, string from, int report_version) {
         kind = "Reports";
-        version = has_losses ? 2 : 1;
+        version = report_version;
         var check = Ledger.verify (target);
         if (check.broken_at >= 0) { reject (check.summary ()); return; }
         var batch = PlanCsv.inspect_reports (target, text, from);

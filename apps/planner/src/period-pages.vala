@@ -311,7 +311,14 @@ public class PeriodPages : Object {
             "A positive difference means the actual amount exceeded the plan. A dash means the comparison is unavailable or no reason applies.");
         col.append (w.period_picker ());
         var v = Results.period (plan, t);
-        col.append (scenario_panel (plan, t));
+        if (plan.products.length > 0) col.append (scenario_panel (w, plan, t));
+        var history = new Gtk.Expander ("Review closed periods and persistent needs");
+        var summary = muted ("Production gaps compare recorded targets with output. A capacity warning alone cannot establish cause. Repeated balances may include the same undelivered request.");
+        history.child = summary;
+        history.notify["expanded"].connect (() => {
+            if (history.expanded) summary.label = Results.history (plan, t) + "\n\nCapacity warnings do not establish cause. Repeated balances can include the same outstanding request.";
+        });
+        col.append (history);
         if (v.councils_missing.length > 0)
             col.append (in_panel (plain ("Still to report for period %d: %s. Their figures are missing, not zero.".printf (t, PlannerWindow.join (v.councils_missing)))));
 

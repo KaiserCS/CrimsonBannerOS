@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The plain files councils send and receive, readable in any spreadsheet:
 //   reports in:  council,period,product,produced,depleted,stock[,lost]   (one file may hold many councils, as a region's;
-//                the lost column is report version 2, from Resources)
+//                v2 adds lost. With v3 physical,reserved, stock means available.)
 //   capacity in: council,period,product,capacity[,basis,note]      (what each council says it can make, from Resources)
 //   quotas out:  region,council,product,unit,quota                  (one file per council, and one for everything)
 // A product is named by its id or its name.
@@ -41,6 +41,11 @@ namespace PlanCsv {
         for (int i = 0; i < head.length; i++) names.add (head[i].strip ().down ());
         int c_c = col (names, "council"), c_p = col (names, "period"), c_pr = col (names, "product");
         int c_made = col (names, "produced"), c_dep = col (names, "depleted"), c_st = col (names, "stock"), c_lost = col (names, "lost");
+        int physical = col (names, "physical"), reserved = col (names, "reserved");
+        if ((physical >= 0) != (reserved >= 0)) {
+            res.problems.add ("Include both physical and reserved stock in a split report.");
+            return res;
+        }
         if (c_c < 0 || c_p < 0 || c_pr < 0 || c_dep < 0 || c_st < 0) {
             res.problems.add ("The first line has to name the columns: " + REPORT_HEADER);
             return res;
@@ -70,6 +75,16 @@ namespace PlanCsv {
                 res.problems.add ("Line %d: produced, depleted, stock and lost have to be numbers, none below 0.".printf (i + 1));
                 continue;
             }
+            double? held = null;
+            if (reserved >= 0 && (get (f, physical) != "unknown" || get (f, reserved) != "unknown")) {
+                double total = 0, locked = 0;
+                if (!num (get (f, physical), out total) || !num (get (f, reserved), out locked)
+                    || !(st + locked).is_finite () || Math.fabs (total - (st + locked)) > double.max (1e-9, total * 1e-14)) {
+                    res.problems.add ("Line %d: available stock plus reserved must equal physical stock.".printf (i + 1));
+                    continue;
+                }
+                held = locked;
+            }
             Report? r = null;
             for (int k = 0; k < res.reports.length; k++)
                 if (res.reports[k].council == match.name && res.reports[k].period == period) { r = res.reports[k]; break; }
@@ -80,14 +95,14 @@ namespace PlanCsv {
             }
             var earlier = r.line (product.id);
             if (earlier != null) {
-                if (earlier.produced == made && earlier.depleted == dep && earlier.stock == st && earlier.lost == lost)
+                if (earlier.produced == made && earlier.depleted == dep && earlier.stock == st && earlier.lost == lost && earlier.reserved == held)
                     res.repeated++;
                 else res.problems.add ("Line %d gives different figures for %s, period %d, %s in the same file.".printf (
                     i + 1, match.name, period, product.name));
                 continue;
             }
             var l = new ReportLine ();
-            l.product = product.id; l.produced = made; l.depleted = dep; l.stock = st; l.lost = lost;
+            l.product = product.id; l.produced = made; l.depleted = dep; l.stock = st; l.lost = lost; l.reserved = held;
             r.lines.add (l);
         }
         return res;
@@ -212,7 +227,11 @@ namespace PlanCsv {
         bool losses = false;
         for (int i = 0; i < sorted.length; i++) for (int k = 0; k < sorted[i].lines.length; k++) if (sorted[i].lines[k].lost != 0) losses = true;
         var sb = new StringBuilder (REPORT_HEADER);
-        if (losses) sb.append (",lost");
+        bool split_stock = false;
+        foreach (var report in sorted) foreach (var line in report.lines)
+            if (line.reserved != null) split_stock = true;
+        if (losses || split_stock) sb.append (",lost");
+        if (split_stock) sb.append (",physical,reserved");
         sb.append_c ('\n');
         for (int i = 0; i < sorted.length; i++) {
             var r = sorted[i];
@@ -220,7 +239,11 @@ namespace PlanCsv {
                 var l = r.lines[k];
                 sb.append ("%s,%d,%s,%s,%s,%s".printf (cell (r.council), r.period, cell (l.product),
                     Ledger.r (l.produced), Ledger.r (l.depleted), Ledger.r (l.stock)));
-                if (losses) sb.append_c (',').append (Ledger.r (l.lost));
+                if (losses || split_stock) sb.append_c (',').append (Ledger.r (l.lost));
+                if (split_stock) {
+                    if (l.reserved == null) sb.append (",unknown,unknown");
+                    else sb.append_c (',').append (Ledger.r (l.stock + (double) l.reserved)).append_c (',').append (Ledger.r ((double) l.reserved));
+                }
                 sb.append_c ('\n');
             }
         }

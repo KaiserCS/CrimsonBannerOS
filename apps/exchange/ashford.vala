@@ -50,7 +50,8 @@ private async Planner.Plan report (Planner.Plan plan, string path, int period, d
     assert (preview.applicable && preview.changes == 1 && preview.period == period && plan.to_json () == before);
     var next = preview.accept (plan);
     var r = next.reports[next.reports.length - 1];
-    assert (r.period == period && r.line ("steel").stock == stock && Planner.Ledger.verify (next).ok);
+    assert (r.period == period && preview.version == 3 && r.line ("steel").stock == stock - 10
+            && r.line ("steel").reserved == 10 && Planner.Engine.run (next, period).products[0].stock == stock - 10 && Planner.Ledger.verify (next).ok);
     var again = new Planner.ImportPreview (next, file);
     assert (!again.applicable && again.duplicates == 1 && next.ledger.length == plan.ledger.length + 1);
     return next;
@@ -188,6 +189,29 @@ public async void run (string dir) throws Error {
     var first = Resources.close_period (s, 1, "Stores", "2026-01-31");
     var files = Resources.write_period_files (s, first, dir);
     plan = yield report (plan, files[0], 1, 35);
+    var scenario = new Planner.Scenario (plan, 1, 150, null, "steel", 20);
+    var summary = scenario.brief ("Supply interruption");
+    var evidence = summary + (yield Exchange.Signed.sign (summary));
+    string verified = yield Council.scenario_evidence (evidence);
+    assert (verified.contains ("Supply interruption") && verified.contains (scenario.revision));
+    var proposed = Planner.Decisions.proposal (plan, 1, "steel");
+    var signed_quota = yield proposed.sign ();
+    var exact = yield Exchange.Quota.verify (signed_quota);
+    var test_org = new Council.Organization ("Test council");
+    var sample_motion = test_org.submit_quota (exact);
+    var attached = yield Council.scenario_evidence (evidence, sample_motion.source);
+    assert (attached == verified && sample_motion.open);
+    proposed.amount += 1;
+    var different = yield Exchange.Quota.verify (yield proposed.sign ());
+    var other = test_org.submit_quota (different);
+    try {
+        yield Council.scenario_evidence (evidence, other.source);
+        assert_not_reached ();
+    } catch (IOError.INVALID_DATA e) {}
+    try {
+        yield Council.scenario_evidence (evidence.replace ("Supply interruption", "Different case"));
+        assert_not_reached ();
+    } catch (Error e) {}
     var row = Planner.Results.period (plan, 1).rows[0];
     assert (row.produced == 80 && row.depleted == 60 && row.lost == 5);
     assert (Planner.Engine.run (plan, 1).products[0].expected_demand == 60);

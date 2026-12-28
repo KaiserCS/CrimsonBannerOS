@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Periods (RESOURCES-PLAN.md, "Periods" and step 4): the plan file's calendar and products followed, a period closed
-// with Planner's report (version 2, with losses) and the council's capacity written as files Planner takes in, and
+// with Planner's report (version 2 or 3) and the council's capacity written as files Planner takes in, and
 // Planner's quotas taken back in and set against capacity and stock. The files are signed in the window, with the
 // person's own OpenPGP key (apps/exchange/signed.vala); nothing here needs a network.
 namespace Resources {
@@ -211,6 +211,14 @@ public GenericArray<Check> period_checks (Store s, int n, string now = today ())
             if (it.product.length > 0 && plan_product (s, it.product) == null)
                 list.add (new Check ("%s counts towards %s, which isn't in the plan: Planner will leave that line out.".printf (it.name, it.product), false));
         }
+    foreach (var line in s.movements) {
+        if (line.kind != "sent") continue;
+        var batch = s.shipment (line.number, p.end);
+        if (batch != null && batch.remaining () > 1e-9)
+            list.add (new Check ("Dispatch #%d · %s %s of %s still in transit to %s at period end.".printf (
+                line.number, quantity_text (batch.remaining ()), s.item (line.item).unit,
+                s.item_name (line.item), s.place_name (batch.destination ())), false));
+    }
     bool counted = false;
     for (int i = 0; i < s.stocktakes.length; i++) if (p.holds (s.stocktakes[i].date)) counted = true;
     if (!counted) list.add (new Check ("Nothing was counted in period %d, so the stock is what's recorded, not what's on the shelves.".printf (n), false));
@@ -253,15 +261,22 @@ private string cell (string s) {
     return s.contains (",") || s.contains ("\"") || s.contains ("\n") ? "\"" + s.replace ("\"", "\"\"") + "\"" : s;
 }
 
-/// Planner's report for a period (version 2: with losses), one line per linked product.
+/// Planner's report for a period (v3 splits physical and available stock), one line per linked product.
 public string report_csv (Store s, int n) {
     var sb = new StringBuilder (REPORT_HEADER);
-    sb.append_c ('\n');
     var f = s.figures (n);
+    bool split_stock = false;
+    foreach (var row in f) if (row.reserved > 0) split_stock = true;
+    if (split_stock) sb.append (",physical,reserved");
+    sb.append_c ('\n');
     f.sort ((a, b) => strcmp (a.product, b.product));
-    for (int i = 0; i < f.length; i++)
-        sb.append ("%s,%d,%s,%s,%s,%s,%s\n".printf (cell (s.council), n, cell (f[i].product), plain_number (f[i].produced),
-            plain_number (f[i].depleted), plain_number (f[i].stock), plain_number (f[i].lost)));
+    foreach (var row in f) {
+        double free = double.max (0, row.stock - row.reserved);
+        sb.append ("%s,%d,%s,%s,%s,%s,%s".printf (cell (s.council), n, cell (row.product), plain_number (row.produced),
+            plain_number (row.depleted), split_stock ? free.to_string () : plain_number (row.stock), plain_number (row.lost)));
+        if (split_stock) sb.append_c (',').append (row.stock.to_string ()).append_c (',').append (row.reserved.to_string ());
+        sb.append_c ('\n');
+    }
     return sb.str;
 }
 

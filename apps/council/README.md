@@ -64,6 +64,14 @@ GPL-3.0-or-later. It works offline, and nothing goes over the network.
 - **History.** Every action is recorded, and each entry is sealed to the one before it with SHA-256. An entry changed or removed later
   breaks the chain, and Council shows where.
 
+## Compare alternatives
+
+Under **Proposals** add a [signed scenario](../exchange/README.md#scenario-evidence)
+to a draft explanation, or open an imported Planner quota and attach a comparison
+matching its signing key and exact reference. Review the current proposal, the
+alternative and the target that would stand after rejection. Recheck the figures
+after an amendment. Attaching evidence leaves the motion and vote unchanged.
+
 ## Files
 
 Each organisation is a file, `~/Documents/Council/NAME.council.json` (format `crimson-council`, open JSON). Exports go to

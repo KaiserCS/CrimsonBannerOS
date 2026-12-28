@@ -196,6 +196,71 @@ namespace Results {
         return v;
     }
 
+    // Only compare intact, standing closes in the same unit. Use capacity and
+    // quotas as recorded then, never today's edited capacity.
+    public string history (Plan plan, int through) {
+        if (Closings.verify (plan).length > 0 || !Ledger.verify (plan).ok)
+            return "Review the ledger and closing history before comparing periods.";
+        var text = new StringBuilder ();
+        var periods = plan.periods ();
+        var snapshots = new GenericArray<HashTable<string, string>> ();
+        foreach (int t in periods) snapshots.add (Closings.product_figures (plan, t));
+        foreach (var product in plan.products) {
+            string key = product.id + ",";
+            int compared = 0, missed = 0, constrained = 0;
+            var lines = new StringBuilder ();
+            double? newer_gap = null;
+            int newer_period = 0;
+            for (int i = 0; i < periods.length; i++) {
+                int t = periods[i];
+                if (t > through) continue;
+                var at = snapshots[i];
+                if (at.lookup (key + "unit") != Uri.escape_string (product.unit)) continue;
+                var quota = figure (at, key + "quota");
+                var made = figure (at, key + "made");
+                var capacity = figure (at, key + "capacity");
+                if (quota == null || made == null) continue;
+                compared++;
+                double gap = double.max (0, (double) quota - (double) made);
+                if (gap > 1e-9) missed++;
+                bool over = capacity != null && (double) quota > (double) capacity + 1e-9;
+                if (over) constrained++;
+                string change = "";
+                if (newer_period == t + 1 && newer_gap != null && gap > 1e-9)
+                    change = " · next gap %s (%s)".printf (Engine.fmt ((double) newer_gap),
+                        (double) newer_gap < gap - 1e-9 ? "smaller" : (double) newer_gap > gap + 1e-9 ? "larger" : "unchanged");
+                lines.append_printf ("P%d · target %s · made %s · gap %s%s%s\n", t, Engine.fmt ((double) quota),
+                    Engine.fmt ((double) made), Engine.fmt (gap), over ? " · above stated capacity" : "", change);
+                var reason = at.lookup (key + "reason-production");
+                if (reason != null && reason in REASONS) lines.append_printf ("  Recorded reason · %s\n", reason_label (reason));
+                foreach (var answer in Decisions.answers (plan, t - 1, product.id))
+                    lines.append_printf ("  P%d council response · %s · motion %s · %s\n", t - 1, answer.council, answer.motion, answer.outcome);
+                newer_gap = gap;
+                newer_period = t;
+            }
+            if (compared > 0) text.append_printf ("%s (%s) · missed %d of %d targets · above capacity %d times\n%s",
+                product.name, product.unit, missed, compared, constrained, lines.str);
+            // Outstanding balances are snapshots. Never add the same arrears across periods.
+            foreach (var council in plan.councils ()) {
+                int count = 0;
+                var owed = new StringBuilder ();
+                for (int i = 0; i < periods.length; i++) {
+                    int t = periods[i];
+                    if (t > through || snapshots[i].lookup (key + "unit") != Uri.escape_string (product.unit)) continue;
+                    double quantity = 0;
+                    foreach (var need in plan.needs)
+                        if (need.product == product.id && need.council == council.name && need.due <= t)
+                            quantity += need.outstanding (t);
+                    if (quantity <= 1e-9) continue;
+                    count++;
+                    owed.append_printf ("  P%d · %s", t, Engine.fmt (quantity));
+                }
+                if (count >= 2) text.append_printf ("%s · %s still owed (%s)%s\n", council.name, product.name, product.unit, owed.str);
+            }
+        }
+        return text.len == 0 ? "No comparable closed periods yet." : text.str.strip ();
+    }
+
     private double? figure (HashTable<string, string> values, string key) {
         var text = values.lookup (key);
         double x = 0;

@@ -148,7 +148,7 @@ namespace Engine {
     }
 
     /// Works out a period's plan (period 0: the latest reported).
-    public PlanResult run (Plan plan, int period = 0) {
+    public PlanResult run (Plan plan, int period = 0, string affected = "", double? ceiling = null, double extra = 0) {
         plan.normalise ();
         int t = period > 0 ? period : plan.latest_period ();
         int n = plan.products.length;
@@ -192,6 +192,7 @@ namespace Engine {
                 : StockSignal.NORMAL;
             target_stock[i] = cover * expected[i];
             needs[i] = Needs.added (plan, plan.products[i].id, t);
+            if (plan.products[i].id == affected) needs[i] += extra;
             final_d[i] = double.max (0, expected[i] + expected_lost[i] + (target_stock[i] - stock[i]) / double.max (s.correction_periods, 1))
                 + needs[i];
         }
@@ -236,6 +237,7 @@ namespace Engine {
             double total = 0;
             for (int c = 0; c < councils.length; c++) if (councils[c].has (id)) { any = true; total += councils[c].cap (id); }
             capacity[i] = any ? (double?) total : null;
+            if (id == affected && ceiling != null) capacity[i] = any ? double.min (total, (double) ceiling) : (double) ceiling;
         }
         var fitted = fit (plan, ia, final_d, capacity, labour);
         res.limits = fitted.limits;

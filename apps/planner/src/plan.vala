@@ -127,6 +127,8 @@ public class ReportLine : Object {
     public double depleted;
     /// Left in stock at the end of the period.
     public double stock;
+    // In a split report stock is available. Legacy reports have no known split.
+    public double? reserved;
     /// Lost, spoilt or broken in the period (report version 2; version 1 reports have none).
     public double lost;
 }
@@ -484,6 +486,7 @@ public class Plan : Object {
                 b.begin_object ();
                 J.put (b, "product", l.product);
                 J.putd (b, "produced", l.produced); J.putd (b, "depleted", l.depleted); J.putd (b, "stock", l.stock);
+                if (l.reserved != null) J.putd (b, "reserved", l.reserved);
                 if (l.lost != 0) J.putd (b, "lost", l.lost);
                 b.end_object ();
             }
@@ -636,6 +639,7 @@ public class Plan : Object {
                 var l = new ReportLine ();
                 l.product = J.s (lo, "product"); l.produced = J.d (lo, "produced"); l.depleted = J.d (lo, "depleted"); l.stock = J.d (lo, "stock");
                 l.lost = J.d (lo, "lost");
+                l.reserved = J.dn (lo, "reserved");
                 r.lines.add (l);
             }
             plan.reports.add (r);
