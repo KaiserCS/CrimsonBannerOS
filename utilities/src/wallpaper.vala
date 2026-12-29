@@ -55,16 +55,26 @@ class PicLoader : Object {
             var file = queue.pop ();
             int tab = file[0] == '#' ? file.index_of_char ('\t') : -1;
             Gdk.Pixbuf? pb = null;
+            int w = 0, h = 0;
             try {
+                Gdk.Pixbuf.get_file_info (file.substring (tab + 1), out w, out h);
                 pb = new Gdk.Pixbuf.from_file_at_scale (file.substring (tab + 1), 480, 300, true);
                 var turned = pb.apply_embedded_orientation ();
-                if (turned != null) pb = turned;
+                if (turned != null) {
+                    if ((pb.width > pb.height) != (turned.width > turned.height)) { int t = w; w = h; h = t; }
+                    pb = turned;
+                }
                 if (tab > 0) pb = Crimson.AccentPicture.tinted (pb, file.substring (0, tab));
             } catch (Error e) { pb = null; }
             var done = pb;
             var f = file;
             Idle.add (() => {
-                if (done != null) put (f, Gdk.Texture.for_pixbuf (done));
+                if (done != null) {
+                    var texture = Gdk.Texture.for_pixbuf (done);
+                    texture.set_data<int> ("original-width", w);
+                    texture.set_data<int> ("original-height", h);
+                    put (f, texture);
+                }
                 else waiting.remove (f);
                 return GLib.Source.REMOVE;
             });
@@ -77,6 +87,8 @@ class WallpaperWindow : Gtk.ApplicationWindow {
     private PicLoader pics = new PicLoader ();
     private HashTable<string, string> prefs = new HashTable<string, string> (str_hash, str_equal);
     private Soup.Session? soup;
+    private string placement = "cover";
+    private int monitor_scale = 1;
     private int screen_w = 1920;
     private int screen_h = 1080;
     private Gtk.Stack tabs = new Gtk.Stack ();
@@ -135,6 +147,7 @@ class WallpaperWindow : Gtk.ApplicationWindow {
         var mon = Gdk.Display.get_default ().get_monitors ().get_item (0) as Gdk.Monitor;
         if (mon != null) {
             var g = mon.geometry;
+            monitor_scale = mon.scale_factor;
             screen_w = g.width * mon.scale_factor;
             screen_h = g.height * mon.scale_factor;
         }
@@ -152,6 +165,28 @@ class WallpaperWindow : Gtk.ApplicationWindow {
         seg.append (tab_online);
         seg.append (tab_local);
         seg.valign = Gtk.Align.CENTER;
+        var position = new Gtk.DropDown.from_strings ({ "Cover", "Tile", "Center", "Stretch" });
+        string[] modes = { "cover", "tile", "center", "stretch" };
+        position.add_css_class ("wall-placement");
+        position.update_property (Gtk.AccessibleProperty.LABEL, "Placement", -1);
+        position.tooltip_text = "How pictures fill the desktop, including slideshows";
+        for (int i = 0; i < modes.length; i++)
+            if (prefs.lookup ("WallpaperPlacement") == modes[i]) position.selected = i;
+        placement = modes[position.selected];
+        position.notify["selected"].connect (() => {
+            if (position.selected >= modes.length) return;
+            var next = modes[position.selected];
+            if (next == placement) return;
+            if (!sample && !shell_call ("SetSetting", new Variant ("(ss)", "WallpaperPlacement", next))) {
+                for (int i = 0; i < modes.length; i++) if (modes[i] == placement) position.selected = i;
+                var alert = new Gtk.AlertDialog ("The desktop couldn't save the wallpaper placement.");
+                alert.show (this);
+                return;
+            }
+            placement = next;
+            if (folder != null) load_folder (folder, false);
+        });
+        seg.prepend (position);
         actions.append (seg);
         tabs.add_named (online_page (), "online");
         tabs.add_named (local_page (), "local");
@@ -180,6 +215,7 @@ class WallpaperWindow : Gtk.ApplicationWindow {
         if (css_added) return;
         css_added = true;
         var css = new StringBuilder ("""
+            window .deck-seg > dropdown.wall-placement > button { border-radius: 999px; margin: 0 1px; padding: 0 14px; }
             button.wall-card { padding: 7px; border-radius: 3px; border: none; background-color: #4A3424;
                 background-image: linear-gradient(135deg, #74513A, #3E2A1A 40%, #5E412A 68%, #33231A);
                 box-shadow: inset 0 1px rgba(255, 255, 255, 0.20), inset 0 -1px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.6),
@@ -804,7 +840,7 @@ class WallpaperWindow : Gtk.ApplicationWindow {
         } catch (Error e) { }
     }
 
-    private void load_folder (string dir, bool remember) {
+    private void load_folder (owned string dir, bool remember) {
         if (remember) set_setting ("WallpaperFolder", dir);
         folder = dir;
         folder_label.label = short_path (dir);
@@ -855,7 +891,16 @@ class WallpaperWindow : Gtk.ApplicationWindow {
                 if (!set_wallpaper (file)) { folder_label.label = "The desktop isn't running to show it."; return; }
                 mark_current ();
             });
-            pics.load (f, pic, follows ? accent : "");
+            var source_pic = new Gtk.Picture ();
+            var mode = placement;
+            int sw = screen_w / monitor_scale, sh = screen_h / monitor_scale;
+            source_pic.notify["paintable"].connect ((source, spec) => {
+                var image = ((Gtk.Picture) source).paintable;
+                if (image != null)
+                    pic.paintable = new Crimson.Wallpaper (image, mode, image.get_data<int> ("original-width"),
+                                                          image.get_data<int> ("original-height"), sw, sh);
+            });
+            pics.load (f, source_pic, follows ? accent : "");
             local_grid.append (b);
         }
         mark_current ();

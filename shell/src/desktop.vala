@@ -203,12 +203,23 @@ public class Desktop : Gtk.ApplicationWindow {
     /// The picture and the accent `wallpaper` was last drawn in, when it's one that follows the accent (else "").
     private string drawn_in = "";
 
+    private string placement = "cover";
+
+    private void place (Gdk.Paintable image, int width, int height) {
+        if (placement == "cover") wallpaper.paintable = image;
+        else wallpaper.paintable = new Crimson.Wallpaper (image, placement, width, height);
+    }
+
     private void show_wallpaper (string? path) {
+        placement = desk.settings.get_string ("WallpaperPlacement", "cover");
         if (path != null && FileUtils.test (path, FileTest.EXISTS)) {
             if (!show_in_accent (path)) {
                 accent_path = null;
                 drawn_in = "";
                 wallpaper.set_filename (path);
+                var image = wallpaper.paintable;
+                if (image != null && placement != "cover")
+                    place (image, image.get_intrinsic_width (), image.get_intrinsic_height ());
             }
             plain (false);
         } else {
@@ -232,7 +243,7 @@ public class Desktop : Gtk.ApplicationWindow {
             width = int.max (width, m.geometry.width * m.scale_factor);
             height = int.max (height, m.geometry.height * m.scale_factor);
         }
-        var wanted = "%dx%d\t%s\t%s".printf (width, height, accent, path);
+        var wanted = placement + "%dx%d\t%s\t%s".printf (width, height, accent, path);
         if (drawn_in == wanted) return true;
         try {
             int w, h;
@@ -240,7 +251,7 @@ public class Desktop : Gtk.ApplicationWindow {
             int target = Session.wallpaper_width (w, h, width, height);
             var picture = target > 0 && target < w ? new Gdk.Pixbuf.from_file_at_scale (path, target, -1, true)
                                                    : new Gdk.Pixbuf.from_file (path);
-            wallpaper.paintable = Gdk.Texture.for_pixbuf (Crimson.AccentPicture.tinted (picture, accent));
+            place (Gdk.Texture.for_pixbuf (Crimson.AccentPicture.tinted (picture, accent)), w, h);
         } catch (Error e) {
             warning ("wallpaper: %s", e.message);
             return false;

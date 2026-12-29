@@ -94,6 +94,9 @@ void shell_settings_tests () {
     yes (all.lookup ("TaskbarOpacity") == "60" && shared.check ("TaskbarOpacity", "30") == null && shared.check ("TaskbarOpacity", "100") == null
          && shared.check ("TaskbarOpacity", "29") != null && shared.check ("TaskbarOpacity", "101") != null
          && shared.check ("TaskbarOpacity", "half") != null, "the taskbar's opacity: 60% at first, 30 to 100 only");
+    yes (all.lookup ("WallpaperPlacement") == "cover" && shared.check ("WallpaperPlacement", "tile") == null
+         && shared.check ("WallpaperPlacement", "center") == null && shared.check ("WallpaperPlacement", "stretch") == null
+         && shared.check ("WallpaperPlacement", "unknown") != null, "wallpaper placement defaults to cover and checks each choice");
     yes (all.lookup ("GlassBlur") == "50" && shared.check ("GlassBlur", "0") == null && shared.check ("GlassBlur", "100") == null
          && shared.check ("GlassBlur", "-5") != null && shared.check ("GlassBlur", "101") != null
          && shared.check ("GlassBlur", "soft") != null, "the glass's blur: 50% at first, 0 to 100 only");
@@ -113,7 +116,9 @@ void shell_settings_tests () {
              && shared.set ("TaskbarPosition", "top") && shared.set ("TaskbarTint", "#1a2b3c"),
              "changes made");
         yes (!shared.set ("Theme", "Purple"), "a refused one changes nothing");
+        yes (shared.set ("WallpaperPlacement", "tile"), "set the wallpaper placement");
         var again = new Session.Settings (tmp);
+        yes (again.get_string ("WallpaperPlacement", "cover") == "tile", "wallpaper placement survives a reload");
         yes (again.clock_24h && again.get_int ("UiFontSize") == 16 && again.ui_scale == 1.5 && again.accent == "#107C10",
              "and saved with the types the C# shell uses (true, 16, 1.5; the accent in capitals)");
         yes (!again.get_bool ("VoiceAssistantButton", true) && again.get_bool ("TaskViewButton", true),

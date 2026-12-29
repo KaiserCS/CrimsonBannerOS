@@ -95,6 +95,7 @@ if get_option('app')
   # Crimson Banner's GTK theme, compiled in (copied: Meson's Vala won't compile a source from outside the project)
   theme = configure_file(input: '../crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
   # the wallpapers that follow the accent, as Wallpapers shows them too
+  wallpaper_view = configure_file(input: '../crimson-gtk/wallpaper.vala', output: 'wallpaper-view.vala', copy: true)
   accentpicture = configure_file(input: '../crimson-gtk/accentpicture.vala', output: 'accentpicture.vala', copy: true)
   theme_resources = gnome.compile_resources('crimson-gtk-resources', '../crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: '../crimson-gtk/data', c_name: 'crimson_gtk')
@@ -113,7 +114,7 @@ if get_option('app')
   foreach part : ['client/helper', 'src/assistant', 'src/desktop', 'src/system', 'src/speech', 'src/microphone']
     voice += configure_file(input: '../apps/models/' + part + '.vala', output: 'models-' + part.split('/')[1] + '.vala', copy: true)
   endforeach
-  executable('crimson-shell', voice, 'src/voice.vala', 'src/wake.vala', gauge, skyart, theme, accentpicture, theme_resources, pictures, built,
+  executable('crimson-shell', voice, 'src/voice.vala', 'src/wake.vala', gauge, skyart, theme, accentpicture, wallpaper_view, theme_resources, pictures, built,
     'src/main.vala', 'src/look.vala', 'src/desktop.vala', 'src/taskbar.vala', 'src/taskrow.vala', 'src/start.vala', 'src/service.vala',
     'src/tasklight.vala', 'src/switcher.vala', 'src/taskview.vala', 'src/notify.vala', 'src/tiles.vala', 'src/notetile.vala', 'src/tileart.vala', 'src/stationarytile.vala', 'src/tray.vala', 'src/touch.vala', 'src/lock.vala', 'src/snapassist.vala', 'src/windowpicture.vala', 'src/windowcard.vala', 'src/desktoptray.vala', 'src/sign.vala', 'src/icontiles.vala', 'src/drives.vala', 'src/background.vala', 'src/pam.c',
     link_with: [prefs, programs, devices, windows, taskbar, desktop, recent, tiles,

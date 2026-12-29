@@ -86,6 +86,7 @@ public class ShellSettings : Object {
         { "WelcomeDone", Kind.BOOL, "false", "" },
         { "SlideshowEnabled", Kind.BOOL, "false", "" },
         { "SlideshowMinutes", Kind.INT, "10", "" },
+        { "WallpaperPlacement", Kind.TEXT, "cover", "cover|tile|center|stretch" },
         { "WallpaperFolder", Kind.OPTIONAL, "", "" },
     };
 

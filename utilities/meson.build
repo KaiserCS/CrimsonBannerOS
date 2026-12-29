@@ -281,8 +281,9 @@ if get_option('app')
   executable('crimson-welcome', common, 'src/welcome.vala', 'src/shortcuts.vala', link_with: shared + [windows, file_model, disks], dependencies: core + [gtk], install: true)
   # Wallpapers: online (Wallhaven, Openverse, over libsoup) and your own; the wallpaper itself is the shell's
   # (and the wallpapers that follow the accent, as the desktop shows them)
+  wallpaper_view = configure_file(input: '../crimson-gtk/wallpaper.vala', output: 'wallpaper-view.vala', copy: true)
   accentpicture = configure_file(input: '../crimson-gtk/accentpicture.vala', output: 'accentpicture.vala', copy: true)
-  executable('crimson-wallpaper', common, accentpicture, 'src/wallpaper.vala', link_with: shared + [wallpaper], dependencies: core + [gtk, dependency('libsoup-3.0')] + pixbuf,
+  executable('crimson-wallpaper', common, accentpicture, wallpaper_view, 'src/wallpaper.vala', link_with: shared + [wallpaper], dependencies: core + [gtk, dependency('libsoup-3.0')] + pixbuf,
     install: true)
   install_data('crimson-wallpaper.desktop', install_dir: get_option('datadir') / 'applications')
   # Messenger: Crimson Banner's own network, computer to computer over Yggdrasil (packaging/network), sealed with
