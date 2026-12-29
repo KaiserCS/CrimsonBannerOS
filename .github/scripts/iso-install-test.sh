@@ -164,7 +164,13 @@ else
   check "GRUB names Crimson Banner OS"        "grep -q 'Crimson Banner OS' boot/grub/grub.cfg"
   check "the user tester, in wheel"           "grep -q '^tester:' etc/passwd && grep -q '^wheel:.*tester' etc/group"
   check "Fish for tester and later accounts, Bash for root" "grep -q '^tester:.*:/usr/bin/fish\$' etc/passwd && grep -q '^SHELL=/usr/bin/fish\$' etc/default/useradd && grep -q '^root:.*bash\$' etc/passwd && grep -qx /usr/bin/fish etc/shells"
-  check "our Fish settings in tester's home"  "sudo grep -q crimson-banner.fish home/tester/.config/fish/config.fish"
+  # Mounting @ alone leaves /home empty. Inspect the installed @home before first boot.
+  if [ "$FS" = ext4 ] || sudo mount -t btrfs -o ro,subvol=@home "$ROOTPART" "$MNT/home"; then
+    check "our Fish settings in tester's home" "grep -Fq crimson-banner.fish home/tester/.config/fish/config.fish"
+    if [ "$FS" = btrfs ]; then sudo umount "$MNT/home" || exit 1; fi
+  else
+    fail installed "couldn't mount @home to check tester's Fish settings"
+  fi
   check "no live user"                        "! grep -q '^liveuser:' etc/passwd"
   check "no live sign-in or sudo"             "! grep -q initial_session etc/greetd/config.toml && [ ! -e etc/sudoers.d/liveuser ]"
   check "the login screen is greetd's"        "grep -q crimson-greeter etc/greetd/config.toml && [ -L etc/systemd/system/display-manager.service ]"
