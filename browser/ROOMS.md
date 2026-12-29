@@ -7,6 +7,8 @@ two people on the same site at once.
 
 - **Menu → Rooms → Make a Room…** asks for a name and a colour. The room's window has glass in that colour and its name on the bar.
 - Pick a room from **Menu → Rooms** to open it. It comes back with the tabs it had, unless **Reopen Tabs at Start** is off.
+  In rooms and ordinary windows, the first saved tab opens immediately. Other saved web pages load when you select
+  them or choose **Reload** from their tab menu. Switching away from a page you've opened leaves it running.
 - Right-click a link, or an empty part of a page, and choose **Open Link in a Room** or **Open Page in a Room**.
 - **Change This Room…** and **Remove This Room…** are in the same menu, in the room's window. Removing one signs you out of everything in it.
 

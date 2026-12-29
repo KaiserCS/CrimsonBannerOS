@@ -100,7 +100,7 @@ public class TabMenu : Object {
 
     private void act (Tab t, string name, string room) {
         switch (name) {
-        case "reload": t.view.reload (); break;
+        case "reload": t.reload (); break;
         case "duplicate": win.add_tab_after (t); break;
         case "mute": t.view.is_muted = !t.view.is_muted; break;
         case "copy": win.get_clipboard ().set_text (t.address ()); win.say ("Address copied"); break;

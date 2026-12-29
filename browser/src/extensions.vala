@@ -1484,7 +1484,7 @@ public class Runner : Object {
             return object_text (tab_info (x, t));
         }
         case "tabs.reload":
-            tab_of (x, a.number (0)).view.reload ();
+            tab_of (x, a.number (0)).reload ();
             return null;
         case "tabs.remove": {
             var n = a.node (0);
@@ -1884,7 +1884,8 @@ public class Runner : Object {
         o.set_boolean_member ("incognito", t.in_private);
         o.set_string_member ("status", t.view.is_loading ? "loading" : "complete");
         o.set_boolean_member ("highlighted", t.in_front);
-        foreach (unowned string never in new string[] { "pinned", "discarded", "hidden" }) o.set_boolean_member (never, false);
+        o.set_boolean_member ("discarded", t.waiting_for != null);
+        foreach (unowned string never in new string[] { "pinned", "hidden" }) o.set_boolean_member (never, false);
         o.set_boolean_member ("audible", t.view.is_playing_audio);
         var muted = new Json.Object ();
         muted.set_boolean_member ("muted", t.view.is_muted);
@@ -1893,7 +1894,7 @@ public class Runner : Object {
         o.set_int_member ("height", t.view.get_height ());
         // where it is only with leave
         if (t.guest == x || t.guest == null && (x.manifest.has ("tabs") || may_see (x, t))) {
-            o.set_string_member ("url", t.shown_uri);
+            o.set_string_member ("url", t.waiting_for ?? t.shown_uri);
             o.set_string_member ("title", t.view.title ?? "");
         }
         return o;

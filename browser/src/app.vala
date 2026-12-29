@@ -281,10 +281,7 @@ public class App : Gtk.Application {
             // would replace them
             bool first = !private_window && last_window (false) == null;
             w = open_window (private_window);
-            if (first && store.settings ().restore_session) {
-                bool front = true;
-                foreach (var u in store.session ()) { w.add_tab (u, front); front = false; }
-            }
+            if (first && store.settings ().restore_session) w.restore_tabs (store.session ());
             if (urls.length == 0 && w.current == null) w.add_tab (START_URL, true);
         }
         foreach (var u in urls) {

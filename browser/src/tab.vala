@@ -292,7 +292,27 @@ public class Tab : Gtk.Box {
     /// `other` moves to where this one is. False when it's another window's.
     public bool take_place (Tab other) { return win.move_tab (other, this); }
 
+    // A restored address is available for saving, copying and reopening, but
+    // is not a loaded page or a trusted origin until WebKit commits it.
+    public string? waiting_for { get; private set; }
+
+    public void wait_for_selection (string address) {
+        waiting_for = address;
+        named ();
+    }
+
+    public void load_if_waiting () {
+        var address = waiting_for;
+        if (!gone && address != null) load (address);
+    }
+
+    public void reload () {
+        if (waiting_for != null) load_if_waiting ();
+        else view.reload ();
+    }
+
     public void load (string address) {
+        waiting_for = null;
         if (guest != null && !address.has_prefix (guest.base_uri)) {        // a page of the web gets a tab of its own in this one's place
             var t = win.add_tab (address, in_front);
             t.move_to (place);
@@ -330,7 +350,7 @@ public class Tab : Gtk.Box {
     public string address () {
         if (copy != null) return copy.url;
         if (guest != null) return "";
-        var u = view.uri ?? uri ?? "";
+        var u = waiting_for ?? view.uri ?? uri ?? "";
         return own_page (u) || u == "about:blank" ? "" : u;
     }
 

@@ -98,6 +98,7 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         tabs.vexpand = true;
         Crimson.on_glass (tabs.get_first_child ());         // the row of tabs. The pages are sheets, with the theme's own colours
         tabs.switch_page.connect ((p, n) => {
+            if (!closing) ((Tab) p).load_if_waiting ();
             ((Tab) p).draw_back (rack.drawn, rack.reach);
             Idle.add (() => {                       // the window can close first
                 if (closing) return Source.REMOVE;
@@ -496,15 +497,26 @@ public class BrowserWindow : Gtk.ApplicationWindow {
 
     // ── tabs ──
 
+    /// Append in saved order. Only restored background web pages wait for selection.
+    public void restore_tabs (string[] urls) {
+        foreach (unowned string url in urls) insert_tab (url, current == null, true);
+    }
+
     /// With `of`, one of that extension's own pages, and `path` is which.
     public Tab add_tab (string? to, bool front, WebKit.WebView? from = null, Ext.Extension? of = null, string path = "") {
+        return insert_tab (to, front, false, from, of, path);
+    }
+
+    private Tab insert_tab (string? to, bool front, bool restoring, WebKit.WebView? from = null, Ext.Extension? of = null, string path = "") {
         var t = new Tab (this, from, of, path);
         if (front) leave_dial (false);
-        int at = tabs.insert_page (t, t.head, from != null || !front ? tabs.get_current_page () + 1 : -1);
+        int at = tabs.insert_page (t, t.head, !restoring && (from != null || !front) ? tabs.get_current_page () + 1 : -1);
         tabs.set_tab_reorderable (t, true);
+        if (restoring && !front && to != null && (to.has_prefix ("https://") || to.has_prefix ("http://")))
+            t.wait_for_selection (to);
         app.extensions.tab_event (t, "created");
         if (front) tabs.set_current_page (at);
-        if (to != null) t.load (to);
+        if (to != null && t.waiting_for == null) t.load (to);
         if (front) { if (of == null && (to == null || to == START_URL)) address.grab_focus (); else t.view.grab_focus (); }
         update ();
         return t;

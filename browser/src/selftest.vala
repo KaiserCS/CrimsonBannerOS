@@ -1017,9 +1017,27 @@ private class SelfTest : Object {
         expect ("loaded");
         r = desk.open (work);
         yield arrived ();
-        seen = "";                      // (another of its tabs may be the first to load)
+        seen = "";
         for (int i = 0; i < 50 && !("who=work" in seen); i++) { yield pause (100); seen = yield ask (r.current, WHO); }
         check (r.tabs.get_n_pages () == 3 && "who=work" in seen, "closed and opened again, it has its tabs and is still signed in");
+        var second = (Tab) r.tabs.get_nth_page (1);
+        var third = (Tab) r.tabs.get_nth_page (2);
+        check (second.view.uri == null && second.waiting_for == here + "/page2" && third.view.uri == null &&
+               third.address () == here + "/page3" && third.trusted_site () == "", "restored background tabs keep their order without contacting the site");
+        app.session_save ();
+        check (work.tabs.length == 3 && work.tabs[1] == second.address () && work.tabs[2] == third.address (), "unvisited tabs survive another save");
+        var first = r.current;
+        yield ask (first, "document.body.appendChild(document.createElement('input')).value = 'unfinished'");
+        expect ("loaded");
+        r.bring (second);
+        yield arrived ();
+        check (second.arrived && second.shown_uri == here + "/page2" && third.view.uri == null, "selecting a restored tab loads just its page");
+        r.bring (first);
+        check ((yield ask (first, "document.body.lastElementChild.value")) == "unfinished", "switching back preserves the form");
+        expect ("loaded");
+        third.reload ();
+        yield arrived ();
+        check (third.shown_uri == here + "/page3" && r.current == first, "reload can open a waiting page in the background");
         var folder = Path.build_filename (Environment.get_user_data_dir (), "redstaros", "online-rooms", work.id);
         check (FileUtils.test (folder, FileTest.IS_DIR), "what sites keep there is in a folder of its own");
         expect ("room removed");

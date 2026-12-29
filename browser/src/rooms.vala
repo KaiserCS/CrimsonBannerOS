@@ -83,7 +83,7 @@ public class Rooms : Object {
         var w = window (r);
         if (w == null) {
             w = app.open_window (false, r);
-            if (app.store.settings ().restore_session) foreach (unowned string t in r.tabs) w.add_tab (t, w.current == null);
+            if (app.store.settings ().restore_session) w.restore_tabs (r.tabs);
         }
         if (url != null) w.add_tab (url, true);
         if (w.current == null) w.add_tab (START_URL, true);
