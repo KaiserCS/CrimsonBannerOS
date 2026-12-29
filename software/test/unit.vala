@@ -109,7 +109,8 @@ int main (string[] args) {
         var dir = temp_dir ();
         DirUtils.create_with_parents (Path.build_filename (dir, "icons", "128x128"), 0755);
         try { FileUtils.set_contents (Path.build_filename (dir, "icons", "128x128", "org.gnome.Mahjongg.png"), "x"); } catch (Error e) { error (e.message); }
-        var items = parse_appstream (APPSTREAM, Path.build_filename (dir, "icons"), "flathub");
+        var input = new MemoryInputStream.from_bytes (new Bytes (APPSTREAM.data));
+        var items = parse_appstream (input, Path.build_filename (dir, "icons"), "flathub");
         eq ("%s,%s,%s".printf (items[0].id, items[1].id, items[2].id), "org.gnome.Mahjongg,com.example.Closed,org.example.Old", "the applications, not the runtime");
         eq (items.length.to_string (), "3", "three of them");
         yes (items[0].licence == Verdict.FREE && items[1].licence == Verdict.NOT_FREE, "each with its licence judged");
@@ -128,6 +129,25 @@ int main (string[] args) {
         remove_tree (dir);
     });
 
+    Test.add_func ("/flatpak/stream", () => {
+        // Cross many input buffers, including adjacent siblings with no whitespace.
+        var xml = new StringBuilder ("<components>");
+        var app = "<component type='desktop'><id>example.App</id><pkgname>example</pkgname><name>Éditeur &amp; Co</name></component>";
+        xml.append ("<metadata>" + app + "</metadata>");
+        for (int i = 0; i < 256; i++) xml.append (app);
+        xml.append ("</components>");
+        var input = new MemoryInputStream.from_bytes (new Bytes (xml.str.data));
+        var items = parse_appstream (input, null, "arch", "extra");
+        yes (items.length == 256, "only direct children, with no skipped siblings");
+        eq (items[0].name, "Éditeur & Co", "first item survives reader cleanup");
+        eq (items[255].id, "example", "last item survives reader cleanup");
+
+        // A late parse error must discard even entries that were already read.
+        xml.append ("<broken>");
+        input = new MemoryInputStream.from_bytes (new Bytes (xml.str.data));
+        yes (parse_appstream (input, null, "arch", "extra").length == 0, "no partial catalogue after a malformed tail");
+    });
+
     Test.add_func ("/flatpak/list", () => {
         var rows = parse_flatpak_list ("org.gnome.Mahjongg\tMahjongg\t48.1\tstable\tuser\tflathub\norg.kde.kate\tKate\t25.08\tstable\tsystem\tflathub\nnot a row\n");
         eq (rows.length.to_string (), "2", "two rows");
@@ -143,7 +163,12 @@ int main (string[] args) {
             var out_stream = new ConverterOutputStream (File.new_for_path (gz).create (FileCreateFlags.NONE), c);
             out_stream.write_all (APPSTREAM.data, null);
             out_stream.close ();
-            eq (gunzip (gz), APPSTREAM, "Flathub's catalogue, unpacked");
+            var items = parse_appstream (open_catalogue (gz), null, "flathub");
+            yes (items.length == 3 && items[2].id == "org.example.Old", "read the compressed catalogue through the last app");
+            uint8[] compressed;
+            FileUtils.get_data (gz, out compressed);
+            FileUtils.set_data (gz, compressed[0:compressed.length - 4]);
+            yes (parse_appstream (open_catalogue (gz), null, "flathub").length == 0, "a truncated gzip trailer invalidates the catalogue");
         } catch (Error e) { error (e.message); }
         remove_tree (dir);
     });

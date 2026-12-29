@@ -78,16 +78,37 @@ public void appstream_screenshots (Xml.Node* component, GenericArray<string> int
         }
 }
 
+// libxml borrows the stream for the lifetime of parse_appstream. Report I/O
+// failures separately from EOF so a damaged catalogue never yields a partial list.
+private int read_catalogue (void* context, char[] buffer, int length) {
+    unowned uint8[] bytes = (uint8[]) buffer;
+    bytes.length = length;
+    try { return (int) ((InputStream) context).read (bytes); }
+    catch (IOError e) { return -1; }
+}
+
+private InputStream open_catalogue (string path) throws Error {
+    var file = File.new_for_path (path).read ();
+    if (path.has_suffix (".gz"))
+        return new ConverterInputStream (file, new ZlibDecompressor (ZlibCompressorFormat.GZIP));
+    return file;
+}
+
 /// AppStream's components → programs: only applications, each with its licence. icons: the folder of its cached
 /// icons (64x64/, 128x128/…). A Flatpak remote's components carry a flatpak bundle; Arch's (archlinux-appstream-data,
 /// arch_repo set) carry the package's name instead, and become Arch's programs.
-public GenericArray<Item> parse_appstream (string xml, string? icons, string remote, string? arch_repo = null) {
+public GenericArray<Item> parse_appstream (InputStream input, string? icons, string remote, string? arch_repo = null) {
     var list = new GenericArray<Item> ();
-    Xml.Doc* doc = Xml.Parser.read_memory (xml, xml.length, null, null, (int) (Xml.ParserOption.NONET | Xml.ParserOption.NOERROR | Xml.ParserOption.NOWARNING));
-    if (doc == null) return list;
-    Xml.Node* root = doc->get_root_element ();
-    for (Xml.Node* c = root == null ? null : root->children; c != null; c = c->next) {
-        if (c->type != Xml.ElementType.ELEMENT_NODE || c->name != "component") continue;
+    // Expand only one direct child at a time. The reader frees its subtree
+    // on advance, after the item has copied the fields it needs.
+    var reader = new Xml.TextReader.for_io (read_catalogue, () => 0, input, "catalogue.xml", null,
+        (int) (Xml.ParserOption.NONET | Xml.ParserOption.NOERROR | Xml.ParserOption.NOWARNING));
+    if (reader == null) return list;
+    int status;
+    for (status = reader.read (); status == 1; status = reader.depth () == 1 ? reader.next () : reader.read ()) {
+        if (reader.depth () != 1 || reader.node_type () != Xml.ReaderType.ELEMENT || reader.const_local_name () != "component") continue;
+        Xml.Node* c = reader.expand ();
+        if (c == null) return new GenericArray<Item> ();
         var type = c->get_prop ("type");
         if (type != "desktop-application" && type != "desktop") continue;
         var id = child_text (c, "id");
@@ -147,7 +168,7 @@ public GenericArray<Item> parse_appstream (string xml, string? icons, string rem
         }
         list.add (item);
     }
-    delete doc;
+    if (status < 0) return new GenericArray<Item> ();
     return list;
 }
 
@@ -157,13 +178,11 @@ public GenericArray<Item> flathub_catalogue (string remote = FLATHUB) {
     var all = new GenericArray<Item> ();
     foreach (var root in new string[] { flatpak_user_dir (), FLATPAK_SYSTEM_DIR }) {
         var dir = Path.build_filename (root, "appstream", remote, flatpak_arch (), "active");
-        string? text = null;
-        try {
-            var gz = Path.build_filename (dir, "appstream.xml.gz");
-            if (FileUtils.test (gz, FileTest.EXISTS)) text = gunzip (gz);
-            else FileUtils.get_contents (Path.build_filename (dir, "appstream.xml"), out text);
-        } catch (Error e) { continue; }            // not there, or damaged: the other installation may have it
-        foreach (var item in parse_appstream (text, Path.build_filename (dir, "icons"), remote))
+        var gz = Path.build_filename (dir, "appstream.xml.gz");
+        InputStream input;
+        try { input = open_catalogue (FileUtils.test (gz, FileTest.EXISTS) ? gz : Path.build_filename (dir, "appstream.xml")); }
+        catch (Error e) { continue; }
+        foreach (var item in parse_appstream (input, Path.build_filename (dir, "icons"), remote))
             if (!by_id.contains (item.id)) { by_id.insert (item.id, item); all.add (item); }
     }
     all.sort ((a, b) => a.name.casefold ().collate (b.name.casefold ()));
@@ -183,29 +202,15 @@ public GenericArray<Item> arch_appstream (string? root = null) {
         while ((f = d.read_name ()) != null) {
             if (!f.has_suffix (".xml.gz") && !f.has_suffix (".xml")) continue;
             var repo = f.substring (0, f.index_of ("."));
-            string text;
-            try {
-                var path = Path.build_filename (xmls, f);
-                if (f.has_suffix (".gz")) text = gunzip (path); else FileUtils.get_contents (path, out text);
-            } catch (Error e) { continue; }
+            InputStream input;
+            try { input = open_catalogue (Path.build_filename (xmls, f)); }
+            catch (Error e) { continue; }
             var icons = Path.build_filename (base_, "icons", "archlinux-arch-" + repo);
-            foreach (var item in parse_appstream (text, icons, "arch", repo)) all.add (item);
+            foreach (var item in parse_appstream (input, icons, "arch", repo)) all.add (item);
         }
         if (all.length > 0) break;
     }
     return all;
-}
-
-/// A gzipped file's text.
-public string gunzip (string path) throws Error {
-    var input = new ConverterInputStream (File.new_for_path (path).read (), new ZlibDecompressor (ZlibCompressorFormat.GZIP));
-    var out_stream = new MemoryOutputStream.resizable ();
-    out_stream.splice (input, OutputStreamSpliceFlags.CLOSE_SOURCE | OutputStreamSpliceFlags.CLOSE_TARGET);
-    var bytes = out_stream.steal_as_bytes ();
-    unowned uint8[] data = bytes.get_data ();
-    var b = new StringBuilder.sized (data.length + 1);
-    b.append_len ((string) data, data.length);
-    return b.str;
 }
 
 /// An installed Flatpak, as `flatpak list` gives it.
