@@ -22,8 +22,12 @@ the freeze is for the major system apps, so an optional app that isn't on the IS
 
 [Check on f5f2c964](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/52401474958)
 passed all 30 jobs, including the signed testing-channel upgrade from 26.12.7
-in a disposable Arch container. The installed upgrade and ISO checks below
-remain open. Record the candidate revision with each result.
+in a disposable Arch container. [ISO validation on 0489516d](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/52428529547)
+passed after the tests mounted the installed Btrfs `@home` to check Fish settings and used
+`rescue=nologreplay` for read-only snapshot inspection. That image predates the memory fixes.
+[Theater Mode passed on c49f87f6](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/52455370902)
+with the updated browser code. Repeat the full checks and encrypted ISO run on the candidate.
+Record the revision with each result. The physical installation and upgrade remain open.
 
 - [ ] **Installation.** Run the [ISO workflow](.github/workflows/iso.yml) on `main` with `publish` off and
   `test_encryption` on. A release tag doesn't run the encrypted install, so start that one by hand.
@@ -37,9 +41,10 @@ remain open. Record the candidate revision with each result.
   switching people, and installing and removing a program in Software.
 - [ ] **Accessibility.** Check the installer, Crimson Online, Software and Settings by keyboard and with Orca.
   This and an older Intel laptop can follow the release.
-- [ ] **Release notes.** The [27.1.0 draft](CHANGELOG.md) covers changes through
-  `f5f2c964`. Check for subsequent fixes before tagging.
-- [ ] **Dependencies.** Review the entries the [register](PRINCIPLES.md#dependency-register) still marks as proposed.
+- [x] **Release notes.** The [27.1.0 draft](CHANGELOG.md) covers changes through
+  `c49f87f6`. Check for subsequent fixes before tagging.
+- [x] **Dependencies.** The committee head approved all 15 proposals on 29 Dec 2026.
+  See the [decision record](PRINCIPLES.md#decision-record) and [review](#monoceros-dependency-review).
 - [ ] **Optional apps.** Publish them again with the release. All 16 were last published on 26 Dec 2026.
   Changes include Lessons, Quizzes, Whiteboard, People's Archive, Encyclopedia,
   Council, Planner, Resources and the shared theme. Check that previous installations
@@ -51,20 +56,25 @@ remain open. Record the candidate revision with each result.
 
 ### Monoceros dependency review
 
-The [register](PRINCIPLES.md#dependency-register) records 15 proposals awaiting
-the committee head's review. Poppler was approved on 26 Dec 2026. Record each
-decision, date and conditions in the register. These are review questions.
+The [register](PRINCIPLES.md#dependency-register) records the approvals for
+the following uses. Poppler was approved separately on 26 Dec 2026.
 
-| Scope | Entries | Decision to record |
-| --- | --- | --- |
-| Crimson Online | libfido2 | Review stewardship, USB security key support and the cost of changing the library. |
-| Emoji panel | Noto Color Emoji, Unicode emoji data and CLDR annotations, fontTools | Check redistribution terms for the font and data, and whether the font can be rebuilt offline. |
-| VPN | OpenVPN and NetworkManager's plugin | Confirm the plugin remains optional and the page explains what happens on disconnection. |
-| Firefox theme | Mozilla add-on signing | Decide whether dependence on external signing is acceptable for the optional theme. |
-| Weather | Open-Meteo, National Weather Service alerts | Review location disclosure, attribution and service terms for each provider. |
-| Theater Mode | Noto Sans ExtraCondensed Bold, suggested sites | Check the bundled font licence and whether users can remove the suggestions. |
-| Encyclopedia | Kiwix and openZIM, Zstandard, Xapian | Review archive availability and the reader's compression and search dependencies separately. |
-| People's Archive and Encyclopedia | ProleWiki library, ProleWiki website | Review both uses separately. Keep unlicensed texts out of distributed packages and mirrors. |
+| Scope | Approved entries |
+| --- | --- |
+| Crimson Online | libfido2 for security keys |
+| Emoji panel | Noto Color Emoji, Unicode emoji data and CLDR annotations, fontTools |
+| VPN | OpenVPN and NetworkManager's plugin |
+| Firefox theme | Mozilla add-on signing |
+| Weather | Open-Meteo, National Weather Service alerts |
+| Theater Mode | Noto Sans ExtraCondensed Bold, suggested sites |
+| Encyclopedia | Kiwix and openZIM, Zstandard, Xapian |
+| People's Archive and Encyclopedia | ProleWiki library, ProleWiki website |
+
+The review also identified separate follow-up work. Check that the full
+[Unicode notice](https://www.unicode.org/license.txt) accompanies the packaged
+emoji data and clarify redistribution guidance for ProleWiki archives.
+Review Weather's location filter and hosted service terms, and Theater Mode's
+default requests for website pictures.
 
 Signing the 26.12.7 ISO was dropped on 23 Dec 2026, when the owner decided that installer images need
 [no signature of their own](SIGNING.md#installer-iso-signatures).
@@ -411,9 +421,8 @@ Council's signed decisions travel back to Planner and Resources. Follow the [agr
 - [ ] **Encyclopedia.** An optional [offline encyclopedia](apps/encyclopedia/README.md) that downloads Wikipedia and its sister
   projects from Kiwix, then searches and shows them without a network, built and tested in a headless session at the owner's
   request of 26 Dec 2026. It isn't on the ISO, so it can be published on its own (`tools/publish-app.sh apps/encyclopedia`),
-  and was the same day. Still open: the register's proposed entries for Kiwix's library, Zstandard and Xapian, and trying it with a full-size
-  Wikipedia, on an installed system and with Orca. Copying ProleWiki, asked for on 28 Dec 2026, is built and was tried on a few
-  dozen of its pages. Still open: publishing it as 1.1.0, its proposed entry in the register, a whole copy, and asking ProleWiki
+  and was the same day. Test a full-size copy of Wikipedia on an installed system with Orca. Copying ProleWiki, asked for on 28 Dec 2026, is built and was tried on a few
+  dozen of its pages. Still open: publishing it as 1.1.0, testing a whole copy, and asking ProleWiki
   whether it would offer one.
 - [ ] **Theme packs and Firefox.** Check in release Firefox that the
   [signed 1.1 theme](packaging/firefox/README.md#checking-it) follows the default accent
@@ -544,6 +553,41 @@ Track **desktop portability** through III-B and III-C, **operational independenc
 through III-D to III-G, and **distribution independence** through III-H.
 For each claim, link the [independence exercise](PRINCIPLES.md#4-build-and-verify-without-the-platforms)
 with its inputs, results, limitations and recovery steps.
+
+### Project-maintained alternatives
+
+Build one portable Crimson platform from components that maintainers can test
+and replace independently. Applications should use the same Vala interfaces
+and data formats whichever distribution supplies the base. Keep shared logic
+in [Crimson Core](crimson-core/README.md), graphical controls in Crimson UI
+and distribution-specific commands and package names in separate adapters.
+
+- [ ] **Choose what to build.** During III-A, identify functions where an
+  upstream dependency limits offline use, privacy, portability or local control.
+  For each candidate, compare maintaining an adapter, contributing upstream
+  and writing a Crimson implementation. Record the benefit, ongoing cost,
+  security responsibilities and who can maintain it.
+- [ ] **Start with update discovery after Monoceros.** In III-B, give the
+  shell and Settings one Crimson implementation for combining update lists
+  and reporting their freshness. Test it without a desktop using recorded
+  provider responses. Both consumers must distinguish a successful empty
+  result from stale data, an offline system and a missing provider. Leave
+  privileged operations and package verification with the existing backends.
+- [ ] **Prove native controls in the Planning Suite.** Exercise the same
+  [Ashford records](apps/exchange/ashford.vala) through GTK and
+  [Crimson UI](#native-graphics-and-a-compatible-vala-fork). Both must show
+  85 t adopted, 80 t capacity and a 5 t shortfall offline. Only a council-approved
+  revision may change the adopted plan. Verify keyboard and screen reader
+  access and reopen the revised records in the other interface.
+- [ ] **Verify each replacement before switching defaults.** Run the same
+  behaviour and failure tests against both implementations on the III-C
+  builds. Document remaining gaps and demonstrate a return to the previous
+  implementation without losing user data.
+- [ ] **Choose the base by function.** Compare the same Crimson revision on
+  Arch and a second base for each intended use, such as an older laptop or
+  a cooperative workstation maintained offline. Record hardware support,
+  resource use, security update lifetime, offline recovery and maintenance
+  effort. Use those results to recommend a base for each role.
 
 ## Later work and dependencies
 

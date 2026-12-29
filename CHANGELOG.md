@@ -45,7 +45,8 @@ study circles joins the catalogue.
   flag, the hammer and sickle. They show wherever this desktop shows emoji, and other people see their own.
 - **Theme packs.** Save your accent, glass and title bars in one `.cbtheme` file, share it, or start from one of four.
 - **Wallpapers.** The Cone Nebula leads a new collection and is on the login screen too. Wallpapers shows each picture's
-  credit. Seven of them follow your accent.
+  credit. Seven of them follow your accent. The desktop now sizes those seven pictures for the connected displays,
+  saving memory on screens smaller than 4K.
 - **Desktop icons.** Select by dragging a box, move files by drag and drop, see pictures as thumbnails, and keep the Trash and
   your home folder on the desktop.
 - **Opening and saving.** Programs that open, save or upload files through the desktop now get our own chooser. It has your
@@ -81,6 +82,8 @@ study circles joins the catalogue.
   the page draws back and the names appear beside the pictures. Every button, in the window, its panels
   and dialogs and on its own pages, is glass in a chrome rim and lights up in your accent under the pointer. The main
   one has a line of the accent, and bookmarks and tabs behind the open one have a quieter rim.
+- **Reopening tabs.** Crimson Online restores tabs in their saved order, including in rooms. The first opens immediately.
+  Other saved web pages wait until you select them or choose **Reload**, so starting the browser uses less memory.
 - **Search for selected words.** Select text on a page, right-click it, and search for it in a new tab with your search engine.
 - **Staying signed in.** Sites no longer sign you out when the browser closes.
 - **Passwords, addresses and passkeys.** Save them on this computer and choose when each is filled in. Bring bookmarks and
@@ -113,6 +116,7 @@ study circles joins the catalogue.
   Changing drives clears the layout and encryption passphrase. The page explains [how to keep Windows](INSTALLATION.md#keep-windows).
   Install alongside now accepts the 100 MB EFI partition that Windows makes.
 - **Software.** Browse by category, open programs from their page, and confirm before removing one.
+  Software reads the Arch and Flathub catalogues one entry at a time to reduce memory use.
 
 ### Apps
 
@@ -177,7 +181,8 @@ These come from Software and update separately from the system.
   replacing it. A confirmed replacement keeps the previous file alongside it as a backup.
   After an interruption, open the app without a filename to recover any available
   checkpoint into a separate file.
-- **Btrfs recovery.** The live ISO can check a snapshot before replacing the system.
+- **Btrfs recovery.** The [recovery instructions](RECOVERY.md) use the current kernel option for inspecting
+  a snapshot read-only before replacing the system.
   On new installations with the standard layout, upgrades require a GRUB
   entry that references the new snapshot's kernel, initramfs and root together.
 - **Backup** warns about partial copies and failed file checks and keeps older backups on those runs.

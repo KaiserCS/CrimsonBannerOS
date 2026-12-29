@@ -12,6 +12,15 @@ the same services. Windows and controls such as the suite's
 The [toolkit check](test/toolkits.sh) inspects the generated Vala and C
 interfaces and the runtime dependencies of every core test executable.
 
+## Adding a portable service
+
+For [project-maintained alternatives](../ROADMAP.md#project-maintained-alternatives),
+start with behaviour shared by two consumers. Define the result and failure
+states in Vala and test them with a local fixture. Keep provider selection,
+command invocation and parsing of distribution-specific output in adapters.
+For example, a future update service should let the shell and Settings ask
+when a list was last verified without either app parsing package manager output.
+
 ## Build and test
 
 From the repository root, run `./check.sh --app core --strict`. To build and
