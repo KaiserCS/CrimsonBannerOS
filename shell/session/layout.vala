@@ -6,6 +6,16 @@
 // and by typing a name's first letters is worked out here too, so it is tested without GTK.
 namespace Session {
 
+/// Width to decode for a shared, cover-cropped wallpaper. The two bounds
+/// are the largest physical width and height across all connected displays.
+/// Return -1 to keep the original when the layout is not yet known.
+public int wallpaper_width (int source_width, int source_height, int width, int height) {
+    if (width <= 0 || height <= 0 || source_width <= 0 || source_height <= 0) return -1;
+    if (width >= source_width || height >= source_height) return source_width;
+    int cover = (int) (((int64) height * source_width + source_height - 1) / source_height);
+    return int.max (width, cover);
+}
+
 public class Layout : Object {
     /// 0 small, 1 medium, 2 large (the C# shell's enum, written as a number).
     public int size { get; set; default = 1; }

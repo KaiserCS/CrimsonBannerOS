@@ -106,6 +106,9 @@ public class Desktop : Gtk.ApplicationWindow {
             wallpaper.notify["paintable"].connect (() => plain (wallpaper.paintable == null));
             plain (wallpaper.paintable == null);
         } else {
+            var monitors = get_display ().get_monitors ();
+            monitors_changed (0, 0, monitors.get_n_items ());
+            monitors.items_changed.connect (monitors_changed);
             settings_changed ();
             watch_folder ();
             watch_trash ();
@@ -172,18 +175,45 @@ public class Desktop : Gtk.ApplicationWindow {
         fill ();
     }
 
+    // The other desktops mirror this texture, so include every display.
+    private void monitors_changed (uint at, uint removed, uint added) {
+        var monitors = get_display ().get_monitors ();
+        for (uint i = at; i < at + added; i++) {
+            var monitor = (Gdk.Monitor) monitors.get_item (i);
+            monitor.notify["geometry"].connect (resize_wallpaper);
+            monitor.notify["scale-factor"].connect (resize_wallpaper);
+        }
+        resize_wallpaper ();
+    }
+
+    // Geometry and scale can change together. Redraw once, keeping the current slide.
+    private string? accent_path = null;
+    private uint resize_later = 0;
+
+    private void resize_wallpaper () {
+        if (accent_path == null || resize_later != 0) return;
+        resize_later = Idle.add (() => {
+            resize_later = 0;
+            var path = accent_path;
+            if (path != null && get_display ().get_monitors ().get_n_items () > 0) show_wallpaper (path);
+            return Source.REMOVE;
+        });
+    }
+
     /// The picture and the accent `wallpaper` was last drawn in, when it's one that follows the accent (else "").
     private string drawn_in = "";
 
     private void show_wallpaper (string? path) {
         if (path != null && FileUtils.test (path, FileTest.EXISTS)) {
             if (!show_in_accent (path)) {
+                accent_path = null;
                 drawn_in = "";
                 wallpaper.set_filename (path);
             }
             plain (false);
         } else {
             // none installed (or the chosen one gone): the theme's own deep red, drawn by the style sheet
+            accent_path = null;
             drawn_in = "";
             wallpaper.paintable = null;
             plain (true);
@@ -191,18 +221,31 @@ public class Desktop : Gtk.ApplicationWindow {
     }
 
     /// A wallpaper that follows the accent (Crimson.AccentPicture), in the chosen one; false for any other picture, or one that can't be read.
-    /// Every change of a setting comes through here, so it's drawn again only for another picture or accent.
+    /// Reuse the picture while the display bounds, accent and slide are unchanged.
     private bool show_in_accent (string path) {
         if (!Crimson.AccentPicture.follows (path, Session.Paths.wallpapers_dir ())) return false;
         var accent = desk.settings.accent;
-        var wanted = accent + "\t" + path;
+        int width = 0, height = 0;
+        var monitors = get_display ().get_monitors ();
+        for (uint i = 0; i < monitors.get_n_items (); i++) {
+            var m = (Gdk.Monitor) monitors.get_item (i);
+            width = int.max (width, m.geometry.width * m.scale_factor);
+            height = int.max (height, m.geometry.height * m.scale_factor);
+        }
+        var wanted = "%dx%d\t%s\t%s".printf (width, height, accent, path);
         if (drawn_in == wanted) return true;
         try {
-            wallpaper.paintable = Gdk.Texture.for_pixbuf (Crimson.AccentPicture.tinted (new Gdk.Pixbuf.from_file (path), accent));
+            int w, h;
+            if (Gdk.Pixbuf.get_file_info (path, out w, out h) == null) return false;
+            int target = Session.wallpaper_width (w, h, width, height);
+            var picture = target > 0 && target < w ? new Gdk.Pixbuf.from_file_at_scale (path, target, -1, true)
+                                                   : new Gdk.Pixbuf.from_file (path);
+            wallpaper.paintable = Gdk.Texture.for_pixbuf (Crimson.AccentPicture.tinted (picture, accent));
         } catch (Error e) {
             warning ("wallpaper: %s", e.message);
             return false;
         }
+        accent_path = path;
         drawn_in = wanted;
         return true;
     }

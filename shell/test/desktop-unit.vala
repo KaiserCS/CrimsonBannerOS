@@ -1,5 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+void wallpaper_tests () {
+    yes (Session.wallpaper_width (3840, 2160, 2560, 1440) == 2560, "decode at the display resolution");
+    yes (Session.wallpaper_width (3840, 2160, 3440, 1440) == 3440, "cover a wide display");
+    yes (Session.wallpaper_width (3840, 2160, 1080, 1920) == 3414, "portrait height sets the width, rounded up");
+    yes (Session.wallpaper_width (3840, 2160, 2560, 1920) == 3414, "share one texture across landscape and portrait");
+    yes (Session.wallpaper_width (3840, 2160, 1920 * 2, 1080 * 2) == 3840, "retain all pixels at double scale");
+    yes (Session.wallpaper_width (1280, 720, 2560, 1440) == 1280, "never enlarge the source on decode");
+    yes (Session.wallpaper_width (3840, 2160, 0, 0) == -1, "no monitor geometry yet");
+}
+
 void layout_tests () {
     var l = new Session.Layout (copy_to_tmp ("desktop.json"));
     int w, h, icon;
@@ -248,6 +258,7 @@ void desktop_files_tests () {
 
 int main (string[] args) {
     init_tests (ref args);
+    Test.add_func ("/desktop/wallpaper", wallpaper_tests);
     Test.add_func ("/desktop/layout", layout_tests);
     Test.add_func ("/desktop/desktop-icon", desktop_icon_tests);
     Test.add_func ("/desktop/drives-and-background", drives_and_background_tests);
