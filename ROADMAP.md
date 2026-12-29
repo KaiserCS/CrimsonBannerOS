@@ -20,20 +20,19 @@ takes place before January 2027, and the codename Monoceros opens a new era afte
 Fixes continue. The new features listed further down wait until after it. On 26 Dec 2026 the owner made clear that
 the freeze is for the major system apps, so an optional app that isn't on the ISO can be published before the release.
 
-[Check on f5f2c964](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/52401474958)
-passed all 30 jobs, including the signed testing-channel upgrade from 26.12.7
-in a disposable Arch container. [ISO validation on 0489516d](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/52428529547)
-passed after the tests mounted the installed Btrfs `@home` to check Fish settings and used
-`rescue=nologreplay` for read-only snapshot inspection. That image predates the memory fixes.
-[Theater Mode passed on c49f87f6](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/52455370902)
-with the updated browser code. Repeat the full checks and encrypted ISO run on the candidate.
-Record the revision with each result. The physical installation and upgrade remain open.
+[Full Check](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/52457723031) passed all 30 jobs on
+`0966ab53` on 29 Dec 2026, including the signed upgrade from 26.12.7 in a disposable Arch container.
+[Linux ISO validation](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/52457491604)
+passed all six virtual-machine checks on that revision with publication off. These covered the live desktop,
+greeter, BIOS and UEFI boot, encrypted Btrfs installation and unlock, Btrfs snapshot recovery,
+and ext4 upgrade, reboot and Timeshift recovery.
 
-- [ ] **Installation.** Run the [ISO workflow](.github/workflows/iso.yml) on `main` with `publish` off and
-  `test_encryption` on. A release tag doesn't run the encrypted install, so start that one by hand.
-  Leave `mac` off for the Linux run. Record the run URL and image checksum.
-  Download the [one-day ISO artifact](iso/README.md#how-ci-checks-recovery)
-  and verify the checksum before writing the USB drive. Install on a spare disk and complete the
+The verified image `crimson-banner-26.12.7-x86_64.iso` contains development packages
+`26.12.7.r487.g0966ab5-1`. Its SHA-256 is
+`0477b235f8271bc76109e30a9e212755a06fa71f57bb1b15f13eb4c4378f87b1`.
+
+- [ ] **Installation.** Verify the saved image again before writing the USB drive.
+  Install on a spare disk and complete the
   [release worksheet](HARDWARE.md#monoceros-release-checks).
 - [ ] **Upgrade.** Take a computer from 26.12.7 through an update, a restart and a graphical login, with
   its settings and files intact.
@@ -45,7 +44,7 @@ Record the revision with each result. The physical installation and upgrade rema
   `c49f87f6`. Check for subsequent fixes before tagging.
 - [x] **Dependencies.** The committee head approved all 15 proposals on 29 Dec 2026.
   See the [decision record](PRINCIPLES.md#decision-record) and [review](#monoceros-dependency-review).
-- [ ] **Optional apps.** Publish them again with the release. All 16 were last published on 26 Dec 2026.
+- [ ] **Optional apps.** Publish them again with the release. All 16 [x86_64 packages](https://github.com/KaiserCS/CrimsonBannerOS/releases/tag/apps-x86_64) were refreshed on 29 Dec 2026.
   Changes include Lessons, Quizzes, Whiteboard, People's Archive, Encyclopedia,
   Council, Planner, Resources and the shared theme. Check that previous installations
   receive the rebuilt packages through Software.
