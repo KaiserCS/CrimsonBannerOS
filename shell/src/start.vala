@@ -75,7 +75,7 @@ public class StartMenu : Gtk.Widget {
     private Gtk.Label list_title = new Gtk.Label ("");
     private Gtk.Box rail = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
     private Gtk.Separator rule = new Gtk.Separator (Gtk.Orientation.VERTICAL);
-    private Gtk.Box tabs = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0);
+    private Gtk.Box tabs = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
     private Gtk.ToggleButton ours_tab = new Gtk.ToggleButton ();
     private Gtk.ToggleButton linux_tab = new Gtk.ToggleButton ();
     private Gtk.ToggleButton both_tab = new Gtk.ToggleButton ();
