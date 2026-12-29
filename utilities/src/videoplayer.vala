@@ -97,7 +97,7 @@ class Player : Object {
             Error err;
             string? dbg;
             m.parse_error (out err, out dbg);
-            bin.set_state (Gst.State.NULL);
+            stop ();
             failed (dvd != null ? dvd_trouble (err) : err.message);
             break;
         case Gst.MessageType.ELEMENT:
@@ -133,7 +133,7 @@ class Player : Object {
 
     public void open (string path, int64 start_at, string? subtitles = null) {
         if (bin == null) return;
-        bin.set_state (Gst.State.NULL);
+        stop ();
         started = false;
         start_ms = start_at;
         length_ms = 0;
@@ -168,7 +168,11 @@ class Player : Object {
         return "it couldn't be read. Is the disc clean, and the right way up?";
     }
 
-    public void stop () { if (bin != null) bin.set_state (Gst.State.NULL); }
+    public void stop () {
+        if (bin == null) return;
+        bin.set_state (Gst.State.NULL);
+        changed (); // NULL flushes the bus, so the window must release its idle inhibitor here.
+    }
 
     public bool playing {
         get {

@@ -102,6 +102,7 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     private bool pointer_down;
     private bool context_open;
     private bool was_playing;
+    private uint idle_cookie;
     private uint tick;
     private bool dragging;
     private int64 last_saved;
@@ -1047,6 +1048,12 @@ class VideoWindow : Gtk.ApplicationWindow, ManyOpener {
     private void refresh () {
         bool open = list.current != null;
         bool playing = sample ? open : (player != null && player.playing);
+        if (!sample && playing && idle_cookie == 0)
+            idle_cookie = application.inhibit (this, Gtk.ApplicationInhibitFlags.IDLE, "Playing a video");
+        else if (!playing && idle_cookie != 0) {
+            application.uninhibit (idle_cookie);
+            idle_cookie = 0;
+        }
         if (playing != was_playing) { was_playing = playing; wake (); }
         empty_view.visible = !open;
         if (!open) { picture.paintable = null; fill_recent (); }

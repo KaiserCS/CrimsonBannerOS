@@ -127,6 +127,7 @@ public class Desk : Gtk.Application {
                 idle.lock_screen.connect (() => session_action ("lock"));
                 idle.suspend.connect (() => suspend ());
                 comp.idle.connect ((on) => idle.changed (on));
+                if (get_dbus_connection () != null) idle.serve_players (get_dbus_connection ());
                 idle.apply ();
             }
         }
