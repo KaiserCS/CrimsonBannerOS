@@ -1,5 +1,385 @@
 {
   "format": 1,
-  "about": "Crimson Banner OS's own software, shown in Software's Crimson Banner tab. Published with each release (README, 'Our own software'). Every program must be free software; AppImages need their sha256.",
-  "software": []
+  "about": "Crimson Banner OS's own software, shown in Software's Crimson Banner tab (apps/README.md). Signed: catalog.json.sig.",
+  "software": [
+    {
+      "id": "archive",
+      "name": "People's Archive",
+      "summary": "Library catalogue and reading room",
+      "description": "Free books from public archives around the world, and a quiet room to read them in.\n\nSearch Project Gutenberg's 75,000 books, Wikisource's proofread texts (in a dozen languages), the Marxists Internet Archive's ebook collection and ProleWiki's library, or add any library's OPDS catalogue. Download what you'd like to read, and it goes on your shelf, with where it came from and the terms it's shared under.\n\nThe reading room sets each book in a book face, on paper, sepia or night, at the size you like, with its contents beside it, and remembers where you got to. EPUB and plain text both work, and any EPUB you have can join the shelf.\n\nPeople's Archive goes online only when you search or download, says who's asking, and fetches one book at a time. Reading happens on your computer.",
+      "license": "GPL-3.0-or-later",
+      "developer": "Crimson Banner OS",
+      "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/archive",
+      "categories": [
+        "Education",
+        "Office"
+      ],
+      "version": "2.1.0",
+      "icon": "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/archive-icon.png?v=9ea26954a106",
+      "screenshots": [
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/archive-screenshot-1.png?v=5ccd1d4cfa53"
+      ],
+      "install": [
+        {
+          "kind": "pacman",
+          "package": "crimson-archive"
+        }
+      ]
+    },
+    {
+      "id": "atlas",
+      "name": "Atlas",
+      "summary": "Maps of the world that work without the network",
+      "description": "Atlas keeps maps of the world on this computer and draws them itself: land and sea, woods and fields, rivers and lakes, buildings, roads by importance, railways and borders, with the names of cities, towns, villages, streets, rivers and peaks placed so they don't overlap. Hospitals, stations, schools, shops and other useful places appear as you zoom in, and you choose which to show.\n\nThe maps are the Mapsforge project's, made from OpenStreetMap, the map of the world drawn by its own people, and remade every few weeks. Pick a continent, then a country or region, and download it; a download that stops carries on from where it was. Once a map is here, it needs no network: move around, zoom from a whole country down to its streets, and search its places by name, with or without accents, or the streets, pharmacies or stations near the middle of the map.\n\nPlan a route between two places by car, by bicycle or on foot, with its time, distance and what to do at each turn. It's worked out on this computer, and nothing about it is sent or saved. The maps don't hold speed limits, banned turns or traffic, so times are estimates and signs come first. Measure adds up the straight distance between points you click.\n\nDay and Night colours, the scale at the middle of the map, and the credit OpenStreetMap's contributors are owed. An example island comes with it, to try it before downloading.\n\nAtlas goes online only to list the maps and download the one you pick, and sends nothing about where you look.",
+      "license": "GPL-3.0-or-later",
+      "developer": "Crimson Banner OS",
+      "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/atlas",
+      "categories": [
+        "Education",
+        "Utility"
+      ],
+      "version": "2.2.0",
+      "icon": "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/atlas-icon.png?v=1e111833d916",
+      "screenshots": [
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/atlas-screenshot-1.png?v=750ccdebd6cb"
+      ],
+      "install": [
+        {
+          "kind": "pacman",
+          "package": "crimson-atlas"
+        }
+      ]
+    },
+    {
+      "id": "council",
+      "name": "Council",
+      "summary": "Meetings and decisions, as your organisation's own rules say",
+      "description": "Council holds an organisation's meetings and keeps their record. It facilitates the discussion, records what's decided and checks it against the rules the organisation has formally adopted. It brings no political or constitutional rules of its own.\n\nThe organisation keeps its own register of members: pending, active, inactive, suspended or former, with the vote as a separate permission. A meeting is held in order: it's opened with its chair and secretary, attendance is taken and quorum checked, the last minutes are approved, and the agenda is worked through. Proposals carry their exact wording and their history, and amendments are decided before the motion.\n\nVotes follow the adopted rules: who may vote, quorum, simple, absolute or supermajority, whether abstentions count, open or secret ballots, proxies, ties, recounts and challenges. Each vote fixes its electorate and its rules when it begins, so a later change can't alter it. Under a named authority, the decision is recorded as that person's, and no vote is claimed.\n\nClosing a meeting writes its minutes. Corrections make a new revision, and the old one is kept. Every action goes into a tamper-evident history. Minutes export as Markdown or PDF, and the records as open JSON. It all stays on this computer.",
+      "license": "GPL-3.0-or-later",
+      "developer": "Crimson Banner OS",
+      "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/council",
+      "categories": [
+        "Office"
+      ],
+      "version": "1.1.0",
+      "icon": "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/council-icon.png?v=f847020378f3",
+      "screenshots": [
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/council-screenshot-1.png?v=915876db670d"
+      ],
+      "install": [
+        {
+          "kind": "pacman",
+          "package": "crimson-council"
+        }
+      ]
+    },
+    {
+      "id": "encyclopedia",
+      "name": "Encyclopedia",
+      "summary": "Download Wikipedia or its sister projects once, then read them without a network",
+      "description": "Encyclopedia keeps a free encyclopedia on your own computer. Download Wikipedia, Wiktionary, Wikivoyage or another project once, in one of many languages, and it's there without a network and without an account. It can also make a copy of ProleWiki, the communist encyclopedia, in nine languages.\n\nFind an article as you type its name, or search the words of every article. Follow links, go to a section, find words on a page, make the letters larger, and save articles to come back to.\n\nChoose what fits your disk: introductions only, everything without pictures, or everything. There are also small selections on one subject. A file from a disk or from someone else works too, so a group can download once and pass it on.\n\nThe copies are made by the Kiwix project. Its server is asked only when you look for something to download, and every download is checked. ProleWiki has no ready-made copy, so Encyclopedia reads it page by page from its website when you ask, slowly, to spare its server. That takes hours, and can be stopped and carried on. Pages run no scripts and can't reach the network. What you read isn't recorded.\n\nEncyclopedia doesn't edit articles or update them by itself: download a newer copy when you want one. The largest are over 100 GB.\n\nThe pictures here show articles from Wikipedia (CC BY-SA 4.0, by its contributors) and a photo by Markus Bärlocher (public domain).",
+      "license": "GPL-3.0-or-later",
+      "developer": "Crimson Banner OS",
+      "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/encyclopedia",
+      "categories": [
+        "Education"
+      ],
+      "version": "1.1.0",
+      "icon": "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/encyclopedia-icon.png?v=38ea9eb08425",
+      "screenshots": [
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/encyclopedia-screenshot-1.png?v=58241138143d",
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/encyclopedia-screenshot-2.png?v=ca7d656c2b1d"
+      ],
+      "install": [
+        {
+          "kind": "pacman",
+          "package": "crimson-encyclopedia"
+        }
+      ]
+    },
+    {
+      "id": "folio",
+      "name": "Folio",
+      "summary": "Read, comment on, fill in, sign, redact and arrange PDFs",
+      "description": "Folio opens PDFs and does what's usually wanted with them, on your own computer and without an account.\n\nRead with the pages, bookmarks or comments beside you, and find words. Highlight, underline or strike them through, put notes, text, lines and stamps on a page, and answer other people's comments. They're ordinary PDF comments, so other programs show them too.\n\nFill in forms, and add a signature you draw, type or take from a photo. Folio also shows whether a certificate signature already on a PDF still holds.\n\nPut pages in order by dragging, turn, copy and delete them, add pages from other PDFs or pictures, combine files into one or split one into several.\n\nRedact for good: a redacted page is made again as a picture, so nothing is left under the black. Lock a PDF with a password, make a smaller copy, or save its pages as pictures and its words as text.\n\nEach PDF is read by a separate program with no network and no access to your other files.\n\nFolio doesn't change the words a PDF was made with, read words out of scans, or sign with a certificate.",
+      "license": "GPL-3.0-or-later",
+      "developer": "Crimson Banner OS",
+      "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/folio",
+      "categories": [
+        "Office"
+      ],
+      "version": "1.0.0",
+      "icon": "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/folio-icon.png?v=95449c1bfd84",
+      "screenshots": [
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/folio-screenshot-1.png?v=8105a055b1ed",
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/folio-screenshot-2.png?v=f9f07606dc0a"
+      ],
+      "install": [
+        {
+          "kind": "pacman",
+          "package": "crimson-folio"
+        }
+      ]
+    },
+    {
+      "id": "lessons",
+      "name": "Lessons",
+      "summary": "Lay a course out as sessions, print it, date it and pass it on",
+      "description": "Lessons is for anyone planning a course, a study circle or a run of trainings.\n\nLay it out session by session: the aim, what to read, questions to discuss, how it runs and notes for whoever leads. Keep slides, quizzes and documents with the session that uses them.\n\nGive the sessions dates one at a time or all at once, a week apart or however you meet, and put them in Calendar.\n\nPrint a handout for everyone, or the full plan for whoever leads, or save either as a PDF.\n\nPass the whole course on as one course pack. It can travel on a USB drive, and whoever opens it gets a copy of their own to adapt.\n\nReadings can be picked from your People's Archive shelf. Lessons keeps no list of learners, and it all works without the internet or an account.",
+      "license": "GPL-3.0-or-later",
+      "developer": "Crimson Banner OS",
+      "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/lessons",
+      "categories": [
+        "Education"
+      ],
+      "version": "1.0.0",
+      "icon": "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/lessons-icon.png?v=b75aa10bd221",
+      "screenshots": [
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/lessons-screenshot-1.png?v=e46f77f43c06"
+      ],
+      "install": [
+        {
+          "kind": "pacman",
+          "package": "crimson-lessons"
+        }
+      ]
+    },
+    {
+      "id": "models",
+      "name": "Models",
+      "summary": "Download, add and ask AI models on this computer, with llama.cpp",
+      "description": "Models keeps a library of GGUF language models on this computer and asks them your questions there, so nothing you ask is sent anywhere.\n\nEach model is listed once, with where it came from in a sentence: a download that matches the SHA-256 its publisher posted, naming who made it, or a file of your own that nothing can vouch for. Downloads show their progress on the model's row, pause and resume, and carry on after the window closes, with a notification when they're done. Hugging Face, which hosts the files, sees your IP address and which file you asked for, and only when you choose one.\n\nAnswers are set in a serif on a sheet that names the model that wrote them, so a model's words are never mistaken for yours or the app's. A stopped answer is marked incomplete. Answers are kept only until the window closes, and never saved.\n\nVoice Assistant takes spoken or typed questions and can read replies aloud. English voice input needs FFmpeg, whisper.cpp and a local Whisper speech model. The optional Kokoro voice pack defaults to Echo and also includes Michael and Heart. Assistant can use eSpeak NG as a fallback.\n\nAsking needs llama.cpp's llama-server, installed separately; the app warns when the local sandbox is unavailable. Model weights are separate downloads with their own licences.",
+      "license": "GPL-3.0-or-later",
+      "developer": "Crimson Banner OS",
+      "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/models",
+      "categories": [
+        "Utility"
+      ],
+      "version": "0.2.1",
+      "icon": "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/models-icon.png?v=fd74c0b827f7",
+      "screenshots": [
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/models-screenshot-1.png?v=92f47a67a16f"
+      ],
+      "install": [
+        {
+          "kind": "pacman",
+          "package": "crimson-models"
+        }
+      ]
+    },
+    {
+      "id": "news",
+      "name": "News",
+      "summary": "The sites you follow, read without being watched",
+      "description": "Follow the news from the sites you choose, through the feeds they publish for reading apps (RSS and Atom), and read it on your computer.\n\nGive a site's address and News finds its feed. Front Page leads with the newest unread story and highlights other feeds. Search all articles, browse unread stories or read one site at a time. Save the ones to keep, and they stay even after the site's feed lets them go. Lists of feeds move to and from other readers as OPML.\n\nArticles are read as text, set in a book face at the size you like. Pictures and the sites' own pages aren't loaded, so a site can't tell when you read. The browser button opens the original when you ask.\n\nNews asks each feed's own site for its articles, with no account and no service in between: when you add a feed or press Check now, and, unless you turn it off, when News opens and every hour while it's open. Nothing else leaves your computer.",
+      "license": "GPL-3.0-or-later",
+      "developer": "Crimson Banner OS",
+      "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/news",
+      "categories": [
+        "Network",
+        "News"
+      ],
+      "version": "1.0.0",
+      "icon": "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/news-icon.png?v=5443fba96066",
+      "screenshots": [
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/news-screenshot-1.png?v=55c3d3d7a024",
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/news-screenshot-2.png?v=c3fd87f32b12"
+      ],
+      "install": [
+        {
+          "kind": "pacman",
+          "package": "crimson-news"
+        }
+      ]
+    },
+    {
+      "id": "planner",
+      "name": "Planner",
+      "summary": "Economic computation for central planning",
+      "description": "Planner works out quotas from what local councils report, as an advisory economic planning algorithm: it proposes, and councils decide.\n\nEach council's report (what was made, what people took out of stock and what's left) is taken in and sealed in a verification ledger, so a report changed afterwards is caught. Turnover against each product's target works as its shadow price: products running short are planned up, overstocked ones down, with demand smoothed over the periods before.\n\nLeontief's input–output model then gives what every sector has to make to meet that demand and each other's inputs, with the labour time each product takes, directly and through its inputs. Capacity and labour are checked, and where they fall short the proposal is the most of the plan that fits.\n\nEvery quota is a proposal until a council ratifies, amends or rejects it; a major shift needs a quorum. Reports that stand out from a council's own history or from its peers are flagged for a recount. Enacted quotas are shared out region by region and council by council, and exported as one file per council.\n\nIt works on this computer alone: nothing goes over the network. An example economy is included to try it with.",
+      "license": "GPL-3.0-or-later",
+      "developer": "Crimson Banner OS",
+      "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/planner",
+      "categories": [
+        "Office",
+        "Science"
+      ],
+      "version": "2.1.0",
+      "icon": "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/planner-icon.png?v=d2cf03087395",
+      "screenshots": [
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/planner-screenshot-1.png?v=b07326fcd42f"
+      ],
+      "install": [
+        {
+          "kind": "pacman",
+          "package": "crimson-planner"
+        }
+      ]
+    },
+    {
+      "id": "quizzes",
+      "name": "Quizzes",
+      "summary": "Write questions once, then practise, present or print them",
+      "description": "Quizzes is for study circles, classes and anyone learning something by heart. Write a question once and use it four ways.\n\nPractise with cards. A question you know comes back after longer and longer rests, and one you miss comes back the same day. Your results stay on your computer and are never part of the quiz's file.\n\nPresent to a group. One question at a time fills the screen, then its answer. Nobody's answers are asked for or kept.\n\nPrint a sheet with room to write, and an answer key on a sheet of its own, or save either as a PDF.\n\nPass a quiz on. It's one open file that can travel on a USB drive.\n\nQuestions can be multiple choice, short answer or for discussion, each with a note of where to read more. Many can be added at once from a spreadsheet. It all works without the internet or an account.",
+      "license": "GPL-3.0-or-later",
+      "developer": "Crimson Banner OS",
+      "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/quizzes",
+      "categories": [
+        "Education"
+      ],
+      "version": "1.0.0",
+      "icon": "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/quizzes-icon.png?v=62be75b6b7b8",
+      "screenshots": [
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/quizzes-screenshot-1.png?v=6b8a2ddd0ec9"
+      ],
+      "install": [
+        {
+          "kind": "pacman",
+          "package": "crimson-quizzes"
+        }
+      ]
+    },
+    {
+      "id": "quotes",
+      "name": "Daily Quotes",
+      "summary": "A quotation a day from the Marxist-Leninist tradition",
+      "description": "Daily Quotes opens when you sign in with a quotation for the day, from Marx, Engels, Lenin, Stalin, Mao, Ho Chi Minh, Castro, Guevara, Sankara, Cabral, Luxemburg, Kollontai and others.\n\nEach one names the work it's from and the year. Read the source opens the page in the Marxists Internet Archive, so you can go on from a sentence to the whole text.\n\nThere are 194 quotations by 27 people. Each comes once before any comes again, and everyone has the same one on the same day. Turn back to the days before, or copy a quotation with its source to pass it on.\n\nTurn off Open when I sign in to see it only when you open it from Start. The quotations are all on your computer: Daily Quotes needs no internet or account, and keeps no record of what you read.",
+      "license": "GPL-3.0-or-later",
+      "developer": "Crimson Banner OS",
+      "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/quotes",
+      "categories": [
+        "Education"
+      ],
+      "version": "1.1.0",
+      "icon": "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/quotes-icon.png?v=c5eed3bdd770",
+      "screenshots": [
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/quotes-screenshot-1.png?v=9c4390dc1360"
+      ],
+      "install": [
+        {
+          "kind": "pacman",
+          "package": "crimson-quotes"
+        }
+      ]
+    },
+    {
+      "id": "resources",
+      "name": "Resources",
+      "summary": "What a council has to plan with: its stock, stores and every movement",
+      "description": "Resources keeps what a council holds: raw materials, finished goods, spare parts and consumables, and the stores, warehouses and workplaces they're kept in. It's one of Planner's sister apps.\n\nStock is never typed in. It's the sum of what's recorded coming in and going out, in a storekeeper's words: something came in, we made it, used to make something, handed out, sent to another council, moved between our places, lost or spoilt, counted. Handed out and used are kept apart from the first entry, because Planner counts inputs already.\n\nA movement is never changed or deleted. A mistake is put right by a correction going the other way, with the reason, and every movement is sealed to the one before it, so one changed later shows. Movements name who handled them, as the organisation names its logistics, and nothing is ever added up by handler.\n\nThe Stock page says what's running short and what's more than needed, and how long each thing lasts at the rate it's used. Each council's resources are one open JSON file. It all stays on this computer. An example council, Ashford from Planner's example economy, is included to try it with.",
+      "license": "GPL-3.0-or-later",
+      "developer": "Crimson Banner OS",
+      "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/resources",
+      "categories": [
+        "Office"
+      ],
+      "version": "0.1.0",
+      "icon": "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/resources-icon.png?v=5b343ccd4177",
+      "screenshots": [
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/resources-screenshot-1.png?v=c2a14fbf8e0c"
+      ],
+      "install": [
+        {
+          "kind": "pacman",
+          "package": "crimson-resources"
+        }
+      ]
+    },
+    {
+      "id": "sitebuilder",
+      "name": "Site Builder",
+      "summary": "Make a site for the intranet without knowing HTML",
+      "description": "Site Builder makes the pages of a signed site, the kind Crimson Online opens, gives and passes on without a server.\n\nStart with a homepage for a branch or committee, a bulletin or an empty page. Press any words on the page and type, or fill in the form beside it. Add ready-made parts: the next meeting, notices, dates, decisions, papers, who to ask, numbered lists, pictures, sound, video and links to other sites. Move them about, put them in columns, and undo what you didn't mean.\n\nThe pages follow each reader's light or dark setting, fit narrow windows, print well, and can be read with a screen reader. Pictures, sound and video are copied without where and when they were taken, and videos can have captions.\n\nBefore a site goes out, it's looked over for links that go nowhere, pictures nobody described, recordings without their words, meetings that have passed, and what looks like somebody's phone number or address. Crimson Online then signs it with your Messenger key.\n\nEverything works offline, and nothing leaves your computer until you give the site to somebody.",
+      "license": "GPL-3.0-or-later",
+      "developer": "Crimson Banner OS",
+      "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/sitebuilder",
+      "categories": [
+        "Office",
+        "Network"
+      ],
+      "version": "1.0.0",
+      "icon": "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/sitebuilder-icon.png?v=a1c77881d192",
+      "screenshots": [
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/sitebuilder-screenshot-1.png?v=71ce8650b853",
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/sitebuilder-screenshot-2.png?v=ae9baf300602"
+      ],
+      "install": [
+        {
+          "kind": "pacman",
+          "package": "crimson-sitebuilder"
+        }
+      ]
+    },
+    {
+      "id": "theater",
+      "name": "Theater Mode",
+      "summary": "Films, shows, music, pictures and the web from the couch",
+      "description": "Theater Mode fills a television with the films, shows, music and pictures on this computer, and with the websites you choose, all worked from across the room with a remote, a keyboard's arrows or a gamepad.\n\nA lit cinema marquee names whatever you point at. Films and shows are read from their file names and from the .nfo files and posters that media centers such as Kodi keep beside them. Nothing is looked up online and nothing is written to your folders. What you stop halfway waits under Carry on, and Video remembers the same place.\n\nWebsites are keys on a wall. Each opens over the whole screen and stays open while you do something else. The arrows go from link to link, an on-screen keyboard types, and Cordon, Crimson Online's ad blocker, works here too. The directory suggests sites such as the Internet Archive, Means TV and PeerTube, and any address can go on the wall.\n\nTheater Mode goes online only for the sites you open and, with the ad blocker on, for its lists. Its cookies are apart from Crimson Online's and it keeps no history. Streaming services that need DRM, such as Netflix, don't play.",
+      "license": "GPL-3.0-or-later",
+      "developer": "Crimson Banner OS",
+      "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/theater",
+      "categories": [
+        "AudioVideo"
+      ],
+      "version": "0.3.1",
+      "icon": "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/theater-icon.png?v=b03db92194e5",
+      "screenshots": [
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/theater-screenshot-1.png?v=fdaac378dc21",
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/theater-screenshot-2.png?v=31a805a451ab",
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/theater-screenshot-3.png?v=08d2202be248"
+      ],
+      "install": [
+        {
+          "kind": "pacman",
+          "package": "crimson-theater"
+        }
+      ]
+    },
+    {
+      "id": "weather",
+      "name": "Weather",
+      "summary": "Forecasts for the places you follow",
+      "description": "Weather shows the conditions now, the next 24 hours and the next 7 days for each place you follow: temperature and what it feels like, rain and snow with their chances, wind and gusts, humidity, pressure, sunrise, sunset and the UV index, with each day's low and high set against the week's.\n\nFind a place by name, or give its coordinates, which needs no network. Choose degrees Celsius or Fahrenheit, km/h, m/s or mph, and millimetres or inches; the region's units come first. Times follow the desktop's 12- or 24-hour clock.\n\nThe forecasts come from Open-Meteo, which combines the open forecasts of national weather services such as NOAA, the Canadian Meteorological Centre, DWD and Météo-France, under CC BY 4.0. Open-Meteo's server is free software, so an organisation can run its own and set its address in Weather.\n\nIn the United States and its territories, Weather also shows the National Weather Service's official alerts while it's open. They can be turned off in Settings.\n\nWeather goes online only while it's open: for the place on screen, sending its coordinates rounded to about a kilometre, and for searches you make. The last forecast and alerts of each place stay on this computer for when the network doesn't. There's no account and no location service.",
+      "license": "GPL-3.0-or-later",
+      "developer": "Crimson Banner OS",
+      "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/weather",
+      "categories": [
+        "Utility"
+      ],
+      "version": "1.0.0",
+      "icon": "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/weather-icon.png?v=2608871d2663",
+      "screenshots": [
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/weather-screenshot-1.png?v=6db0251ea28f"
+      ],
+      "install": [
+        {
+          "kind": "pacman",
+          "package": "crimson-weather"
+        }
+      ]
+    },
+    {
+      "id": "whiteboard",
+      "name": "Whiteboard",
+      "summary": "Draw and write with a group on pages without edges",
+      "description": "Whiteboard is for explaining something to a group, or working it out together.\n\nDraw with a pen, add lines, arrows, boxes, ovals and words, and move or recolour them afterwards. A page has no edges: move about it, zoom in, and bring everything back into view with one key. Add as many pages as you need, and undo up to 200 steps.\n\nA large timer sits over the board for group work. Full screen, a dark board and a grid of dots are there when you want them.\n\nPrint a board or save it as a PDF to hand out, or pass on the board itself, one open file that can travel on a USB drive or go in a Lessons course.\n\nIt works with a mouse, a touchpad, a touchscreen or a pen tablet, whose line follows how hard you press, without the internet or an account.",
+      "license": "GPL-3.0-or-later",
+      "developer": "Crimson Banner OS",
+      "homepage": "https://github.com/KaiserCS/CrimsonBannerOS/tree/main/apps/whiteboard",
+      "categories": [
+        "Education"
+      ],
+      "version": "1.0.0",
+      "icon": "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/whiteboard-icon.png?v=9db2a89b36a1",
+      "screenshots": [
+        "https://github.com/KaiserCS/CrimsonBannerOS/releases/download/apps/whiteboard-screenshot-1.png?v=8c41075ac4f2"
+      ],
+      "install": [
+        {
+          "kind": "pacman",
+          "package": "crimson-whiteboard"
+        }
+      ]
+    }
+  ]
 }
