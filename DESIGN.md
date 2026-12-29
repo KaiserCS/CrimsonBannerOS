@@ -468,7 +468,7 @@ Glass title bars (Settings → Appearance → Window title bars → Glass) frame
 - **The frame.** The bar is 38 points as in metal, and the sides and foot are 7 points instead of 3. All of it is one pane, with the reflections running on from the bar down the sides every 260 points and a fine dark line round the window inside. The side pieces stop above the foot so no corner is painted twice.
 - **The title.** Near-black Noto Sans semibold 13 on a soft white glow, so it reads on whatever shows through. The red star has a glow too. There is no accent rule along the top.
 - **The buttons.** One strip of glass in the window's own tint, so it follows the accent when the glass does, in a chrome rim, hanging just inside the top edge, 6 points in from the right, its lower corners rounded. Minimise and Maximise are 27 points wide and Close 46.
-- **Under the pointer.** A button lights from below: a bright core along its foot, a glow filling it, and a soft one that spills onto the glass under the strip. The light is the accent for Minimise and Maximise and the danger red for Close.
+- **Under the pointer.** A button lights from below: a bright core along its foot, a glow filling it, and a soft one that spills onto the glass under the strip. Minimise glows amber (`#FFB830`), Maximise and Restore emerald (`#32D583`), and Close crimson (`#E31837`).
 
 ## Motion and feedback
 

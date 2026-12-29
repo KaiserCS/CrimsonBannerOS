@@ -129,12 +129,17 @@ static void under_glow(cairo_t *cr, double cx, double cy, double rx, double ry, 
 	cairo_restore(cr);
 }
 
-/* The light under the pointer: the accent, or the danger red for Close, with a paler heart. */
+/* Glass uses a colour per action. Metal keeps the accent and danger red. */
 static void key_light(const struct title_look *l, int part, double c[3], double core[3])
 {
 	static const double danger[3] = { 0xE8 / 255.0, 0x26 / 255.0, 0x38 / 255.0 };
+	static const double amber[3] = { 0xFF / 255.0, 0xB8 / 255.0, 0x30 / 255.0 };
+	static const double emerald[3] = { 0x32 / 255.0, 0xD5 / 255.0, 0x83 / 255.0 };
+	static const double crimson[3] = { 0xE3 / 255.0, 0x18 / 255.0, 0x37 / 255.0 };
+	const double *light = part == TITLE_CLOSE ? danger : l->accent;
+	if (l->glass) light = part == TITLE_MIN ? amber : part == TITLE_MAX ? emerald : crimson;
 	for (int i = 0; i < 3; i++) {
-		c[i] = part == TITLE_CLOSE ? danger[i] : l->accent[i];
+		c[i] = light[i];
 		core[i] = c[i] + (1 - c[i]) * 0.5;
 	}
 }
@@ -424,9 +429,8 @@ static void glass_glyph(cairo_t *cr, const struct title_look *l, int part, doubl
 }
 
 /* The caption buttons: one strip of glass, in the window's own tint, in a chrome rim hanging from the bar's top edge, its lower corners rounded,
- * the buttons parted by fine grooves, Close the wider one. Under the pointer a button lights from its foot, the accent
- * for Minimise and Maximise and the danger red for Close, and the light spills out under the strip onto the glass
- * round it. */
+ * the buttons parted by fine grooves, Close the wider one. Under the pointer a button lights from its foot
+ * and the same colour spills out under the strip onto the glass around it. */
 static void glass_buttons(cairo_t *cr, const struct title_look *l)
 {
 	/* it hangs from just inside the frame's dark outer edge, which runs on over its top (glass_edges) */
