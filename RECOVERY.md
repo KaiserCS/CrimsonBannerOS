@@ -32,7 +32,7 @@ replay so inspection leaves the disk untouched.
 
     top=/mnt/crimson-top
     sudo mkdir -p "$top"
-    sudo mount -t btrfs -o ro,nologreplay,subvolid=5 "$root" "$top"
+    sudo mount -t btrfs -o ro,rescue=nologreplay,subvolid=5 "$root" "$top"
     sudo ls "$top"
     sudo find "$top/@/.snapshots" -mindepth 2 -maxdepth 2 -name info.xml -exec grep -HE 'date|description' {} +
 

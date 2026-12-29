@@ -12,7 +12,8 @@ mkdir /mnt/test-root
 root=/mnt/test-root
 case $fs in
   btrfs)
-    mount -t btrfs -o ro,nologreplay,subvolid=5 "$device" "$root"
+    mount -t btrfs -o ro,rescue=nologreplay,subvolid=5 "$device" "$root"
+    findmnt -nro VFS-OPTIONS -M "$root" | grep -Eq "(^|,)ro(,|$)"
     test "$(cat "$root/@/usr/share/crimson-snapshot-test")" = 2
     snapshots=("$root"/@/.snapshots/[0-9]*/snapshot)
     test "${#snapshots[@]}" = 1
