@@ -13,6 +13,7 @@ public class Tab : Object {
     public Ext.Seat seat = new Ext.Seat ();
     public WebKit.WebView view;
     public string shown_uri = "";
+    public string? waiting_for { get { return null; } }  // Theater only registers sites with an open view.
     public bool gone;
     public Ext.Extension? guest { get { return null; } }        // (its own pages aren't shown here)
     public bool in_private { get { return false; } }
@@ -22,6 +23,7 @@ public class Tab : Object {
     public Tab (App app) { this.app = app; seat.tab = this; }
 
     public void load (string url) { view.load_uri (url); }
+    public void reload () { view.reload (); }
     public void shut () { app.unwanted (this); }
     public void leave () { }
     public void come_forward () { }                 // the person chooses what's on the screen
