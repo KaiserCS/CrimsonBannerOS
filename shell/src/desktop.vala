@@ -248,7 +248,9 @@ public class Desktop : Gtk.ApplicationWindow {
         try {
             int w, h;
             if (Gdk.Pixbuf.get_file_info (path, out w, out h) == null) return false;
-            int target = Session.wallpaper_width (w, h, width, height);
+            // Center and Tile show the picture at its own size, so they need every pixel
+            bool own_size = placement == "center" || placement == "tile";
+            int target = own_size ? w : Session.wallpaper_width (w, h, width, height);
             var picture = target > 0 && target < w ? new Gdk.Pixbuf.from_file_at_scale (path, target, -1, true)
                                                    : new Gdk.Pixbuf.from_file (path);
             place (Gdk.Texture.for_pixbuf (Crimson.AccentPicture.tinted (picture, accent)), w, h);
