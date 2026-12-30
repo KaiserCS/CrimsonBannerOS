@@ -1,8 +1,8 @@
 # Hardware checks
 
 **Gate B passed for the maintainer’s Ryzen 7 5700X / Radeon RX 7600 desktop.**
-For 27.1.0 repeat the [Monoceros checks](#monoceros-release-checks) on that
-desktop. An older Intel Mesa laptop can follow the release.
+For 27.1.0 see the [Monoceros results](#monoceros-results). Installation and upgrade
+on physical computers, and an older Intel Mesa laptop, can follow the release.
 
 ## How to test
 Use a test account and harmless sample data. Record each result as pass,
@@ -61,6 +61,22 @@ The December desktop results below predate this candidate.
 
 Use public test details only. Omit account names, VPN endpoints and credentials.
 The worksheet records observations and performs none of these operations itself.
+
+### Monoceros results
+
+The owner reported these results on **29 December 2026**. The revisions, virtual
+machine's configuration and individual outcomes weren't recorded.
+
+| Check | Where | Result |
+| --- | --- | --- |
+| Fresh install | Virtual machine | Worked |
+| Upgrade from 26.12.7 | Virtual machine | Worked |
+| Desktop | AMD desktop, run from the repository | Worked. Separate worksheet outcomes unrecorded |
+| Fresh install | Physical computer | Untested |
+| Upgrade from 26.12.7 | Physical computer | Untested |
+
+The same day the owner [decided](ROADMAP.md#p0--release-2710-monoceros) to release on the
+virtual-machine evidence. It doesn't count as physical coverage.
 
 ## Published results
 

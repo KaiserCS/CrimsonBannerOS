@@ -31,13 +31,19 @@ The verified image `crimson-banner-26.12.7-x86_64.iso` contains development pack
 `26.12.7.r487.g0966ab5-1`. Its SHA-256 is
 `0477b235f8271bc76109e30a9e212755a06fa71f57bb1b15f13eb4c4378f87b1`.
 
-- [ ] **Installation.** Verify the saved image again before writing the USB drive.
-  Install on a spare disk and complete the
-  [release worksheet](HARDWARE.md#monoceros-release-checks).
-- [ ] **Upgrade.** Take a computer from 26.12.7 through an update, a restart and a graphical login, with
-  its settings and files intact.
-- [ ] **AMD desktop.** Repeat the [hardware checklist](HARDWARE.md), and try passkeys, rooms, the VPN page,
-  switching people, and installing and removing a program in Software.
+On 29 Dec 2026 the owner decided to release 27.1.0 on virtual-machine evidence for installation and
+upgrade. Tests of both on physical computers no longer hold the release and can follow it. The release
+notes say so. The decision doesn't tag or publish anything, and the January 2027 date stands.
+
+- [ ] **Candidate image.** The image above predates later changes. Once the code is final, run the full
+  Check and the [ISO workflow](.github/workflows/iso.yml) on that commit, with `publish` off and
+  `test_encryption` on. Record the runs and the image's checksum.
+- [x] **Installation and upgrade in a virtual machine.** The owner reported on 29 Dec 2026 that a fresh
+  installation and an upgrade from 26.12.7 both worked. See the [results](HARDWARE.md#monoceros-results).
+- [x] **AMD desktop.** The owner reported on 29 Dec 2026 that the desktop works on it, run from the repository.
+  The [worksheet's](HARDWARE.md#monoceros-release-checks) separate outcomes weren't recorded.
+- [ ] **Physical installation and upgrade.** Install on a spare disk, and take a computer from 26.12.7 through
+  an update, a restart and a graphical login with its settings and files intact. This can follow the release.
 - [ ] **Accessibility.** Check the installer, Crimson Online, Software and Settings by keyboard and with Orca.
   This and an older Intel laptop can follow the release.
 - [x] **Release notes.** The [27.1.0 draft](CHANGELOG.md) covers changes through

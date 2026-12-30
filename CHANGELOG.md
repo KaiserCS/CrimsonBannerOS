@@ -13,6 +13,8 @@ study circles joins the catalogue.
 
 - **Login screen.** If you already use ours, run `sudo crimson-greeter-setup enable` once more after updating.
   Signing in then opens the keyring that holds the browser's saved passwords and passkeys.
+- **Tested in virtual machines.** Installing this release and upgrading to it from 26.12.7 were tested only in virtual
+  machines, not on physical computers. The desktop itself was tried on an AMD desktop. Back up your files first.
 - **Two optional packages.** Systems installed earlier may need `gnome-keyring` for saved passwords and passkeys, and
   `networkmanager-openvpn` for OpenVPN. Software has both.
 - **Coming from Windows?** Systems installed earlier can add `gvfs-smb` for Windows shared folders, and `ttf-liberation`,
