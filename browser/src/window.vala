@@ -859,16 +859,20 @@ public class BrowserWindow : Gtk.ApplicationWindow {
         if (t.address () == "") return;
         if (app.store.toggle_bookmark (t.address (), t.view.title)) {
             say ("Bookmarked");
-            app.covers.look.begin (t);
-            if (app.store.settings ().keep_bookmarks) app.library.keep.begin (t, false);
+            bool keep = app.store.settings ().keep_bookmarks;
+            if (!t.finish_saving (keep)) {
+                app.covers.look.begin (t);
+                if (keep) app.library.keep.begin (t, false);
+            }
         } else say ("Bookmark removed");
         app.bookmarks_changed ();
     }
     private void act_pin (SimpleAction a, Variant? on) { if (current != null) pin_tab (current); }
     public void pin_tab (Tab t) {
-        if (t.address () == "") return;
-        if (app.store.toggle_pin (t.address (), t.view.title)) app.covers.look.begin (t);
-        app.covers.tidy (t.address ());
+        var at = t.address ();
+        if (at == "") return;
+        if (app.store.toggle_pin (at, t.view.title) && !t.finish_saving (false)) app.covers.look.begin (t);
+        app.covers.tidy (at);
         app.pins_changed ();
     }
     private void act_store () { if (current != null) current.load (STORE_URL); else add_tab (STORE_URL, true); }

@@ -350,6 +350,25 @@ GPtrArray *online_store_pins(OnlineStore *s) { return links(s, "Pinned"); }
 gboolean online_store_is_pinned(OnlineStore *s, const char *url) { return is_in(s, "Pinned", url); }
 gboolean online_store_toggle_pin(OnlineStore *s, const char *url, const char *title) { return toggle(s, "Pinned", url, title); }
 
+gboolean online_store_name_saved(OnlineStore *s, const char *url, const char *title)
+{
+	if (!url || !title || !*title) return FALSE;
+	online_store_refresh(s);
+	static const char *const lists[] = { "Bookmarks", "Pinned" };
+	gboolean named = FALSE;
+	for (guint i = 0; i < G_N_ELEMENTS(lists); i++) {
+		JsonArray *a = array_member(root_obj(s), lists[i]);
+		int at = find_url(a, url);
+		if (at < 0) continue;
+		JsonObject *b = json_array_get_object_element(a, (guint)at);
+		if (g_strcmp0(str(b, "Title"), url)) continue;          /* it has a name already */
+		json_object_set_string_member(b, "Title", title);
+		named = TRUE;
+	}
+	if (named) save(s);
+	return named;
+}
+
 // ── history ──
 
 GPtrArray *online_store_history(OnlineStore *s, guint max)

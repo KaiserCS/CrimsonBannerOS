@@ -311,8 +311,38 @@ public class Tab : Gtk.Box {
         else view.reload ();
     }
 
+    // Bookmarked or pinned before its page was here: the address it was saved under, until the page gives it a title.
+    private string? saved_early;
+    private bool copy_early;
+
+    /// Loads a waiting page that was just bookmarked or pinned, to finish that once it's here (`copy`: for the Library
+    /// too). False when there's nothing to wait for.
+    public bool finish_saving (bool copy) {
+        if (waiting_for == null && (saved_early == null || !view.is_loading)) return false;
+        var address = waiting_for ?? saved_early;
+        load_if_waiting ();
+        saved_early = address;
+        if (copy) copy_early = true;
+        return true;
+    }
+
+    private void name_saved () {
+        if (saved_early == null || view.title == null || view.title == "") return;
+        var address = saved_early;
+        saved_early = null;
+        if (!app.store.name_saved (address, view.title)) return;
+        app.bookmarks_changed ();
+        app.pins_changed ();
+    }
+
+    private void forget_saving () {
+        saved_early = null;
+        copy_early = false;
+    }
+
     public void load (string address) {
         waiting_for = null;
+        forget_saving ();
         if (guest != null && !address.has_prefix (guest.base_uri)) {        // a page of the web gets a tab of its own in this one's place
             var t = win.add_tab (address, in_front);
             t.move_to (place);
@@ -398,6 +428,7 @@ public class Tab : Gtk.Box {
 
     public void show_error (string? at, string heading, string detail) {
         leaving = true;
+        forget_saving ();                   // an error's title isn't the page's
         view.load_alternate_html (Pages.error (at, heading, detail), at ?? "about:blank", null);
     }
 
@@ -423,6 +454,7 @@ public class Tab : Gtk.Box {
         if (!win.private_window && guest == null && has_title) {
             app.store.update_title (u, view.title);
             app.dial.name (to_reopen (), view.title);
+            if (!view.is_loading) name_saved ();            // the title can come after the page
         }
         if (win.current == this) win.update_title ();
     }
@@ -434,6 +466,7 @@ public class Tab : Gtk.Box {
 
     private void load_changed (WebKit.LoadEvent ev) {
         if (ev == WebKit.LoadEvent.STARTED) {
+            if (arrived) forget_saving ();          // on to another page
             recorded = arrived = has_feed = false;
             asked = view.uri;
             parts.remove_all ();
@@ -461,6 +494,9 @@ public class Tab : Gtk.Box {
                 app.store.record_visit (view.uri, view.title, app.self_test);
                 recorded = true;
             }
+            if (copy_early && saved_early != null && app.store.is_bookmarked (saved_early)) app.library.keep.begin (this, false);
+            copy_early = false;
+            name_saved ();
             if (guest == null) { app.covers.look.begin (this); app.offers.glance.begin (this); }
             app.happened ("loaded");
         }

@@ -57,6 +57,8 @@ guint online_store_add_bookmarks(OnlineStore *s, const char *const *urls, const 
 GPtrArray *online_store_pins(OnlineStore *s);
 gboolean online_store_is_pinned(OnlineStore *s, const char *url);
 gboolean online_store_toggle_pin(OnlineStore *s, const char *url, const char *title);
+/* A bookmark or pin saved before its page had loaded, with only its address for a name, gets the page's title. */
+gboolean online_store_name_saved(OnlineStore *s, const char *url, const char *title);
 
 /* History, newest first: GPtrArray of OnlineLink*, at most max entries. */
 GPtrArray *online_store_history(OnlineStore *s, guint max);
