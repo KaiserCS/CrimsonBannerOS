@@ -27,6 +27,8 @@ study circles joins the catalogue.
 - **Glass.** Every app's window is a pane of glass in a tint and opacity you choose, as are Start, the taskbar, the sidebar,
   notifications, right-click menus and drop-downs. What's behind a pane is softly blurred, as much as you choose, so its words stay easy to read. Title
   bars can be glass or brushed metal. High contrast stays solid.
+- **Title bar lights.** On glass title bars, Minimise lights amber under the pointer, Maximise and Restore emerald, and
+  Close crimson. Brushed metal keeps your accent, with red for Close.
 - **Glass and chrome buttons.** Buttons, drop-downs and switches in every app, Start, title bars, the lock and login screens and
   the installer are dark glass in a chrome rim, as in Crimson Online. Sliders, tick boxes, sidebars and the on-screen keyboard match. One that is on is lit from its foot in your accent, and the main one has a thin line of it.
 - **Running programs** stand on plates of glass on the taskbar, in place of the dot under each icon. The one in front is
@@ -48,7 +50,8 @@ study circles joins the catalogue.
 - **Theme packs.** Save your accent, glass and title bars in one `.cbtheme` file, share it, or start from one of four.
 - **Wallpapers.** The Cone Nebula leads a new collection and is on the login screen too. Wallpapers shows each picture's
   credit. Seven of them follow your accent. The desktop now sizes those seven pictures for the connected displays,
-  saving memory on screens smaller than 4K.
+  saving memory on screens smaller than 4K. Choose Cover, Tile, Center or Stretch at the top of Wallpapers. The choice
+  applies to slideshows too, and My wallpapers previews it.
 - **Desktop icons.** Select by dragging a box, move files by drag and drop, see pictures as thumbnails, and keep the Trash and
   your home folder on the desktop.
 - **Opening and saving.** Programs that open, save or upload files through the desktop now get our own chooser. It has your
@@ -172,6 +175,8 @@ These come from Software and update separately from the system.
 
 ### Fixed
 
+- **Screen during videos.** The screen no longer turns off or locks while Video is playing. Other players that ask the
+  desktop to keep the screen on are heard too, and one that crashes doesn't leave it on.
 - **Writer** keeps a recovery copy if it cannot reopen it or save a fresh checkpoint.
   Closing the recovery prompt leaves the copy for the next launch. Writer also warns
   when a newer document version needs a newer reader.
