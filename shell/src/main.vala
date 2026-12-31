@@ -163,6 +163,10 @@ public class Desk : Gtk.Application {
         work.watch.begin ();
         volume.changed.connect (() => { foreach (var t in taskbars ()) t.refresh_status (); });
         volume.watch ();
+        keyboard_light.changed.connect ((percent) => {
+            if (level_sign == null) level_sign = new LevelSign (this);
+            level_sign.show_keyboard_light (percent);
+        });
         watch_settings ();
         wake.start ();
         files.warm ();
@@ -599,7 +603,7 @@ public class Desk : Gtk.Application {
         else start_program ({ "crimson-panels", name, "--at", anchor.to_string () });
     }
 
-    /// Volume up (positive), down, or 0 to mute or unmute; then the volume sign shows the new level.
+    /// Volume up (positive), down, or 0 to mute or unmute; then a sign shows the new level.
     public void step_volume (int delta) {
         step_volume_async.begin (delta);
     }
@@ -613,8 +617,8 @@ public class Desk : Gtk.Application {
         } catch (Error e) { warning ("could not start pactl: %s", e.message); }
         yield volume.read ();
         if (volume.level < 0) return;
-        if (volume_sign == null) volume_sign = new VolumeSign (this);
-        volume_sign.show_level (volume.level, volume.muted);
+        if (level_sign == null) level_sign = new LevelSign (this);
+        level_sign.show_volume (volume.level, volume.muted);
     }
 
     /// Every window on this desktop minimised, or (again) back.
@@ -698,6 +702,8 @@ public class Desk : Gtk.Application {
             case "volume-up": step_volume (5); break;
             case "volume-down": step_volume (-5); break;
             case "volume-mute": step_volume (0); break;
+            case "keyboard-light-up": keyboard_light.step (1); break;
+            case "keyboard-light-down": keyboard_light.step (-1); break;
             case "snap-left": if (active != 0) comp.snap (active, "left"); break;
             case "snap-right": if (active != 0) comp.snap (active, "right"); break;
             case "maximize": if (active != 0) comp.snap (active, "maximize"); break;
@@ -882,7 +888,8 @@ public class Desk : Gtk.Application {
     private Switcher? switcher = null;
     private TaskView? task_view = null;
     private DesktopSign? desk_sign = null;
-    private VolumeSign? volume_sign = null;
+    private LevelSign? level_sign = null;
+    private Session.KeyboardLight keyboard_light = new Session.KeyboardLight ();
     private IconTiles? icon_tiles = null;
 
     /// Calendar's reminders: an event with a time, when it comes (within ten minutes), once.

@@ -331,6 +331,10 @@ int main(void)
 	check(wait_line("key\tvolume-down", 1000), "the volume-down key turns it down");
 	tap(KEY_MUTE);
 	check(wait_line("key\tvolume-mute", 1000), "the mute key mutes");
+	tap(KEY_KBDILLUMUP);
+	check(wait_line("key\tkeyboard-light-up", 1000), "the keyboard light key brightens the keyboard");
+	tap(KEY_KBDILLUMDOWN);
+	check(wait_line("key\tkeyboard-light-down", 1000), "the other light key dims it");
 	key(KEY_LEFTCTRL, true); key(KEY_LEFTALT, true); tap(KEY_DELETE); key(KEY_LEFTALT, false); key(KEY_LEFTCTRL, false);
 	check(wait_line("key\tpower-menu", 1000), "Ctrl+Alt+Delete opens the power menu");
 	key(KEY_LEFTMETA, true); tap(KEY_I); key(KEY_LEFTMETA, false);

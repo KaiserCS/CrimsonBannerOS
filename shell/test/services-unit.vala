@@ -176,11 +176,54 @@ void status_tests () {
     yes (Session.Status.battery_icon (87, true) == "battery-level-90-charging-symbolic", "the battery's icon");
 }
 
+// UPower's keyboard light, as far as KeyboardLight asks it
+[DBus (name = "org.freedesktop.UPower.KbdBacklight")]
+public class FakeKeyboardLight : Object {
+    internal int level = 0;
+    internal int limit = 255;
+    public int get_max_brightness () throws DBusError, IOError { return limit; }
+    public int get_brightness () throws DBusError, IOError { return level; }
+    public void set_brightness (int value) throws DBusError, IOError { level = value; }
+}
+
+void keyboard_light_tests () {
+    yes (Session.KeyboardLight.next_level (0, 255, 1) == 26 && Session.KeyboardLight.next_level (250, 255, 1) == 255
+         && Session.KeyboardLight.next_level (10, 255, -1) == 0, "a tenth at a time, within the range");
+    yes (Session.KeyboardLight.next_level (1, 3, 1) == 2 && Session.KeyboardLight.next_level (1, 1, -1) == 0, "a keyboard with few levels steps by one");
+
+    var daemon = new TestDBus (TestDBusFlags.NONE);
+    daemon.up ();
+    try {
+        var flags = DBusConnectionFlags.AUTHENTICATION_CLIENT | DBusConnectionFlags.MESSAGE_BUS_CONNECTION;
+        var bus = new DBusConnection.for_address_sync (daemon.get_bus_address (), flags);
+        var fake = new FakeKeyboardLight ();
+        bus.register_object (Session.KeyboardLight.PATH, fake);
+        bus.call_sync ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
+                       new Variant ("(su)", Session.KeyboardLight.SERVICE, 0u), null, DBusCallFlags.NONE, 2000);
+        var light = new Session.KeyboardLight (bus);
+        int percent = -1;
+        var loop = new MainLoop ();
+        light.changed.connect ((p) => { percent = p; if (fake.level == 78 || p == 0) loop.quit (); });
+        uint limit = 0;
+        limit = Timeout.add_seconds (10, () => { loop.quit (); limit = 0; return Source.REMOVE; });
+        light.step (1); light.step (1); light.step (1);
+        loop.run ();
+        yes (fake.level == 78 && percent == 31, "three quick presses all count");
+        light.step (-3);
+        loop.run ();
+        yes (fake.level == 0 && percent == 0, "dimmed until it is off");
+        if (limit != 0) Source.remove (limit);
+        bus.close_sync ();
+    } catch (Error e) { yes (false, "keyboard light: " + e.message); }
+    daemon.down ();
+}
+
 int main (string[] args) {
     init_tests (ref args);
     Test.add_func ("/services/lock-password", lock_password_tests);
     Test.add_func ("/services/settings-methods", settings_methods_tests);
     Test.add_func ("/services/night-light", night_light_tests);
     Test.add_func ("/services/status", status_tests);
+    Test.add_func ("/services/keyboard-light", keyboard_light_tests);
     return Test.run ();
 }

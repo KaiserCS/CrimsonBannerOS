@@ -3957,13 +3957,25 @@ static void new_lock(struct wl_listener *l, void *data)
 	lock_ready(s);
 }
 
-/* while locked, the only keys the compositor keeps: the volume keys (still the shell's) */
+/* the keyboard's volume and light keys: the shell changes the level and shows it. NULL for any other key */
+static const char *level_key(xkb_keysym_t sym)
+{
+	switch (sym) {
+	case XKB_KEY_XF86AudioRaiseVolume: return "volume-up";
+	case XKB_KEY_XF86AudioLowerVolume: return "volume-down";
+	case XKB_KEY_XF86AudioMute: return "volume-mute";
+	case XKB_KEY_XF86KbdBrightnessUp: return "keyboard-light-up";
+	case XKB_KEY_XF86KbdBrightnessDown: return "keyboard-light-down";
+	default: return NULL;
+	}
+}
+
+/* while locked, the only keys the compositor keeps: the volume and keyboard light keys (still the shell's) */
 static bool lock_shortcut(struct server *s, xkb_keysym_t sym, bool pressed, uint32_t mods)
 {
-	(void)mods;
-	if (sym == XKB_KEY_XF86AudioRaiseVolume || sym == XKB_KEY_XF86AudioLowerVolume || sym == XKB_KEY_XF86AudioMute) {
-		if (pressed) shell_key(s, sym == XKB_KEY_XF86AudioRaiseVolume ? "volume-up"
-			: sym == XKB_KEY_XF86AudioLowerVolume ? "volume-down" : "volume-mute");
+	const char *level = level_key(sym);
+	if (level) {
+		if (pressed) shell_key(s, level);
 		return true;
 	}
 	/* Super and its combinations stay away from the lock screen, as from every window */
@@ -4064,10 +4076,9 @@ static bool shell_shortcut(struct server *s, xkb_keysym_t sym, bool pressed, uin
 		if (pressed) shell_key(s, "power-menu");
 		return true;
 	}
-	/* the keyboard's volume keys: the shell changes the volume and shows the level */
-	if (sym == XKB_KEY_XF86AudioRaiseVolume || sym == XKB_KEY_XF86AudioLowerVolume || sym == XKB_KEY_XF86AudioMute) {
-		if (pressed) shell_key(s, sym == XKB_KEY_XF86AudioRaiseVolume ? "volume-up"
-			: sym == XKB_KEY_XF86AudioLowerVolume ? "volume-down" : "volume-mute");
+	const char *level = level_key(sym);
+	if (level) {
+		if (pressed) shell_key(s, level);
 		return true;
 	}
 	if (sym == XKB_KEY_Print) {                 /* Print: screenshot (Shift+Print: just the active window) */
