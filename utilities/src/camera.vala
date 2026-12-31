@@ -9,11 +9,13 @@ int main (string[] args) {
 
 class CameraWindow : Gtk.ApplicationWindow {
     private string? ffmpeg = on_path ("ffmpeg");
+    private string? facetime_setup = on_path ("crimson-facetime-camera");
     private string[] devices = {};
     private Gtk.DropDown device;
     private Gtk.DropDown timer = choice ({ "Off", "3 s", "10 s" }, 90);
     private Gtk.Picture view = new Gtk.Picture ();
     private Gtk.Box unavailable = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+    private Gtk.DrawingArea marks;
     private Gtk.Label countdown = new Gtk.Label ("");
     private Gtk.Box badge = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
     private Gtk.Label rec_time = new Gtk.Label ("0:00");
@@ -33,6 +35,7 @@ class CameraWindow : Gtk.ApplicationWindow {
     private uint rec_timer;
     private string pictures = user_folder (UserDirectory.PICTURES, "Pictures");
     private bool sample;
+    private bool setting_up;
 
     public CameraWindow (Gtk.Application app, bool sample) {
         Object (application: app, title: "Camera");
@@ -97,7 +100,7 @@ class CameraWindow : Gtk.ApplicationWindow {
         badge.visible = false;
         frame_box.add_overlay (badge);
         // the viewfinder's marks over the picture: corner brackets and the focus circle
-        var marks = new Gtk.DrawingArea ();
+        marks = new Gtk.DrawingArea ();
         marks.can_target = false;
         marks.set_draw_func (draw_marks);
         frame_box.add_overlay (marks);
@@ -110,7 +113,12 @@ class CameraWindow : Gtk.ApplicationWindow {
         strip.picked.connect ((f) => open_file (this, f));
         b.append (deck);
         child = glass_page (this, b);
-        close_request.connect (() => { cleanup (); return false; });
+        close_request.connect (() => {
+            // closing would cut pacman off in the middle of an installation
+            if (setting_up) { status.label = "The camera is still being set up. Camera can be closed when it's done."; return true; }
+            cleanup ();
+            return false;
+        });
 
         if (sample) {
             view.paintable = Gdk.Texture.for_pixbuf (sample_picture (1280, 720, 0.55));
@@ -120,6 +128,8 @@ class CameraWindow : Gtk.ApplicationWindow {
         }
         if (ffmpeg == null)
             set_unavailable ("The camera needs FFmpeg", "Install the ffmpeg package from Software (or run 'sudo pacman -S ffmpeg'), then open Camera again.");
+        else if (devices.length == 0 && facetime_setup != null && has_facetime_camera ())
+            offer_facetime ();
         else if (devices.length == 0)
             set_unavailable ("No camera found", "Plug in a webcam, or check that the built-in one is switched on, then open Camera again.");
         else status.label = "Camera ready.";
@@ -158,11 +168,40 @@ class CameraWindow : Gtk.ApplicationWindow {
         c.max_width_chars = 46;
         unavailable.append (c);
         unavailable.visible = true;
+        marks.visible = false;    // its circle would cross the words
         status.label = "";
         shoot.sensitive = false;
         live.sensitive = false;
         foreach (var m in modes) m.sensitive = false;
         device.sensitive = false;
+    }
+
+    /// A Mac whose camera needs the driver that isn't part of Linux: what setting it up does, and a button for it.
+    private void offer_facetime () {
+        set_unavailable ("This Mac's camera needs a driver",
+            "Setting it up installs the system's updates and a driver made by volunteers, then downloads the camera's firmware (18 MB) from Apple. The firmware isn't free software. The driver is experimental: save your work first.");
+        var set_up = Crimson.pill ("Set up camera");
+        set_up.add_css_class ("accent");
+        set_up.halign = Gtk.Align.CENTER;
+        set_up.margin_top = 6;
+        set_up.clicked.connect (() => set_up_facetime.begin (set_up));
+        unavailable.append (set_up);
+    }
+
+    private async void set_up_facetime (Gtk.Button button) {
+        button.sensitive = false;
+        setting_up = true;
+        status.label = "Setting up the camera… you'll be asked for the administrator password. This can take a while.";
+        string said;
+        int code = yield run_to_end ({ "pkexec", facetime_setup, "enable" }, 3 * 3600, out said);
+        setting_up = false;
+        if (code == 0) status.label = "The camera is ready. Close Camera and open it again.";
+        else if (code == 3) status.label = "The camera is set up. Restart the computer to use it.";
+        else {
+            var lines = said.split ("\n");
+            status.label = "The camera wasn't set up: " + (said.length > 0 ? lines[lines.length - 1] : "it stopped without saying why.");
+            button.sensitive = true;
+        }
     }
 
     private string? current_device () {

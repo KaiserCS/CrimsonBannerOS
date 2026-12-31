@@ -39,6 +39,14 @@ int main (string[] args) {
             FileUtils.set_contents (Path.build_filename (sys, "video0", "name"), "Integrated Camera: Integrated C\n");
             eq (camera_name ("/dev/video0", sys), "Integrated Camera: Integrated C", "a camera by its driver's name");
             eq (camera_name ("/dev/video1", sys), "/dev/video1", "else by its device");
+            var pci = Path.build_filename (sys, "pci");
+            foreach (var id in new string[] { "0x43ba", "0x1570" }) {
+                yes (!has_facetime_camera (pci), "no FaceTime camera: none, or Broadcom's Wi-Fi");
+                DirUtils.create_with_parents (Path.build_filename (pci, id), 0755);
+                FileUtils.set_contents (Path.build_filename (pci, id, "vendor"), "0x14e4\n");
+                FileUtils.set_contents (Path.build_filename (pci, id, "device"), id + "\n");
+            }
+            yes (has_facetime_camera (pci), "a Mac's FaceTime camera");
             try { new Subprocess.newv ({ "rm", "-rf", sys }, SubprocessFlags.NONE).wait (); } catch (Error e) { }
             try { new Subprocess.newv ({ "rm", "-rf", dev }, SubprocessFlags.NONE).wait (); } catch (Error e) { }
         } catch (Error e) { error (e.message); }

@@ -81,4 +81,21 @@ public string camera_name (string device, string sys = "/sys/class/video4linux")
     return name.length > 0 ? name : device;
 }
 
+/// Whether this is a Mac with the FaceTime HD camera (Broadcom 1570), whose driver isn't part of Linux.
+public bool has_facetime_camera (string pci = "/sys/bus/pci/devices") {
+    try {
+        var d = Dir.open (pci);
+        string? n;
+        while ((n = d.read_name ()) != null) {
+            string vendor, device;
+            try {
+                FileUtils.get_contents (Path.build_filename (pci, n, "vendor"), out vendor);
+                FileUtils.get_contents (Path.build_filename (pci, n, "device"), out device);
+            } catch (Error e) { continue; }
+            if (vendor.strip () == "0x14e4" && device.strip () == "0x1570") return true;
+        }
+    } catch (Error e) { }
+    return false;
+}
+
 }

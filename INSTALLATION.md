@@ -146,6 +146,24 @@ for boot repairs on that layout.
 
 See [live ISO recovery](RECOVERY.md) for permanent Btrfs and ext4 restores from a text console.
 
+## The camera of an Intel Mac
+
+Intel Macs from about 2013 to 2017 have a FaceTime HD camera (Broadcom 1570) that Linux
+has no driver of its own for. On such a Mac, open **Camera** and choose **Set up camera**,
+or run `sudo crimson-facetime-camera enable`. It needs a connection, and it:
+
+1. installs the system's updates, the kernel's headers and the `crimson-facetime-camera`
+   package, a [community driver](https://github.com/patjak/facetimehd) that is built again
+   for each new kernel;
+2. downloads about 18 MB from Apple's update server, once, and takes the camera's firmware
+   out of it. The firmware is Apple's and isn't free software, so we don't distribute it.
+   Every file is compared with a known checksum before it is installed.
+
+Restart if it asks you to. The driver is experimental. **Close programs that use the camera
+before you close the lid:** the driver refuses to let the computer sleep while one is open.
+`crimson-facetime-camera status` says whether it is on, and
+`sudo crimson-facetime-camera disable` removes the driver and the firmware.
+
 ## Repairs from the command line
 
 `crimson-hello` gathers common repairs: a package lock left behind, a broken

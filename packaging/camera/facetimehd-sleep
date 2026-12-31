@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Run by systemd around sleep: the FaceTime HD camera's driver is taken out first and started afresh afterwards, as
+# waking with it loaded isn't dependable on every Mac. A camera in use keeps its driver, and the driver then refuses sleep.
+case "$1" in
+  pre)  modprobe -r -q facetimehd ;;
+  post) modprobe -q facetimehd ;;
+esac
+exit 0

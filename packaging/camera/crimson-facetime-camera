@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The FaceTime HD camera of Intel Macs (Broadcom 1570, PCI 14e4:1570), which Linux has no driver of its own for.
+# Camera offers "enable" on a Mac that has one; nothing here runs by itself.
+#
+#   crimson-facetime-camera status         absent, off, restart (its driver isn't running yet) or on
+#   sudo crimson-facetime-camera enable    update the system, install the driver (the crimson-facetime-camera
+#                                          package) and fetch Apple's firmware for it from Apple
+#   sudo crimson-facetime-camera disable   remove the driver and the firmware
+#
+# The firmware is Apple's and not free software, so no package or image of ours carries it: each Mac downloads about
+# 18 MB from updates.cdn-apple.com, once, and every file is checked before it's installed. "enable" ends with 3 when
+# the computer has to be restarted first. $CRIMSON_CAMERA_ROOT stands in for / in the test (packaging/camera/test.sh).
+set -euo pipefail
+R="${CRIMSON_CAMERA_ROOT:-}"
+PACKAGE=crimson-facetime-camera
+FIRMWARE="$R/usr/lib/firmware/facetimehd"
+FETCH="$R/usr/lib/crimson-banner/facetimehd-firmware-install"
+PACMAN_CONF="$R/usr/share/crimson-banner/pacman.conf"
+
+die() { echo "crimson-facetime-camera: $*" >&2; exit 1; }
+need_root() { [ -n "$R" ] || [ "$(id -u)" = 0 ] || die "run it with sudo"; }
+
+present() {
+  local d
+  for d in "$R"/sys/bus/pci/devices/*/; do
+    [ -r "$d/vendor" ] && [ -r "$d/device" ] || continue
+    [ "$(cat "$d/vendor") $(cat "$d/device")" != "0x14e4 0x1570" ] || return 0
+  done
+  return 1
+}
+# whether the driver was built for this kernel
+built() { modinfo -k "$1" facetimehd >/dev/null 2>&1; }
+# the installed kernels: "release package" a line
+kernels() {
+  local d
+  for d in "$R"/usr/lib/modules/*/; do
+    [ -f "$d/pkgbase" ] && [ -f "$d/vmlinuz" ] || continue
+    echo "$(basename "$d") $(cat "$d/pkgbase")"
+  done
+}
+
+status() {
+  if ! present; then echo absent
+  elif [ -d "$R/sys/module/facetimehd" ]; then echo on
+  elif pacman -Qq "$PACKAGE" >/dev/null 2>&1 && [ -f "$FIRMWARE/firmware.bin" ]; then echo restart
+  else echo off
+  fi
+}
+
+enable() {
+  local packages=("$PACKAGE") conf=() release base any=0
+  need_root
+  present || die "this computer has no FaceTime HD camera"
+  # DKMS builds the driver for every kernel whose headers are here
+  while read -r release base; do packages+=("$base-headers"); done < <(kernels)
+  [ "${#packages[@]}" -gt 1 ] || die "no kernel was found in /usr/lib/modules"
+  [ ! -f "$PACMAN_CONF" ] || conf=(--config "$PACMAN_CONF")
+  # with the system's updates, as Arch expects: headers have to match their kernel exactly
+  pacman -Syu "${conf[@]}" --needed --noconfirm "${packages[@]}" || die "the driver couldn't be installed: pacman failed"
+  while read -r release base; do if built "$release"; then any=1; fi; done < <(kernels)
+  [ "$any" = 1 ] || die "the driver couldn't be built for this kernel. /var/lib/dkms/facetimehd has the build's log"
+  if [ ! -f "$FIRMWARE/firmware.bin" ]; then
+    echo "Fetching the camera's firmware from Apple…"
+    bash "$FETCH" || die "Apple's firmware couldn't be fetched. Check the connection and try again"
+  fi
+  if built "$(uname -r)"; then
+    modprobe facetimehd || die "the driver is installed but didn't start. journalctl -k says why"
+    echo "The camera is on."
+  else
+    echo "The camera's driver is installed. Restart the computer to use it."
+    exit 3
+  fi
+}
+
+disable() {
+  need_root
+  if [ -d "$R/sys/module/facetimehd" ]; then
+    modprobe -r facetimehd || die "the camera is in use: close the programs that use it first"
+  fi
+  if pacman -Qq "$PACKAGE" >/dev/null 2>&1; then pacman -Rns --noconfirm "$PACKAGE"; fi
+  # a firmware package from the AUR keeps its own files
+  if [ -d "$FIRMWARE" ] && ! pacman -Qqo "$FIRMWARE/firmware.bin" >/dev/null 2>&1; then rm -rf "$FIRMWARE"; fi
+  echo "The camera's driver and firmware are removed. The kernel headers stay."
+}
+
+case "${1:-}" in
+  status)  status ;;
+  enable)  enable ;;
+  disable) disable ;;
+  *) sed -n '3,/^set /{/^set /!s/^# \{0,1\}//p}' "$0"; [ "${1:-}" = --help ] || exit 2 ;;
+esac
