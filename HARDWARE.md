@@ -80,7 +80,7 @@ virtual-machine evidence. It doesn't count as physical coverage.
 
 ## Published results
 
-The maintainer reported these results on **14 December 2026**. The support
+The maintainer reported the following three results on **14 December 2026**. The support
 claim covers only the tested AMD desktop. The maintainer previously reported
 daily Wayland use with Mesa on 29 November.
 
@@ -89,6 +89,24 @@ daily Wayland use with Mesa on 29 November.
 | Ryzen 7 5700X, Radeon RX 7600, bare metal | Pass | All applicable desktop checks, six real-call checks, keyboard and English Orca |
 | Oracle VirtualBox | Tested | Guest configuration and individual outcomes unrecorded. Excluded from physical coverage |
 | Intel Mesa laptop | Untested | All checks open, including panel brightness and battery suspend |
+
+### MacBook Pro 2015 (MacBookPro11,4)
+
+The maintainer tested a fourth-generation Core i7 with 16 GB RAM and reported
+good general usability. The keyboard backlight and FaceTime camera did not work.
+The build, test date and individual checklist results are unrecorded.
+
+For the next physical test, record the build and check the following.
+
+- In Settings → Mouse, try tap to click, two-finger natural scrolling and typing
+  protection. Check the mouse wheel separately. Restore Default and repeat after
+  suspend and resume.
+- In Settings → Power & battery, check the keyboard backlight slider and the
+  brightness keys. If the slider is missing, compare the names in
+  `/sys/class/leds/` with the result of
+  `busctl --system call org.freedesktop.UPower /org/freedesktop/UPower/KbdBacklight org.freedesktop.UPower.KbdBacklight GetMaxBrightness`.
+- Record the camera controller ID and driver from `lspci -nnk` if present.
+  Check whether Camera lists the device and shows a live preview.
 
 ### AMD desktop observations
 

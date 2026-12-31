@@ -26,6 +26,8 @@ public class Background : Object {
     private void portal () {
         // the session's D-Bus and systemd services (the portal among them) start with this display's variables
         string[] vars = { "WAYLAND_DISPLAY", "DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE" };
+        // kded6 often starts on the session bus rather than as a child of the app.
+        if (Environment.get_variable ("XDG_CONFIG_DIRS") != null) vars += "XDG_CONFIG_DIRS";
         run.begin (Environment.find_program_in_path ("dbus-update-activation-environment") != null
                    ? concat ({ "dbus-update-activation-environment", "--systemd" }, vars)
                    : concat ({ "systemctl", "--user", "import-environment" }, vars), (o, r) => {

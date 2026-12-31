@@ -310,8 +310,8 @@ sec_icons() {
 }
 
 sec_compositor() {
-  requires "it needs wlroots 0.20, meson and Xwayland — Arch/CachyOS: pacman -S wlroots0.20 meson xorg-xwayland" \
-    eval 'has_pkgs wlroots-0.20 && has meson Xwayland' || return 0
+  requires "it needs wlroots 0.20, libinput, meson and Xwayland — Arch/CachyOS: pacman -S wlroots0.20 libinput meson xorg-xwayland" \
+    eval 'has_pkgs wlroots-0.20 libinput && has meson Xwayland' || return 0
   check build "redstar-comp: build" compositor/build.sh || { COMP_BROKEN=1; return 0; }
   check desktop "the three test clients (compositor/test/run-tests.sh)" compositor/test/run-tests.sh
 }

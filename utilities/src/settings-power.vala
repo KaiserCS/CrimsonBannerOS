@@ -112,3 +112,92 @@ private class PowerProfiles : Gtk.Box {
         }
     }
 }
+
+// UPower exposes the internal keyboard light in discrete hardware steps.
+private class KeyboardLight : Gtk.Box {
+    private const string SERVICE = "org.freedesktop.UPower";
+    private const string PATH = "/org/freedesktop/UPower/KbdBacklight";
+    private const string IFACE = "org.freedesktop.UPower.KbdBacklight";
+    private DBusConnection? bus;
+    private Gtk.Label status = Utility.status_line ();
+    private Gtk.Scale slider;
+    private int maximum;
+    private bool updating;
+    private uint pending;
+
+    public KeyboardLight (bool sample, bool laptop) {
+        Object (orientation: Gtk.Orientation.VERTICAL, spacing: 8);
+        append (Crimson.kicker ("Keyboard backlight"));
+        var box = Crimson.panel (Gtk.Orientation.VERTICAL, 8);
+        append (box);
+        box.append (status);
+        if (sample) show_level (4, 2);
+        else {
+            visible = false;
+            probe.begin (laptop);
+        }
+    }
+
+    private async int read_level (string method) throws Error {
+        var result = yield bus.call (SERVICE, PATH, IFACE, method, null, new VariantType ("(i)"),
+                                     DBusCallFlags.NONE, 2000);
+        return result.get_child_value (0).get_int32 ();
+    }
+
+    private async void probe (bool laptop) {
+        try {
+            bus = yield Bus.get (BusType.SYSTEM);
+            int limit = yield read_level ("GetMaxBrightness");
+            int level = yield read_level ("GetBrightness");
+            if (limit > 0 && level >= 0 && level <= limit) {
+                show_level (limit, level);
+                return;
+            }
+        } catch (Error e) {}
+        status.label = "UPower didn’t report an adjustable keyboard light.";
+        visible = laptop;
+    }
+
+    private void show_level (int limit, int level) {
+        maximum = limit;
+        slider = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 0, limit, 1);
+        slider.set_round_digits (0);
+        slider.update_property (Gtk.AccessibleProperty.LABEL, "Keyboard backlight", -1);
+        ((Gtk.Box) status.get_parent ()).append (slider);
+        slider.set_value (level);
+        describe (level);
+        visible = true;
+        slider.value_changed.connect (() => {
+            int next = (int) slider.get_value ();
+            describe (next);
+            if (bus == null || updating) return;
+            if (pending != 0) Source.remove (pending);
+            pending = Timeout.add (150, () => {
+                pending = 0;
+                change.begin (next);
+                return Source.REMOVE;
+            });
+        });
+    }
+
+    private void describe (int level) {
+        status.label = level == 0 ? "Off" : "%.0f%%".printf (100.0 * level / maximum);
+    }
+
+    private async void change (int level) {
+        slider.sensitive = false;
+        try {
+            yield bus.call (SERVICE, PATH, IFACE, "SetBrightness", new Variant ("(i)", level),
+                            null, DBusCallFlags.NONE, 2000);
+        } catch (Error e) {
+            try {
+                int actual = yield read_level ("GetBrightness");
+                updating = true;
+                slider.set_value (actual);
+                updating = false;
+            } catch (Error ignored) {}
+            status.label = "Could not change the keyboard backlight.";
+        }
+        slider.sensitive = true;
+    }
+}

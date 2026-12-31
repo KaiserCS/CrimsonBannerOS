@@ -63,6 +63,8 @@
 #include <wlr/backend.h>
 #include <wlr/backend/session.h>
 #include <wlr/backend/headless.h>
+#include <wlr/backend/libinput.h>
+#include <libinput.h>
 #include <wlr/backend/multi.h>
 #include <wlr/interfaces/wlr_buffer.h>
 #include <wlr/render/allocator.h>
@@ -307,6 +309,8 @@ struct server {
 	struct wlr_xcursor_manager *xcursor;
 	double mouse_scale;
 	bool natural_scroll;
+	struct wl_list touchpads;
+	char pad_options[4]; /* tap, natural scrolling, disable while typing: 0 default, 1 on, 2 off */
 	const char *cursor_name;
 
 	/* idle: the shell asks for "idle-start" after so many seconds without input; programs can hold it off (videos) */
@@ -425,6 +429,50 @@ struct ipc_client;
 static void view_refit(struct view *v);
 static void tablet_fill(struct view *v);
 static void tablet_set(struct server *s, bool on, bool fills, const char *edges);
+struct touchpad {
+	struct wl_list link;
+	struct wl_listener destroy;
+	struct libinput_device *device;
+};
+
+static void apply_touchpad(struct touchpad *pad, const char *options)
+{
+	struct libinput_device *d = pad->device;
+	libinput_device_config_tap_set_enabled(d, options[0] == '0' ?
+		libinput_device_config_tap_get_default_enabled(d) :
+		(options[0] == '1' ? LIBINPUT_CONFIG_TAP_ENABLED : LIBINPUT_CONFIG_TAP_DISABLED));
+	if (libinput_device_config_scroll_has_natural_scroll(d))
+		libinput_device_config_scroll_set_natural_scroll_enabled(d, options[1] == '0' ?
+			libinput_device_config_scroll_get_default_natural_scroll_enabled(d) : options[1] == '1');
+	if (libinput_device_config_dwt_is_available(d))
+		libinput_device_config_dwt_set_enabled(d, options[2] == '0' ?
+			libinput_device_config_dwt_get_default_enabled(d) :
+			(options[2] == '1' ? LIBINPUT_CONFIG_DWT_ENABLED : LIBINPUT_CONFIG_DWT_DISABLED));
+}
+
+static void touchpad_destroy(struct wl_listener *listener, void *data)
+{
+	(void)data;
+	struct touchpad *pad = wl_container_of(listener, pad, destroy);
+	wl_list_remove(&pad->destroy.link);
+	wl_list_remove(&pad->link);
+	free(pad);
+}
+
+static void track_touchpad(struct server *s, struct wlr_input_device *dev)
+{
+	if (!wlr_input_device_is_libinput(dev)) return;
+	struct libinput_device *d = wlr_libinput_get_device_handle(dev);
+	if (!d || libinput_device_config_tap_get_finger_count(d) <= 0) return;
+	struct touchpad *pad = calloc(1, sizeof(*pad));
+	if (!pad) return;
+	pad->device = d;
+	pad->destroy.notify = touchpad_destroy;
+	wl_signal_add(&dev->events.destroy, &pad->destroy);
+	wl_list_insert(&s->touchpads, &pad->link);
+	apply_touchpad(pad, s->pad_options);
+}
+
 static void shell_tablet_line(struct server *s, struct ipc_client *only);
 static void desk_switch(struct server *s, int d, struct view *keep);
 static void shell_desk_line(struct view *v, struct ipc_client *only);
@@ -3228,6 +3276,14 @@ static void ipc_command(struct ipc_client *c, char *line)
 		wlr_idle_notifier_v1_set_inhibited(s->idle_notifier, s->inhibitors > 0 || s->shell_inhibit);
 		return;
 	}
+	if (strcmp(line, "touchpad") == 0) {
+		if (arg && strlen(arg) == 3 && strspn(arg, "012") == 3) {
+			memcpy(s->pad_options, arg, sizeof(s->pad_options));
+			struct touchpad *pad;
+			wl_list_for_each(pad, &s->touchpads, link) apply_touchpad(pad, arg);
+		}
+		return;
+	}
 	if (strcmp(line, "mouse") == 0) {
 		int speed, reverse;
 		if (arg && sscanf(arg, "%3d\t%1d", &speed, &reverse) == 2 &&
@@ -4400,7 +4456,10 @@ static void new_input(struct wl_listener *l, void *data)
 	struct wlr_input_device *dev = data;
 	switch (dev->type) {
 	case WLR_INPUT_DEVICE_KEYBOARD: new_keyboard(s, dev); break;
-	case WLR_INPUT_DEVICE_POINTER: wlr_cursor_attach_input_device(s->cursor, dev); break;
+	case WLR_INPUT_DEVICE_POINTER:
+		track_touchpad(s, dev);
+		wlr_cursor_attach_input_device(s->cursor, dev);
+		break;
 	case WLR_INPUT_DEVICE_TOUCH:
 	case WLR_INPUT_DEVICE_TABLET:
 	case WLR_INPUT_DEVICE_TABLET_PAD: pentouch_add(s->pentouch, dev); break;
@@ -6357,6 +6416,8 @@ int main(int argc, char **argv)
 	wl_list_init(&s->outputs);
 	wl_list_init(&s->views);
 	wl_list_init(&s->keyboards);
+	wl_list_init(&s->touchpads);
+	strcpy(s->pad_options, "000");
 	wl_list_init(&s->popups);
 	wl_list_init(&s->layers);
 	wl_list_init(&s->text_inputs);

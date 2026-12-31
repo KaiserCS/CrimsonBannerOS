@@ -166,6 +166,9 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
                 values.insert ("BrowserBlockedSites", "");
                 values.insert ("MouseSpeed", "100");
                 values.insert ("NaturalScrolling", "false");
+                values.insert ("TouchpadTap", "default");
+                values.insert ("TouchpadNaturalScroll", "default");
+                values.insert ("TouchpadDisableWhileTyping", "default");
                 values.insert ("CursorSize", "24");
                 values.insert ("CursorTheme", "");
                 values.insert ("ReduceMotion", "false");
@@ -295,7 +298,7 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
         case "Wi-Fi & Network": return "Wireless networks nearby, airplane mode and this computer's connections.";
         case "VPN": return "Reach a workplace's or an organisation's network from elsewhere, or send your traffic through a server you trust.";
         case "Bluetooth": return "Turn Bluetooth on and see the devices around you.";
-        case "Mouse": return "Choose how the pointer looks and how the mouse moves and scrolls.";
+        case "Mouse": return "Adjust your mouse, touchpad and pointer.";
         case "Displays": return "Screens, and night light's warmer colours in the evening.";
         case "Sound": return "Where sound plays and records, how loud, and the desktop's own sounds.";
         case "Printers": return "Printers this computer knows and what they're printing.";
@@ -341,6 +344,11 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
             add_choice ("MouseSpeed", "Pointer speed", {"50%", "75%", "100%", "125%", "150%", "175%", "200%"},
                         {"50", "75", "100", "125", "150", "175", "200"});
             add_toggle ("NaturalScrolling", "Reverse the scroll wheel direction", "The page follows your finger, as on a phone.");
+            section ("Touchpad");
+            add_choice ("TouchpadTap", "Tap to click", {"Default", "On", "Off"}, {"default", "on", "off"},
+                        "Default uses each touchpad’s own setting. Only supported features change.");
+            add_choice ("TouchpadNaturalScroll", "Natural scrolling", {"Default", "On", "Off"}, {"default", "on", "off"});
+            add_choice ("TouchpadDisableWhileTyping", "Disable touchpad while typing", {"Default", "On", "Off"}, {"default", "on", "off"});
             section ("Try it");
             group.append (new MousePad ());
             section ("Pointer");

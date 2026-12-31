@@ -9,6 +9,28 @@ namespace Session.LookAndFeel {
     public const string OUR_THEME = "CrimsonBanner";
     public const string CRIMSON = "#C8102E";
 
+    // A KDE app can activate kded6 over D-Bus. Its gtkconfig module then
+    // copies Plasma's icon theme to GTK 3, GTK 4 and GSettings. kded6 reads
+    // kded5rc. Supply a session default, leaving the user's KDE files alone.
+    public class KdeDefaults : Object {
+        private string? dir;
+        public string search_path { get; private set; }
+
+        public KdeDefaults (string runtime, string? existing) throws FileError {
+            dir = DirUtils.mkdtemp (Path.build_filename (runtime, "crimson-xdg-XXXXXX"));
+            if (dir == null) throw new FileError.FAILED ("Cannot create session defaults");
+            FileUtils.set_contents (Path.build_filename (dir, "kded5rc"), "[Module-gtkconfig]\nautoload=false\n");
+            search_path = dir + ":" + (existing == null || existing == "" ? "/etc/xdg" : existing);
+        }
+
+        ~KdeDefaults () {
+            if (dir != null) {
+                FileUtils.unlink (Path.build_filename (dir, "kded5rc"));
+                DirUtils.remove (dir);
+            }
+        }
+    }
+
     /// The pointer size: the chosen one, at least 48 with Accessibility → Large mouse pointer.
     public int cursor_size (Settings s) {
         int size = s.get_int ("CursorSize", 24);
@@ -19,6 +41,16 @@ namespace Session.LookAndFeel {
     /// redstar-comp's line for the pointer.
     public string cursor_line (Settings s) {
         return "cursor\t%s\t%d".printf (s.cursor_theme, cursor_size (s));
+    }
+
+    private int pad_option (Settings s, string key) {
+        var value = s.get_optional (key);
+        return value == "on" ? 1 : value == "off" ? 2 : 0;
+    }
+
+    public string touchpad_line (Settings s) {
+        return "touchpad\t%d%d%d".printf (pad_option (s, "TouchpadTap"),
+            pad_option (s, "TouchpadNaturalScroll"), pad_option (s, "TouchpadDisableWhileTyping"));
     }
 
     public string mouse_line (Settings s) {

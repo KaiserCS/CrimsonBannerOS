@@ -48,6 +48,7 @@ public class Desk : Gtk.Application {
     private uint settings_later = 0;
     // what was last given to redstar-comp and other programs (look.vala's apply_look)
     private string mouse_sig = "";
+    private string touchpad_sig = "";
     private string pointer_sig = "";
     private string keymap_sig = "";
     private string look_sig = "";
@@ -247,7 +248,9 @@ public class Desk : Gtk.Application {
         var gtk = Gtk.Settings.get_default ();
         var system = Session.IconTiles.system_dir ();
         if (icons == Session.LookAndFeel.OUR_THEME && system != null) Session.IconTiles.refresh_index (Session.IconTiles.user_dir (), system);
-        if (icons != null && gtk != null && gtk.gtk_icon_theme_name != icons) gtk.gtk_icon_theme_name = icons;
+        // Even if the inherited value matches now, give the shell its own
+        // explicit setting so a later desktop service cannot replace it.
+        if (icons != null && gtk != null) gtk.gtk_icon_theme_name = icons;
     }
 
     /// The pointer and the keyboard to redstar-comp, the look and the sounds to other programs, and the environment
@@ -262,6 +265,9 @@ public class Desk : Gtk.Application {
         var mouse = Session.LookAndFeel.mouse_line (settings);
         if (first || mouse != mouse_sig) comp.send (mouse);
         mouse_sig = mouse;
+        var touchpad = Session.LookAndFeel.touchpad_line (settings);
+        if (first || touchpad != touchpad_sig) comp.send (touchpad);
+        touchpad_sig = touchpad;
         var pointer = Session.LookAndFeel.cursor_line (settings);
         var keymap = Session.Keyboard.comp_line (settings) ?? "";
         var look = string.joinv ("\n", Session.LookAndFeel.gtk_keys (settings, dark, settings.get_optional ("GtkTheme"),
@@ -954,6 +960,16 @@ int main (string[] args) {
     // started on another desktop: inside redstar-comp, in a window there
     if (shot == null && !windows && Session.SessionEnv.should_nest ()) return start_session (args[0], true);
     Environment.set_variable ("XDG_CURRENT_DESKTOP", Environment.get_variable ("XDG_CURRENT_DESKTOP") ?? "RedStar", false);
+    // Keep the temporary defaults alive until the shell leaves the session.
+    Session.LookAndFeel.KdeDefaults? kde = null;
+    if (shot == null && !windows && Environment.get_variable ("REDSTAR_COMP_SOCKET") != null &&
+        Session.ShellSettings.is_session () && Environment.find_program_in_path ("kded6") != null &&
+        Session.LookAndFeel.styles_other_programs (new Session.Settings ())) {
+        try {
+            kde = new Session.LookAndFeel.KdeDefaults (Environment.get_user_runtime_dir (), Environment.get_variable ("XDG_CONFIG_DIRS"));
+            Environment.set_variable ("XDG_CONFIG_DIRS", kde.search_path, true);
+        } catch (FileError e) { warning ("KDE session defaults: %s", e.message); }
+    }
     // GTK can activate the portal for desktop settings as soon as it opens the display.
     if (shot == null && !windows && Environment.get_variable ("REDSTAR_COMP_SOCKET") != null)
         Session.Portal.write_configs (Environment.get_user_config_dir ());

@@ -10,7 +10,7 @@ Additional components and integration checks need further tools. The
 [CI workflow](.github/workflows/check.yml) lists dependencies for individual jobs.
 
 ```bash
-sudo pacman -S --needed base-devel meson ninja vala wlroots0.20 xorg-xwayland xcb-util-wm \
+sudo pacman -S --needed base-devel meson ninja vala wlroots0.20 libinput xorg-xwayland xcb-util-wm \
                         webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 libsecret vte4 libarchive libxml2 libspelling nettle grim \
                         git python gnupg rsync gstreamer gst-plugins-base-libs gst-plugins-base polkit wayland-protocols
 ./check.sh                         # run checks supported by installed dependencies

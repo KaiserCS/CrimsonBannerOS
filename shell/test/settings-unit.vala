@@ -225,6 +225,11 @@ void session_env_tests () {
         s.set_int ("MouseSpeed", 125);
         s.set_bool ("NaturalScrolling", true);
         yes (Session.LookAndFeel.mouse_line (s) == "mouse\t125\t1", "pointer speed and reversed wheel");
+        yes (Session.LookAndFeel.touchpad_line (s) == "touchpad\t000", "preserve device defaults");
+        var pad = new Session.ShellSettings (s);
+        yes (pad.set ("TouchpadTap", "on") && pad.set ("TouchpadNaturalScroll", "off")
+             && !pad.set ("TouchpadDisableWhileTyping", "invalid")
+             && Session.LookAndFeel.touchpad_line (s) == "touchpad\t120", "independent touchpad options");
         yes (env.lookup ("REDSTAR_UI_SCALE") == "1.5" && env.lookup ("XCURSOR_SIZE") == "48", "scale, and a large pointer");
         yes (env.lookup ("GDK_BACKEND") == "x11" && env.lookup ("REDSTAR_SHADOWS") == "0" && env.lookup ("XKB_DEFAULT_LAYOUT") == "us,de",
              "programs through Xwayland, no shadows, the layouts");

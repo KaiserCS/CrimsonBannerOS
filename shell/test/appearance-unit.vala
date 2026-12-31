@@ -19,6 +19,18 @@ void look_tests () {
         s.set_double ("UiFontSize", 15);
         yes (Session.LookAndFeel.gtk_font (s) == "Noto Sans 11", "half to even, as the C# shell");
         yes (Session.LookAndFeel.cursor_line (s) == "cursor\tBibata\t48", "the pointer: a large one is at least 48");
+        string overlay;
+        {
+            var kde = new Session.LookAndFeel.KdeDefaults (dir, "/etc/site:/etc/xdg");
+            overlay = kde.search_path.split (":")[0];
+            yes (kde.search_path == overlay + ":/etc/site:/etc/xdg", "the session keeps existing config paths in order");
+            var rc = new KeyFile ();
+            rc.load_from_file (Path.build_filename (overlay, "kded5rc"), KeyFileFlags.NONE);
+            yes (!rc.get_boolean ("Module-gtkconfig", "autoload"), "KDE's GTK bridge stays idle by default");
+            var fallback = new Session.LookAndFeel.KdeDefaults (dir, "");
+            yes (fallback.search_path.has_suffix (":/etc/xdg"), "the standard config directory remains available");
+        }
+        yes (!FileUtils.test (overlay, FileTest.EXISTS), "session defaults disappear at exit");
         var keys = string.joinv ("\n", Session.LookAndFeel.gtk_keys (s, true, "Arc", "Papirus"));
         yes ("gtk-application-prefer-dark-theme=1" in keys && "gtk-interface-color-scheme=dark" in keys && "gtk-theme-name=Arc" in keys
              && "gtk-icon-theme-name=Papirus" in keys && "gtk-cursor-theme-name=Bibata" in keys && "gtk-font-name=Noto Sans" in keys,

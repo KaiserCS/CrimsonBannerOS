@@ -88,6 +88,7 @@ bubblewrap
 accountsservice
 gnome-keyring
 power-profiles-daemon
+upower
 vlc
 gst-plugins-good
 gst-plugins-bad

@@ -1,6 +1,6 @@
 # redstar-comp — Crimson Banner OS's Wayland compositor.
 #   meson setup build && meson compile -C build      (or: ./build.sh)
-# Needs: wlroots 0.20 (Arch/CachyOS: pacman -S wlroots0.20), wayland, wayland-protocols, libxkbcommon, libxcb,
+# Needs: wlroots 0.20 (Arch/CachyOS: pacman -S wlroots0.20 libinput), wayland, wayland-protocols, libxkbcommon, libxcb,
 # xcb-util-wm, cairo, libdrm, pixman, and Xwayland at run time.
 project('redstar-comp', 'c',
   version: files('../VERSION'),
@@ -98,7 +98,7 @@ endforeach
 
 executable('redstar-comp',
   ['redstar-comp.c', 'glassblur.c', 'nested.c', 'pentouch.c', 'simulated-input.c', 'titlebar.c', version_h] + protocol_src,
-  dependencies: [wlroots, wayland_server, wayland_client, xkbcommon, xcb, xcb_icccm, cairo, cairo_ft, fontconfig, libdrm, pixman, math],
+  dependencies: [wlroots, dependency('libinput'), wayland_server, wayland_client, xkbcommon, xcb, xcb_icccm, cairo, cairo_ft, fontconfig, libdrm, pixman, math],
   install: true)
 
 # The title bars drawn to a picture (dark and light, in use and not, hovered, maximised), with titlebar.c alone: the

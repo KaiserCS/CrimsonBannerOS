@@ -352,6 +352,7 @@ internal partial class SettingsWindow {
         shell_action_button (actions, "Lock now", "LockScreen", "Could not lock the screen. Check that the desktop is running.");
         shell_action_button (actions, "Sleep now", "Suspend", "Could not request sleep. Check that the desktop is running.");
         idle.append (actions);
+        preferences.append (new KeyboardLight (sample, level != null));
         panel ("Power mode").append (new PowerProfiles (sample));
     }
 
