@@ -20,24 +20,25 @@ takes place before January 2027, and the codename Monoceros opens a new era afte
 Fixes continue. The new features listed further down wait until after it. On 26 Dec 2026 the owner made clear that
 the freeze is for the major system apps, so an optional app that isn't on the ISO can be published before the release.
 
-[Full Check](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/52457723031) passed all 30 jobs on
-`0966ab53` on 29 Dec 2026, including the signed upgrade from 26.12.7 in a disposable Arch container.
-[Linux ISO validation](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/52457491604)
+[Full Check](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/52672828359) passed all 30 jobs on
+`103db9f1` on 30 Dec 2026, including the signed upgrade from 26.12.7 in a disposable Arch container.
+[Linux ISO validation](https://github.com/KaiserCS/CrimsonBannerOS/actions/runs/52672832007)
 passed all six virtual-machine checks on that revision with publication off. These covered the live desktop,
 greeter, BIOS and UEFI boot, encrypted Btrfs installation and unlock, Btrfs snapshot recovery,
 and ext4 upgrade, reboot and Timeshift recovery.
 
 The verified image `crimson-banner-26.12.7-x86_64.iso` contains development packages
-`26.12.7.r487.g0966ab5-1`. Its SHA-256 is
-`0477b235f8271bc76109e30a9e212755a06fa71f57bb1b15f13eb4c4378f87b1`.
+`26.12.7.r497.g103db9f-1`. Its SHA-256 is
+`e0b1d0bab1e59e20d6057fc416d39b9922acaea27573ca2c304a5f8c63b79f5d`.
 
 On 29 Dec 2026 the owner decided to release 27.1.0 on virtual-machine evidence for installation and
 upgrade. Tests of both on physical computers no longer hold the release and can follow it. The release
 notes say so. The decision doesn't tag or publish anything, and the January 2027 date stands.
 
-- [ ] **Candidate image.** The image above predates later changes. Once the code is final, run the full
-  Check and the [ISO workflow](.github/workflows/iso.yml) on that commit, with `publish` off and
-  `test_encryption` on. Record the runs and the image's checksum.
+- [x] **Development image for `103db9f1`.** Verified the artifact and ISO checksums and the six
+  package versions in the image. For a later candidate, repeat the full Check and the
+  [ISO workflow](.github/workflows/iso.yml) on the same commit with `publish` off and
+  `test_encryption` on. Record the new revision, runs and checksum together.
 - [x] **Installation and upgrade in a virtual machine.** The owner reported on 29 Dec 2026 that a fresh
   installation and an upgrade from 26.12.7 both worked. See the [results](HARDWARE.md#monoceros-results).
 - [x] **AMD desktop.** The owner reported on 29 Dec 2026 that the desktop works on it, run from the repository.
@@ -47,7 +48,7 @@ notes say so. The decision doesn't tag or publish anything, and the January 2027
 - [ ] **Accessibility.** Check the installer, Crimson Online, Software and Settings by keyboard and with Orca.
   This and an older Intel laptop can follow the release.
 - [x] **Release notes.** The [27.1.0 draft](CHANGELOG.md) covers changes through
-  `c49f87f6`. Check for subsequent fixes before tagging.
+  `103db9f1`. Check for subsequent fixes before tagging.
 - [x] **Dependencies.** The committee head approved all 15 proposals on 29 Dec 2026.
   See the [decision record](PRINCIPLES.md#decision-record) and [review](#monoceros-dependency-review).
 - [ ] **Optional apps.** Publish them again with the release. All 16 [x86_64 packages](https://github.com/KaiserCS/CrimsonBannerOS/releases/tag/apps-x86_64) were refreshed on 29 Dec 2026.

@@ -49,9 +49,9 @@ study circles joins the catalogue.
   flag, the hammer and sickle. They show wherever this desktop shows emoji, and other people see their own.
 - **Theme packs.** Save your accent, glass and title bars in one `.cbtheme` file, share it, or start from one of four.
 - **Wallpapers.** The Cone Nebula leads a new collection and is on the login screen too. Wallpapers shows each picture's
-  credit. Seven of them follow your accent. The desktop now sizes those seven pictures for the connected displays,
-  saving memory on screens smaller than 4K. Choose Cover, Tile, Center or Stretch at the top of Wallpapers. The choice
-  applies to slideshows too, and My wallpapers previews it.
+  credit. Seven of them follow your accent. Choose Cover, Tile, Center or Stretch at the top of Wallpapers.
+  The choice applies to slideshows too, and My wallpapers previews it. Cover and Stretch size accent pictures
+  for the connected displays to save memory. Tile and Center retain the original resolution.
 - **Desktop icons.** Select by dragging a box, move files by drag and drop, see pictures as thumbnails, and keep the Trash and
   your home folder on the desktop.
 - **Opening and saving.** Programs that open, save or upload files through the desktop now get our own chooser. It has your
@@ -88,7 +88,9 @@ study circles joins the catalogue.
   and dialogs and on its own pages, is glass in a chrome rim and lights up in your accent under the pointer. The main
   one has a line of the accent, and bookmarks and tabs behind the open one have a quieter rim.
 - **Reopening tabs.** Crimson Online restores tabs in their saved order, including in rooms. The first opens immediately.
-  Other saved web pages wait until you select them or choose **Reload**, so starting the browser uses less memory.
+  Other saved web pages wait until you select them, reload them, bookmark them or pin them. Bookmarking or
+  pinning a waiting tab loads that page in the background to get its title and cover. If you keep copies of
+  bookmarks in the Library, the browser saves a copy too.
 - **Search for selected words.** Select text on a page, right-click it, and search for it in a new tab with your search engine.
 - **Staying signed in.** Sites no longer sign you out when the browser closes.
 - **Passwords, addresses and passkeys.** Save them on this computer and choose when each is filled in. Bring bookmarks and
@@ -175,6 +177,7 @@ These come from Software and update separately from the system.
 
 ### Fixed
 
+- **All apps.** The Ours, Linux and Both buttons have more space between them so their borders stay distinct.
 - **Screen during videos.** The screen no longer turns off or locks while Video is playing. Other players that ask the
   desktop to keep the screen on are heard too, and one that crashes doesn't leave it on.
 - **Writer** keeps a recovery copy if it cannot reopen it or save a fresh checkpoint.

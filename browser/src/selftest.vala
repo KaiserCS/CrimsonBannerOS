@@ -745,6 +745,41 @@ private class SelfTest : Object {
         p.close ();
     }
 
+    private async void save_waiting_tabs (BrowserWindow w, string here) {
+        var front = w.current;
+        var mark = here + "/waiting-bookmark", pin = here + "/waiting-pin";
+        int n = w.tabs.get_n_pages ();
+        w.restore_tabs ({ mark, pin });
+        var a = (Tab) w.tabs.get_nth_page (n);
+        var b = (Tab) w.tabs.get_nth_page (n + 1);
+        check (a.view.uri == null && b.view.uri == null, "the two restored pages start unloaded");
+        w.bookmark_tab (a);
+        check (app.store.is_bookmarked (mark), "the waiting bookmark saves its address immediately");
+        for (int i = 0; i < 100 && app.library.shelf.of (mark) == null; i++) yield pause (100);
+        var kept = app.library.shelf.of (mark);
+        bool named = false;
+        foreach (unowned Link l in app.store.bookmarks ())
+            if (l.url == mark && l.title == "Site /waiting-bookmark") named = true;
+        check (named && kept != null && b.view.uri == null && w.current == front,
+               "bookmarking loads only its tab for the title and Library copy without switching tabs");
+
+        w.pin_tab (b);
+        check (app.store.is_pinned (pin), "the waiting pin saves its address immediately");
+        named = false;
+        for (int i = 0; i < 50 && !named; i++) {
+            yield pause (100);
+            foreach (unowned Link l in app.store.pins ())
+                if (l.url == pin && l.title == "Site /waiting-pin") named = true;
+        }
+        check (named && w.current == front && !b.keeping && app.library.shelf.of (pin) == null,
+               "pinning loads its title in the background without keeping a Library copy");
+        if (kept != null) app.library.shelf.remove (kept);
+        if (app.store.is_bookmarked (mark)) w.bookmark_tab (a);
+        if (app.store.is_pinned (pin)) w.pin_tab (b);
+        w.close_tab (b);
+        w.close_tab (a);
+    }
+
     /// Two fifths of a second of red, 16 by 16.
     private const string FILM = "GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAHVEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHGTbuMU6uEElTDZ1OsggEMTbuMU6uEHFO7a1OsggG/7A"
         + "EAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmoCrXsYMPQkBNgIRM"
@@ -964,6 +999,7 @@ private class SelfTest : Object {
         yield packed (w, runner, here);
         yield covers (w, here);
         yield library (w, here);
+        yield save_waiting_tabs (w, here);
         // (without a way to play sound, WebKit's own process crashes on a page with a video)
         if (Gst.ElementFactory.find ("autoaudiosink") != null) yield films (w, here); else print ("SKIP a page's videos: they need gst-plugins-good\n");
         yield sites (w, here);

@@ -231,6 +231,33 @@ static void test_missing_or_broken_file(void)
 	teardown();
 }
 
+static void test_saved_title(void)
+{
+	setup();
+	const char *url = "https://waiting.test/";
+	OnlineStore *s = online_store_new(path);
+	g_assert_true(online_store_toggle_bookmark(s, url, "My title"));
+	g_assert_true(online_store_toggle_pin(s, url, NULL));
+	g_assert_false(online_store_name_saved(s, url, ""));
+	g_assert_true(online_store_name_saved(s, url, "Page title"));
+	g_assert_false(online_store_name_saved(s, url, "Later title"));
+	online_store_free(s);
+
+	s = online_store_new(path);
+	GPtrArray *marks = online_store_bookmarks(s), *pins = online_store_pins(s);
+	g_assert_cmpuint(marks->len, ==, 1);
+	g_assert_cmpuint(pins->len, ==, 1);
+	g_assert_cmpstr(((OnlineLink *)marks->pdata[0])->title, ==, "My title");
+	g_assert_cmpstr(((OnlineLink *)pins->pdata[0])->title, ==, "Page title");
+	g_ptr_array_unref(marks);
+	g_ptr_array_unref(pins);
+	g_assert_false(online_store_toggle_pin(s, url, NULL));
+	g_assert_false(online_store_name_saved(s, url, "After removal"));
+	g_assert_false(online_store_is_pinned(s, url));
+	online_store_free(s);
+	teardown();
+}
+
 int main(int argc, char **argv)
 {
 	g_test_init(&argc, &argv, NULL);
@@ -238,6 +265,7 @@ int main(int argc, char **argv)
 	g_test_add_func("/store/changes-keep-everything-else", test_changes_keep_everything_else);
 	g_test_add_func("/store/history", test_history);
 	g_test_add_func("/store/pins", test_pins);
+	g_test_add_func("/store/saved-title", test_saved_title);
 	g_test_add_func("/store/refused", test_refused);
 	g_test_add_func("/store/missing-or-broken-file", test_missing_or_broken_file);
 	return g_test_run();
