@@ -57,7 +57,7 @@ if [ "$UNINSTALL" = 1 ]; then
   fi
   if [ "$(crimson-apps-repo status 2>/dev/null)" = enabled ]; then sudo crimson-apps-repo disable; fi
   installed=()
-  for p in "${PACKAGES[@]}" "${RETIRED[@]}"; do pacman -Qq "$p" >/dev/null 2>&1 && installed+=("$p"); done
+  for p in "${PACKAGES[@]}" crimson-facetime-camera "${RETIRED[@]}"; do pacman -Qq "$p" >/dev/null 2>&1 && installed+=("$p"); done
   if [ "${#installed[@]}" -gt 0 ]; then sudo pacman -Rns "${CONFIRM[@]}" "${installed[@]}"; else echo "None are installed."; fi
   if grep -q "^\[$NAME\]" /etc/pacman.conf; then
     step "Taking [$NAME] out of /etc/pacman.conf"
@@ -108,7 +108,7 @@ else
   tools/repo.sh build
   # pacman keeps downloaded packages by name: an earlier build of this same version in its cache would no longer
   # match the repository, so it goes
-  for p in "${PACKAGES[@]}"; do sudo rm -f /var/cache/pacman/pkg/"$p-$PKGVER"-*.pkg.tar.zst{,.sig}; done
+  for p in "${PACKAGES[@]}" crimson-facetime-camera; do sudo rm -f /var/cache/pacman/pkg/"$p-$PKGVER"-*.pkg.tar.zst{,.sig}; done
 fi
 
 # ── 4. pacman trusts the key and knows the repository ──

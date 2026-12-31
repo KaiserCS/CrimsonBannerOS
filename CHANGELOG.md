@@ -131,6 +131,8 @@ study circles joins the catalogue.
   to it, narrow a search by date and size, and select several files in Columns. Each folder keeps the view you choose there.
   Every button is in the glass and chrome of Crimson Online's keys.
 - **Video** plays DVDs with their menus, chapters and subtitles, including copy-protected ones.
+- **Camera** can set up the FaceTime HD camera of Intel Macs from about 2013 to 2017. It offers this only on a Mac that has one.
+  The driver is experimental and Apple's firmware for it, which isn't free software, is downloaded from Apple when you agree.
 - **Task Manager** has a Specifications page, and shows graphics memory where the driver reports it.
 - **Games.** Chess, Minefield and Brick Breaker are new. Chess lists the moves and taken pieces beside the
   board. Blocks is redesigned, with music.

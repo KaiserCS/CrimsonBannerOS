@@ -105,8 +105,15 @@ For the next physical test, record the build and check the following.
   brightness keys. If the slider is missing, compare the names in
   `/sys/class/leds/` with the result of
   `busctl --system call org.freedesktop.UPower /org/freedesktop/UPower/KbdBacklight org.freedesktop.UPower.KbdBacklight GetMaxBrightness`.
-- Record the camera controller ID and driver from `lspci -nnk` if present.
-  Check whether Camera lists the device and shows a live preview.
+- Record the camera controller ID and driver from `lspci -nnk` if present. If the ID is
+  `14e4:1570`, open Camera, choose **Set up camera** ([what it does](INSTALLATION.md#the-camera-of-an-intel-mac))
+  and restart if asked. Check a live preview, a photo, a video and a call in a browser.
+- With the camera set up and no program using it, suspend and resume three times and check
+  the preview after each. Then close the lid with the preview on. The driver should refuse to
+  sleep. Record whether the Mac stays usable, and `journalctl -k -b | grep -i -e fthd -e facetimehd`.
+- Run `sudo crimson-facetime-camera disable`, restart, and check that Camera offers the setup again.
+
+The driver has been built for Arch's kernels but not yet tried on this Mac.
 
 ### AMD desktop observations
 
