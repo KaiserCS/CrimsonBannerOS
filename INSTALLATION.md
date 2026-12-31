@@ -17,6 +17,12 @@ For an image distributed in parts, download every
 part, joins them and checks the ISO (`tools/split-iso.sh` makes the parts).
 
 [Verify the complete ISO](README.md#verify-an-installer-iso) before using an image writer.
+On Linux, [USB Writer](usb-writer/README.md) can download the latest stable installer or
+use an existing ISO. It checks a matching checksum file or a known image digest.
+If prompted, paste the published SHA-256. Unmount the USB partitions, refresh
+the drive list and check the model, capacity and device path before confirming.
+Wait for the readback check to finish before ejecting the drive.
+
 On Windows, [Rufus](https://rufus.ie/) is a free image writer. If it asks how to write the image, choose
 **DD Image mode**. Confirm the USB device by name and capacity. Turn off Secure Boot in the computer's firmware
 settings, as the installer doesn't support it. If Windows is encrypted, save its recovery key before you do. Boot from it and choose **Install Crimson Banner OS**.

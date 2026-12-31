@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=USB Writer
+Comment=Create and verify a Crimson Banner OS installer
+Exec=crimson-usb-writer
+Icon=crimson-usb-writer
+Terminal=false
+Categories=System;
+Keywords=ISO;USB;Installer;Flash;Crimson Banner;

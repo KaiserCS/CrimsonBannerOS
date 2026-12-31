@@ -1,0 +1,5 @@
+<gresources>
+  <gresource prefix="/org/redstaros/USBWriter">
+    <file>crimson-usb-writer.svg</file>
+  </gresource>
+</gresources>
