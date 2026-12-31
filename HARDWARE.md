@@ -94,7 +94,7 @@ daily Wayland use with Mesa on 29 November.
 
 The maintainer tested a fourth-generation Core i7 with 16 GB RAM and reported
 good general usability. The keyboard backlight and FaceTime camera did not work.
-It was installed from a development ISO candidate for 27.1.0, as reported on 31 December 2026.
+It was installed from a development ISO candidate for 27.1.0, as reported on 30 December 2026.
 The candidate's revision, test date and individual checklist results are unrecorded.
 
 For the next physical test, record the build and check the following.
