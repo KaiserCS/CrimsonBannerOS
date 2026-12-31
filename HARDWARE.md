@@ -101,8 +101,8 @@ For the next physical test, record the build and check the following.
 - In Settings → Mouse, try tap to click, two-finger natural scrolling and typing
   protection. Check the mouse wheel separately. Restore Default and repeat after
   suspend and resume.
-- In Settings → Power & battery, check the keyboard backlight slider and the
-  brightness keys. If the slider is missing, compare the names in
+- In Settings → Power & battery, check the keyboard backlight slider, then
+  its keys (F5 and F6). If the slider is missing, compare the names in
   `/sys/class/leds/` with the result of
   `busctl --system call org.freedesktop.UPower /org/freedesktop/UPower/KbdBacklight org.freedesktop.UPower.KbdBacklight GetMaxBrightness`.
 - Record the camera controller ID and driver from `lspci -nnk` if present.

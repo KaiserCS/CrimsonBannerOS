@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The default output's volume, for the taskbar and the volume sign. `pactl subscribe` waits for the sound server to say
+// The default output's volume, for the taskbar and the level sign. `pactl subscribe` waits for the sound server to say
 // that something changed, and only then is the volume read: asking every few seconds kept the processor and the sound
 // server awake on an idle computer.
 namespace Session {

@@ -40,6 +40,7 @@ programs = static_library('session-apps', settingsindex, 'session/apps.vala', 's
   'session/autostart.vala', 'session/defaultapps.vala', 'session/windowsprogram.vala',
   link_with: prefs, dependencies: base)
 devices = static_library('session-devices', 'session/status.vala', 'session/soundvolume.vala',
+  'session/keyboardlight.vala',
   'session/tablet.vala', 'session/nightlight.vala', link_with: prefs, dependencies: base)
 windows = static_library('session-windows', 'session/windows.vala', 'session/desktops.vala',
   'session/comp.vala', 'session/switching.vala', 'session/idle.vala', 'session/cliphistory.vala',

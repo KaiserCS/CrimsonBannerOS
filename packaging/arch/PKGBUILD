@@ -106,7 +106,6 @@ package_crimson-banner() {
               'accountsservice: Settings → Users'
               'packagekit: system updates in Settings (on systems without pacman)'
               'power-profiles-daemon: power mode'
-              'upower: keyboard backlight control'
               'networkmanager: Wi-Fi, saved connections and VPNs in Settings (WireGuard needs nothing more)'
               'networkmanager-openvpn: OpenVPN in Settings → VPN'
               'cdparanoia: audio CDs in Music'
@@ -135,7 +134,7 @@ package_crimson-banner-shell() {
   pkgdesc='Crimson Banner OS: the desktop, its apps and the login-screen session'
   depends=('gtk4>=4.14' vte4 gdk-pixbuf2 librsvg json-glib libsoup3 libxml2 libarchive libspelling hunspell hunspell-en_us gnupg nettle yggdrasil gstreamer gst-plugins-base gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav libdvdcss archlinux-appstream-data wayland
            xdg-desktop-portal-gtk 'xdg-desktop-portal-wlr>=0.8.0' zenity
-           dbus polkit pam libxcrypt systemd glibc pacman-contrib python pyalpm util-linux rsync)
+           dbus polkit pam libxcrypt systemd glibc pacman-contrib python pyalpm util-linux rsync upower)
   optdepends=("timeshift: optional pre-upgrade recovery points on ext4"
               'cups: printing'
               'fish: a friendlier command line in Terminal, with settings of ours'

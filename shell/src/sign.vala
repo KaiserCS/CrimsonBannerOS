@@ -50,11 +50,11 @@ public class DesktopSign : Gtk.Window {
 }
 
 /// The sign shown for a moment when the volume keys (or the scroll wheel over the taskbar's status) change the
-/// volume: the speaker, the level as a bar and its number, or Muted. Raised glass like the desktop's sign, above the
+/// volume, or the keyboard light keys its light: an icon, the level as a bar and its number, or Muted. Raised glass like the desktop's sign, above the
 /// taskbar by its status button (a sign with the taskbar's panel anchor, as the sidebar is placed); no clicks, and the
 /// keyboard stays where it was.
-public class VolumeSign : Gtk.Window {
-    public const string TITLE = "Crimson Banner volume sign";
+public class LevelSign : Gtk.Window {
+    public const string TITLE = "Crimson Banner level sign";
     private unowned Desk desk;
     private Gtk.Image icon = new Gtk.Image ();
     private Gtk.LevelBar level = new Gtk.LevelBar.for_interval (0, 100);
@@ -62,7 +62,7 @@ public class VolumeSign : Gtk.Window {
     private uint later = 0;
     private int placed_at = -1;
 
-    public VolumeSign (Desk desk) {
+    public LevelSign (Desk desk) {
         Object (application: desk, title: TITLE, decorated: false, resizable: false);
         this.desk = desk;
         add_css_class ("desk-sign-window");
@@ -80,7 +80,6 @@ public class VolumeSign : Gtk.Window {
         level.remove_offset_value (Gtk.LEVEL_BAR_OFFSET_FULL);
         level.set_size_request (160, -1);
         level.valign = Gtk.Align.CENTER;
-        level.update_property (Gtk.AccessibleProperty.LABEL, "Volume", -1);
         box.append (level);
         amount.add_css_class ("volume-sign-amount");
         amount.width_chars = 5;
@@ -91,13 +90,24 @@ public class VolumeSign : Gtk.Window {
     }
 
     /// volume: 0–100 (more when it's been raised past 100), or -1 when it couldn't be read (nothing shown).
-    public void show_level (int volume, bool muted) {
+    public void show_volume (int volume, bool muted) {
         if (volume < 0) return;
-        icon.icon_name = Session.Status.volume_icon (volume, muted);
-        level.value = muted ? 0 : volume.clamp (0, 100);
-        level.sensitive = !muted;
-        amount.label = muted ? "Muted" : "%d".printf (volume);
-        update_property (Gtk.AccessibleProperty.LABEL, muted ? "Volume muted" : "Volume %d%%".printf (volume), -1);
+        show_level ("Volume", Session.Status.volume_icon (volume, muted), volume, muted ? "Muted" : null);
+    }
+
+    /// percent: 0–100.
+    public void show_keyboard_light (int percent) {
+        show_level ("Keyboard light", "keyboard-brightness-symbolic", percent, percent == 0 ? "Off" : null);
+    }
+
+    /// off: the word in place of the number when there's no level to show.
+    private void show_level (string name, string icon_name, int percent, string? off) {
+        icon.icon_name = icon_name;
+        level.value = off != null ? 0 : percent.clamp (0, 100);
+        level.sensitive = off == null;
+        level.update_property (Gtk.AccessibleProperty.LABEL, name, -1);
+        amount.label = off ?? "%d".printf (percent);
+        update_property (Gtk.AccessibleProperty.LABEL, off != null ? name + " " + off.down () : "%s %d%%".printf (name, percent), -1);
         int anchor, height;
         desk.here ().panel_place (out anchor, out height);
         if (!visible || anchor != placed_at) {

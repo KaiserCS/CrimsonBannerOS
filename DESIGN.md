@@ -327,7 +327,7 @@ Parts on a pane are made of the same glass, lit the same way:
 
 ### Fixed smoked glass
 
-Alt+Tab's panel, Task View's wall, the desktop's name and volume signs, the taskbar's tooltips, the lock screen's field and the login card are smoked glass with colours of their own. They are always dark and take no tint: 92–96% opaque over windows, and about 60–80% over the lock and login screens' darkened wallpaper. They show for a moment over anything, or before anyone has signed in and chosen one. They have the lit top edge, dark outline and shadow of every pane, and no reflections.
+Alt+Tab's panel, Task View's wall, the desktop's name, volume and keyboard light signs, the taskbar's tooltips, the lock screen's field and the login card are smoked glass with colours of their own. They are always dark and take no tint: 92–96% opaque over windows, and about 60–80% over the lock and login screens' darkened wallpaper. They show for a moment over anything, or before anyone has signed in and chosen one. They have the lit top edge, dark outline and shadow of every pane, and no reflections.
 
 ### Rules for glass
 
