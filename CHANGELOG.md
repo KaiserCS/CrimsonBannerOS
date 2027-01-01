@@ -63,6 +63,7 @@ study circles joins the catalogue.
   new categories.
 - **Tablet mode, pens and touch.** Folding the keyboard back makes controls larger and windows fill the screen, and swipes
   from the edges open Task View, the sidebar and Start. Pen pressure and touch reach the programs that use them.
+- **Touchpad.** Settings → Mouse can change tap to click, natural scrolling and whether the touchpad rests while you type.
 - **Keyboard backlight.** Settings → Power & battery has a slider on laptops, and the keyboard light keys now work.
 - **On-screen keyboard.** It is now a pane of your glass with glazed keys and Enter in your accent. High contrast has it in black and white.
 - **Switching people.** A second person can sign in while the first stays signed in and locked. Choose a profile picture in
@@ -219,6 +220,7 @@ These come from Software and update separately from the system.
   Mahjongg.
 - Open windows change to a new accent as soon as it's chosen, without starting the app again.
 - Open windows follow the glass tint and opacity again when Settings changes them.
+- Desktop icons could change their look when a Qt program opened.
 - On the desktop, the first selection box after moving an icon is drawn again.
 - The close button on a taskbar preview opened the window instead of closing it.
 - Long notifications lost their last lines and buttons.
@@ -229,6 +231,9 @@ These come from Software and update separately from the system.
 - With Orca, pages with a password box no longer crash.
 - Messenger gave the members' directory to any computer on the network that asked. It now gives it only to the members listed.
 - An address on the Crimson Banner network typed in Crimson Online opens, instead of being sent to the search engine.
+- **Security, development builds only.** In builds of Crimson Online from 22 December to 1 January, a site with a specially made
+  address might have run code of its own as one of your extensions, when that extension ran a script on it. 26.12.7 and
+  earlier releases aren't affected.
 - Updates run on any x86-64 processor again. The published 26.12.7 packages, and some optional apps, needed one with AVX2,
   which many Pentium and Celeron computers don't have.
 
