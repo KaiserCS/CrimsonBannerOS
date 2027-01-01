@@ -1825,7 +1825,7 @@ public class Runner : Object {
     }
 
     /// The page may have changed under a script meanwhile, or be about to: so it checks where it is as it starts.
-    private static string only_on (Tab t) { return "if (location.hostname !== '" + Choice.site_of (t.shown_uri) + "') throw new Error('The page changed');\n"; }
+    private static string only_on (Tab t) { return "if (location.hostname !== " + quoted (Choice.site_of (t.shown_uri)) + ") throw new Error('The page changed');\n"; }
 
     private static string shorten (string s, int max) { return s.char_count () > max ? s.substring (0, s.index_of_nth_char (max)) : s; }
     private static bool web (string url) { return url.has_prefix ("https://") || url.has_prefix ("http://"); }
