@@ -3,8 +3,8 @@
 **First, test and release 27.1.0, codename Monoceros. The major system apps' features are frozen until then.**
 Afterwards shorten the time it takes to check a change, consolidate shared application code
 and finish the exchange of records between Resources, Planner and Council.
-Build towards our own graphical toolkit and a compatible, additive downstream Vala compiler,
-without making either a condition of the Monoceros release.
+Build [one core and a Vala of our own](#direction-after-monoceros), and then our own graphical toolkit,
+without making any of them a condition of the Monoceros release.
 
 Security incidents, data loss and regressions take precedence throughout.
 The [archived roadmap](ROADMAP-ARCHIVE.md) preserves earlier decisions, release evidence
@@ -48,7 +48,7 @@ notes say so. The decision doesn't tag or publish anything, and the January 2027
 - [ ] **Accessibility.** Check the installer, Crimson Online, Software and Settings by keyboard and with Orca.
   This and an older Intel laptop can follow the release.
 - [x] **Release notes.** The [27.1.0 draft](CHANGELOG.md) covers changes through
-  `103db9f1`. Check for subsequent fixes before tagging.
+  1 Jan 2027. Check for subsequent fixes before tagging.
 - [x] **Dependencies.** The committee head approved all 15 proposals on 29 Dec 2026.
   See the [decision record](PRINCIPLES.md#decision-record) and [review](#monoceros-dependency-review).
 - [ ] **Optional apps.** Publish them again with the release. All 16 [x86_64 packages](https://github.com/KaiserCS/CrimsonBannerOS/releases/tag/apps-x86_64) were refreshed on 29 Dec 2026.
@@ -84,6 +84,69 @@ default requests for website pictures.
 
 Signing the 26.12.7 ISO was dropped on 23 Dec 2026, when the owner decided that installer images need
 [no signature of their own](SIGNING.md#installer-iso-signatures).
+
+## Direction after Monoceros
+
+On 29 Dec 2026 the owner decided that work after 27.1.0 concentrates on what advances independence, not on
+small refinements:
+
+- **One core.** [crimson-core](crimson-core/README.md) grows into a single, monolithic core that takes over the functions of
+  dependencies that are easily replaced. It stays free of GTK and Crimson UI, as decided on 28 Dec 2026.
+- **A Vala that works for us.** The [Vala fork](#native-graphics-and-a-compatible-vala-fork) gains extensions and refinements of
+  our own, and a way to add more without patching the compiler each time. Existing Vala source still compiles
+  unchanged. Code that uses the new features needs our compiler.
+- **Our own Crimson UI.** Relying on GTK alone ties the desktop to the functions and design choices of the GNOME project.
+  [Crimson UI](#native-graphics-and-a-compatible-vala-fork) is a commitment, built in stages.
+- **GLib stays.** The core, our Vala and Crimson UI build on GLib and GIO.
+
+The owner set this order. Each step should be useful even if the next takes longer than planned:
+
+- [ ] **1. The core.** Records, running programs, network requests and system updates, replacing the scattered
+  versions as each one lands. Beside it, the first stage of Crimson UI: extend the `Crimson.` controls in
+  [crimson-gtk](crimson-gtk/README.md) so that apps stop calling GTK directly.
+- [ ] **2. The fork.** Build the compiler offline, pass its own tests and compile this whole repository unchanged.
+- [ ] **3. The extension system,** with the loading, saving and version checks of a declared record as its first extension.
+- [ ] **4. The core on our Vala.** Move the core onto the extensions, then replace json-glib.
+- [ ] **5. The Crimson UI toolkit,** its later stages, built on that core and language.
+
+**Starting points**, counted in the code on 29 Dec 2026. These are proposals for carrying out the decision:
+
+| Function | Now | In the core |
+| --- | --- | --- |
+| Records and JSON | json-glib's parser used directly in 102 files | One typed way to load, check and save, with our own parser behind it later |
+| Network requests | 13 files make their own libsoup session | One client with shared privacy rules, on libsoup at first |
+| Running programs | 49 files | One runner with time limits, cancelling and clear errors |
+| Updates, sound, Wi-Fi and printing | Calls to `pacman`, `pactl`, `nmcli` and `lpstat` | One interface each, with replaceable providers behind it |
+| Sources shared between programs | 107 copy steps in 22 Meson files | Libraries that programs link to |
+
+- Encryption, TLS, WebKit, GStreamer and archive formats stay outside libraries behind our interfaces, because a mistake
+  in a version of our own would be a security hole.
+- After records, candidate extensions are a check for errors that are ignored without a reason (445 one-line handlers
+  do nothing today) and the rules now in [the linter](tools/lint-vala.py).
+- Crimson UI's widgets, layout, focus, look, dialogs and drawing are ours. It borrows HarfBuzz and FreeType for text,
+  Wayland and xkbcommon for windows and keys, AT-SPI for screen readers, and Cairo for drawing at first.
+- Its first window is a widget gallery that already works by keyboard, with Orca and at every scale. Calculator, Notes,
+  Settings, the shell and the larger apps follow. Notes is the hard test: selection, input methods and
+  right-to-left text.
+- Crimson Online and Terminal come last. WebKit's WPE port may do without GTK. VTE needs GTK, so Terminal needs a view
+  of our own or stays on it.
+
+### Stable and testing releases
+
+On 30 Dec 2026 the owner decided that 27.1.0 is the stable base people stay on while this work goes on:
+
+- **27.1.x is the stable line.** It gets fixes only: bugs, security problems and what an Arch update breaks.
+- **Testing releases** come between major ones and carry the work on the core, our Vala and Crimson UI.
+
+Stable here describes the Crimson part of the system. Arch still updates what's underneath until the
+[freeze](#phase-iii--distribution-independence). It isn't a promise of a number of years.
+
+Proposals for carrying it out:
+
+- Give 27.1.x a branch of its own once the new core lands on `main`. Important fixes then go to both.
+- Label testing versions clearly, so that none looks like a stable release.
+- Bring out the next major release when testing has proved it, not on a fixed date, and keep fixing 27.1.x for a short
+  time after it.
 
 ## P1 — Shorten the development cycle
 
@@ -231,8 +294,8 @@ runs before retiring any duplicate job.
 
 ## P2 — Share application infrastructure
 
-Extract behavior as applications need it. Start with two consumers and verify
-both before moving another application.
+This is the detail of the core in the [direction after Monoceros](#direction-after-monoceros). Move a function into the
+core as a whole, then its users one at a time, with their tests passing after each.
 
 - [ ] Introduce a toolkit-independent `crimson-core` for configuration, errors, logging,
   atomic saves and version migrations. It must depend on neither GTK nor Crimson UI,
@@ -284,12 +347,14 @@ both before moving another application.
 On 28 Dec 2026 the owner chose to retain Vala and develop Crimson UI, with a
 downstream Vala fork that adds features and improvements while remaining compatible
 with the current stack. This is post-Monoceros work, progressing as each stage is
-demonstrated rather than by a fixed quarterly deadline.
+demonstrated rather than by a fixed quarterly deadline. On 29 Dec 2026 the owner put
+the core and the fork [before the Crimson UI toolkit](#direction-after-monoceros), gave the fork
+an extension system, committed to Crimson UI and planned its first stage beside the core.
 
 - [ ] **Shared foundation.** Build on `crimson-core` and the shared controls in
   `crimson-gtk`. Keep application state and operations independent of the toolkit;
   expose common windows, layouts, input, dialogs and accessibility through a
-  toolkit-neutral interface. Prove it with two consumers before expanding.
+  toolkit-neutral interface.
 - [ ] **Crimson UI.** Develop a Vala-native graphical toolkit that can eventually
   run first-party apps without GTK. Reuse the existing Wayland compositor and
   proven free libraries for rendering, fonts, text shaping and accessibility.
@@ -300,9 +365,9 @@ demonstrated rather than by a fixed quarterly deadline.
   its source, build inputs, licence and tests, and build it offline. Keep
   standard Vala syntax, semantics, C interoperability and VAPI bindings
   compatible: existing Vala source and GTK applications must compile unchanged.
-  Add improvements such as diagnostics, tooling and language features only
-  where the need is established; additions must not require changing otherwise
-  compatible application code. Keep the upstream changes and our patches
+  Add an extension system first, so that diagnostics, tooling and language
+  features are extensions where they can be. Additions must not require changing
+  otherwise compatible application code. Keep the upstream changes and our patches
   identifiable, retain the compiler's LGPL terms, and bring in upstream fixes.
   Run the upstream suite and compare representative existing builds with
   unmodified Vala before proposing it as the default compiler. Record the
@@ -549,11 +614,27 @@ changes. The phase letters group related work. Monoceros remains the release pri
   requirements separately from archiso. Build a bootable image from a pinned
   local repository with upstream mirrors unavailable. Verify offline install,
   first boot and recovery. Record hardware-specific firmware requirements.
-- [ ] **III-H — Base packages and toolchain.** Document the bootstrap tools,
-  source provenance, patches and build order. Assign maintainers for security
-  fixes and rebuilds. Have a second maintainer rebuild the toolchain and base,
-  produce an image and deliver a verified update without fetching another
-  distribution's binary packages.
+- [ ] **III-H — Base packages and toolchain.** On 30 Dec 2026 the owner decided to
+  grow a base of our own from Arch in four steps, instead of moving to another
+  distribution. The system keeps working throughout, and each step is useful
+  if the next takes longer than planned:
+  - [ ] **1. Freeze.** Host a dated copy of the Arch packages we use, test it as
+    a set and release it. Before users depend on it, have a fast lane that
+    delivers urgent security fixes.
+  - [ ] **2. Rebuild.** Compile those packages ourselves from Arch's recipes,
+    starting with the compiler and core system.
+  - [ ] **3. Diverge.** Change recipes where we have a reason, such as kernel
+    settings or processor support.
+  - [ ] **4. Stand alone.** Take updates from the original projects, not from Arch.
+
+  Document the bootstrap tools, source provenance, patches and build order, and
+  who handles security fixes and rebuilds. The work is done when we can rebuild the
+  toolchain and base, produce an image and deliver a verified update without
+  fetching another distribution's binary packages.
+
+  Proposed timing: first put updates and packages behind one interface in the
+  [core](#direction-after-monoceros), then freeze. Leave rebuilding until Crimson UI
+  is under way. Proposed target for the fast lane: a day or two for an urgent fix.
 
 Track **desktop portability** through III-B and III-C, **operational independence**
 through III-D to III-G, and **distribution independence** through III-H.
