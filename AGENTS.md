@@ -1,6 +1,6 @@
 # Working on Crimson Banner OS
 
-Crimson Banner OS is maintained by the Workers Party of America's Digital
+Crimson Banner OS is maintained by the Workers' Party of America's Digital
 Infrastructure Committee. Apply [the principles](PRINCIPLES.md) of self-reliance
 and collective administration. Leave the work understandable and reproducible
 by a human maintainer without access to this session or a hosted assistant.

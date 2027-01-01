@@ -13,7 +13,7 @@ internal partial class SettingsWindow {
         string kind = values.lookup ("InstallKind") ?? "";
         if (kind != "") group.append (about_row ("Installed", kind));
         group.append (about_row ("Licence", "GPL-3.0-or-later: free to use, study, change and share"));
-        group.append (about_row ("Kept by", "The Workers Party of America's Digital Infrastructure Committee"));
+        group.append (about_row ("Kept by", "The Workers' Party of America's Digital Infrastructure Committee"));
         var links = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         var source = Crimson.pill ("Source code");
         source.clicked.connect (() => open_page (SOURCE_URL));

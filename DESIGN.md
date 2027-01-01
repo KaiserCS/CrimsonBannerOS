@@ -494,7 +494,7 @@ Things move only because the person did something, and they answer at once. Glas
 
 Words are part of the design: short, plain, and from the person's side of the screen.
 
-- **Names.** The system is Crimson Banner OS; apps go by their plain names (Files, Atlas, Calendar, Crimson Online). Internal names (`redstar-*`, `RedStarOS`) never appear on screen.
+- **Names.** The system is Crimson Banner OS; apps go by their plain names (Files, Atlas, Calendar, Crimson Online). Internal names (`redstar-*`, `RedStarOS`) never appear on screen. The party is the Workers' Party of America, with its apostrophe (owner, 31 Dec 2026).
 - **Sentence case** for titles, buttons, menu items and settings: "Open in Terminal", not "Open In Terminal".
 - **Buttons say what happens:** Download, Carry on, Remove, Show desktop. The result uses the same word: "Download" leads to "Albania is on this computer."
 - **Errors say what went wrong and what to do,** in the interface's voice, with the server's code in brackets when there is one: "The Mapsforge server is busy (503). Try again in a while." No apologies, no "Oops", no exclamation marks.

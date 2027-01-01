@@ -193,7 +193,7 @@ class Network : Object {
     private void sample_directory () {
         var d = new Directory ();
         d.issued = new DateTime.now_utc ().to_unix () - 86400 * 4;
-        d.title = "Workers Party of America";
+        d.title = "Workers' Party of America";
         string[] names = { "Ben Okafor", "Clara Weiss", "Dmitri Volkov", "Farah Nasser", "Gus Lindqvist", "Hana Sato" };
         string[] groups = { "Digital Infrastructure", "Digital Infrastructure", "Organising", "Organising", "Education", "Education" };
         var none = new GenericArray<Holder> ();
