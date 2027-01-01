@@ -40,8 +40,9 @@ notes say so.
   The [worksheet's](HARDWARE.md#monoceros-release-checks) separate outcomes weren't recorded.
 - [ ] **Physical installation and upgrade.** Install on a spare disk, and take a computer from 26.12.7 through
   an update, a restart and a graphical login with its settings and files intact. On 1 Jan 2027 the owner reported
-  that a [MacBook Pro 2015](HARDWARE.md#monoceros-results) upgraded in place from 26.12.7, with files,
-  settings and saved browser passwords intact. Still to do: the installation.
+  that a [MacBook Pro 2015](HARDWARE.md#monoceros-results) installed from the published 26.12.7 ISO
+  upgraded in place, with files, settings and saved browser passwords intact. Still to do: an installation
+  from the 27.1.0 ISO.
 - [ ] **Accessibility.** Check the installer, Crimson Online, Software and Settings by keyboard and with Orca.
   Try an older Intel laptop too.
 - [x] **Release notes.** See [27.1.0](CHANGELOG.md).
