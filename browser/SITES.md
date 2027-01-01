@@ -38,7 +38,7 @@ pass on to pages.
 
 ## The hub
 
-[`hub/`](hub/index.html) is the intranet's central site, sponsored by the Workers Party of America: the sites that are listed, by section, and how to read,
+[`hub/`](hub/index.html) is the intranet's central site, sponsored by the Workers' Party of America: the sites that are listed, by section, and how to read,
 check, make and list one. A banner on its front page is dyed when it has sites, plain when it has none, and says TBD when its section is still to be decided.
 
 It's installed with Crimson Online, and a new tab has it under the pinned sites. **Menu → Signed Sites → Intranet Hub** opens it too. Its address is

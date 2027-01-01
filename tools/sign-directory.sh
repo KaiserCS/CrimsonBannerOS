@@ -9,7 +9,7 @@
 #   tools/sign-directory.sh members.json
 #
 # members.json:
-#   { "kind": "crimson-directory", "issued": <now, in seconds; newer replaces older>, "title": "Workers Party of America",
+#   { "kind": "crimson-directory", "issued": <now, in seconds; newer replaces older>, "title": "Workers' Party of America",
 #     "members": [ { "code": "CB1:…", "group": "Digital Infrastructure" }, … ] }
 # Each code is the member's invite code (Messenger → Network → Copy my code), given by them.
 # $REDSTAR_REPO_KEY signs with another key (systems only trust the project's).

@@ -104,7 +104,7 @@ study circles joins the catalogue.
 - **Signed sites.** Turn a folder of web pages into one file signed with your Messenger key. Others can read it offline, see who
   signed it, and pass it on.
   A site can be up to 2 GB, so it can carry video and sound.
-- **Intranet Hub.** The front page of the intranet, sponsored by the Workers Party of America, is on every new tab. It lists signed
+- **Intranet Hub.** The front page of the intranet, sponsored by the Workers' Party of America, is on every new tab. It lists signed
   sites by section, looks once a day for a newer listing signed by the committee, and works without a network.
 - **Turn back the dial.** Reopen the tabs you had earlier, for up to a week.
 - **Cordon.** A blocker made from uBlock Origin. It blocks ads and trackers from the start, in private windows and Theater Mode too, and

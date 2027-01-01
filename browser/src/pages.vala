@@ -149,7 +149,7 @@ a.key{margin-top:18px;text-decoration:none}code{word-break:break-all}:root{--acc
     /// the browser's own can't link to a site's address, so these are keys.)
     private void hub_row (StringBuilder h, HubFolder hub) {
         h.append ("<div class=shelf><nav class='pane hub' aria-label='Intranet Hub'><a class=lead href='redstar:hub?'><span class=flag aria-hidden=true>★</span>"
-            + "<span><strong>Intranet Hub</strong><small>Sponsored by the Workers Party of America</small></span></a><ul>");
+            + "<span><strong>Intranet Hub</strong><small>Sponsored by the Workers' Party of America</small></span></a><ul>");
         foreach (var p in hub.parts ()) {
             if (p.id == "") {
                 h.append_printf ("<li><div class=flag><strong>%s</strong><small>To be decided</small></div></li>", html_escape (p.name));

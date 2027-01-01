@@ -1,6 +1,6 @@
 # Principles of Crimson Banner OS
 
-Crimson Banner OS is the Workers Party of America's system. Its Digital Infrastructure
+Crimson Banner OS is the Workers' Party of America's system. Its Digital Infrastructure
 Committee takes **self-reliance** from Marxist-Leninist thought. A computer used to
 organise work is a means of production. Whoever controls its essential software,
 infrastructure and upkeep can set terms for the people who depend on it.
@@ -175,7 +175,7 @@ participation.
 
 ## 10. Who it is for
 
-Serve the Workers Party of America first and, with it, unions, workers'
+Serve the Workers' Party of America first and, with it, unions, workers'
 cooperatives, schools, libraries, tenants' and community organisations.
 Prioritise demonstrated needs, including use on inexpensive and older computers.
 

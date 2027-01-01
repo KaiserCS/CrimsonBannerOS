@@ -1,7 +1,7 @@
 # Crimson Banner OS
 
 Crimson Banner OS is an Arch Linux desktop and distribution developed by the
-**Digital Infrastructure Committee of the Workers Party of America**. It brings
+**Digital Infrastructure Committee of the Workers' Party of America**. It brings
 everyday computing, communication, economic planning and collective decision-making
 into one desktop.
 
