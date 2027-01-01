@@ -446,7 +446,7 @@ public string period_status (Store s, int n, string now = today ()) {
     var p = s.period (n);
     if (p == null) return "";
     var c = s.closing (n);
-    if (c != null) return "Closed %s%s".printf (day_text (c.date), c.signer.length > 0 ? ", signed" : c.folder.length > 0 ? ", not signed" : "");
+    if (c != null) return "Closed %s%s".printf (day_text (c.date, now), c.signer.length > 0 ? ", signed" : c.folder.length > 0 ? ", not signed" : "");
     if (now < p.start) return "To come";
     if (now <= p.end) {
         int left = days_between (now, p.end);

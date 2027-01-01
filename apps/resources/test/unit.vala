@@ -437,6 +437,7 @@ void periods () throws Error {
     s.set_calendar ("2026-07-01", 30, 8);
     check (s.periods.length == 8, "a longer calendar that keeps period 1");
     check (period_status (s, 1, "2026-08-02") == "Closed 1 Aug", "closed, in words");
+    check (period_status (s, 1, "2027-01-01") == "Closed 1 Aug 2026", "closed in a previous year");
 
     // the plan file
     var plan = """{"name":"West","products":[{"id":"steel","name":"Steel","unit":"t","stockCover":0.75},
