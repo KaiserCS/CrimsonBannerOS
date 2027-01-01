@@ -73,7 +73,7 @@ machine's configuration and individual outcomes weren't recorded.
 | Upgrade from 26.12.7 | Virtual machine | Worked |
 | Desktop | AMD desktop, run from the repository | Worked. Separate worksheet outcomes unrecorded |
 | Fresh install | Physical computer | Untested |
-| Upgrade from 26.12.7 to the published 27.1.0 | [MacBook Pro 2015](#macbook-pro-2015-macbookpro114) | Worked. Separate worksheet outcomes unrecorded |
+| Upgrade from 26.12.7 to the published 27.1.0 | [MacBook Pro 2015](#macbook-pro-2015-macbookpro114) | Worked. Files, settings and saved browser passwords came through |
 
 On 29 December the owner [decided](ROADMAP.md#p0--release-2710-monoceros) to release on the
 virtual-machine evidence. It doesn't count as physical coverage.
@@ -93,13 +93,18 @@ daily Wayland use with Mesa on 29 November.
 ### MacBook Pro 2015 (MacBookPro11,4)
 
 The maintainer tested a fourth-generation Core i7 with 16 GB RAM and reported
-good general usability. The keyboard backlight and FaceTime camera did not work.
+good general usability. The keyboard backlight and FaceTime camera did not work then.
 It was installed from a development ISO candidate for 27.1.0, as reported on 30 December 2026.
 The candidate's revision, test date and individual checklist results are unrecorded.
 
 On 1 January 2027 the maintainer reported that it upgraded in place from 26.12.7 to the
-published 27.1.0. The keyboard backlight and camera haven't been reported on since.
+published 27.1.0, and that these worked afterwards:
 
+- files, settings and saved browser passwords came through the upgrade;
+- the keyboard backlight, with its keys and the slider in Settings;
+- the FaceTime camera, set up from Camera.
+
+The camera's checks below (photo, video, a call, suspend and removal) weren't reported separately.
 For the next physical test, record the build and check the following.
 
 - In Settings → Mouse, try tap to click, two-finger natural scrolling and typing
@@ -117,7 +122,7 @@ For the next physical test, record the build and check the following.
   sleep. Record whether the Mac stays usable, and `journalctl -k -b | grep -i -e fthd -e facetimehd`.
 - Run `sudo crimson-facetime-camera disable`, restart, and check that Camera offers the setup again.
 
-The driver has been built for Arch's kernels but not yet tried on this Mac.
+The camera's driver is still marked experimental.
 
 ### AMD desktop observations
 
