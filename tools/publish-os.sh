@@ -92,7 +92,7 @@ if [ "$LOCAL" = 0 ]; then
 fi
 VER="$(cd "$SRC" && tools/version.sh --pkgver)"
 # the version in a channel's folder (the shell's package), or nothing
-published() { ls "$1/$ARCH"/crimson-banner-shell-*.pkg.tar.zst 2>/dev/null | sed -E 's#.*/crimson-banner-shell-(.*)-[0-9]+-[^-]+\.pkg\.tar\.zst$#\1#' | head -n 1; }
+published() { { ls "$1/$ARCH"/crimson-banner-shell-*.pkg.tar.zst 2>/dev/null || true; } | sed -E 's#.*/crimson-banner-shell-(.*)-[0-9]+-[^-]+\.pkg\.tar\.zst$#\1#' | head -n 1; }
 
 # ── the key ──
 KEY="${REDSTAR_REPO_KEY:-}"

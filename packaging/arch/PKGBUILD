@@ -17,7 +17,7 @@ makedepends=(meson ninja pkgconf vala vte4 nettle gstreamer gst-plugins-base-lib
              wlroots0.20 libinput wayland wayland-protocols libxkbcommon libxcb xcb-util-wm cairo libdrm pixman
              webkitgtk-6.0 gtk4 json-glib libsoup3 libfido2 openssl libsecret libxml2 gnupg gstreamer glib2
              polkit python librsvg python-fonttools noto-fonts-emoji)
-checkdepends=(fish)
+checkdepends=(fish git)
 # Cordon, the blocker that comes with Crimson Online, is made from these (browser/blocker/README.md says how to take newer
 # ones): uBlock Origin 1.78.2, and its filter lists as they were on 23 December 2026
 _ublock=6e0acf8de00de87d8982f14ae58a4fdcab258b19
