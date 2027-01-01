@@ -2,7 +2,7 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
-## 27.1.0 (not released yet)
+## 27.1.0 (2027-01-01)
 
 **Codename Monoceros**, the first release of a new era after Project Andromeda. It is named for the
 constellation where the Cone Nebula lies, the picture on the new default wallpaper. The browser, the
