@@ -64,7 +64,7 @@ The worksheet records observations and performs none of these operations itself.
 
 ### Monoceros results
 
-The owner reported these results on **29 December 2026**. The revisions, virtual
+The owner reported these results on **29 December 2026**, and the physical upgrade on **1 January 2027**. The revisions, virtual
 machine's configuration and individual outcomes weren't recorded.
 
 | Check | Where | Result |
@@ -73,9 +73,9 @@ machine's configuration and individual outcomes weren't recorded.
 | Upgrade from 26.12.7 | Virtual machine | Worked |
 | Desktop | AMD desktop, run from the repository | Worked. Separate worksheet outcomes unrecorded |
 | Fresh install | Physical computer | Untested |
-| Upgrade from 26.12.7 | Physical computer | Untested |
+| Upgrade from 26.12.7 to the published 27.1.0 | [MacBook Pro 2015](#macbook-pro-2015-macbookpro114) | Worked. Separate worksheet outcomes unrecorded |
 
-The same day the owner [decided](ROADMAP.md#p0--release-2710-monoceros) to release on the
+On 29 December the owner [decided](ROADMAP.md#p0--release-2710-monoceros) to release on the
 virtual-machine evidence. It doesn't count as physical coverage.
 
 ## Published results
@@ -96,6 +96,9 @@ The maintainer tested a fourth-generation Core i7 with 16 GB RAM and reported
 good general usability. The keyboard backlight and FaceTime camera did not work.
 It was installed from a development ISO candidate for 27.1.0, as reported on 30 December 2026.
 The candidate's revision, test date and individual checklist results are unrecorded.
+
+On 1 January 2027 the maintainer reported that it upgraded in place from 26.12.7 to the
+published 27.1.0. The keyboard backlight and camera haven't been reported on since.
 
 For the next physical test, record the build and check the following.
 

@@ -39,7 +39,9 @@ notes say so.
 - [x] **AMD desktop.** The owner reported on 29 Dec 2026 that the desktop works on it, run from the repository.
   The [worksheet's](HARDWARE.md#monoceros-release-checks) separate outcomes weren't recorded.
 - [ ] **Physical installation and upgrade.** Install on a spare disk, and take a computer from 26.12.7 through
-  an update, a restart and a graphical login with its settings and files intact.
+  an update, a restart and a graphical login with its settings and files intact. On 1 Jan 2027 the owner reported
+  that a [MacBook Pro 2015](HARDWARE.md#monoceros-results) upgraded in place from 26.12.7. Still to do: the installation,
+  and confirming that settings and files came through.
 - [ ] **Accessibility.** Check the installer, Crimson Online, Software and Settings by keyboard and with Orca.
   Try an older Intel laptop too.
 - [x] **Release notes.** See [27.1.0](CHANGELOG.md).
