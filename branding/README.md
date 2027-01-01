@@ -38,6 +38,7 @@ someone else's artwork, except the woodcut in News's masthead, which its maker g
 | `src/wallpaper-deck.svg` | **Deck**: plain graphite with one red line of light, like Music's panel |
 | `src/wallpaper-daylight.svg` | **Daylight**: the banner in a pale room, for the light theme |
 | `abstracts.py` | **The abstract wallpapers**, drawn from numbers alone, shown in the person's accent ([below](#the-abstract-wallpapers)): run `python3 branding/abstracts.py` after changing one |
+| `flag-concept.py`, `gear-centres.py`, `party-tools.py`, `republic-*.py` | **Flags, seals and badges** of the party, the union and its republics ([below](#flags-seals-and-badges)): run `python3 branding/flag-sheets.py` after changing one |
 
 ```bash
 python3 branding/render.py    # needs rsvg-convert (librsvg), Pillow and NumPy
@@ -176,3 +177,61 @@ themes untouched. Select Aero Glass to return to the system default.
 Mouse speed scales relative motion, including touchpads that send relative
 motion. Raw unaccelerated deltas stay unchanged. Scroll reversal applies to
 wheel events only. Accessibility’s large pointer still sets a 48 px minimum.
+
+## Flags, seals and badges
+
+The symbols of the country, the Workers' Party of America, the services and the fourteen republics, for the Intranet and
+the party. The designs here were **adopted by vote**, and with them the country's name, the **Union of American
+Socialist Republics** (reported by the owner, 1 Jan 2027). Nothing in the system uses them yet.
+
+![The flags of the union, the party, the Army, the Navy and the fourteen republics](flag-sheet.png)
+
+![Their seals](seal-sheet.png)
+
+![The seals in one colour](seal-ink-sheet.png)
+
+![A small badge of each, in colour, in one colour and at the sizes it is meant for](badge-sheet.png)
+
+| Source | What it draws, as SVGs in `src/` |
+|---|---|
+| `flag-concept.py` | `flag-concept*.svg`: the national flag, after the owner's own design, and the party's, the Army's and the Navy's |
+| `gear-centres.py` | what stands inside every gear: struck metal, polished rays and each republic's country, after Soviet orders and state emblems. The flags have them as well as the seals (owner, 31 Dec 2026) |
+| `party-tools.py` | the shapes of the party's hammer, sickle and sword |
+| `republic-flags-scenic.py` | `flag-scenic-*.svg`: the republics' flags, each with a quiet landscape, and a quilt block woven into the red stripes |
+| `republic-flags.py` | every republic's name and colour, the symbols drawn in most detail, and the shapes the scripts share |
+| `republic-quilts.py` | the quilt blocks, with how well each is tied to its republic |
+| `republic-seals.py` | `seal-*.svg`: the eighteen seals, each in a wreath of plants bound with one red ribbon |
+| `plain-marks.py` | `seal-ink-*.svg`: the seals in one colour; `badge-*.svg` and `badge-ink-*.svg`: a small badge of each, in colour and in one |
+| `flag-sheets.py` | every flag, seal and badge, and the four sheets above. It needs fontTools and Noto Sans as well |
+
+The scripts also write a PNG of each drawing here, which Git ignores. File names keep the republics' first working
+names: `mid-atlantic` is Keystone, `new-dixie` Magnolia, `great-lakes` Foundry, `great-plains` Heartland and
+`puerto-rico` Borikén.
+
+Foundry was Mishigami, with a lighthouse, until the owner renamed it on 31 Dec 2026: that name favoured Michigan, and
+the republic is also Wisconsin, Illinois, Indiana and Ohio. Its ladle fills a mould for each of the five, beside a lake.
+
+The seals' ribbon follows the Soviet republics' emblems (owner, 1 Jan 2027): it winds down both sides of the wreath
+with the motto on it, a language to a side, and gathers the stems at the foot under the name. The national seal has a
+turn for each republic, as the union's emblem had. The landscapes on the flags share the light, the waves and the
+horizon of what stands inside the gear (`LIGHT` and `level` in `republic-flags-scenic.py`), so change the two together.
+
+Which to use:
+
+- **The seal in colour** where it's printed or shown large.
+- **The seal in one colour** for stamps, embossing and photocopies, 60 mm wide or more. Below that the motto is too
+  small to read, and the national seal's French line needs 90 mm.
+- **The badge** for menus, lists and pins, from 24 pixels up. At 16 its outline and colours still tell it apart, but
+  not every symbol can be made out. It has no star on the gear's top, and Texas loses its letters and Alaska its mountains.
+- **The badge in one colour** for a small stamp, or a pin in one metal.
+
+The one-colour drawings are one rectangle seen through a mask: change its fill to change the colour. The paper shows
+through the rest, so put them on a light ground. A cutter or an engraver that needs outlines has to trace the picture.
+
+Before any of them is used:
+
+- Ask the people they speak of. Hawaiians should have their say on the kalo and the ʻulu, Puerto Ricans on the coquí
+  and the lace, and the quilters of Gee's Bend on the Housetop.
+- Have quilters confirm the blocks, and speakers write the motto in Hawaiian, Ojibwe and Alaska's languages.
+- Cotton and sugarcane are in five of the wreaths as a tribute to the workers who grew them, enslaved and plantation
+  workers among them (owner, 31 Dec 2026). Say so wherever those seals are shown.

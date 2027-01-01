@@ -45,3 +45,12 @@ software/build-model/
 /.check/
 # tools/ci-part.sh: the pictures a part draws
 /screens/
+
+# the proposed flags and seals as PNGs, made again from branding/src (branding/README.md)
+/branding/flag-concept*.png
+/branding/flag-scenic-*.png
+/branding/seal-*.png
+/branding/badge-*.png
+!/branding/seal-sheet.png
+!/branding/seal-ink-sheet.png
+!/branding/badge-sheet.png
