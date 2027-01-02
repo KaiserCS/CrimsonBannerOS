@@ -11,7 +11,10 @@ vala = meson.get_compiler('vala')
 base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), dependency('gio-2.0'),
         dependency('json-glib-1.0', version: '>= 1.6'), dependency('libxml-2.0'), vala.find_library('posix')]
 model = files('src/item.vala', 'src/licences.vala', 'src/arch.vala', 'src/programs.vala', 'src/catalog.vala', 'src/flatpak.vala', 'src/appimages.vala',
-              'src/runner.vala')
+              'src/runner.vala', 'src/updatewords.vala')
+# the system's updates, found as Settings and the desktop find them
+crimson_core = subproject('crimson-core')
+base += crimson_core.get_variable('updates_dep')
 
 unit = executable('software-unit', model, 'test/unit.vala', dependencies: base)
 test('licences, our catalogue and its signature, Flathub, AppImageHub, releases, records and updates', unit,

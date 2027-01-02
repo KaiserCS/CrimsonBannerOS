@@ -133,7 +133,7 @@ The first Core changes target testing builds from `main`. Keep
 [27.1.x](#stable-and-testing-releases) on fixes only. Test each service
 with its real callers before extending it to another application.
 
-1. **Update discovery.** [Settings and the shell](crimson-core/README.md#update-discovery)
+1. **Update discovery.** [Settings, Software and the shell](crimson-core/README.md#update-discovery)
    share read-only Arch and PackageKit results and the last verified time.
    [Arch](crimson-core/test/updates.sh) and [PackageKit](crimson-core/test/packagekit.vala)
    fixtures cover missing tools, offline results and recovery. Keep installation,
@@ -148,7 +148,7 @@ with its real callers before extending it to another application.
    [interruption and conflict tests](crimson-core/README.md#conflicting-edits)
    before extending the reader to Slides.
 4. **Linked builds.** [Core's Meson project](crimson-core/meson.build) supplies
-   static libraries to the shell, utilities, Planner, Council and Resources. Retain standalone
+   static libraries to the shell, utilities, Software, Planner, Council and Resources. Retain standalone
    packages. Check clean builds, [toolkit independence](crimson-core/test/toolkits.sh),
    startup, peak memory and response time against Monoceros before widening use.
 5. **Rollback.** Keep an intact stable build and test copies of records. Verify
@@ -293,7 +293,7 @@ runs before retiring any duplicate job.
 
 - [ ] **Updates and System Health.** Share update state between Settings, Software
   and system helpers. The [first development step](#crimson-core-development-after-monoceros)
-  covers discovery in Settings and the shell. Record starting and target versions, space checks, snapshots,
+  covers discovery in Settings, Software and the shell. Record starting and target versions, space checks, snapshots,
   interruptions, reboot and successful login. Surface failed services and launches,
   package issues, backup age and recovery actions in Diagnostics. Offer a local
   event history and a report the user can review before sharing.

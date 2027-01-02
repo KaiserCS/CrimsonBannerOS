@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Running flatpak, pacman and the like, and reading their progress as they go: every "NN%" they print, or pacman's
-// "(3/12)" steps, and their last lines for when they fail. And pacman's list of waiting updates.
+// "(3/12)" steps, and their last lines for when they fail. And yay's list of waiting updates.
 namespace Software {
 
 /// How far a line of output says it has got: its last "NN%", else pacman's "(3/12)"; -1 for neither.
@@ -158,22 +158,15 @@ public PacmanStep? pacman_step (string raw) {
     return s;
 }
 
-/// One package with an update waiting.
-public class PackageUpdate : Object {
-    public string name = "";
-    public string from = "";
-    public string to = "";
-}
-
-/// `checkupdates` lines ("name 1.0-1 -> 1.1-1") → updates, by name.
-public GenericArray<PackageUpdate> parse_checkupdates (string output) {
-    var list = new GenericArray<PackageUpdate> ();
+/// `yay -Qua` lines ("name 1.0-1 -> 1.1-1") → the AUR's updates, by name. yay's other messages are mixed in, and skipped.
+public GenericArray<Crimson.Core.PackageUpdate> parse_yay_updates (string output) {
+    var list = new GenericArray<Crimson.Core.PackageUpdate> ();
     foreach (var l in output.split ("\n")) {
         string[] p = {};
         foreach (var w in l.strip ().split (" ")) if (w.length > 0) p += w;
         if (p.length < 4 || p[2] != "->") continue;
-        var u = new PackageUpdate ();
-        u.name = p[0]; u.from = p[1]; u.to = p[3];
+        var u = new Crimson.Core.PackageUpdate ();
+        u.id = u.name = p[0]; u.installed = p[1]; u.version = p[3];
         list.add (u);
     }
     list.sort ((a, b) => strcmp (a.name, b.name));

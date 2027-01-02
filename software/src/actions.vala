@@ -171,25 +171,6 @@ public async string? pacman_remove (string[] names, owned Progress? progress, Ca
     return yield pacman_as_root (args, (owned) progress, cancel);
 }
 
-/// The system's updates waiting: checkupdates (pacman-contrib) fetches fresh lists into a copy of pacman's
-/// database, with no password and without touching the system's own; without it, what the last sync knew.
-public async GenericArray<PackageUpdate> system_updates (out string? error) {
-    error = null;
-    int code;
-    var cu = Environment.find_program_in_path ("checkupdates");
-    if (cu != null) {
-        var text = yield output_of ({ cu }, 300, out code);
-        if (code == 2) return new GenericArray<PackageUpdate> ();      // nothing to update
-        if (code != 0 || text == null) { error = "Check your connection and refresh Updates. If this continues, ask the administrator to check the repository mirrors (checkupdates failed)."; return new GenericArray<PackageUpdate> (); }
-        return parse_checkupdates (text);
-    }
-    var pacman = Environment.find_program_in_path ("pacman");
-    if (pacman == null) { error = "this system isn't updated with pacman"; return new GenericArray<PackageUpdate> (); }
-    var text = yield output_of ({ pacman, "-Qu" }, 60, out code);
-    if ((code != 0 && code != 1) || text == null) { error = "Ask the administrator to check the local package database (pacman -Qu failed)."; return new GenericArray<PackageUpdate> (); }
-    return parse_checkupdates (text);
-}
-
 /// Brings the whole system up to date.
 public async string? system_upgrade (owned Progress? progress, Cancellable? cancel) {
     return yield pacman_as_root ({ "-Syu", "--noconfirm" }, (owned) progress, cancel);
@@ -303,12 +284,12 @@ public async string? aur_install (string[] names, owned Progress? progress, Canc
 }
 
 /// Every package from the AUR with a newer version there (yay -Qua: the AUR is asked, nothing is built).
-public async GenericArray<PackageUpdate> aur_updates () {
+public async GenericArray<Crimson.Core.PackageUpdate> aur_updates () {
     var yay = yay_program ();
-    if (yay == null) return new GenericArray<PackageUpdate> ();
+    if (yay == null) return new GenericArray<Crimson.Core.PackageUpdate> ();
     int code;
     var text = yield output_of ({ yay, "-Qua" }, 120, out code);
-    return parse_checkupdates (text ?? "");
+    return parse_yay_updates (text ?? "");
 }
 
 public async string? aur_update_all (owned Progress? progress, Cancellable? cancel) {
