@@ -139,7 +139,8 @@ Stable here describes the Crimson part of the system. Arch still updates what's 
 
 Proposals for carrying it out:
 
-- [x] Give 27.1.x a branch of its own. The owner had it made on 1 Jan 2027, before the new core lands on `main`.
+- [x] Give 27.1.x a branch of its own. The owner had it made on 1 Jan 2027, before the new core lands on `main`,
+  and named it `stable`.
   Important fixes go to both: see [Branches](DEVELOPMENT.md#branches).
 - [ ] Raise `VERSION` on `main` above the 27.1 line before the next testing build or 27.1.1, whichever comes first.
 - Label testing versions clearly, so that none looks like a stable release.
