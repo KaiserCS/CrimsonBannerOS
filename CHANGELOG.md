@@ -2,6 +2,11 @@
 
 Versions are YY.MM.N (README, "Versions"). `tools/release.sh` adds each release's section here.
 
+## 27.1.1 (not released yet)
+
+- **Council and Resources** refuse a file whose member or item list is missing or damaged, and leave it as it is.
+  Before, it opened without them and the next save made the loss permanent.
+
 ## 27.1.0 (2027-01-01)
 
 **Codename Monoceros**, the first release of a new era after Project Andromeda. It is named for the

@@ -844,6 +844,11 @@ public class Store : Object {
             throw new StoreError.REFUSED ("This isn't a Resources file.");
         var o = root.get_object ();
         int version = Crimson.Core.document_version (o, "version", VERSION, 1);
+        // A damaged list is refused. Opened as an empty one, the next save would write the loss back.
+        bool whole = o.has_member ("items") && o.get_member ("items").get_node_type () == Json.NodeType.ARRAY;
+        if (whole) foreach (var n in o.get_array_member ("items").get_elements ())
+            whole = whole && n.get_node_type () == Json.NodeType.OBJECT;
+        if (!whole) throw new Crimson.Core.DocumentError.INVALID_FORMAT ("The item list is missing or damaged.");
         var s = new Store (J.s (o, "council", "Council"));
         s.region = J.s (o, "region");
         s.plan_file = J.s (o, "plan-file");
