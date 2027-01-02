@@ -21,6 +21,11 @@ private void typed_records () throws Error {
     var strict = new RecordSchema ("example", 2, "items");
     var legacy = new RecordSchema ("example", 2, "items", LegacyHeader.NO_HEADER);
     var unversioned = new RecordSchema ("example", 2, "items", LegacyHeader.NO_VERSION);
+    var named = new RecordSchema ("example", 2, "items", LegacyHeader.NO_VERSION, "format_version");
+    assert (named.parse<ExampleRecord> ("""{"format":"example","format_version":2,"items":[]}""", ExampleRecord.decode).version == 2);
+    assert (named.parse<ExampleRecord> ("""{"format":"example","items":[]}""", ExampleRecord.decode).version == 1);
+    try { named.validate ("""{"format":"example","format_version":3,"items":[]}"""); assert_not_reached (); }
+    catch (DocumentError.NEWER_VERSION e) { }
     var old = """{ "items" : [ {} ] }""";
     var marked = """{"format":"example","items":[]}""";
     var current = """{"format":"example","version":2,"items":[]}""";

@@ -319,6 +319,26 @@ int main (string[] args) {
             again.audit.remove_index (1);
             assert (again.broken_at () == 2);
             try { Organization.from_json ("{\"format\":\"something else\"}"); assert_not_reached (); } catch (Error e) { }
+            // as Council's first version wrote it: opening leaves it alone, and the next save keeps the same record
+            var dir = DirUtils.make_tmp ("council-file-XXXXXX");
+            var file = Path.build_filename (dir, "first.council.json");
+            var first = """{"format":"crimson-council","format_version":1,"name":"First","recorder":"","counters":{},"members":[],"rulesets":[],"meetings":[],"proposals":[],"votes":[],"decisions":[],"tasks":[],"audit":[]}""";
+            FileUtils.set_contents (file, first);
+            var early = Organization.load (file);
+            assert (early.name == "First" && Crimson.Core.read_text (file) == first);
+            early.save ();
+            early.save ();
+            assert (Organization.load (file).to_json () == early.to_json ());
+            // a damaged member list is refused and kept, never opened as an empty one that a save would write back
+            foreach (var members in new string[] { "", "\"members\":null,", "\"members\":{},", "\"members\":[null]," }) {
+                var damaged = first.replace ("\"members\":[],", members);
+                FileUtils.set_contents (file, damaged);
+                try { Organization.load (file); assert_not_reached (); }
+                catch (Crimson.Core.DocumentError.INVALID_FORMAT e) { }
+                assert (Crimson.Core.read_text (file) == damaged);
+            }
+            FileUtils.remove (file);
+            DirUtils.remove (dir);
         } catch (Error e) { error ("%s", e.message); }
     });
 

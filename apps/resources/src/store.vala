@@ -836,15 +836,17 @@ public class Store : Object {
         return g.to_data (null);
     }
 
+    private static Crimson.Core.RecordSchema schema () {
+        return new Crimson.Core.RecordSchema (FORMAT, VERSION, "items", Crimson.Core.LegacyHeader.NO_VERSION);
+    }
+
     public static Store from_json (string text) throws Error {
-        var p = new Json.Parser ();
-        p.load_from_data (text, -1);
-        var root = p.get_root ();
-        if (root == null || root.get_node_type () != Json.NodeType.OBJECT || J.s (root.get_object (), "format") != FORMAT)
-            throw new StoreError.REFUSED ("This isn't a Resources file.");
-        var o = root.get_object ();
-        int version = Crimson.Core.document_version (o, "version", VERSION, 1);
+        return schema ().parse<Store> (text, decode);
+    }
+
+    private static Store decode (Json.Object o, int version, Crimson.Core.WorkingFile working) throws Error {
         var s = new Store (J.s (o, "council", "Council"));
+        s.working = working;
         s.region = J.s (o, "region");
         s.plan_file = J.s (o, "plan-file");
         s.imports.read (o);
@@ -884,9 +886,7 @@ public class Store : Object {
     }
 
     public static Store load (string path) throws Error {
-        var text = Crimson.Core.read_text (path);
-        var s = from_json (text);
-        s.working = new Crimson.Core.WorkingFile.loaded (path, text);
+        var s = schema ().load<Store> (path, decode);
         s.path = path;
         return s;
     }

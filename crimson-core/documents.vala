@@ -39,12 +39,16 @@ public class RecordSchema : Object {
     private int supported;
     private string items;
     private LegacyHeader legacy;
+    private string version_key;
 
-    public RecordSchema (string format, int supported, string items, LegacyHeader legacy = LegacyHeader.NONE) {
+    /// version_key is for formats whose writers gave the version another name.
+    public RecordSchema (string format, int supported, string items, LegacyHeader legacy = LegacyHeader.NONE,
+                         string version_key = "version") {
         this.format = format;
         this.supported = supported;
         this.items = items;
         this.legacy = legacy;
+        this.version_key = version_key;
     }
 
     public Json.Object validate (string text, out int version = null) throws DocumentError {
@@ -55,13 +59,13 @@ public class RecordSchema : Object {
         if (root == null || root.get_node_type () != Json.NodeType.OBJECT)
             throw new DocumentError.INVALID_FORMAT ("Expected a document object.");
         var record = root.get_object ();
-        if (legacy == LegacyHeader.NO_HEADER && !record.has_member ("format") && !record.has_member ("version")) {
+        if (legacy == LegacyHeader.NO_HEADER && !record.has_member ("format") && !record.has_member (version_key)) {
             version = 1;
         } else {
             if (!record.has_member ("format") || record.get_member ("format").get_value_type () != typeof (string) ||
                 record.get_string_member ("format") != format)
                 throw new DocumentError.INVALID_FORMAT ("Unexpected document format.");
-            version = document_version (record, "version", supported, legacy == LegacyHeader.NO_VERSION ? (int?) 1 : null);
+            version = document_version (record, version_key, supported, legacy == LegacyHeader.NO_VERSION ? (int?) 1 : null);
         }
         if (!record.has_member (items) || record.get_member (items).get_node_type () != Json.NodeType.ARRAY)
             throw new DocumentError.INVALID_FORMAT ("Missing document list.");

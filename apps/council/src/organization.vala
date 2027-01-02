@@ -695,15 +695,17 @@ public class Organization : Object {
         return J.to_text (b);
     }
 
+    private static Crimson.Core.RecordSchema schema () {
+        return new Crimson.Core.RecordSchema (FORMAT, FORMAT_VERSION, "members", Crimson.Core.LegacyHeader.NO_VERSION, "format_version");
+    }
+
     public static Organization from_json (string text) throws Error {
-        var p = new Json.Parser ();
-        p.load_from_data (text, -1);
-        var root = p.get_root ();
-        if (root == null || root.get_node_type () != Json.NodeType.OBJECT) throw new CouncilError.REFUSED ("This isn't a Council file.");
-        var o = root.get_object ();
-        if (J.s (o, "format") != FORMAT) throw new CouncilError.REFUSED ("This isn't a Council file.");
-        Crimson.Core.document_version (o, "format_version", FORMAT_VERSION, 1);
+        return schema ().parse<Organization> (text, decode);
+    }
+
+    private static Organization decode (Json.Object o, int version, Crimson.Core.WorkingFile working) throws Error {
         var org = new Organization (J.s (o, "name", "Organisation"));
+        org.working = working;
         org.recorder = J.s (o, "recorder");
         org.counters = J.map (o, "counters");
         each (o, "members", (n) => org.members.add (Member.read (n)));
@@ -736,9 +738,7 @@ public class Organization : Object {
     }
 
     public static Organization load (string path) throws Error {
-        var text = Crimson.Core.read_text (path);
-        var org = from_json (text);
-        org.working = new Crimson.Core.WorkingFile.loaded (path, text);
+        var org = schema ().load<Organization> (path, decode);
         org.path = path;
         return org;
     }

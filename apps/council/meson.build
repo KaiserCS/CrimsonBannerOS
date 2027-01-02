@@ -15,15 +15,25 @@ model = files('src/model.vala', 'src/rules.vala', 'src/organization.vala', 'src/
 
 model += [configure_file(input: get_option('tree') / 'apps/exchange/quota.vala', output: 'quota.vala', copy: true)]
 # signed requests from Resources and decisions sent back (records.vala), and the detached signing they use
-model += [configure_file(input: get_option('tree') / 'crimson-core/storage.vala', output: 'core-storage.vala', copy: true),
-          configure_file(input: get_option('tree') / 'crimson-core/recovery.vala', output: 'core-recovery.vala', copy: true),
-          configure_file(input: get_option('tree') / 'crimson-core/errors.vala', output: 'core-errors.vala', copy: true),
-          configure_file(input: get_option('tree') / 'crimson-core/documents.vala', output: 'core-documents.vala', copy: true),
-          configure_file(input: get_option('tree') / 'apps/exchange/imports.vala', output: 'exchange-imports.vala', copy: true),
+model += [configure_file(input: get_option('tree') / 'apps/exchange/imports.vala', output: 'exchange-imports.vala', copy: true),
           configure_file(input: get_option('tree') / 'apps/exchange/signed.vala', output: 'signed.vala', copy: true),
           configure_file(input: get_option('tree') / 'apps/exchange/records.vala', output: 'records.vala', copy: true)]
 
-unit = executable('council-unit', model, 'test/unit.vala', dependencies: base)
+# One linked record reader for the window, the model and the tests.
+# Keep -Dtree usable for a standalone checkout outside the source tree.
+if get_option('tree') == '../..'
+  crimson_core = subproject('crimson-core', default_options: ['desktop_services=false'])
+  records = crimson_core.get_variable('documents_dep')
+else
+  staged = []
+  foreach module : ['storage', 'errors', 'recovery', 'documents']
+    staged += configure_file(input: get_option('tree') / 'crimson-core/' + module + '.vala',
+      output: 'core-' + module + '.vala', copy: true)
+  endforeach
+  records = declare_dependency(link_with: static_library('council-records', staged, dependencies: base))
+endif
+
+unit = executable('council-unit', model, 'test/unit.vala', dependencies: base + [records])
 test('rules, votes, decisions, minutes, the audit chain and the file', unit)
 
 if get_option('app')
@@ -44,7 +54,7 @@ if get_option('app')
   save_warning = configure_file(input: tree / 'apps/exchange/save-warning.vala', output: 'save-warning.vala', copy: true)
   app = executable('crimson-council', model, save_warning, review, theme, theme_resources, models_client, 'src/window.vala', 'src/local-panel.vala',
     'src/main.vala',
-    dependencies: base + [gtk], install: true)
+    dependencies: base + [records, gtk], install: true)
   open_test = configure_file(input: tree / 'apps/exchange/test-open.sh', output: 'test-open.sh', copy: true)
   test('private diagnostics on failed open', find_program('sh'), args: [open_test, app])
   install_data('crimson-council.desktop', install_dir: get_option('datadir') / 'applications')
