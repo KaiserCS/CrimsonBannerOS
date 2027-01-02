@@ -1,2 +1,3 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 option('desktop_services', type: 'boolean', value: true, description: 'Include command and update modules in a subproject')
+option('network', type: 'boolean', value: false, description: 'Include downloads (libsoup) in a subproject')

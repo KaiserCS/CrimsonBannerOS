@@ -132,13 +132,45 @@ WEP and networks that ask for a name too are left to NetworkManager's own editor
 VPNs stay in [Settings](../utilities/src/vpnservice.vala), through `nmcli`. The
 [tests](test/wifi.vala) use a stand-in NetworkManager on a private bus.
 
+## Downloads
+
+News and Weather use [NetworkClient](network.vala) for small downloads over
+http and https. Each client names its program, the most an answer may hold
+(unpacked) and the longest it may take altogether. A server silent for
+30 seconds also times out.
+
+- A request carries the program's name and the headers the caller gives. It keeps
+  no cookies, signs in nowhere, sends no referring page or language, and stores
+  and logs nothing. Callers decide what an address says about a person.
+- Any HTTP status is a `NetworkReply`, refusals included, so each app can word
+  what its servers mean. Only the first 64 KiB of a refusal's body is kept.
+- `NetworkError` means no whole answer came. Its own message never holds the
+  address. `explain_network_error` gives the same advice in every app.
+- The caller's `Cancellable` raises `IOError.CANCELLED`.
+
+| Error | Evidence |
+| --- | --- |
+| `BAD_ADDRESS` | Not an http or https address |
+| `OFFLINE` | The request failed while the system reports no network |
+| `UNREACHABLE` | No such server, or nothing listening there |
+| `INSECURE` | The certificate or encryption wasn't accepted. There is no way past it |
+| `TIMED_OUT` | 30 seconds of silence, or the client's own limit |
+| `INTERRUPTED` | The connection ended partway through a success |
+| `TOO_LARGE` | More than the client takes. The download stops there |
+
+The system's network state only explains a failure. It never stops a request,
+so a server on this computer works offline. Redirects are followed.
+libsoup does the work and stays out of the interface, so it can be replaced.
+The [tests](test/network.vala) use servers on this computer. Large downloads to
+a file, uploads and streams aren't covered yet.
+
 ## Build and test
 
 From the repository root, run `./check.sh --app core --strict`. To build and
 test directly, use Vala, a C compiler, Meson, Ninja and GLib 2.74 or newer
 with GObject, GIO and its Unix bindings. The [version tests](test/versions.vala)
-use JSON-GLib 1.6 or newer. The PackageKit and Wi-Fi fixtures use `dbus-daemon`.
-Install both on the test machine to exercise every module.
+use JSON-GLib 1.6 or newer, and the [download tests](test/network.vala) libsoup 3. The PackageKit and Wi-Fi fixtures use `dbus-daemon`.
+Install all three on the test machine to exercise every module.
 
 ```sh
 crimson-core/build.sh
@@ -146,14 +178,15 @@ meson test -C crimson-core/build --print-errorlogs
 ```
 
 [One Meson project](meson.build) supplies private static libraries for storage,
-JSON documents, commands, updates and Wi-Fi. The shell, utilities, Software, Planner, Council and
-Resources use relative links under `subprojects/` to build them locally. Preserve symbolic
+JSON documents, commands, updates, Wi-Fi and downloads. The shell, utilities, Software, Planner,
+Council, Resources, News and Weather use relative links under `subprojects/` to build them locally. Preserve symbolic
 links when copying the source tree. There is no separately installed library
-or download. Updating the command runner does not relink Writer.
+or download. Updating the command runner does not relink Writer. Downloads are built only
+for an app that sets `network=true`, so the others don't need libsoup.
 
 The packages of [Planner](../apps/planner/PKGBUILD), [Council](../apps/council/PKGBUILD)
 and [Resources](../apps/resources/PKGBUILD) stage just the record modules and
-their build files. The explicit `-Dtree` path for a detached checkout still
+their build files. [News](../apps/news/PKGBUILD) and [Weather](../apps/weather/PKGBUILD) add the download module. The explicit `-Dtree` path for a detached checkout still
 compiles a local record library.
 
 ## Working records

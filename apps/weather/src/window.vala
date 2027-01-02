@@ -1342,7 +1342,7 @@ public class WeatherWindow : Gtk.ApplicationWindow {
             var p = places.items[places.items.length - 1];
             forecasts.remove (p.key);
             shown = p;
-            problems.insert (p.key, "The forecast server couldn't be reached. Check the connection and try again.");
+            problems.insert (p.key, "The forecast server couldn't be reached because this computer is offline. Connect, then try again.");
             show_page ("place");
             break;
         default:

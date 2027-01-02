@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Open-Meteo's forecast and place search, through libsoup. Weather asks only for the place on screen, when the
+// Open-Meteo's forecast and place search, through crimson-core's NetworkClient. Weather asks only for the place on screen, when the
 // person opens it, adds it or refreshes it (and, while the window is open, when its forecast is over half an hour
 // old). A forecast request carries the place's coordinates rounded to two decimals (about a kilometre) and nothing
 // else about the person; a search carries what they typed. Both servers are settings: Open-Meteo's server software
@@ -18,16 +18,14 @@ public class OpenMeteo : Object {
     public const string DAILY = "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,uv_index_max";
     public const int DAYS = 7;
 
-    private Soup.Session session;
+    private Crimson.Core.NetworkClient client;
     public string forecast_server;
     public string search_server;
 
     public OpenMeteo (string? forecast_server = null, string? search_server = null) {
         this.forecast_server = trim (forecast_server ?? FORECAST_SERVER);
         this.search_server = trim (search_server ?? SEARCH_SERVER);
-        session = new Soup.Session ();
-        session.user_agent = AGENT;
-        session.timeout = 30;
+        client = Web.client (AGENT);
     }
 
     private static string trim (string s) {
@@ -71,7 +69,7 @@ public class OpenMeteo : Object {
 
     private async string fetch (string url, string who, Cancellable? cancel) throws Error {
         uint code;
-        var body = yield Web.get (session, url, who, cancel, out code);
+        var body = yield Web.get (client, url, who, cancel, out code);
         check (code, body, who);
         return body;
     }
@@ -104,33 +102,25 @@ public class OpenMeteo : Object {
 
 /// One request to a server, for the forecasts, the place search and the alerts.
 namespace Web {
+    /// A forecast is some 20 kB and a place's alerts seldom more than a few hundred: 4 MB and a minute are plenty.
+    internal Crimson.Core.NetworkClient client (string agent) {
+        return new Crimson.Core.NetworkClient (agent, 4 * 1024 * 1024, 60000);
+    }
+
     /// The answer's text and its code. Not being answered at all is an error in plain words.
-    internal async string get (Soup.Session session, string url, string who, Cancellable? cancel, out uint code) throws Error {
+    internal async string get (Crimson.Core.NetworkClient client, string url, string who, Cancellable? cancel, out uint code) throws Error {
         code = 0;
-        var msg = new Soup.Message ("GET", url);
-        if (msg == null) throw new NetError.FAILED ("The address of %s isn't usable. Check it in Settings.", who);
-        Bytes bytes;
         try {
-            bytes = yield session.send_and_read_async (msg, Priority.DEFAULT, cancel);
-        } catch (Error e) {
-            if (e is IOError.CANCELLED) throw e;
-            if (e is IOError.TIMED_OUT) throw new NetError.FAILED ("%s took too long to answer. Try again in a while.", capital (who));
-            throw new NetError.FAILED ("%s couldn't be reached. Check the connection and try again.", capital (who));
+            var reply = yield client.get (url, null, cancel);
+            code = reply.status;
+            return reply.text ();
+        } catch (Crimson.Core.NetworkError e) {
+            if (e is Crimson.Core.NetworkError.BAD_ADDRESS) throw new NetError.FAILED ("The address of %s isn't usable. Check it in Settings.", who);
+            throw new NetError.FAILED ("%s", Crimson.Core.explain_network_error (e, capital (who)));
         }
-        code = msg.status_code;
-        return text_of (bytes);
     }
 
     internal string capital (string s) { return s.substring (0, 1).up () + s.substring (1); }
-
-    private string text_of (Bytes b) {
-        unowned uint8[] d = b.get_data ();
-        var z = new uint8[d.length + 1];
-        Memory.copy (z, d, d.length);
-        z[d.length] = 0;
-        string t = (string) z;
-        return t.validate () ? t : t.make_valid ();
-    }
 }
 
 /// The last forecast of each place (~/.cache/crimson-weather/forecast-LAT_LON.json), so Weather shows it without the
