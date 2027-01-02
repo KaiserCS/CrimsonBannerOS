@@ -46,6 +46,7 @@ expect "shared command runner" "crimson-core/commands.vala" "core shell utilitie
 expect "shared update discovery" "crimson-core/updates.vala" "core shell utilities software"
 expect "PackageKit discovery" "crimson-core/packagekit.vala" "core shell utilities software"
 expect "sound" "crimson-core/sound.vala" "core shell utilities software models"
+expect "Wi-Fi" "crimson-core/wifi.vala" "core shell utilities software"
 expect "downloads" "crimson-core/network.vala" "core news weather"
 expect "linked Core build" "crimson-core/meson.build" "core council resources planner shell utilities software news weather models"
 expect "Core options" "crimson-core/meson_options.txt" "core council resources planner shell utilities software news weather models"

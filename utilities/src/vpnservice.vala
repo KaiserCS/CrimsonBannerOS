@@ -1,8 +1,35 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// VPNs through NetworkManager, for Settings → VPN. nmcli adds, changes and connects them, as for Wi-Fi; what a VPN is
+// VPNs through NetworkManager, for Settings → VPN. nmcli adds, changes and connects them; what a VPN is
 // and a password to remember go over NetworkManager's own D-Bus interface, because nmcli can't show a WireGuard
 // server and can only be given a password to keep on its command line, where other programs can see it.
 namespace Vpn {
+
+// nmcli escapes colons and backslashes in terse fields.
+private string[] nmcli_fields (string line) {
+    string[] fields = {};
+    var field = new StringBuilder ();
+    bool escaped = false;
+    for (int i = 0; i < line.length; i++) {
+        char c = line[i];
+        if (c == ':' && !escaped) {
+            fields += field.str;
+            field.truncate (0);
+        } else if (c == '\\' && !escaped) {
+            escaped = true;
+            continue;
+        } else field.append_c (c);
+        escaped = false;
+    }
+    fields += field.str;
+    return fields;
+}
+
+// The id in nmcli's "Connection 'name' (id) successfully added."
+private string added_connection (string said) throws Error {
+    int end = said.last_index_of (") successfully added"), start = end < 0 ? -1 : said.substring (0, end).last_index_of ("(");
+    if (start < 0) throw new IOError.INVALID_DATA ("NetworkManager didn't say which connection it added.");
+    return said.substring (start + 1, end - start - 1);
+}
 
 public class Service : Object {
     private const string NAME = "org.freedesktop.NetworkManager";
@@ -222,7 +249,7 @@ public class Service : Object {
             }
             return;
         }
-        // as with Wi-Fi: in a file only this person can read, never on a command line
+        // in a file only this person can read, never on a command line
         var secrets = Path.build_filename (Environment.get_user_runtime_dir (), "crimson-vpn-XXXXXX");
         int fd = FileUtils.mkstemp (secrets);
         if (fd < 0) throw new IOError.FAILED ("Couldn’t hand over the password.");

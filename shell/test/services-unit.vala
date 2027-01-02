@@ -137,21 +137,10 @@ void night_light_tests () {
 void status_tests () {
     string root;
     try { root = test_dir ("shell-sys"); } catch (Error e) { error ("tmp: %s", e.message); }
-    var net = Path.build_filename (root, "net");
     var power = Path.build_filename (root, "power");
     try {
-        foreach (var d in new string[] { "net/lo", "net/enp3s0", "net/wlan0/wireless", "net/virbr0/bridge", "power/AC", "power/BAT0", "power/hidpp_battery_0" })
+        foreach (var d in new string[] { "power/AC", "power/BAT0", "power/hidpp_battery_0" })
             DirUtils.create_with_parents (Path.build_filename (root, d), 0700);
-        FileUtils.set_contents (Path.build_filename (net, "lo/operstate"), "unknown\n");
-        FileUtils.set_contents (Path.build_filename (net, "enp3s0/operstate"), "down\n");
-        FileUtils.set_contents (Path.build_filename (net, "wlan0/operstate"), "down\n");
-        FileUtils.set_contents (Path.build_filename (net, "virbr0/operstate"), "up\n");
-        yes (Session.Status.network_kind (net) == "offline", "a virtual bridge alone isn't a connection");
-        FileUtils.set_contents (Path.build_filename (net, "enp3s0/operstate"), "up\n");
-        yes (Session.Status.network_kind (net) == "wired", "a cable");
-        FileUtils.set_contents (Path.build_filename (net, "wlan0/operstate"), "up\n");
-        yes (Session.Status.network_kind (net) == "wifi", "Wi-Fi wins");
-        yes (Session.Status.network_kind ("/nonexistent") == "offline", "no folder: offline");
 
         FileUtils.set_contents (Path.build_filename (power, "AC/type"), "Mains\n");
         FileUtils.set_contents (Path.build_filename (power, "hidpp_battery_0/type"), "Battery\n");

@@ -32,6 +32,8 @@ if not meson.is_subproject() or get_option('desktop_services')
   discovery = static_library('crimson-updates', 'updates.vala', 'packagekit.vala',
     build_by_default: not meson.is_subproject(), dependencies: [storage_dep, commands_dep])
   updates_dep = declare_dependency(link_with: discovery, include_directories: headers, dependencies: [storage_dep, commands_dep])
+  wireless = static_library('crimson-wifi', 'wifi.vala', build_by_default: not meson.is_subproject(), dependencies: base + [posix])
+  wifi_dep = declare_dependency(link_with: wireless, include_directories: headers, dependencies: base)
   if json.found()
     sound = static_library('crimson-sound', 'sound.vala', build_by_default: not meson.is_subproject(),
       dependencies: [commands_dep, json])
@@ -61,7 +63,9 @@ programs = [unit, diagnostics, recovery, commands, updates]
 if find_program('dbus-daemon', required: false).found()
   packagekit = executable('core-packagekit', 'test/packagekit.vala', dependencies: updates_dep)
   test('PackageKit discovery on a private bus', packagekit, env: ['GIO_USE_VFS=local', 'G_DEBUG=fatal-warnings'])
-  programs += [packagekit]
+  wifi = executable('core-wifi', 'test/wifi.vala', dependencies: wifi_dep)
+  test('Wi-Fi with a stand-in NetworkManager on a private bus', wifi, env: ['GIO_USE_VFS=local', 'G_DEBUG=fatal-warnings'])
+  programs += [packagekit, wifi]
 endif
 if json.found()
   versions = executable('core-versions', 'test/versions.vala', dependencies: documents_dep)
