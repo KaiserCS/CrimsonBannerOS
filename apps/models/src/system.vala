@@ -50,51 +50,25 @@ namespace Models.Assistant {
         }
     }
 
-    // Pass only fixed actions and validated percentages to the desktop's audio tool.
-    private async string pactl (string action, string? value, Cancellable cancel) throws Error {
-        cancel.set_error_if_cancelled ();
-        string[] argv = { "pactl", action, "@DEFAULT_SINK@" };
-        if (value != null) argv += value;
-        var child = new Subprocess.newv (argv, SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE);
-        uint timer = 0;
-        timer = Timeout.add_seconds (3, () => {
-            timer = 0;
-            child.force_exit ();
-            return Source.REMOVE;
-        });
-        try {
-            string output;
-            yield child.communicate_utf8_async (null, cancel, out output, null);
-            if (!child.get_successful ()) throw new IOError.FAILED ("Audio request failed.");
-            return output;
-        } catch (Error e) {
-            if (cancel.is_cancelled ()) child.force_exit ();
-            throw e;
-        } finally {
-            if (timer != 0) Source.remove (timer);
-        }
-    }
-
     private async string sound (string action, Cancellable cancel, int level = 0) {
-        if (Environment.find_program_in_path ("pactl") == null) return "Install libpulse to control sound with pactl.";
+        var output = new Crimson.Core.Sound ();
+        if (!output.available) return "Install libpulse to control sound with pactl.";
         try {
             if (action == "mute" || action == "unmute") {
-                yield pactl ("set-sink-mute", action == "mute" ? "1" : "0", cancel);
+                yield output.set_muted (action == "mute", Crimson.Core.SoundKind.OUTPUT, "", cancel);
                 return action == "mute" ? "Sound muted." : "Sound unmuted.";
             }
             if (action != "set") {
-                var output = yield pactl ("get-sink-volume", null, cancel);
-                MatchInfo match;
-                if (!/([0-9]+)%/.match (output, 0, out match)) return "Couldn’t read the current volume.";
-                level = int.parse (match.fetch (1));
+                level = (yield output.level (Crimson.Core.SoundKind.OUTPUT, "", cancel)).percent;
                 if (action == "read") return "Volume is %d%%.".printf (level);
                 if (action == "up" && level >= 100) return "Volume is already at or above 100%.";
                 // a level already above 100% comes down a step at a time too
-                level = action == "up" ? int.min (100, level + 5) : int.max (0, level - 5);
+                level = action == "up" ? int.min (100, level + 5) : (level - 5).clamp (0, Crimson.Core.Sound.LOUDEST);
             }
-            yield pactl ("set-sink-volume", "%d%%".printf (level), cancel);
+            yield output.set_level (level, Crimson.Core.SoundKind.OUTPUT, "", cancel);
             return "Volume set to %d%%.".printf (level);
-        } catch (Error e) { return "Couldn’t access the volume. Check your sound output in Settings."; }
+        } catch (Crimson.Core.SoundError.UNREADABLE e) { return "Couldn’t read the current volume."; }
+        catch (Error e) { return "Couldn’t access the volume. Check your sound output in Settings."; }
     }
 
     private string? settings_page (string text) {

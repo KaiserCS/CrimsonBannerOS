@@ -42,9 +42,10 @@ programs = static_library('session-apps', settingsindex, 'session/apps.vala', 's
 crimson_core = subproject('crimson-core')
 runner = crimson_core.get_variable('commands_dep')
 updates = crimson_core.get_variable('updates_dep')
+sound = crimson_core.get_variable('sound_dep')
 devices = static_library('session-devices', 'session/status.vala', 'session/soundvolume.vala',
   'session/keyboardlight.vala',
-  'session/tablet.vala', 'session/nightlight.vala', link_with: prefs, dependencies: base + [runner])
+  'session/tablet.vala', 'session/nightlight.vala', link_with: prefs, dependencies: base + [sound])
 windows = static_library('session-windows', 'session/windows.vala', 'session/desktops.vala',
   'session/comp.vala', 'session/switching.vala', 'session/idle.vala', 'session/cliphistory.vala',
   link_with: [prefs, devices], dependencies: base)
@@ -60,7 +61,7 @@ tiles = static_library('session-tiles', holidays, forecast, quotes, 'session/til
 browser = static_library('session-browser', windowsdrive, 'session/browserdata.vala',
   'session/browserimport.vala', 'session/diagnostics.vala', link_with: prefs, dependencies: base)
 appearance = static_library('session-appearance', 'session/sessionenv.vala', 'session/lookandfeel.vala',
-  'session/sounds.vala', link_with: prefs, dependencies: base + [runner])
+  'session/sounds.vala', link_with: prefs, dependencies: base + [sound])
 icons = static_library('session-icons', 'session/icontiles.vala',
   link_with: [prefs, programs, appearance], dependencies: base)
 services = static_library('session-services', 'session/lockpassword.vala', 'session/net.vala',
@@ -123,7 +124,7 @@ if get_option('app')
     'src/tasklight.vala', 'src/switcher.vala', 'src/taskview.vala', 'src/notify.vala', 'src/tiles.vala', 'src/notetile.vala', 'src/tileart.vala', 'src/stationarytile.vala', 'src/tray.vala', 'src/touch.vala', 'src/lock.vala', 'src/snapassist.vala', 'src/windowpicture.vala', 'src/windowcard.vala', 'src/desktoptray.vala', 'src/sign.vala', 'src/icontiles.vala', 'src/drives.vala', 'src/background.vala', 'src/pam.c',
     link_with: [prefs, programs, devices, windows, taskbar, desktop, recent, tiles,
                 browser, appearance, icons, services, settings],
-    dependencies: base + [updates, gtk, meson.get_compiler('c').find_library('dl', required: false)], install: true)
+    dependencies: base + [updates, sound, gtk, meson.get_compiler('c').find_library('dl', required: false)], install: true)
   # test/in-session.sh's key presser (Alt+Tab held, Super+Tab): a virtual keyboard of our own, not installed
   executable('keys', 'test/keys.c', dependencies: [dependency('wayland-client'), dependency('xkbcommon')])
 endif

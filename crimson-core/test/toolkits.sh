@@ -7,6 +7,8 @@ for name in crimson-core crimson-commands crimson-updates; do
     test -s "$name.vapi"
     test -s "$name.h"
 done
+# built where JSON-GLib is
+if [ -e libcrimson-sound.a ]; then test -s crimson-sound.vapi && test -s crimson-sound.h; fi
 if grep -Ei '(Gtk|Gdk|Crimson[._]?UI|Crimson[._]?Gtk)' crimson-*.vapi crimson-*.h; then
     echo 'Graphical types in the core API' >&2
     exit 1

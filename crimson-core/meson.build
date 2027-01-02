@@ -32,6 +32,11 @@ if not meson.is_subproject() or get_option('desktop_services')
   discovery = static_library('crimson-updates', 'updates.vala', 'packagekit.vala',
     build_by_default: not meson.is_subproject(), dependencies: [storage_dep, commands_dep])
   updates_dep = declare_dependency(link_with: discovery, include_directories: headers, dependencies: [storage_dep, commands_dep])
+  if json.found()
+    sound = static_library('crimson-sound', 'sound.vala', build_by_default: not meson.is_subproject(),
+      dependencies: [commands_dep, json])
+    sound_dep = declare_dependency(link_with: sound, include_directories: headers, dependencies: [commands_dep, json])
+  endif
 endif
 
 if meson.is_subproject()
@@ -61,7 +66,9 @@ endif
 if json.found()
   versions = executable('core-versions', 'test/versions.vala', dependencies: documents_dep)
   test('JSON versions, comparisons and recent documents', versions)
-  programs += [versions]
+  sounds = executable('core-sound', 'test/sound.vala', dependencies: sound_dep)
+  test('volume, devices and changes with a stand-in sound server', find_program('sh'), args: [files('test/sound.sh'), sounds])
+  programs += [versions, sounds]
 endif
 if soup.found()
   downloads = executable('core-network', 'test/network.vala', dependencies: network_dep)
