@@ -10,15 +10,13 @@ public class AlertService : Object {
     public const string AGENT = "CrimsonWeather/1.0";
     private const string WHO = "the National Weather Service";
 
-    private Soup.Session session;
+    private Crimson.Core.NetworkClient client;
     private string server;
 
     /// `server`: the tests' stand-in.
     public AlertService (string server = SERVER) {
         this.server = server;
-        session = new Soup.Session ();
-        session.user_agent = AGENT;
-        session.timeout = 30;
+        client = Web.client (AGENT);
     }
 
     /// Whether the service could look after a place: from American Samoa to Alaska, and from Palau east to the Virgin
@@ -35,7 +33,7 @@ public class AlertService : Object {
     public async string? alerts (Place p, Cancellable? cancel = null) throws Error {
         if (!near (p)) return null;
         uint code;
-        var body = yield Web.get (session, url (server, p), WHO, cancel, out code);
+        var body = yield Web.get (client, url (server, p), WHO, cancel, out code);
         if (code == 400 && outside (body)) return null;
         OpenMeteo.check (code, body, WHO);
         return body;

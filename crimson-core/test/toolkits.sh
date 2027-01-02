@@ -13,6 +13,11 @@ if grep -Ei '(Gtk|Gdk|Crimson[._]?UI|Crimson[._]?Gtk)' crimson-*.vapi crimson-*.
     echo 'Graphical types in the core API' >&2
     exit 1
 fi
+# The library behind downloads can change without changing its callers.
+if grep -s 'Soup' crimson-network.vapi; then
+    echo 'libsoup types in the core API' >&2
+    exit 1
+fi
 for program in "$@"; do
     libraries=$(ldd "$program")
     if printf '%s\n' "$libraries" | grep -Ei 'lib(gtk|gdk|crimson[-_]?(ui|gtk))|not found'; then

@@ -15,6 +15,15 @@ if json.found()
   documents_dep = declare_dependency(link_with: documents, include_directories: headers, dependencies: [storage_dep, json])
 endif
 
+if not meson.is_subproject() or get_option('network')
+  soup = dependency('libsoup-3.0', required: meson.is_subproject())
+endif
+if (not meson.is_subproject() or get_option('network')) and soup.found()
+  network = static_library('crimson-network', 'network.vala', dependencies: base + [soup],
+    build_by_default: not meson.is_subproject())
+  network_dep = declare_dependency(link_with: network, include_directories: headers, dependencies: base + [soup])
+endif
+
 if not meson.is_subproject() or get_option('desktop_services')
   posix = meson.get_compiler('vala').find_library('posix')
   runner = static_library('crimson-commands', 'commands.vala', build_by_default: not meson.is_subproject(),
@@ -60,5 +69,10 @@ if json.found()
   sounds = executable('core-sound', 'test/sound.vala', dependencies: sound_dep)
   test('volume, devices and changes with a stand-in sound server', find_program('sh'), args: [files('test/sound.sh'), sounds])
   programs += [versions, sounds]
+endif
+if soup.found()
+  downloads = executable('core-network', 'test/network.vala', dependencies: network_dep)
+  test('downloads, limits and failures with stand-in servers', downloads, env: ['GIO_USE_VFS=local', 'G_DEBUG=fatal-warnings'])
+  programs += [downloads]
 endif
 test('toolkit-independent API and runtime', find_program('sh'), args: [files('test/toolkits.sh')] + programs)
