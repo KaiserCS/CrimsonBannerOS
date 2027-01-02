@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The network, through libsoup: each feed asked for at its own address, one at a time, only when a person adds a
+// The network, through crimson-core's NetworkClient: each feed asked for at its own address, one at a time, only when a person adds a
 // feed or checks, or (if they leave it on) when News opens and every hour while it's open. Every request says it's
 // News and nothing about the person: no cookies, no account. A feed that hasn't changed since last time answers
 // "not modified" (its ETag and Last-Modified are sent back), so nothing is downloaded again.
@@ -37,16 +37,15 @@ public class Fetcher : Object {
     public const string AGENT = "CrimsonNews/1.0 (Crimson Banner OS; +https://github.com/KaiserCS/CrimsonBannerOS)";
     /// The most a feed may be (a feed is text; a few hundred kilobytes is usual).
     public const int64 MAX_SIZE = 8 * 1024 * 1024;
-    private Soup.Session session;
+    private Crimson.Core.NetworkClient client;
     /// Tests: every request goes here instead (scheme and host replaced), with no proxy.
     private string? stand_in;
 
     public Fetcher (string? stand_in = null) {
         this.stand_in = stand_in;
-        session = new Soup.Session ();
-        session.user_agent = AGENT;
-        session.timeout = 30;
-        if (stand_in != null) session.proxy_resolver = null;
+        // a feed near the limit, on a slow connection, still has time to come
+        client = new Crimson.Core.NetworkClient (AGENT, MAX_SIZE, 300000);
+        if (stand_in != null) client.skip_proxy ();
     }
 
     private string target (string url) throws Error {
@@ -58,58 +57,35 @@ public class Fetcher : Object {
 
     /// What an address answers; with an ETag or a date from last time, perhaps only that nothing changed.
     public async Answer request (string url, string etag = "", string modified = "", Cancellable? c = null) throws Error {
-        var msg = new Soup.Message ("GET", target (url));
-        if (msg == null) throw new NetError.BAD_ADDRESS ("%s isn't an address News can use.", url);
-        var h = msg.request_headers;
-        h.replace ("Accept", "application/rss+xml, application/atom+xml, application/rdf+xml;q=0.9, application/xml;q=0.8, text/xml;q=0.8, text/html;q=0.5, */*;q=0.1");
-        if (etag.length > 0) h.replace ("If-None-Match", etag);
-        if (modified.length > 0) h.replace ("If-Modified-Since", modified);
-        InputStream input;
-        try { input = yield session.send_async (msg, Priority.DEFAULT, c); }
-        catch (Error e) {
-            if (e is IOError.CANCELLED) throw e;
-            throw new NetError.FAILED ("%s couldn't be reached. Check that this computer is online, then try again.", Feeds.host_of (url));
+        var h = new HashTable<string, string> (str_hash, str_equal);
+        h.insert ("Accept", "application/rss+xml, application/atom+xml, application/rdf+xml;q=0.9, application/xml;q=0.8, text/xml;q=0.8, text/html;q=0.5, */*;q=0.1");
+        if (etag.length > 0) h.insert ("If-None-Match", etag);
+        if (modified.length > 0) h.insert ("If-Modified-Since", modified);
+        Crimson.Core.NetworkReply reply;
+        try { reply = yield client.get (target (url), h, c); }
+        catch (Crimson.Core.NetworkError e) {
+            var host = Feeds.host_of (url);
+            if (e is Crimson.Core.NetworkError.BAD_ADDRESS) throw new NetError.BAD_ADDRESS ("%s isn't an address News can use.", url);
+            if (e is Crimson.Core.NetworkError.TOO_LARGE) throw new NetError.TOO_LARGE ("%s sent more than a feed should be (8 MB), so News stopped.", host);
+            throw new NetError.FAILED ("%s", Crimson.Core.explain_network_error (e, host));
         }
         var answer = new Answer ();
-        answer.url = stand_in == null ? msg.get_uri ().to_string () : url;
-        if (msg.status_code == 304) {
+        answer.url = stand_in == null ? reply.url : url;
+        if (reply.status == 304) {
             answer.unchanged = true;
             answer.etag = etag;
             answer.modified = modified;
-            try { input.close (); } catch (Error e) { }
             return answer;
         }
-        check (msg, url);
-        var r = msg.response_headers;
-        if (r.get_encoding () == Soup.Encoding.CONTENT_LENGTH && r.get_content_length () > MAX_SIZE) throw too_large (url);
-        answer.etag = r.get_one ("ETag") ?? "";
-        answer.modified = r.get_one ("Last-Modified") ?? "";
-        var got = new ByteArray ();
-        var buf = new uint8[65536];
-        try {
-            while (true) {
-                var n = yield input.read_async (buf, Priority.DEFAULT, c);
-                if (n <= 0) break;
-                got.append (buf[0:(int) n]);
-                if (got.len > MAX_SIZE) throw too_large (url);
-            }
-        } catch (IOError e) {
-            if (e is IOError.CANCELLED) throw e;
-            throw new NetError.FAILED ("The connection to %s broke off. Try again in a while.", Feeds.host_of (url));
-        } finally {
-            try { input.close (); } catch (Error e) { }
-        }
-        answer.data = got.steal ();
+        check (reply.status, url);
+        answer.etag = reply.header ("ETag");
+        answer.modified = reply.header ("Last-Modified");
+        answer.data = reply.body;
         return answer;
     }
 
-    private static Error too_large (string url) {
-        return new NetError.TOO_LARGE ("%s sent more than a feed should be (8 MB), so News stopped.", Feeds.host_of (url));
-    }
-
     /// A refusal in plain words, with the site's code.
-    private static void check (Soup.Message msg, string url) throws Error {
-        uint code = msg.status_code;
+    private static void check (uint code, string url) throws Error {
         if (code >= 200 && code < 300) return;
         var host = Feeds.host_of (url);
         if (code == 503 || code == 429) throw new NetError.BUSY ("%s is busy, or turning programs away for now (%u). News will try again later.", host, code);

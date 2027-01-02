@@ -90,7 +90,7 @@ Weather is Vala and GTK 4 on Crimson Banner's GTK theme (`crimson-gtk/`), like A
 |---|---|
 | `src/forecast.vala` | the forecast read from the server's JSON; the WMO weather codes in words; units; clocks |
 | `src/places.vala`, `src/settings.vala` | places (found, typed as coordinates, kept) and the settings |
-| `src/openmeteo.vala` | the forecast and place search servers (libsoup), and the kept forecasts |
+| `src/openmeteo.vala` | the forecast and place search servers (through [crimson-core's client](../../crimson-core/README.md#downloads)), and the kept forecasts |
 | `src/alerts.vala` | the official alerts read from the service's JSON and from the kept file; Voice Assistant is built with this file too |
 | `src/nws.vala` | the National Weather Service's server, and the kept alerts |
 | `src/glyph.vala` | the weather pictures, drawn with cairo as line icons in the text's colour |

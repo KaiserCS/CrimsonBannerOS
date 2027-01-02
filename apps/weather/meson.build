@@ -7,15 +7,24 @@ project('crimson-weather', ['vala', 'c'], version: '1.0.0', license: 'GPL-3.0-or
 
 cc = meson.get_compiler('c')
 base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), dependency('gio-2.0'),
-        dependency('json-glib-1.0', version: '>= 1.6'), dependency('libsoup-3.0'), dependency('cairo'),
+        dependency('json-glib-1.0', version: '>= 1.6'), dependency('cairo'),
         cc.find_library('m', required: false)]
+
+# one shared client for downloads, as the other apps get it. -Dtree: a detached checkout compiles its own copy.
+if get_option('tree') == '../..'
+  crimson_core = subproject('crimson-core', default_options: ['desktop_services=false', 'network=true'])
+  base += crimson_core.get_variable('network_dep')
+else
+  network = configure_file(input: get_option('tree') / 'crimson-core/network.vala', output: 'core-network.vala', copy: true)
+  base += declare_dependency(link_with: static_library('weather-network', network, dependencies: base + [dependency('libsoup-3.0')]))
+endif
 
 # the forecast, places, settings, the server and the pictures: no GTK, so the tests run anywhere
 model = files('src/forecast.vala', 'src/places.vala', 'src/settings.vala', 'src/openmeteo.vala', 'src/alerts.vala',
               'src/nws.vala', 'src/sample.vala',
               'src/glyph.vala')
 
-unit = executable('weather-unit', model, 'test/unit.vala', dependencies: base)
+unit = executable('weather-unit', model, 'test/unit.vala', dependencies: base + [dependency('libsoup-3.0')])
 test('forecasts, places, units, settings, pictures and the server (through a stand-in server)', unit, timeout: 60)
 
 if get_option('app')

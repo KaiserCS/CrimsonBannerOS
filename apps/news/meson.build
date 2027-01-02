@@ -6,13 +6,22 @@ project('crimson-news', ['vala', 'c'], version: '1.0.0', license: 'GPL-3.0-or-la
   default_options: ['warning_level=1', 'buildtype=debugoptimized'], meson_version: '>= 0.60')
 
 base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), dependency('gio-2.0'),
-        dependency('json-glib-1.0', version: '>= 1.6'), dependency('libsoup-3.0'), dependency('libxml-2.0'),
+        dependency('json-glib-1.0', version: '>= 1.6'), dependency('libxml-2.0'),
         meson.get_compiler('vala').find_library('posix')]
+
+# one shared client for downloads, as the other apps get it. -Dtree: a detached checkout compiles its own copy.
+if get_option('tree') == '../..'
+  crimson_core = subproject('crimson-core', default_options: ['desktop_services=false', 'network=true'])
+  base += crimson_core.get_variable('network_dep')
+else
+  network = configure_file(input: get_option('tree') / 'crimson-core/network.vala', output: 'core-network.vala', copy: true)
+  base += declare_dependency(link_with: static_library('news-network', network, dependencies: base + [dependency('libsoup-3.0')]))
+endif
 
 # feeds, articles, what's kept and the network: no GTK, so the tests run anywhere
 model = files('src/feed.vala', 'src/article.vala', 'src/store.vala', 'src/fetch.vala', 'src/samples.vala')
 
-unit = executable('news-unit', model, 'test/unit.vala', dependencies: base)
+unit = executable('news-unit', model, 'test/unit.vala', dependencies: base + [dependency('libsoup-3.0')])
 test('feeds, articles, what is kept, and the network (through a stand-in server)', unit, timeout: 120)
 
 if get_option('app')

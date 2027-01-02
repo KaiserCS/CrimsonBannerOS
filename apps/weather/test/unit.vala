@@ -78,6 +78,7 @@ async void server_test () throws Error {
         else if (path == "/bad/v1/forecast") Stand.reply (msg, 400, """{"error":true,"reason":"Latitude must be in range of -90 to 90°. Given: 91.0."}""");
         else if (path == "/busy/v1/forecast") Stand.reply (msg, 503, "<html>busy</html>");
         else if (path == "/slow-down/v1/forecast") Stand.reply (msg, 429, """{"error":true,"reason":"Daily API request limit exceeded."}""");
+        else if (path == "/endless/v1/forecast") Stand.reply (msg, 200, string.nfill (4 * 1024 * 1024 + 1, ' '));
         else Stand.reply (msg, 404, "{}");
     });
 
@@ -145,6 +146,12 @@ async void server_test () throws Error {
         yield service.alerts (new Place ("Denver", 39.74, -104.98));
         error ("a refusal read as no alerts");
     } catch (NetError e) { yes (e.message.has_prefix ("The National Weather Service") && e.message.contains ("(400)"), e.message); }
+
+    // far more than a forecast
+    try {
+        yield new OpenMeteo (stand.base_url + "/endless", stand.base_url).forecast (place);
+        error ("too much");
+    } catch (NetError e) { yes (e.message.has_prefix ("The forecast server sent more than expected"), e.message); }
 
     // a server that isn't there (nothing listens on port 1)
     try {
