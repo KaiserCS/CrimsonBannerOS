@@ -703,6 +703,11 @@ public class Organization : Object {
         var o = root.get_object ();
         if (J.s (o, "format") != FORMAT) throw new CouncilError.REFUSED ("This isn't a Council file.");
         Crimson.Core.document_version (o, "format_version", FORMAT_VERSION, 1);
+        // A damaged list is refused. Opened as an empty one, the next save would write the loss back.
+        bool whole = o.has_member ("members") && o.get_member ("members").get_node_type () == Json.NodeType.ARRAY;
+        if (whole) foreach (var n in o.get_array_member ("members").get_elements ())
+            whole = whole && n.get_node_type () == Json.NodeType.OBJECT;
+        if (!whole) throw new Crimson.Core.DocumentError.INVALID_FORMAT ("The member list is missing or damaged.");
         var org = new Organization (J.s (o, "name", "Organisation"));
         org.recorder = J.s (o, "recorder");
         org.counters = J.map (o, "counters");

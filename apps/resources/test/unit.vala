@@ -199,6 +199,7 @@ void the_file () throws Error {
     check (t.standing (t.items[7], "2026-12-15") == Standing.SHORT, "seed potatoes are short");
     check (t.standing (t.items[6], "2026-12-15") == Standing.SURPLUS, "fabric is more than needed");
     try { Store.from_json ("{\"format\": \"crimson-council\"}"); check (false, "another app's file"); } catch (Error e) { }
+    first_file ();
     try { Store.from_json ("{\"format\": \"crimson-resources\", \"version\": 9}"); check (false, "a newer file"); }
     catch (Error e) { check (e.message.contains ("newer"), "a newer file says so"); }
     FileUtils.remove (s.path);
@@ -785,6 +786,28 @@ void reviews () throws Error {
     held.add_place ("Warehouse");
     try { legacy.accept (held); check (false, "accepted a stale review"); } catch (IOError.BUSY e) {}
     check (held.broken_at () == 0 && held.movements.length == 1 && held.on_hand (steel.id) == 35, "only the recorded movement changed stock");
+}
+
+/// As Resources' first version wrote it. A damaged item list is refused and kept, never opened as an empty one.
+void first_file () throws Error {
+    var dir = DirUtils.make_tmp ("resources-file-XXXXXX");
+    var file = Path.build_filename (dir, "first.resources.json");
+    var first = """{"format":"crimson-resources","version":1,"council":"First","region":"","plan-file":"","handlers":["The organisation"],"periods":[],"places":[],"items":[],"movements":[]}""";
+    FileUtils.set_contents (file, first);
+    var early = Store.load (file);
+    check (early.council == "First" && Crimson.Core.read_text (file) == first, "opening leaves the first version's file alone");
+    early.save ();
+    early.save ();
+    check (Store.load (file).to_json () == early.to_json (), "saved twice, the same record");
+    foreach (var items in new string[] { "", "\"items\":null,", "\"items\":{},", "\"items\":[null]," }) {
+        var damaged = first.replace ("\"items\":[],", items);
+        FileUtils.set_contents (file, damaged);
+        try { Store.load (file); check (false, "damaged items opened"); }
+        catch (Crimson.Core.DocumentError.INVALID_FORMAT e) { }
+        check (Crimson.Core.read_text (file) == damaged, "a damaged file is kept");
+    }
+    FileUtils.remove (file);
+    DirUtils.remove (dir);
 }
 
 void commitments () throws Error {
