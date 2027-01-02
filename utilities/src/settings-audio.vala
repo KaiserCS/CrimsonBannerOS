@@ -31,6 +31,7 @@ internal class AudioControls : Gtk.Box {
     private bool sending = false;
     private uint send_later = 0;
     private uint read_later = 0;
+    private Cancellable? reading;
     private int64 sent_at = 0;
 
     private Subprocess? watcher = null;
@@ -53,7 +54,12 @@ internal class AudioControls : Gtk.Box {
             return;
         }
         map.connect (() => { read.begin (); watch.begin (); });
-        unmap.connect (() => { stop (ref watcher); stop_listening (); });
+        unmap.connect (() => {
+            stop (ref watcher);
+            stop_listening ();
+            if (read_later != 0) { Source.remove (read_later); read_later = 0; }
+            if (reading != null) reading.cancel ();
+        });
     }
 
     private static void stop (ref Subprocess? process) {
@@ -61,17 +67,15 @@ internal class AudioControls : Gtk.Box {
         process = null;
     }
 
-    private async string pactl (string[] args) throws Error {
+    private async string pactl (string[] args, Cancellable? cancel = null) throws Error {
         string[] argv = { "pactl" };
         foreach (var arg in args) argv += arg;
-        var p = new Subprocess.newv (argv, SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_PIPE);
-        uint timeout = 0;
-        timeout = Timeout.add_seconds (5, () => { timeout = 0; p.force_exit (); return Source.REMOVE; });
-        string? output, error;
-        try { yield p.communicate_utf8_async (null, null, out output, out error); }
-        finally { if (timeout != 0) Source.remove (timeout); }
-        if (!p.get_successful ()) throw new IOError.FAILED ((error ?? "").strip () != "" ? error.strip () : "The audio service did not respond.");
-        return (output ?? "").strip ();
+        var result = yield Crimson.Core.run_command (argv, 5000, Crimson.Core.CommandFlags.NONE, cancel);
+        if (result.exit_code != 0) {
+            var reason = result.diagnostics.strip ();
+            throw new IOError.FAILED ("%s", reason != "" ? reason : "The audio service did not respond (exit %d).".printf (result.exit_code));
+        }
+        return result.output.strip ();
     }
 
     /// Changes made anywhere, read again a moment after the last one.
@@ -92,11 +96,15 @@ internal class AudioControls : Gtk.Box {
     }
 
     private async void read () {
+        // Only the latest device list belongs on screen. Never cancel a write.
+        if (reading != null) reading.cancel ();
+        var query = new Cancellable ();
+        reading = query;
         try {
             if (Environment.find_program_in_path ("pactl") == null)
                 throw new IOError.NOT_FOUND ("Install pactl to manage audio devices.");
             var parser = new Json.Parser ();
-            parser.load_from_data (yield pactl ({ "--format=json", "list", kind + "s" }));
+            parser.load_from_data (yield pactl ({ "--format=json", "list", kind + "s" }, query));
             var root = parser.get_root ();
             if (root == null || root.get_node_type () != Json.NodeType.ARRAY)
                 throw new IOError.INVALID_DATA ("The audio service returned an unreadable device list.");
@@ -116,7 +124,8 @@ internal class AudioControls : Gtk.Box {
                 device.volume = int.parse (channels.get_object_member (keys.data).get_string_member_with_default ("value_percent", "0%"));
                 found += device;
             }
-            string now = found.length > 0 ? yield pactl ({ "get-default-" + kind }) : "";
+            string now = found.length > 0 ? yield pactl ({ "get-default-" + kind }, query) : "";
+            if (query.is_cancelled ()) return;
             // the slider in someone's hand isn't moved under them
             if (wanted >= 0 || sending || GLib.get_monotonic_time () - sent_at < 300 * TimeSpan.MILLISECOND) return;
             bool same = picker != null && found.length == devices.length && now == current;
@@ -126,7 +135,11 @@ internal class AudioControls : Gtk.Box {
             if (!same) build ();
             else show_device ();
             note.label = found.length == 0 ? "No %s devices are available.".printf (heading.down ()) : "";
-        } catch (Error e) { note.label = e.message; }
+        } catch (Error e) {
+            if (!query.is_cancelled ()) note.label = e.message;
+        } finally {
+            if (reading == query) reading = null;
+        }
     }
 
     private AudioDevice? device () {

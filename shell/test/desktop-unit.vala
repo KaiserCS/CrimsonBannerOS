@@ -136,17 +136,19 @@ void drives_and_background_tests () {
          && Session.Drives.size_text (8000000000) == "7.5 GB", "sizes as Files shows them");
 
     // the system's updates
-    var u = Session.Updates.parse_check_updates ("zlib 1.3-1 -> 1.3.1-1\nlinux 6.17.1-1 -> 6.17.2-1\n\nnot a line\n");
-    yes (u.length == 2 && u[0].name == "linux" && u[0].version == "6.17.2-1" && u[0].summary == "6.17.1-1 → 6.17.2-1",
-         "checkupdates' lines, by name");
-    var pk = Session.Updates.from_packagekit (Session.Updates.INFO_SECURITY, "openssl;3.0.15-1;x86_64;updates", "TLS");
-    yes (pk.name == "openssl" && pk.version == "3.0.15-1" && pk.security, "a PackageKit package id");
-    yes (Session.Updates.ready_text (u) == "2 updates are ready." && Session.Updates.ready_text ({ pk }) == "1 update is ready, 1 for security.",
+    var pk = new Crimson.Core.PackageUpdate ();
+    pk.security = true;
+    Crimson.Core.PackageUpdate[] regular = { new Crimson.Core.PackageUpdate (), new Crimson.Core.PackageUpdate () };
+    yes (Session.Updates.ready_text (regular) == "2 updates are ready."
+         && Session.Updates.ready_text ({ pk }) == "1 update is ready, 1 for security.",
          "what the notification says");
     var at = new DateTime.local (2026, 12, 11, 9, 0, 0);
     yes (Session.Updates.due (null, at) && !Session.Updates.due ("2026-12-10T22:00:00", at)
          && Session.Updates.due ("2026-12-10T12:59:59.1234567", at) && Session.Updates.stamp (at) == "2026-12-11T09:00:00",
          "once a day (20 hours), in .NET's local format");
+    yes (Session.Updates.settled (Crimson.Core.UpdateState.FRESH) && Session.Updates.settled (Crimson.Core.UpdateState.CACHED)
+         && Session.Updates.settled (Crimson.Core.UpdateState.UNAVAILABLE) && !Session.Updates.settled (Crimson.Core.UpdateState.OFFLINE)
+         && !Session.Updates.settled (Crimson.Core.UpdateState.FAILED), "a failed or offline look is made again");
 
     // the portal's settings: written once, never over the person's own
     try {

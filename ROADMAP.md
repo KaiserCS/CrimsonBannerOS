@@ -127,6 +127,35 @@ The owner set this order. Each step should be useful even if the next takes long
 - Crimson Online and Terminal come last. WebKit's WPE port may do without GTK. VTE needs GTK, so Terminal needs a view
   of our own or stays on it.
 
+### Crimson Core development after Monoceros
+
+The first Core changes target testing builds from `main`. Keep
+[27.1.x](#stable-and-testing-releases) on fixes only. Test each service
+with its real callers before extending it to another application.
+
+1. **Update discovery.** [Settings and the shell](crimson-core/README.md#update-discovery)
+   share read-only Arch and PackageKit results and the last verified time.
+   [Arch](crimson-core/test/updates.sh) and [PackageKit](crimson-core/test/packagekit.vala)
+   fixtures cover missing tools, offline results and recovery. Keep installation,
+   prompts and package verification in the existing backends.
+2. **Finite commands.** [The runner](crimson-core/README.md#running-commands)
+   distinguishes launch errors, ordinary exits, cancellation and timeouts.
+   [Test group cancellation](crimson-core/test/commands.vala) before opting
+   another wrapper in. Keep subscriptions, streams and privileged jobs separate.
+3. **Typed records.** [Planner and Writer](crimson-core/README.md#reading-older-documents)
+   exercise schema checks and saves against the original bytes. Preserve
+   [signed exchange](apps/exchange/README.md) and older documents. Repeat the
+   [interruption and conflict tests](crimson-core/README.md#conflicting-edits)
+   before extending the reader to Council or Resources working files.
+4. **Linked builds.** [Core's Meson project](crimson-core/meson.build) supplies
+   static libraries to the shell, utilities and Planner. Retain standalone
+   packages. Check clean builds, [toolkit independence](crimson-core/test/toolkits.sh),
+   startup, peak memory and response time against Monoceros before widening use.
+5. **Rollback.** Keep an intact stable build and test copies of records. Verify
+   both builds can read the same files before migration. To back out this step,
+   use the previous binaries together. Keep recovery copies and signed originals.
+   The new verification preference can stay in place. Monoceros ignores it.
+
 ### Stable and testing releases
 
 On 30 Dec 2026 the owner decided that 27.1.0 is the stable base people stay on while this work goes on:
@@ -263,7 +292,8 @@ runs before retiring any duplicate job.
 ## P1 — Prove recovery on installed systems
 
 - [ ] **Updates and System Health.** Share update state between Settings, Software
-  and system helpers. Record starting and target versions, space checks, snapshots,
+  and system helpers. The [first development step](#crimson-core-development-after-monoceros)
+  covers discovery in Settings and the shell. Record starting and target versions, space checks, snapshots,
   interruptions, reboot and successful login. Surface failed services and launches,
   package issues, backup age and recovery actions in Diagnostics. Offer a local
   event history and a report the user can review before sharing.

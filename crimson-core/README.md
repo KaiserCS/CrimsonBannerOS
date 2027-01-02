@@ -1,8 +1,9 @@
 # crimson-core
 
 Council, Resources, Planner, Writer, Sheets and Slides share [local storage](storage.vala) under
-`Crimson.Core`. Each app owns its records, format, validation and recovery
-interface. The [exchange code](../apps/exchange/README.md) owns signing and
+`Crimson.Core`. Each app owns its format, domain rules and recovery interface.
+[Planner and Writer](#reading-older-documents) also share a typed JSON reader.
+The [exchange code](../apps/exchange/README.md) owns signing and
 verification. No service, shared database or graphical session is required.
 
 Keep the core independent of GTK and Crimson UI, including indirect
@@ -18,24 +19,107 @@ For [project-maintained alternatives](../ROADMAP.md#project-maintained-alternati
 start with behaviour shared by two consumers. Define the result and failure
 states in Vala and test them with a local fixture. Keep provider selection,
 command invocation and parsing of distribution-specific output in adapters.
-For example, a future update service should let the shell and Settings ask
-when a list was last verified without either app parsing package manager output.
+
+## Running commands
+
+Use [run_command](commands.vala) for a program that finishes and returns text
+or an exit status. Pass the executable and each argument separately. Core
+uses GIO directly, closes standard input to the child and keeps standard output
+and diagnostics separate. The caller decides what a non-zero exit means.
+
+```vala
+var result = yield Crimson.Core.run_command (
+    { "pactl", "get-sink-mute", "@DEFAULT_SINK@" }, 5000,
+    Crimson.Core.CommandFlags.C_LOCALE, cancel);
+```
+
+- Supply a positive timeout in milliseconds. An optional `Cancellable` lets a
+  new volume query supersede a slower one. Cancellation before launch skips
+  the program. During execution, cancellation and timeout stop the direct
+  child, cancel pipe reads and wait for that child to exit. They raise
+  `IOError.CANCELLED` and `IOError.TIMED_OUT` respectively. Independently
+  spawned descendants can outlive the child.
+- Only a finite wrapper that owns its workers should request
+  `NEW_PROCESS_GROUP`. Core creates a separate session, holds the leader's
+  process ID until both pipes finish and targets only that group on timeout
+  or cancellation. Only `checkupdates` opts in. Core sends `SIGTERM` to give
+  the wrapper 150 ms to release its database lock before sending `SIGKILL`
+  to the group. Workers that leave the group can still outlive it.
+- A launch failure raises `SpawnError` with a safe message. An ordinary exit
+  returns its numeric status, including non-zero codes. Keep arguments,
+  executable paths and both raw streams out of diagnostics. Settings shows a
+  failed tool's standard error to the person at the screen and never logs it.
+- The caller's locale is inherited unless `C_LOCALE` is set. Use it for
+  machine-readable output. Set `DISCARD_STDOUT` or `DISCARD_STDERR` for streams
+  the caller ignores. The corresponding result strings stay empty.
+- Each captured stream accepts up to 4 MiB of UTF-8. Both pipes drain
+  concurrently. A larger stream is drained and rejected with
+  `IOError.MESSAGE_TOO_LARGE`. Invalid UTF-8 and embedded zero bytes raise
+  `IOError.INVALID_DATA`. A signal exit raises `IOError.FAILED`.
+- Leave audio subscriptions, binary output, streaming progress and privileged
+  package transactions with the services responsible for their lifecycles.
+
+The [runner tests](test/commands.vala) exercise a private main context and
+use the test program itself as the child. The [shell service tests](../shell/test/services-unit.vala)
+use a private audio tool to exercise overlapping volume queries.
+
+## Update discovery
+
+Settings and the shell use [UpdateDiscovery](updates.vala). Opening **Software
+Updates** or choosing **Check now** starts a read-only check. In a desktop
+session, **Check for updates after I sign in** runs it after three minutes
+when the previous automatic check was at least 20 hours ago. That scheduling
+value stays in `LastSystemUpdateCheck`. An `OFFLINE` or `FAILED` check leaves it
+alone, so the next sign-in tries again. Manual checks do not change it.
+
+| Result | Evidence | Meaning |
+| --- | --- | --- |
+| `FRESH` | A complete `checkupdates` result, or successful PackageKit refresh and query | Only a fresh empty list confirms the system is up to date |
+| `CACHED` | Local `pacman -Qu` when the refresh tool is missing, or a PackageKit query after refresh permission was denied | Counts describe the last sync |
+| `OFFLINE` | An explicit network failure or a failed fetch while the system reports no network | Try again when connected |
+| `UNAVAILABLE` | Neither pacman nor the PackageKit service is available | No discovery provider |
+| `FAILED` | Other errors, a deadline, malformed data or an incomplete response | Discard partial results |
+
+Only a fresh check records the UTC time in the private preference
+`$XDG_CONFIG_HOME/redstaros/updates-verified`. Both consumers read it.
+The result remains usable if that preference cannot be saved. Cancellation
+raises `IOError.CANCELLED`. No package list, remote diagnostic or command line
+is stored. [Arch fixtures](test/updates.sh) cover `checkupdates` exit 2
+(empty) versus exit 1 (failed), missing helpers, lock cleanup, recovery and
+timestamps. Arch results with diagnostics on standard error are inconclusive,
+even when the program also returns a list and exits successfully.
+The [private bus fixture](test/packagekit.vala) checks [PackageKit](packagekit.vala)
+signals, non-interactive hints, access denial, offline errors and cancellation.
+
+Arch discovery needs pacman, independently of pkexec. It refreshes only
+the separate database managed by `checkupdates`. Software still handles
+Arch installations. Settings retains its channel helper and pkcon for
+installation elsewhere. Core never requests interactive authorization,
+changes channels, installs packages or verifies release signatures.
 
 ## Build and test
 
 From the repository root, run `./check.sh --app core --strict`. To build and
 test directly, use Vala, a C compiler, Meson, Ninja and GLib 2.74 or newer
-with GObject and GIO. Meson includes the [version tests](test/versions.vala)
-when JSON-GLib 1.6 or newer is available. The applications already require it.
+with GObject, GIO and its Unix bindings. The [version tests](test/versions.vala)
+use JSON-GLib 1.6 or newer. The PackageKit fixture uses `dbus-daemon`.
+Install both on the test machine to exercise every module.
 
 ```sh
 crimson-core/build.sh
 meson test -C crimson-core/build --print-errorlogs
 ```
 
-The standalone build links [the tests](test/storage.vala) to a static library.
-The planning apps stage the sources in their own packages. The utilities
-build links a private static library into the Office models and their consumers.
+[One Meson project](meson.build) supplies private static libraries for storage,
+JSON documents, commands and updates. The shell, utilities and Planner use
+relative links under `subprojects/` to build them locally. Preserve symbolic
+links when copying the source tree. There is no separately installed library
+or download. Updating the command runner does not relink Writer.
+
+[Planner's package](../apps/planner/PKGBUILD) stages just the record modules
+and their build files. The explicit `-Dtree` path for a detached checkout
+still compiles a local record library. Council and Resources continue to
+stage their current sources while this first set of consumers is tested.
 
 ## Working records
 
@@ -99,7 +183,22 @@ records, links, read-only files and unexpected files at a new destination.
 A busy lock fails the save so the app can offer a retry. **Save a copy**
 switches to a new private file only after that file has been saved.
 
-For an explicit replacement, `WorkingFile.review` captures both versions.
+A save makes the record private. Set `WorkingFile.shared` for documents that
+other people may open: an existing file then keeps its permissions and group,
+and a new one follows the umask. If the group cannot be kept, the new group
+gets no more access than everyone else.
+
+[Writer](../utilities/src/writermodel.vala) uses the same atomic save
+and conflict check for `.cbdoc`, as shared documents. Undo restores content while keeping the latest
+save baseline. A separate Save As destination is checked against the bytes
+read before confirmation. On failure Writer tries to refresh its existing
+recovery copy immediately. Recovered native documents open as unsaved copies
+because the old checkpoints contain no baseline for the original file.
+[Writer tests](../utilities/test/writer-unit.vala) exercise concurrent windows,
+undo, a changed destination and a deleted file. Other formats retain their
+existing readers, save paths and import protections.
+
+For an explicit replacement in the planning suite, `WorkingFile.review` captures both versions.
 The application validates the disk record with the same reader used on open.
 [Field comparison](documents.vala) checks top-level JSON values, including
 nested data. The [graphical layer](../apps/exchange/save-warning.vala) owns
@@ -152,6 +251,16 @@ The [suite tests](../apps/exchange/test.vala) force a failed save in every
 model and verify the recovered record against the original in-memory model.
 
 ## Reading older documents
+
+[RecordSchema](documents.vala) checks the JSON object, format, supported
+version and required array of objects before calling a typed decoder.
+`load<T>` gives the decoder a working file bound to the bytes just parsed.
+`parse<T>` handles in-memory records with no permission to overwrite a file.
+[Planner and Resources](../apps/exchange/imports.vala) require both header
+fields together or neither. [Writer](../utilities/src/writermodel.vala) always
+requires its format name. Its decoder checks the types of text runs, table
+rows, cells and formatting before accepting a document. The applications
+retain the rules for individual records. The signed exchange and scenario evidence use their original bytes.
 
 The [JSON version reader](documents.vala) checks a positive integer before
 converting it to the app's version type. A missing key uses a legacy version

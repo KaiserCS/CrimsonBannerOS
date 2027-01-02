@@ -77,8 +77,8 @@ section browser     "unit desktop"            "Crimson Online (browser/)"       
 section gtk         "unit ui screenshot"      "GTK theme and login screen (crimson-gtk/, greeter/)" "$GTK_SHARED|$ASSETS|^greeter/"
 section installer   "unit ui screenshot"      "Installer (installer/)"                         "$GTK_SHARED|$ASSETS|^installer/(src/|data/|meson\.build$|build\.sh$|test/(ui-flow\.sh|.*\.vala)$)"
 section installer-disk "disk"                 "Installer's disk work (crimson-install-system)" '^installer/(crimson-install-system|test/backend\.sh)$'
-section utilities   "unit screenshot"         "Utilities (utilities/)"                         "$GTK_SHARED|$ASSETS|^crimson-core/(storage|errors|documents|recovery)\.vala$|^(utilities|apps/models/client)/|^shell/test/(office-accessibility\.py|music-pages\.py|keys\.c)$"
-section shell       "unit desktop"            "Desktop (shell/)"                               "$GTK_SHARED|$ASSETS|^(shell/|utilities/|apps/quotes/src/quotes\.vala$|apps/weather/src/(forecast|alerts|skyart)\.vala$|apps/models/(client/helper|src/(assistant|desktop|system|speech|microphone))\.vala$)"
+section utilities   "unit screenshot"         "Utilities (utilities/)"                         "$GTK_SHARED|$ASSETS|^crimson-core/((storage|errors|documents|recovery|commands|updates|packagekit)\.vala|meson\.build|meson_options\.txt)$|^(utilities|apps/models/client)/|^shell/test/(office-accessibility\.py|music-pages\.py|keys\.c)$"
+section shell       "unit desktop"            "Desktop (shell/)"                               "$GTK_SHARED|$ASSETS|^crimson-core/((storage|errors|recovery|commands|updates|packagekit)\.vala|meson\.build|meson_options\.txt)$|^(shell/|utilities/|apps/quotes/src/quotes\.vala$|apps/weather/src/(forecast|alerts|skyart)\.vala$|apps/models/(client/helper|src/(assistant|desktop|system|speech|microphone))\.vala$)"
 # our own apps, each by its own record: its name in app.json, its kinds of check and what else it's built from in
 # checks.sh (apps/README.md, "Its checks")
 for f in apps/*/checks.sh; do
@@ -87,7 +87,7 @@ for f in apps/*/checks.sh; do
   . "$f"
   section "$app" "$CHECKS" "$(sed -n 's/^  "name": "\(.*\)",$/\1/p' "apps/$app/app.json") (apps/$app)" "$GTK_SHARED|^apps/$app/${ALSO:+|$ALSO}"
 done
-section core        "unit"                    "Shared private storage (crimson-core/)"        '^crimson-core/'
+section core        "unit"                    "Shared services (crimson-core/)"               '^crimson-core/'
 section exchange    "unit"                    "Signed files between the apps (apps/exchange)"  '^apps/(exchange|planner|resources|council)/|^crimson-core/(storage|errors|documents|recovery)\.vala$'
 section software    "unit screenshot"         "Software (software/)"                           "$GTK_SHARED|$ASSETS|^software/|^utilities/src/settings|^shell/test/(app-accessibility\.py|keys\.c)$"
 section sounds      "unit"                    "System sounds (tools/make-sounds.py)"           '^(assets/sounds/|tools/make-sounds\.py$)'

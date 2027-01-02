@@ -3,61 +3,9 @@
 // the system's updates (the C# shell's SystemUpdates) and the portal's set-up (its PortalSetup).
 namespace Session {
 
-/// One package with an update waiting.
-public class PackageUpdate : Object {
-    public string id = "";
-    public string name = "";
-    public string version = "";
-    public string summary = "";
-    public bool security;
-}
-
 namespace Updates {
-    /// PackageKit's names for things (freedesktop.org's package-manager service, for apt, dnf…).
-    public const string NAME = "org.freedesktop.PackageKit";
-    public const string ROOT = "/org/freedesktop/PackageKit";
-    public const string TRANSACTION = "org.freedesktop.PackageKit.Transaction";
-    public const uint64 FILTER_NONE = 1 << 1;
-    public const uint INFO_SECURITY = 8;
-    public const uint EXIT_SUCCESS = 1;
-
-    /// Whether this system's packages go through pacman directly (Arch, CachyOS): PackageKit's pacman backend reads
-    /// pacman.conf with a parser of its own that lags behind pacman's.
-    public bool use_pacman () {
-        return Environment.find_program_in_path ("pacman") != null && Environment.find_program_in_path ("pkexec") != null;
-    }
-
-    /// `checkupdates` lines ("name 1.0-1 -> 1.1-1") → updates, by name.
-    public PackageUpdate[] parse_check_updates (string output) {
-        var list = new GenericArray<PackageUpdate> ();
-        foreach (var line in output.split ("\n")) {
-            string[] p = {};
-            foreach (var w in line.strip ().split (" ")) if (w != "") p += w;
-            if (p.length < 4 || p[2] != "->") continue;
-            var u = new PackageUpdate ();
-            u.id = u.name = p[0];
-            u.version = p[3];
-            u.summary = p[1] + " → " + p[3];
-            list.add (u);
-        }
-        list.sort ((a, b) => strcmp (a.name, b.name));
-        return list.data;
-    }
-
-    /// PackageKit's "name;version;arch;repo" → an update.
-    public PackageUpdate from_packagekit (uint info, string id, string summary) {
-        var p = id.split (";");
-        var u = new PackageUpdate ();
-        u.id = id;
-        u.name = p.length > 0 ? p[0] : id;
-        u.version = p.length > 1 ? p[1] : "";
-        u.summary = summary;
-        u.security = info == INFO_SECURITY;
-        return u;
-    }
-
     /// What the notification says: "3 updates are ready, 1 for security."
-    public string ready_text (PackageUpdate[] list) {
+    public string ready_text (Crimson.Core.PackageUpdate[] list) {
         int sec = 0;
         foreach (var u in list) if (u.security) sec++;
         return "%d update%s ready".printf (list.length, list.length == 1 ? " is" : "s are") + (sec > 0 ? ", %d for security.".printf (sec) : ".");
@@ -68,6 +16,11 @@ namespace Updates {
         if (last == null || last == "") return true;
         var t = new DateTime.from_iso8601 (last, new TimeZone.local ());
         return t == null || now.difference (t) >= 20 * TimeSpan.HOUR;
+    }
+
+    /// Whether a look counts as the day's. One that failed or found no network is made again at the next sign-in.
+    public bool settled (Crimson.Core.UpdateState state) {
+        return state != Crimson.Core.UpdateState.FAILED && state != Crimson.Core.UpdateState.OFFLINE;
     }
 
     /// The time to keep as LastSystemUpdateCheck: local, without a zone, as .NET writes a local DateTime.

@@ -102,6 +102,30 @@ private void replacements (string root) throws Error {
     try { active.review (path, "mine"); assert_not_reached (); } catch (DocumentError.CHANGED e) {}
 }
 
+private void shared_documents (string root) throws Error {
+    var path = Path.build_filename (root, "shared");
+    var plain = Path.build_filename (root, "plain");
+    FileUtils.set_contents (plain, "");
+    var usual = File.new_for_path (plain).query_info (FileAttribute.UNIX_MODE, FileQueryInfoFlags.NONE)
+        .get_attribute_uint32 (FileAttribute.UNIX_MODE) & 0777;
+    var document = new WorkingFile () { shared = true };
+    document.save (path, "new");
+    check_mode (path, usual);
+    foreach (int mode in new int[] { 0664, 0640, 0600 }) {
+        assert (FileUtils.chmod (path, mode) == 0);
+        document.copy ().save (path, "new");
+        check_mode (path, mode);
+    }
+    // Save As follows the document being saved, not the reviewed destination.
+    assert (FileUtils.chmod (path, 0664) == 0);
+    new WorkingFile () { shared = true }.save_as (path, "over", new WorkingFile.loaded (path, "new"));
+    check_mode (path, 0664);
+    // A private record still takes its own mode over a wider file.
+    new WorkingFile.loaded (path, "over").save (path, "private");
+    check_mode (path, 0600);
+    assert (FileUtils.remove (path) == 0 && FileUtils.remove (plain) == 0);
+}
+
 private void malformed (string root) throws Error {
     var path = Path.build_filename (root, "text");
     FileUtils.set_data (path, new uint8[] { 'a', 0, 'b' });
@@ -153,6 +177,7 @@ int main (string[] args) {
         records (root);
         conflicts (root);
         replacements (root);
+        shared_documents (root);
         malformed (root);
         settings (root);
         assert (DirUtils.remove (root) == 0);

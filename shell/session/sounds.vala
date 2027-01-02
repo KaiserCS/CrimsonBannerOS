@@ -132,19 +132,11 @@ namespace Session.Sounds {
     /// Whether the sound server has an output yet; true when there's no pactl to ask.
     private async bool output_ready () {
         if (Environment.find_program_in_path ("pactl") == null) return true;
-        var cancel = new Cancellable ();
-        var guard = Timeout.add_seconds (3, () => { cancel.cancel (); return Source.REMOVE; });
         try {
-            var p = new Subprocess (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE,
-                                    "pactl", "list", "short", "sinks");
-            string? text;
-            yield p.communicate_utf8_async (null, cancel, out text, null);
-            Source.remove (guard);
-            return p.get_successful () && has_output (text ?? "");
-        } catch (Error e) {
-            if (!cancel.is_cancelled ()) Source.remove (guard);
-            return false;
-        }
+            var result = yield Crimson.Core.run_command ({ "pactl", "list", "short", "sinks" }, 3000,
+                                                         Crimson.Core.CommandFlags.DISCARD_STDERR);
+            return result.exit_code == 0 && has_output (result.output);
+        } catch (Error e) { return false; }
     }
 
     /// The start-up sound. The desktop is up before the sound server has found the sound card (PipeWire and

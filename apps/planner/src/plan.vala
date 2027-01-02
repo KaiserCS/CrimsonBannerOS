@@ -585,12 +585,14 @@ public class Plan : Object {
     }
 
     public static Plan from_json (string text) throws Error {
-        var o = Exchange.plan_document (text);
+        return Exchange.plan_schema ().parse<Plan> (text, decode);
+    }
+
+    private static Plan decode (Json.Object o, int version, Crimson.Core.WorkingFile working) throws Error {
         var plan = new Plan ();
+        plan.working = working;
         plan.name = J.s (o, "name", "New plan");
-        var ps = J.arr (o, "products");
-        if (ps != null) foreach (var n in ps.get_elements ()) {
-            if (n.get_node_type () != Json.NodeType.OBJECT) continue;
+        foreach (var n in o.get_array_member ("products").get_elements ()) {
             var po = n.get_object ();
             var p = new Product ();
             p.id = J.s (po, "id"); p.name = J.s (po, "name"); p.unit = J.s (po, "unit", "units");
@@ -723,10 +725,7 @@ public class Plan : Object {
     }
 
     public static Plan load (string path) throws Error {
-        var text = Crimson.Core.read_text (path);
-        var plan = from_json (text);
-        plan.working = new Crimson.Core.WorkingFile.loaded (path, text);
-        return plan;
+        return Exchange.plan_schema ().load<Plan> (path, decode);
     }
 }
 

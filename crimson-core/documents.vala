@@ -23,6 +23,71 @@ public int document_version (Json.Object record, string key, int supported, int?
     return (int) version;
 }
 
+/// Formats opt in only to the older headers their writers actually produced.
+public enum LegacyHeader {
+    NONE,
+    NO_VERSION,
+    NO_HEADER
+}
+
+public delegate T RecordDecoder<T> (Json.Object record, int version, WorkingFile working) throws Error;
+
+/// A versioned JSON object with a required list of records. Applications own
+/// the fields inside each entry, any in-memory migration and all serialization.
+public class RecordSchema : Object {
+    private string format;
+    private int supported;
+    private string items;
+    private LegacyHeader legacy;
+
+    public RecordSchema (string format, int supported, string items, LegacyHeader legacy = LegacyHeader.NONE) {
+        this.format = format;
+        this.supported = supported;
+        this.items = items;
+        this.legacy = legacy;
+    }
+
+    public Json.Object validate (string text, out int version = null) throws DocumentError {
+        var parser = new Json.Parser ();
+        try { parser.load_from_data (text); }
+        catch (Error e) { throw new DocumentError.INVALID_FORMAT ("Invalid JSON document."); }
+        var root = parser.get_root ();
+        if (root == null || root.get_node_type () != Json.NodeType.OBJECT)
+            throw new DocumentError.INVALID_FORMAT ("Expected a document object.");
+        var record = root.get_object ();
+        if (legacy == LegacyHeader.NO_HEADER && !record.has_member ("format") && !record.has_member ("version")) {
+            version = 1;
+        } else {
+            if (!record.has_member ("format") || record.get_member ("format").get_value_type () != typeof (string) ||
+                record.get_string_member ("format") != format)
+                throw new DocumentError.INVALID_FORMAT ("Unexpected document format.");
+            version = document_version (record, "version", supported, legacy == LegacyHeader.NO_VERSION ? (int?) 1 : null);
+        }
+        if (!record.has_member (items) || record.get_member (items).get_node_type () != Json.NodeType.ARRAY)
+            throw new DocumentError.INVALID_FORMAT ("Missing document list.");
+        var entries = record.get_array_member (items);
+        for (uint i = 0; i < entries.get_length (); i++)
+            if (entries.get_element (i).get_node_type () != Json.NodeType.OBJECT)
+                throw new DocumentError.INVALID_FORMAT ("Invalid document list entry.");
+        return record;
+    }
+
+    public T parse<T> (string text, RecordDecoder<T> decode) throws Error {
+        int version;
+        var record = validate (text, out version);
+        return decode (record, version, new WorkingFile ());
+    }
+
+    public T load<T> (string path, RecordDecoder<T> decode) throws Error {
+        var text = read_text (path);
+        int version;
+        var record = validate (text, out version);
+        // Use the exact bytes validated above, even for legacy input. Never
+        // re-read after decoding, or compare a reformatted copy to the disk.
+        return decode (record, version, new WorkingFile.loaded (path, text));
+    }
+}
+
 /// Compare parsed top-level fields, including nested values, without displaying
 /// raw records or treating whitespace and object key order as edits.
 public string[] changed_fields (string disk, string local) throws Error {

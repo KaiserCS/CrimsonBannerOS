@@ -963,11 +963,12 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
         return write_to (path);
     }
 
-    private bool write_to (string p) {
+    private bool write_to (string p, Crimson.Core.WorkingFile? confirmed = null) {
         try {
             view.doc.import_loss = import_loss;
-            wdoc_save (view.doc, p);
+            wdoc_save (view.doc, p, confirmed);
         } catch (Error e) {
+            keep_recovery ();
             Crimson.tell.begin (this, "It couldn't be saved", e.message);
             return false;
         }
@@ -1083,8 +1084,13 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
                 return;
             }
             if (FileUtils.test (target, FileTest.EXISTS) && target != path) {
+                Crimson.Core.WorkingFile? confirmed = null;
+                if (ext == ".cbdoc") {
+                    try { confirmed = new Crimson.Core.WorkingFile.loaded (target, Crimson.Core.read_text (target)); }
+                    catch (Error e) { said.label = "Cannot check the existing document. Choose a new name."; return; }
+                }
                 Crimson.ask.begin (w, "Replace %s?".printf (Path.get_basename (target)), "A file with that name is already there.", { "Cancel", "Replace" }, 0, 1, true, (o, r) => {
-                    if (Crimson.ask.end (r) == 1 && write_to (target)) w.close ();
+                    if (Crimson.ask.end (r) == 1 && write_to (target, confirmed)) w.close ();
                 });
                 return;
             }
@@ -1524,7 +1530,9 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
                         try { d.import_loss = new WriterLoss ().scan (wzip_read (orig), ext == ".docx"); }
                         catch (Error e) { d.import_loss = "unverified content from the original"; }
                     }
-                    w.load_doc (d, orig != "" ? orig : null);
+                    // Old checkpoints do not contain the original's disk hash.
+                    // Recover a native document as a copy, never over a newer file.
+                    w.load_doc (d, orig != "" && ext != ".cbdoc" ? orig : null);
                     w.view.modified = true;
                     w.saved_note = "Recovered";
                     w.update_names ();

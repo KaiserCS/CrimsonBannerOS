@@ -402,24 +402,11 @@ internal partial class SettingsWindow {
 }
 
 private async string settings_command (string[] argv, uint seconds = 5) throws Error {
-    var launcher = new SubprocessLauncher (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_PIPE);
-    launcher.setenv ("LC_ALL", "C", true);
-    var process = launcher.spawnv (argv);
-    uint timer = 0;
-    timer = Timeout.add_seconds (seconds, () => {
-        timer = 0;
-        process.force_exit ();
-        return Source.REMOVE;
-    });
-    string? output, errors;
-    try {
-        yield process.communicate_utf8_async (null, null, out output, out errors);
-    } finally {
-        if (timer != 0) Source.remove (timer);
+    var result = yield Crimson.Core.run_command (argv, seconds * 1000, Crimson.Core.CommandFlags.C_LOCALE);
+    if (result.exit_code != 0) {
+        // The tool's own reason, for the person at the screen. It is never logged.
+        var reason = result.diagnostics.strip ();
+        throw new IOError.FAILED ("%s", reason != "" ? reason : "The system command failed (exit %d).".printf (result.exit_code));
     }
-    if (!process.get_successful ()) {
-        var message = (errors ?? "").strip ();
-        throw new IOError.FAILED (message == "" ? "The system command failed." : message);
-    }
-    return output ?? "";
+    return result.output;
 }

@@ -11,6 +11,12 @@ public class SoundVolume : Object {
     private uint retry = RETRY_FIRST;
     private uint soon = 0;
     private bool watching = false;
+    private Cancellable? reading;
+    private string pactl;
+
+    public SoundVolume (string pactl = "pactl") {
+        this.pactl = pactl;
+    }
 
     /// 0-100, or -1 when pactl can't say.
     public int level { get; private set; default = -1; }
@@ -36,7 +42,7 @@ public class SoundVolume : Object {
             var launcher = new SubprocessLauncher (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE);
             launcher.setenv ("LC_ALL", "C", true);       // its lines are translated
             // setpriv: it goes when the desktop does, also when that crashed
-            var p = launcher.spawnv ({ "setpriv", "--pdeathsig", "TERM", "pactl", "subscribe" });
+            var p = launcher.spawnv ({ "setpriv", "--pdeathsig", "TERM", pactl, "subscribe" });
             var lines = new DataInputStream (p.get_stdout_pipe ());
             yield read ();
             string? line;
@@ -56,21 +62,26 @@ public class SoundVolume : Object {
         if (soon == 0) soon = Timeout.add (100, () => { soon = 0; read.begin (); return Source.REMOVE; });
     }
 
-    private async string ask (string what) throws Error {
-        var launcher = new SubprocessLauncher (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE);
-        launcher.setenv ("LC_ALL", "C", true);
-        string? text;
-        yield launcher.spawnv ({ "pactl", what, "@DEFAULT_SINK@" }).communicate_utf8_async (null, null, out text, null);
-        return text ?? "";
+    private async string ask (string what, Cancellable cancel) throws Error {
+        var flags = Crimson.Core.CommandFlags.C_LOCALE | Crimson.Core.CommandFlags.DISCARD_STDERR;
+        var result = yield Crimson.Core.run_command ({ pactl, what, "@DEFAULT_SINK@" }, 5000, flags, cancel);
+        if (result.exit_code != 0) throw new IOError.FAILED ("Cannot read the sound output.");
+        return result.output;
     }
 
     public async void read () {
+        // A newer device event supersedes both queries for the previous output.
+        if (reading != null) reading.cancel ();
+        var current = new Cancellable ();
+        reading = current;
         int now = -1;
         bool off = false;
         try {
-            now = Status.parse_volume (yield ask ("get-sink-volume"));
-            off = Status.parse_mute (yield ask ("get-sink-mute"));
+            now = Status.parse_volume (yield ask ("get-sink-volume", current));
+            off = Status.parse_mute (yield ask ("get-sink-mute", current));
         } catch (Error e) { now = -1; }
+        if (current.is_cancelled ()) return;
+        reading = null;
         if (now == level && off == muted) return;
         level = now;
         muted = off;

@@ -114,6 +114,9 @@ internal partial class SettingsWindow : Gtk.ApplicationWindow, LocationOpener {
 
     public void open_location (File location) {
         string uri = location.get_uri ();
+        // GVfs can return a local settings link with an empty authority and a leading slash.
+        if (uri.has_prefix ("crimson-settings:///"))
+            uri = "crimson-settings:" + uri.substring ("crimson-settings:///".length);
         // one page before 26.12.8: the taskbar's settings are what links to it were for
         if (uri == "redstar-settings:///desktop-taskbar" || uri == "crimson-settings:Desktop%20&%20Taskbar"
             || uri == "crimson-settings:Desktop%20%26%20Taskbar") uri = "crimson-settings:Taskbar";

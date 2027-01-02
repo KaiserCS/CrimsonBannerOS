@@ -3,6 +3,50 @@ using Utility;
 
 int main (string[] args) {
     Test.init (ref args);
+    Test.add_func ("/writer/native-saves", () => {
+        try {
+            var dir = DirUtils.make_tmp ("writer-saving-XXXXXX");
+            var original = Path.build_filename (dir, "original.cbdoc");
+            var copy = Path.build_filename (dir, "copy.cbdoc");
+            var old = """{ "format": "crimson-document", "blocks": [], "title": "Old" }""";
+            FileUtils.set_contents (original, old);
+            var first = wdoc_open (original);
+            var second = wdoc_open (original);
+            assert (first.title == "Old" && Crimson.Core.read_text (original) == old);
+            var undo = first.copy ();
+            first.title = "New";
+            assert (FileUtils.chmod (original, 0664) == 0);
+            wdoc_save (first, original);
+            Posix.Stat access;
+            assert (Posix.stat (original, out access) == 0 && (access.st_mode & 0777) == 0664);
+            assert (wdoc_open (original).title == "New");
+            second.title = "Other";
+            try { wdoc_save (second, original); assert_not_reached (); }
+            catch (Crimson.Core.DocumentError.CHANGED e) { }
+            assert (wdoc_open (original).title == "New");
+            wdoc_save (second, copy);
+            assert (wdoc_open (copy).title == "Other");
+            wdoc_save (undo, original);
+            assert (wdoc_open (original).title == "Old");
+            var reviewed = new Crimson.Core.WorkingFile.loaded (copy, Crimson.Core.read_text (copy));
+            second.title = "Changed during confirmation";
+            wdoc_save (second, copy);
+            try { wdoc_save (undo, copy, reviewed); assert_not_reached (); }
+            catch (Crimson.Core.DocumentError.CHANGED e) { }
+            assert (wdoc_open (copy).title == second.title);
+            wdoc_save (undo, original);
+            reviewed = new Crimson.Core.WorkingFile.loaded (copy, Crimson.Core.read_text (copy));
+            wdoc_save (undo, copy, reviewed);
+            var stable = Crimson.Core.read_text (copy);
+            wdoc_save (undo, copy);
+            assert (wdoc_open (copy).title == "Old" && Crimson.Core.read_text (copy) == stable);
+            FileUtils.unlink (copy);
+            try { wdoc_save (undo, copy); assert_not_reached (); }
+            catch (Crimson.Core.DocumentError.CHANGED e) { }
+            assert (!FileUtils.test (copy, FileTest.EXISTS));
+            assert (FileUtils.unlink (original) == 0 && DirUtils.remove (dir) == 0);
+        } catch (Error e) { error ("%s", e.message); }
+    });
     Test.add_func ("/writer/native-input", () => {
         try {
             var dir = DirUtils.make_tmp ("writer-invalid-XXXXXX");
@@ -18,6 +62,21 @@ int main (string[] args) {
             assert (cbdoc_parse ("""{"format":"crimson-document","version":"1","blocks":[]}""") == null);
             assert (cbdoc_parse ("""{"format":"crimson-document","blocks":{}}""") == null);
             assert (cbdoc_parse ("""{"format":"crimson-document","blocks":[null]}""") == null);
+            // A malformed row, cell or run must never become an empty paragraph on the next save.
+            foreach (var block in new string[] {
+                """{"runs":{}}""", """{"runs":[null]}""", """{"runs":[{"t":42}]}""",
+                """{"runs":[{"t":"words","b":"yes"}]}""", """{"runs":[{"size":[],"t":"words"}]}""",
+                """{"level":false}""", """{"spacing":"1.2"}""", """{"table":[{}]}""",
+                """{"table":[[false]]}""", """{"table":[[{"runs":"bad"}]]}""",
+                """{"image":{},"w":50}""", """{"image":"AQ==","w":{}}"""
+            }) {
+                var broken = """{"format":"crimson-document","blocks":[%s]}""".printf (block);
+                FileUtils.set_contents (file, broken);
+                try { wdoc_open (file); assert_not_reached (); }
+                catch (WriterError.UNREADABLE e) { }
+                assert (cbdoc_parse (broken) == null && Crimson.Core.read_text (file) == broken);
+            }
+            assert (cbdoc_parse ("""{"format":"crimson-document","pageNumbers":[],"blocks":[]}""") == null);
             FileUtils.set_contents (file, """{"format":"crimson-document","blocks":[]}""");
             assert (wdoc_open (file).paper_label () == "A4");
             FileUtils.remove (file);

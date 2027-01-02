@@ -323,6 +323,7 @@ public class WBlock : Object {
 }
 
 public class WDoc : Object {
+    internal Crimson.Core.WorkingFile working = new Crimson.Core.WorkingFile () { shared = true };
     public string import_loss = "";
     public GenericArray<WBlock> blocks = new GenericArray<WBlock> ();
     public bool letter = true;          // paper: US Letter, else A4
@@ -358,6 +359,8 @@ public class WDoc : Object {
 
     public WDoc copy () {
         var d = new WDoc ();
+        // Undo restores the content, never the on-disk baseline from an earlier save.
+        d.working = working;
         d.import_loss = import_loss;
         d.letter = letter; d.landscape = landscape; d.page_numbers = page_numbers; d.title = title;
         foreach (var b in blocks) d.blocks.add (b.copy ());
@@ -453,32 +456,61 @@ void para_json (Json.Builder b, WPara p) {
     b.end_object ();
 }
 
-WPara para_of_json (Json.Object o) {
+// Older documents can omit optional fields. Reject a present field of the
+// wrong type before a save can silently replace the original content.
+private string? cbdoc_string (Json.Object o, string key) throws Crimson.Core.DocumentError {
+    var text = jtext (o, key);
+    if (text == null && o.has_member (key))
+        throw new Crimson.Core.DocumentError.INVALID_FORMAT ("Invalid Writer text.");
+    return text;
+}
+
+private bool cbdoc_flag (Json.Object o, string key, bool fallback = false) throws Crimson.Core.DocumentError {
+    if (!o.has_member (key)) return fallback;
+    var n = o.get_member (key);
+    if (n.get_node_type () != Json.NodeType.VALUE || n.get_value_type () != typeof (bool))
+        throw new Crimson.Core.DocumentError.INVALID_FORMAT ("Invalid Writer option.");
+    return n.get_boolean ();
+}
+
+private double cbdoc_number (Json.Object o, string key, double fallback = 0) throws Crimson.Core.DocumentError {
+    if (!o.has_member (key)) return fallback;
+    var n = o.get_member (key);
+    if (n.get_node_type () != Json.NodeType.VALUE ||
+        (n.get_value_type () != typeof (double) && n.get_value_type () != typeof (int64)) || !n.get_double ().is_finite ())
+        throw new Crimson.Core.DocumentError.INVALID_FORMAT ("Invalid Writer measurement.");
+    return n.get_double ();
+}
+
+private WPara para_of_json (Json.Object o) throws Crimson.Core.DocumentError {
     var p = new WPara ();
-    p.style = wstyle_of (jtext (o, "style"));
-    p.align = walign_of (jtext (o, "align"));
-    var l = jtext (o, "list");
+    p.style = wstyle_of (cbdoc_string (o, "style"));
+    p.align = walign_of (cbdoc_string (o, "align"));
+    var l = cbdoc_string (o, "list");
     p.list = l == "bullet" ? WList.BULLET : l == "number" ? WList.NUMBER : WList.NONE;
-    p.level = o.has_member ("level") ? clamp_int ((int) o.get_int_member ("level"), 0, 8) : 0;
-    p.spacing = o.has_member ("spacing") ? wclamp (o.get_double_member ("spacing"), 0.8, 3.0) : 1.0;
+    p.level = (int) wclamp (cbdoc_number (o, "level"), 0, 8);
+    p.spacing = wclamp (cbdoc_number (o, "spacing", 1), 0.8, 3.0);
     if (o.has_member ("runs")) {
+        if (o.get_member ("runs").get_node_type () != Json.NodeType.ARRAY)
+            throw new Crimson.Core.DocumentError.INVALID_FORMAT ("Invalid Writer paragraph.");
         foreach (var n in o.get_array_member ("runs").get_elements ()) {
-            if (n.get_node_type () != Json.NodeType.OBJECT) continue;
+            if (n.get_node_type () != Json.NodeType.OBJECT)
+                throw new Crimson.Core.DocumentError.INVALID_FORMAT ("Invalid Writer text run.");
             var ro = n.get_object ();
             var r = new WRun ();
-            r.text = jtext (ro, "t") ?? "";
+            r.text = cbdoc_string (ro, "t") ?? "";
             if (!r.text.validate ()) r.text = r.text.make_valid ();
-            r.bold = ro.has_member ("b") && ro.get_boolean_member ("b");
-            r.italic = ro.has_member ("i") && ro.get_boolean_member ("i");
-            r.underline = ro.has_member ("u") && ro.get_boolean_member ("u");
-            r.strike = ro.has_member ("s") && ro.get_boolean_member ("s");
-            r.sup = ro.has_member ("sup") && ro.get_boolean_member ("sup");
-            r.sub = ro.has_member ("sub") && ro.get_boolean_member ("sub");
-            r.font = jtext (ro, "font");
-            r.size = ro.has_member ("size") ? wclamp (ro.get_double_member ("size"), 0, 400) : 0;
-            r.color = wcolor (jtext (ro, "color"));
-            r.highlight = wcolor (jtext (ro, "mark"));
-            r.link = jtext (ro, "link");
+            r.bold = cbdoc_flag (ro, "b");
+            r.italic = cbdoc_flag (ro, "i");
+            r.underline = cbdoc_flag (ro, "u");
+            r.strike = cbdoc_flag (ro, "s");
+            r.sup = cbdoc_flag (ro, "sup");
+            r.sub = cbdoc_flag (ro, "sub");
+            r.font = cbdoc_string (ro, "font");
+            r.size = wclamp (cbdoc_number (ro, "size"), 0, 400);
+            r.color = wcolor (cbdoc_string (ro, "color"));
+            r.highlight = wcolor (cbdoc_string (ro, "mark"));
+            r.link = cbdoc_string (ro, "link");
             p.runs.add (r);
         }
     }
@@ -566,46 +598,53 @@ public string cbdoc_text (WDoc d) {
     return json_text (b.get_root (), false);
 }
 
-public WDoc? cbdoc_parse (string text) {
-    try { return cbdoc_checked (text); }
-    catch (Crimson.Core.DocumentError e) { return null; }
+private Crimson.Core.RecordSchema cbdoc_schema () {
+    return new Crimson.Core.RecordSchema ("crimson-document", 1, "blocks", Crimson.Core.LegacyHeader.NO_VERSION);
 }
 
-private WDoc? cbdoc_checked (string text) throws Crimson.Core.DocumentError {
-    var o = json_object (text);
-    if (o == null || jtext (o, "format") != "crimson-document") return null;
-    Crimson.Core.document_version (o, "version", 1, 1);
-    if (!o.has_member ("blocks") || o.get_member ("blocks").get_node_type () != Json.NodeType.ARRAY) return null;
+public WDoc? cbdoc_parse (string text) {
+    try { return cbdoc_schema ().parse<WDoc> (text, cbdoc_decode); }
+    catch (Error e) { return null; }
+}
+
+private WDoc cbdoc_decode (Json.Object o, int version, Crimson.Core.WorkingFile working) throws Error {
     var d = new WDoc ();
-    d.title = jtext (o, "title") ?? "";
-    d.letter = jtext (o, "paper") == "letter";
-    d.landscape = jtext (o, "orientation") == "landscape";
-    d.page_numbers = !o.has_member ("pageNumbers") || o.get_boolean_member ("pageNumbers");
+    d.working = working;
+    d.working.shared = true;
+    d.title = cbdoc_string (o, "title") ?? "";
+    d.letter = cbdoc_string (o, "paper") == "letter";
+    d.landscape = cbdoc_string (o, "orientation") == "landscape";
+    d.page_numbers = cbdoc_flag (o, "pageNumbers", true);
     foreach (var n in o.get_array_member ("blocks").get_elements ()) {
-        if (n.get_node_type () != Json.NodeType.OBJECT) return null;
         var bo = n.get_object ();
         if (bo.has_member ("table")) {
-            if (bo.get_member ("table").get_node_type () != Json.NodeType.ARRAY) return null;
+            if (bo.get_member ("table").get_node_type () != Json.NodeType.ARRAY)
+                throw new Crimson.Core.DocumentError.INVALID_FORMAT ("Invalid Writer table.");
             var bl = new WBlock ();
             bl.kind = WKind.TABLE;
             bl.rows = new GenericArray<GenericArray<WPara>> ();
-            bl.header_row = bo.has_member ("header") && bo.get_boolean_member ("header");
+            bl.header_row = cbdoc_flag (bo, "header");
             foreach (var rn in bo.get_array_member ("table").get_elements ()) {
-                if (rn.get_node_type () != Json.NodeType.ARRAY) continue;
+                if (rn.get_node_type () != Json.NodeType.ARRAY)
+                    throw new Crimson.Core.DocumentError.INVALID_FORMAT ("Invalid Writer table row.");
                 var row = new GenericArray<WPara> ();
-                foreach (var cn in rn.get_array ().get_elements ()) if (cn.get_node_type () == Json.NodeType.OBJECT) row.add (para_of_json (cn.get_object ()));
+                foreach (var cn in rn.get_array ().get_elements ()) {
+                    if (cn.get_node_type () != Json.NodeType.OBJECT)
+                        throw new Crimson.Core.DocumentError.INVALID_FORMAT ("Invalid Writer table cell.");
+                    row.add (para_of_json (cn.get_object ()));
+                }
                 if (row.length > 0) bl.rows.add (row);
             }
             if (bl.rows.length > 0) d.blocks.add (bl);
         } else if (bo.has_member ("image")) {
             var bl = new WBlock ();
             bl.kind = WKind.IMAGE;
-            var data = Base64.decode (jtext (bo, "image") ?? "");
+            var data = Base64.decode (cbdoc_string (bo, "image") ?? "");
             bl.image = new Bytes ((uint8[]) data);
-            bl.image_type = jtext (bo, "type") ?? "image/png";
-            bl.img_w = bo.has_member ("w") ? bo.get_double_member ("w") : 0;
-            bl.img_h = bo.has_member ("h") ? bo.get_double_member ("h") : 0;
-            bl.img_align = walign_of (jtext (bo, "align") ?? "center");
+            bl.image_type = cbdoc_string (bo, "type") ?? "image/png";
+            bl.img_w = cbdoc_number (bo, "w");
+            bl.img_h = cbdoc_number (bo, "h");
+            bl.img_align = walign_of (cbdoc_string (bo, "align") ?? "center");
             if (data.length > 0) d.blocks.add (bl);
         } else if (bo.has_member ("rule")) {
             var bl = new WBlock (); bl.kind = WKind.RULE; d.blocks.add (bl);
@@ -1212,9 +1251,10 @@ public WDoc wdoc_open (string path) throws Error {
     if (e == ".odt") return odt_read (path);
     if (e == ".docx") return docx_read (path);
     if (e == ".cbdoc") {
-        var d = cbdoc_checked (Crimson.Core.read_text (path));
-        if (d == null) throw new WriterError.UNREADABLE ("This isn't a Writer document, or it's damaged.");
-        return d;
+        try { return cbdoc_schema ().load<WDoc> (path, cbdoc_decode); }
+        catch (Crimson.Core.DocumentError.INVALID_FORMAT e) {
+            throw new WriterError.UNREADABLE ("This isn't a Writer document, or it's damaged.");
+        }
     }
     uint8[] raw;
     FileUtils.get_data (path, out raw);
@@ -1231,7 +1271,7 @@ public WDoc wdoc_open (string path) throws Error {
 }
 
 /// Saves in the format the name asks for. Writes beside it first, so a failed save leaves the old file whole.
-public void wdoc_save (WDoc d, string path) throws Error {
+public void wdoc_save (WDoc d, string path, Crimson.Core.WorkingFile? confirmed = null) throws Error {
     var e = wfile_ext (path);
     bool copy_only = d.import_loss != "";
     if (FileUtils.test (path, FileTest.EXISTS | FileTest.IS_SYMLINK)) {
@@ -1239,6 +1279,12 @@ public void wdoc_save (WDoc d, string path) throws Error {
         // Also protect an import selected again via Save As after saving a copy.
         if ((e == ".docx" || e == ".odt") && new WriterLoss ().scan (wzip_read (path), e == ".docx") != "")
             throw new IOError.EXISTS ("The existing document has content Writer cannot preserve. Choose a new name.");
+    }
+    if (e == ".cbdoc") {
+        var text = cbdoc_text (d);
+        if (confirmed != null) d.working.save_as (path, text, confirmed);
+        else d.working.save (path, text);
+        return;
     }
     var tmp = path + "." + Uuid.string_random () + ".saving";
     try {
