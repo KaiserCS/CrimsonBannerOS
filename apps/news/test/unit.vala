@@ -120,6 +120,13 @@ async void network_test () throws Error {
     try { yield net.check_feed (huge); error ("an 8 MB feed was taken"); }
     catch (NetError e) { yes (e is NetError.TOO_LARGE, e.message); }
 
+    try { yield new Fetcher ("http://127.0.0.1:1").check_feed (busy); error ("no server was taken as an answer"); }
+    catch (NetError e) { yes (e is NetError.FAILED && e.message.has_prefix ("tenants.ashford.example.org couldn't be reached"), e.message); }
+    var stopped = new Cancellable ();
+    stopped.cancel ();
+    try { yield net.check_feed (busy, stopped); error ("cancelled"); }
+    catch (IOError e) { yes (e is IOError.CANCELLED, e.message); }
+
     // checking them all: each feed's trouble is kept on it, and the rest carry on
     var gone = new Feed (); gone.url = "https://tenants.ashford.example.org/gone.xml"; gone.title = "Gone";
     store.feeds.add (gone);
