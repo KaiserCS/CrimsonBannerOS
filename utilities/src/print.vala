@@ -37,7 +37,7 @@ private interface Chooser : Object {
 /// What was chosen for a program that's making its pages.
 private class Prepared : Object {
     public string app = "";
-    public Crimson.PrintChoices choices;
+    public Crimson.Core.PrintChoices choices;
     public uint timer;
 }
 
@@ -46,7 +46,7 @@ public class PrintPortal : Object {
     private const uint KEPT = 600;         // seconds a program has to make its pages
     private GLib.Application app;
     private DBusConnection bus;
-    private Crimson.PrintSystem system = new Crimson.PrintSystem ();
+    private Crimson.Core.Printing system = new Crimson.Core.Printing ();
     private HashTable<uint32, Prepared> prepared = new HashTable<uint32, Prepared> (direct_hash, direct_equal);
     private bool dressed;
 
@@ -61,7 +61,7 @@ public class PrintPortal : Object {
         results = new HashTable<string, Variant> (str_hash, str_equal);
         var w = window (null, title, options);
         PrintTerms.suggest (w, settings, page_setup);
-        Crimson.PrintChoices? c;
+        Crimson.Core.PrintChoices? c;
         response = yield ask (w, handle, app_id, parent_window, out c);
         if (response != ANSWERED) return;
         uint32 token = 0;
@@ -106,7 +106,7 @@ public class PrintPortal : Object {
                     yield Crimson.tell (null, p.choices.printer == null ? "The PDF wasn't saved" : "It couldn't be printed", e.message);
                 }
             } else {
-                Crimson.PrintChoices? c;
+                Crimson.Core.PrintChoices? c;
                 response = yield ask (window (source, title, options), handle, app_id, parent_window, out c);
             }
         } catch (Error e) { warning ("print: %s", e.message); }
@@ -140,8 +140,8 @@ public class PrintPortal : Object {
         return w;
     }
 
-    private async uint ask (Crimson.PrintWindow w, ObjectPath handle, string app_id, string parent_window, out Crimson.PrintChoices? c) {
-        Crimson.PrintChoices? chosen = null;
+    private async uint ask (Crimson.PrintWindow w, ObjectPath handle, string app_id, string parent_window, out Crimson.Core.PrintChoices? c) {
+        Crimson.Core.PrintChoices? chosen = null;
         bool ended = false;
         app.hold ();
         w.answered.connect ((got) => { chosen = got; Idle.add (ask.callback); });
@@ -244,20 +244,20 @@ public class PrintApp : GLib.Application {
 
 // ── a window to look at ──
 
-private class SamplePrinters : Crimson.PrintSystem {
+private class SamplePrinters : Crimson.Core.Printing {
     public bool none;
 
-    public override async GenericArray<Crimson.Printer> printers () {
-        return none ? new GenericArray<Crimson.Printer> () : Crimson.Printer.read (
+    public override async GenericArray<Crimson.Core.Printer> printers () {
+        return none ? new GenericArray<Crimson.Core.Printer> () : Crimson.Core.Printer.read (
             "printer Office is idle.\n\tDescription: Office printer\n\tLocation: The hall\nprinter Library is idle.\n\tDescription: Library colour printer\n", "", "Library");
     }
 
-    public override async void ask (Crimson.Printer p) {
-        p.options = Crimson.PrinterOption.read ("PageSize/Media Size: *A4 A3 A5 Letter\nDuplex/2-Sided Printing: None *DuplexNoTumble DuplexTumble\n" +
+    public override async void ask (Crimson.Core.Printer p) {
+        p.options = Crimson.Core.PrinterOption.read ("PageSize/Media Size: *A4 A3 A5 Letter\nDuplex/2-Sided Printing: None *DuplexNoTumble DuplexTumble\n" +
             "ColorModel/Color Mode: Gray *RGB\nInputSlot/Media Source: *Auto Tray1 Tray2\n");
     }
 
-    public override async void send (Crimson.PrintChoices c, string title, string path, bool whole) throws Error {
+    public override async void send (Crimson.Core.PrintChoices c, string title, string path, bool whole) throws Crimson.Core.PrintError {
         stdout.printf ("%s\n", string.joinv (" ", c.command ("lp", title, path, whole)));
     }
 }
@@ -284,10 +284,10 @@ private Crimson.PrintSource sample_document () {
 private Gtk.Window sample_window (Gtk.Application app, string which) {
     var system = new SamplePrinters ();
     system.none = which == "none";
-    var memory = new Crimson.PrintMemory (Path.build_filename (Environment.get_tmp_dir (), "crimson-print-sample", "print.ini"));
+    var memory = new Crimson.Core.PrintMemory (Path.build_filename (Environment.get_tmp_dir (), "crimson-print-sample", "print.ini"));
     var w = new Crimson.PrintWindow (which == "choices" ? null : sample_document (), "Reading list for the winter", system, memory);
     w.application = app;
-    w.suggest (Crimson.Paper.named ("iso_a4"), false, which == "document" ? 2 : 1, {});
+    w.suggest (Crimson.Core.Paper.named ("iso_a4"), false, which == "document" ? 2 : 1, {});
     return w;
 }
 

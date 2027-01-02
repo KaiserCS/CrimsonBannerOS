@@ -1131,7 +1131,7 @@ class WriterWindow : Gtk.ApplicationWindow, ManyOpener {
 
     private void do_print () {
         var source = new Crimson.PrintDrawing (doc_name.label, () => view.pages, (cr, n, w, h) => view.print_page (cr, n, w));
-        source.keep_size (Crimson.Paper.named (view.doc.letter ? "na_letter" : "iso_a4"), view.doc.landscape);
+        source.keep_size (Crimson.Core.Paper.named (view.doc.letter ? "na_letter" : "iso_a4"), view.doc.landscape);
         Crimson.print_pages.begin (this, source);
     }
 

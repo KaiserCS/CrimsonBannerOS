@@ -2,7 +2,7 @@
 # shellcheck shell=bash disable=SC2034
 # How Quizzes is checked: read by check.sh, tools/ci-part.sh and CI (apps/README.md, "Its checks").
 CHECKS="unit screenshot"
-ALSO='^apps/learning/'
+ALSO='^apps/learning/|^crimson-core/((commands|printing)\.vala|meson\.build|meson_options\.txt)$'
 
 check_app() {
   requires "$GTK_NEEDS" gtk_ok || return 0

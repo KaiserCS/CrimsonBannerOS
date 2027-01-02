@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What the print prompt (print.vala) knows: sheets of paper, which pages, what CUPS's tools say of the printers and what
-// they're told. No GTK, so the tests run anywhere.
-namespace Crimson {
+// Printers and printing: sheets of paper, which pages, what each printer can do, and what's waiting. CUPS does the work,
+// through its own tools.
+namespace Crimson.Core {
+
+public errordomain PrintError {
+    /// CUPS's tools aren't there.
+    NOT_INSTALLED,
+    NOT_RUNNING,
+    TIMED_OUT,
+    /// The message is the printer system's own reason: for the person at the screen, never a log.
+    FAILED
+}
 
 /// A size of paper, in millimetres, upright.
 public class Paper : Object {
@@ -118,9 +127,7 @@ public class Printer : Object {
     public bool busy;
     public GenericArray<PrinterOption>? options;       // null until it's been asked
 
-    public string state () { return paused ? "Paused. What you print waits until it's started again" : busy ? "Printing something else first" : "Ready"; }
-
-    /// The printers in what `lpstat -l -p` and `lpstat -e` say, by name.
+    /// The printers in what `lpstat -l -p` and `lpstat -e` say.
     public static GenericArray<Printer> read (string told, string names, string preferred) {
         var all = new GenericArray<Printer> ();
         Printer? p = null;
@@ -364,6 +371,93 @@ public class PrintMemory : Object {
         DirUtils.create_with_parents (Path.get_dirname (path), 0700);
         try { keys.save_to_file (path); } catch (Error e) { warning ("print: %s", e.message); }
     }
+}
+
+/// Something waiting to be printed.
+public class PrintJob : Object {
+    public string id = "";
+    public string printer = "";        // its name
+    public string person = "";
+    public uint64 size;
+
+    /// What `lpstat -o` says: "Office-12   comrade   12288   Mon Dec 29 …", one to a line.
+    public static PrintJob[] read (string told) {
+        PrintJob[] all = {};
+        foreach (var line in told.split ("\n")) {
+            string[] words = {};
+            foreach (var word in line.split (" ")) if (word != "") words += word;
+            int dash = words.length < 3 ? -1 : words[0].last_index_of ("-");
+            if (dash < 1) continue;
+            var job = new PrintJob ();
+            job.id = words[0];
+            job.printer = words[0].substring (0, dash);
+            job.person = words[1];
+            job.size = uint64.parse (words[2]);
+            all += job;
+        }
+        return all;
+    }
+}
+
+/// The computer's printers. (A sample has its own.)
+public class Printing : Object {
+    private const string[] TEST_PAGES = { "/usr/share/cups/data/testprint", "/usr/share/cups/data/default-testpage.pdf" };
+
+    /// Runs one of CUPS's tools in plain English, whatever the person's language: its words are read here.
+    private async string run (string[] argv, uint seconds) throws PrintError {
+        CommandResult result;
+        try { result = yield run_command (argv, seconds * 1000, CommandFlags.C_LOCALE); }
+        catch (SpawnError e) { throw new PrintError.NOT_INSTALLED ("CUPS isn't installed"); }
+        catch (IOError.TIMED_OUT e) { throw new PrintError.TIMED_OUT ("The printer system didn't answer"); }
+        catch (Error e) { throw new PrintError.FAILED ("The printer system's answer can't be read"); }
+        if (result.exit_code == 0) return result.output;
+        var why = result.diagnostics.strip ();
+        int colon = why.index_of (": ");
+        if (colon > 0 && colon < 12) why = why.substring (colon + 2);          // "lp: "
+        if (why.has_suffix (".")) why = why.substring (0, why.length - 1);     // the programs end the sentence
+        if (why.contains ("Scheduler is not running") || why.contains ("Unable to connect to server") || why.contains ("scheduler not responding"))
+            throw new PrintError.NOT_RUNNING ("CUPS isn't running");
+        // what it calls having no printers
+        if (why.has_prefix ("No destinations added")) return "";
+        throw new PrintError.FAILED ("%s", why != "" ? why : "The printer system didn't say why");
+    }
+
+    /// The printers set up here, then the ones found on the network, which CUPS sets up as they're used.
+    public virtual async GenericArray<Printer> printers () throws PrintError {
+        var told = yield run ({ "lpstat", "-l", "-p" }, 10);
+        string names = "", preferred = "";
+        // without these there are still printers to show
+        try { names = yield run ({ "lpstat", "-e" }, 10); } catch (PrintError e) { }
+        try { preferred = Printer.read_preferred (yield run ({ "lpstat", "-d" }, 10)); } catch (PrintError e) { }
+        return Printer.read (told, names, preferred);
+    }
+
+    /// Asks a printer for its settings (one found on the network can take a while). It has none when it doesn't say.
+    public virtual async void ask (Printer p) {
+        var got = new GenericArray<PrinterOption> ();
+        try { got = PrinterOption.read (yield run ({ "lpoptions", "-p", p.name, "-l" }, 20)); } catch (PrintError e) { }
+        p.options = got;
+    }
+
+    /// Prints a PDF. CUPS has its own copy once this is done.
+    public virtual async void send (PrintChoices c, string title, string path, bool whole) throws PrintError {
+        yield run (c.command ("lp", title, path, whole), 60);
+    }
+
+    public async void send_test_page (Printer p) throws PrintError {
+        foreach (var page in TEST_PAGES) if (FileUtils.test (page, FileTest.EXISTS)) {
+            yield run ({ "lp", "-d", p.name, page }, 60);
+            return;
+        }
+        throw new PrintError.FAILED ("CUPS's test page isn't installed");
+    }
+
+    /// Makes it the one that's chosen to begin with, for this person.
+    public async void prefer (Printer p) throws PrintError { yield run ({ "lpoptions", "-d", p.name }, 20); }
+
+    public async PrintJob[] jobs () throws PrintError { return PrintJob.read (yield run ({ "lpstat", "-o" }, 10)); }
+
+    public async void cancel (PrintJob job) throws PrintError { yield run ({ "cancel", job.id }, 20); }
 }
 
 }

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The print prompt: the pages as they'll come out, and the printer, copies, pages, paper, sides and colour. Our apps open
 // it in their own window; crimson-print (utilities/src/print.vala) opens it for every other program that asks the desktop
-// portal. What's printed is always a PDF, handed to CUPS's own `lp`, or kept where the person says.
+// portal. What's printed is always a PDF, handed to the printer system, or kept where the person says.
 //
 //   Crimson.print_pages.begin (this, new Crimson.PrintDrawing ("Minutes", (context, w, h) => 3, (cr, page) => { … }));
 //
-// Compile it with printmodel.vala.
+// The printers, paper and pages are crimson-core's (printing.vala): link its printing library.
+using Crimson.Core;
+
 namespace Crimson {
 
 /// What's to be printed.
@@ -215,60 +217,8 @@ public class PrintFile : PrintSource {
     }
 }
 
-/// The printers, through CUPS's own tools. (A sample has its own.)
-public class PrintSystem : Object {
-    /// Runs one of them in plain English, whatever the person's language: its words are read here.
-    private static async string run (string[] argv, uint seconds) throws Error {
-        var l = new SubprocessLauncher (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_PIPE);
-        l.setenv ("LC_ALL", "C.UTF-8", true);
-        l.unsetenv ("LANGUAGE");
-        var p = l.spawnv (argv);
-        bool late = false;
-        uint limit = 0;
-        limit = Timeout.add_seconds (seconds, () => { limit = 0; late = true; p.force_exit (); return Source.REMOVE; });
-        string? said = null, wrong = null;
-        try { yield p.communicate_utf8_async (null, null, out said, out wrong); }
-        finally { if (limit != 0) Source.remove (limit); }
-        if (late) throw new IOError.TIMED_OUT ("The printer system didn't answer");
-        if (!p.get_successful ()) {
-            var w = (wrong ?? "").strip ();
-            int colon = w.index_of (": ");
-            if (colon > 0 && colon < 12) w = w.substring (colon + 2);         // "lp: "
-            throw new IOError.FAILED (w != "" ? w : "The printer system didn't say why");
-        }
-        return said ?? "";
-    }
-
-    private static string? tool (string name) { return Environment.find_program_in_path (name); }
-
-    public virtual async GenericArray<Printer> printers () {
-        var lpstat = tool ("lpstat");
-        if (lpstat == null || tool ("lp") == null) return new GenericArray<Printer> ();
-        string told = "", names = "", preferred = "";
-        try { told = yield run ({ lpstat, "-l", "-p" }, 10); } catch (Error e) { debug ("print: %s", e.message); }
-        try { names = yield run ({ lpstat, "-e" }, 10); } catch (Error e) { debug ("print: %s", e.message); }
-        try { preferred = Printer.read_preferred (yield run ({ lpstat, "-d" }, 10)); } catch (Error e) { debug ("print: %s", e.message); }
-        return Printer.read (told, names, preferred);
-    }
-
-    /// Asks a printer for its settings (one found on the network can take a while).
-    public virtual async void ask (Printer p) {
-        var lpoptions = tool ("lpoptions");
-        var got = new GenericArray<PrinterOption> ();
-        try { if (lpoptions != null) got = PrinterOption.read (yield run ({ lpoptions, "-p", p.name, "-l" }, 20)); }
-        catch (Error e) { debug ("print: %s: %s", p.name, e.message); }
-        p.options = got;
-    }
-
-    public virtual async void send (PrintChoices c, string title, string path, bool whole) throws Error {
-        var lp = tool ("lp");
-        if (lp == null) throw new IOError.NOT_FOUND ("CUPS isn't installed");
-        yield run (c.command (lp, title, path, whole), 60);
-    }
-}
-
 /// Makes the PDF and prints it, or keeps it where it was to go.
-public async void print_now (PrintSystem system, PrintSource source, PrintChoices c, int total) throws Error {
+public async void print_now (Printing system, PrintSource source, PrintChoices c, int total) throws Error {
     double w = c.landscape ? c.paper.points_high : c.paper.points_wide, h = c.landscape ? c.paper.points_wide : c.paper.points_high;
     var pages = PageRanges.pages (c.ranges, total);
     if (c.printer == null) { yield source.write (c.file, pages, w, h); return; }
@@ -318,7 +268,8 @@ public class PrintWindow : Gtk.Window {
     public int total { get { return pages; } }
 
     private PrintSource? source;           // null: the program makes its pages once this is answered
-    private PrintSystem system;
+    private Printing system;
+    private string no_printers = "There are no printers yet. Add one in Settings, or keep it as a PDF.";
     private PrintMemory memory;
     private string doc;
     private string accept;
@@ -370,10 +321,10 @@ public class PrintWindow : Gtk.Window {
     private Gtk.Button cancel = pill ("Cancel");
 
     /// `source` null: only the choices are asked for, about a document called `title`.
-    public PrintWindow (PrintSource? source, string title, PrintSystem? system = null, PrintMemory? memory = null, string accept = "") {
+    public PrintWindow (PrintSource? source, string title, Printing? system = null, PrintMemory? memory = null, string accept = "") {
         Object (title: "Print");
         this.source = source;
-        this.system = system ?? new PrintSystem ();
+        this.system = system ?? new Printing ();
         this.memory = memory ?? new PrintMemory (Path.build_filename (Environment.get_user_config_dir (), "redstaros", "print.ini"));
         this.accept = accept;
         doc = title.strip ();
@@ -744,7 +695,10 @@ public class PrintWindow : Gtk.Window {
         filling = false;
         fill_papers ();
         lay.begin ();
-        var found = yield system.printers ();
+        var found = new GenericArray<Printer> ();
+        try { found = yield system.printers (); }
+        catch (PrintError.NOT_INSTALLED e) { }
+        catch (PrintError e) { no_printers = "%s. You can still keep it as a PDF.".printf (e.message); }
         if (done) return;
         printers = found;
         string[] words = {};
@@ -778,8 +732,8 @@ public class PrintWindow : Gtk.Window {
             if (done || choices.printer != p) return;
         }
         asking = false;
-        if (p == null) say (printer_note, printers.length == 0 ? "There are no printers yet. Add one in Settings, or keep it as a PDF." : "");
-        else say (printer_note, p.state () + (p.place != "" ? " · " + p.place : ""));
+        if (p == null) say (printer_note, printers.length == 0 ? no_printers : "");
+        else say (printer_note, (p.paused ? "Paused. What you print waits until it's started again" : p.busy ? "Printing something else first" : "Ready") + (p.place != "" ? " · " + p.place : ""));
         settings_key.visible = p == null && printers.length == 0 && Environment.find_program_in_path ("crimson-settings") != null;
         var name = p == null ? PrintMemory.PDF : p.name;
         // what the last one had chosen isn't carried over: this one's own ways are

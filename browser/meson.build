@@ -41,8 +41,18 @@ theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-
 # what it says of its downloads to the taskbar
 taskprogress = configure_file(input: tree / 'crimson-gtk/taskprogress.vala', output: 'crimson-taskprogress.vala', copy: true)
 navkeys = configure_file(input: tree / 'crimson-gtk/navkeys.vala', output: 'crimson-navkeys.vala', copy: true)
-theme_print = [configure_file(input: tree / 'crimson-gtk/print.vala', output: 'crimson-print.vala', copy: true),
-  configure_file(input: tree / 'crimson-gtk/printmodel.vala', output: 'crimson-printmodel.vala', copy: true)]
+theme_print = configure_file(input: tree / 'crimson-gtk/print.vala', output: 'crimson-print.vala', copy: true)
+# the printers themselves are crimson-core's. -Dtree: a detached checkout compiles its own copy.
+if tree == '..'
+  crimson_core = subproject('crimson-core')
+  printing = crimson_core.get_variable('printing_dep')
+else
+  core_printing = []
+  foreach module : ['commands', 'printing']
+    core_printing += configure_file(input: tree / 'crimson-core' / module + '.vala', output: 'core-' + module + '.vala', copy: true)
+  endforeach
+  printing = declare_dependency(sources: core_printing, dependencies: [dependency('gio-unix-2.0'), meson.get_compiler('vala').find_library('posix')])
+endif
 theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
   source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
 
@@ -57,7 +67,7 @@ needs = [glib, gio, gio_unix, gtk, webkit, json, soup, gst, secret, meson.get_co
 browser = static_library('online-browser',
   'src/app.vala', 'src/window.vala', 'src/slide.vala', 'src/rack.vala', 'src/tab-menu.vala', 'src/search-menu.vala', 'src/tuner.vala', 'src/tab.vala', 'src/pages.vala', 'src/covers.vala', 'src/library-model.vala', 'src/library.vala', 'src/films.vala', 'src/shelf-model.vala', 'src/shelves.vala', 'src/site-model.vala', 'src/sites.vala', 'src/hub-news.vala', 'src/media-door.vala', 'src/room-model.vala', 'src/rooms.vala', 'src/finds.vala', 'src/dial-model.vala', 'src/dial.vala', 'src/epub.vala', 'src/offers.vala', 'src/page-text.vala', 'src/explain.vala', 'src/permissions.vala', 'src/download-model.vala', 'src/resume.vala', 'src/downloads.vala',
   'src/playback.vala', 'src/selftest.vala', 'src/ext-model.vala', 'src/ext-turns.vala', 'src/zip-read.vala', 'src/ext-package.vala', 'src/ext-ports.vala', 'src/ext-frames.vala', 'src/ext-shortcuts.vala', 'src/ext-programs.vala', 'src/ext-extras.vala', 'src/ext-saves.vala', 'src/ext-signin.vala', 'src/ext-cookies.vala', 'src/ext-requests.vala', 'src/ext-catalogue.vala', 'src/ext-updates.vala', 'src/ext-shop.vala', 'src/extensions.vala', 'src/extension-pages.vala', 'src/extension-icon.vala', 'src/cordon.vala', 'src/cordon-panel.vala', 'src/cordon-sites.vala', 'src/passkey-model.vala', 'src/passkey-safe.vala', 'src/passkeys.vala', 'src/password-model.vala', 'src/page-list.vala', 'src/passwords.vala', 'src/form-model.vala', 'src/forms.vala', 'src/import-model.vala', 'src/import.vala', 'src/print-pages.vala', theme, theme_print, navkeys, taskprogress, theme_resources, models_client, resources, version_h,
-  dependencies: needs + [vala.find_library('posix'), vala.find_library('online', dirs: meson.current_source_dir() / 'vapi'),
+  dependencies: needs + [printing, vala.find_library('posix'), vala.find_library('online', dirs: meson.current_source_dir() / 'vapi'),
     vala.find_library('webkit-more', dirs: meson.current_source_dir() / 'vapi')],
   include_directories: include_directories('src', 'test'))
 executable('redstar-online', link_whole: browser, link_with: [engine, softkey], dependencies: needs + [fido], install: true)

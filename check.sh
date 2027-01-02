@@ -73,11 +73,11 @@ section docs        "static"                  "Guides (every .md file)"         
 section apps        "static"                  "Our own apps' records (apps/*/app.json)"       '^(README\.md$|apps/README\.md$|apps/[^/]+/(app\.json|checks\.sh|PKGBUILD|[^/]+\.(desktop|png))$|branding/|tools/test-apps\.py$)'
 section icons       "static"                  "Icon theme (icons/CrimsonBanner)"               '^(icons/|tools/test-icon-theme\.sh$)'
 section compositor  "desktop"                 "Wayland compositor (compositor/)"               '^compositor/'
-section browser     "unit desktop"            "Crimson Online (browser/)"                      "$GTK_SHARED|^(browser/|compositor/|apps/models/(client/|helper\.py$))"
+section browser     "unit desktop"            "Crimson Online (browser/)"                      "$GTK_SHARED|^crimson-core/((commands|printing)\.vala|meson\.build|meson_options\.txt)$|^(browser/|compositor/|apps/models/(client/|helper\.py$))"
 section gtk         "unit ui screenshot"      "GTK theme and login screen (crimson-gtk/, greeter/)" "$GTK_SHARED|$ASSETS|^greeter/"
 section installer   "unit ui screenshot"      "Installer (installer/)"                         "$GTK_SHARED|$ASSETS|^installer/(src/|data/|meson\.build$|build\.sh$|test/(ui-flow\.sh|.*\.vala)$)"
 section installer-disk "disk"                 "Installer's disk work (crimson-install-system)" '^installer/(crimson-install-system|test/backend\.sh)$'
-section utilities   "unit screenshot"         "Utilities (utilities/)"                         "$GTK_SHARED|$ASSETS|^crimson-core/((storage|errors|documents|recovery|commands|updates|packagekit|sound)\.vala|meson\.build|meson_options\.txt)$|^(utilities|apps/models/client)/|^shell/test/(office-accessibility\.py|music-pages\.py|keys\.c)$"
+section utilities   "unit screenshot"         "Utilities (utilities/)"                         "$GTK_SHARED|$ASSETS|^crimson-core/((storage|errors|documents|recovery|commands|updates|packagekit|sound|printing)\.vala|meson\.build|meson_options\.txt)$|^(utilities|apps/models/client)/|^shell/test/(office-accessibility\.py|music-pages\.py|keys\.c)$"
 section shell       "unit desktop"            "Desktop (shell/)"                               "$GTK_SHARED|$ASSETS|^crimson-core/((storage|errors|recovery|commands|updates|packagekit|sound)\.vala|meson\.build|meson_options\.txt)$|^(shell/|utilities/|apps/quotes/src/quotes\.vala$|apps/weather/src/(forecast|alerts|skyart)\.vala$|apps/models/(client/helper|src/(assistant|desktop|system|speech|microphone))\.vala$)"
 # our own apps, each by its own record: its name in app.json, its kinds of check and what else it's built from in
 # checks.sh (apps/README.md, "Its checks")

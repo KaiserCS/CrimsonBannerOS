@@ -154,11 +154,14 @@ with its real callers before extending it to another application.
 5. **Sound.** The taskbar, the volume keys, Quick Settings, Settings and Voice Assistant share
    [one service](crimson-core/README.md#sound) for volume, mute and devices. [A stand-in sound server](crimson-core/test/sound.sh)
    covers failures and restarts. Still to try on real hardware: headphones, Bluetooth and a microphone.
-   Proposed next: Wi-Fi and printing.
-6. **Downloads.** [News and Weather](crimson-core/README.md#downloads) share one client, with the same
+   Proposed next: Wi-Fi.
+6. **Printing.** Settings and the print prompt use [one service](crimson-core/README.md#printing), with CUPS behind it.
+   [Stand-ins for CUPS's tools](crimson-core/test/printing.sh) cover failures. Still to try on a real printer:
+   a test page, a document on both sides, cancelling a job and a printer found on the network.
+7. **Downloads.** [News and Weather](crimson-core/README.md#downloads) share one client, with the same
    privacy rules, limits and reasons for a failure. [Stand-in servers](crimson-core/test/network.vala) cover
    slow, cut and oversized answers. Proposed next: Software and the wallpaper picker.
-7. **Rollback.** Keep an intact stable build and test copies of records. Verify
+8. **Rollback.** Keep an intact stable build and test copies of records. Verify
    both builds can read the same files before migration. To back out this step,
    use the previous binaries together. Keep recovery copies and signed originals.
    The new verification preference can stay in place. Monoceros ignores it.

@@ -122,6 +122,31 @@ stays out of the interface, so another provider can replace it.
 
 The [tests](test/sound.sh) use a stand-in `pactl` and never reach the host's sound.
 
+## Printing
+
+Settings and the print prompt use [Printing](printing.vala). Every app of ours that prints shows that
+[prompt](../crimson-gtk/README.md#printing), and so do other programs, through the desktop portal. CUPS does the
+work, through its own tools. Their names and words stay in this file, so another provider can replace them.
+
+- `printers` lists the printers set up here, then those CUPS finds on the network. `ask` fills in what one
+  can do, such as its paper, sides and colour. One that doesn't say has no options and gets the usual papers.
+- `PrintChoices` is what the person chose. `send` prints a PDF with it, and CUPS has its own copy by the
+  time it returns. An option the printer hasn't got isn't sent.
+- `prefer` sets the default printer for this person only. Adding and removing printers is left to CUPS's
+  own setup.
+- `PrintMemory` keeps the last printer and each one's choices, never what was printed. Show `PrintError`
+  messages and never log them, and keep documents' names out of logs too.
+
+| Error | Evidence |
+| --- | --- |
+| `NOT_INSTALLED` | The CUPS tool isn't there |
+| `NOT_RUNNING` | CUPS's tools can't reach its server |
+| `TIMED_OUT` | No answer in 10 seconds for a list, 20 for a printer's options or 60 for sending a document |
+| `FAILED` | Anything else, in CUPS's own words |
+
+Having no printers is an empty list. The [tests](test/printing.sh) use stand-ins for CUPS's tools and
+never ask the computer's own printers.
+
 ## Downloads
 
 News and Weather use [NetworkClient](network.vala) for small downloads over
@@ -168,8 +193,9 @@ meson test -C crimson-core/build --print-errorlogs
 ```
 
 [One Meson project](meson.build) supplies private static libraries for storage,
-JSON documents, commands, updates, sound and downloads. The shell, utilities, Software, Planner, Council,
-Resources, Models, News and Weather use relative links under `subprojects/` to build them locally. Preserve symbolic
+JSON documents, commands, updates, sound, printing and downloads. The shell, utilities, Crimson Online, Software,
+Planner, Council, Resources, Models, News, Weather, Folio, Lessons, Quizzes and Whiteboard use relative links under
+`subprojects/` to build them locally. Preserve symbolic
 links when copying the source tree. There is no separately installed library
 or download. Updating the command runner does not relink Writer. Downloads are built only
 for an app that sets `network=true`, so the others don't need libsoup.
@@ -179,6 +205,8 @@ and [Resources](../apps/resources/PKGBUILD) stage just the record modules and
 their build files. [News](../apps/news/PKGBUILD) and [Weather](../apps/weather/PKGBUILD) add the download module, and
 [Models](../apps/models/PKGBUILD) stages every module. The explicit `-Dtree` path for a detached checkout still
 compiles a local record library.
+Folio, Lessons, Quizzes and Whiteboard stage every core module, and their
+`-Dtree` path compiles the command runner and printing.
 
 ## Working records
 
