@@ -88,12 +88,9 @@ int main (string[] args) {
         yes (!("\u2007" in Panels.when (new DateTime.local (2026, 12, 8, 9, 5, 0).to_unix (), now, true)), "nor a day before 10");
         eq (Panels.preview ("  a\r\nb  "), "a\nb", "trimmed, no carriage returns");
         yes (Panels.preview (string.nfill (300, 'x')).char_count () == 221, "long copies end in an ellipsis");
-        eq (Panels.volume_of ("Volume: front-left: 42598 /  65% / -11.23 dB,   front-right: 42598 /  65% / -11.23 dB").to_string (), "65", "pactl's volume");
-        eq (Panels.volume_of ("nothing").to_string (), "-1", "no volume");
-        yes (Panels.muted_of ("Mute: yes\n") && !Panels.muted_of ("Mute: no"), "pactl's mute");
     });
 
-    // the panels' glass, and where sound plays (pactl --format=json list sinks, as PipeWire's pipewire-pulse writes it)
+    // the panels' glass, and where sound plays (the devices as crimson-core reads them)
     Test.add_func ("/panels/glass-and-outputs", () => {
         eq ("%d %d %d %d".printf (Panels.glass_alpha (30), Panels.glass_alpha (60), Panels.glass_alpha (100), Panels.glass_alpha (5)),
             "65 80 100 65", "halfway from the taskbar's opacity to solid, never under its 30%");
@@ -111,7 +108,9 @@ int main (string[] args) {
           {"index": 0, "name": "auto_null", "description": "Dummy Output", "ports": []},
           "not a sink"
         ]""";
-        var outs = Panels.outputs_of (sinks, "alsa_output.pci-0000_00_1f.3.analog-stereo");
+        Crimson.Core.SoundDevice[] devices = {};
+        try { devices = Crimson.Core.SoundDevice.parse (sinks, Crimson.Core.SoundKind.OUTPUT); } catch (Error e) { error ("%s", e.message); }
+        var outs = Panels.outputs_of (devices, "alsa_output.pci-0000_00_1f.3.analog-stereo");
         eq ("%d".printf (outs.length), "4", "the laptop's two plugged-in ports, the screen and the headphones; no stand-in, no unplugged line out");
         eq ("%s|%s|%s|%s".printf (outs[0].label, outs[0].detail, outs[0].port, outs[0].icon),
             "Speakers|Built-in Audio Analog Stereo|analog-output-speaker|audio-speakers-symbolic", "a port: its name over its device's");
@@ -120,11 +119,7 @@ int main (string[] args) {
         eq ("%s|%s|%s|%s".printf (outs[2].label, outs[2].detail, outs[2].port, outs[2].icon),
             "GA102 HDMI||" + "|video-display-symbolic", "a sink with one port: the sink, no port to set");
         yes (!outs[2].current && outs[3].icon == "bluetooth-symbolic" && outs[3].label == "WH-1000XM4", "Bluetooth");
-        eq (string.joinv (";", Panels.switch_commands (outs[0])),
-            "set-sink-port\talsa_output.pci-0000_00_1f.3.analog-stereo\tanalog-output-speaker;set-default-sink\talsa_output.pci-0000_00_1f.3.analog-stereo",
-            "a port, then its sink as the default");
-        eq (string.joinv (";", Panels.switch_commands (outs[3])), "set-default-sink\tbluez_output.00_1B_66_A1_B2_C3.1", "a sink alone");
-        eq ("%d %d".printf (Panels.outputs_of ("", "x").length, Panels.outputs_of ("{\"name\": 1}", "x").length), "0 0", "nothing readable: none");
+        eq ("%d".printf (Panels.outputs_of ({}, "x").length), "0", "no devices: none");
         eq (Panels.output_icon ("headset-output", "", "usb"), "audio-headset-symbolic", "a headset");
     });
 

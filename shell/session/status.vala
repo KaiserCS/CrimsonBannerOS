@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the taskbar's status button shows (the C# shell's SystemInfo.cs): the network (Wi-Fi, wired or none),
-// the battery (/sys/class/power_supply) and the volume (pactl, PipeWire's or PulseAudio's).
+// the battery (/sys/class/power_supply) and the volume's icon.
 // The folders can be another root, for the tests.
 namespace Session.Status {
 
@@ -31,19 +31,6 @@ namespace Session.Status {
         }
         return -1;
     }
-
-    /// The volume from `pactl get-sink-volume @DEFAULT_SINK@` ("Volume: front-left: 32768 /  50% / …"): the first
-    /// channel's percent, or -1.
-    public int parse_volume (string text) {
-        int i = text.index_of ("%");
-        if (i <= 0) return -1;
-        int s = i;
-        while (s > 0 && text[s - 1].isdigit ()) s--;
-        return s < i ? int.parse (text.substring (s, i - s)) : -1;
-    }
-
-    /// `pactl get-sink-mute @DEFAULT_SINK@`: "Mute: yes".
-    public bool parse_mute (string text) { return text.strip ().has_suffix ("yes"); }
 
     /// The volume icon's name for a level.
     public string volume_icon (int volume, bool muted) {

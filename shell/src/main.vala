@@ -609,13 +609,7 @@ public class Desk : Gtk.Application {
     }
 
     private async void step_volume_async (int delta) {
-        string[] argv = delta == 0 ? new string[] { "pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle" }
-            : new string[] { "pactl", "set-sink-volume", "@DEFAULT_SINK@", "%s%d%%".printf (delta > 0 ? "+" : "-", delta.abs ()) };
-        try {
-            var p = new Subprocess.newv (argv, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_SILENCE);
-            yield p.wait_async ();
-        } catch (Error e) { warning ("could not start pactl: %s", e.message); }
-        yield volume.read ();
+        yield volume.step (delta);
         if (volume.level < 0) return;
         if (level_sign == null) level_sign = new LevelSign (this);
         level_sign.show_volume (volume.level, volume.muted);

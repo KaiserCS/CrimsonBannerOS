@@ -29,8 +29,7 @@ and diagnostics separate. The caller decides what a non-zero exit means.
 
 ```vala
 var result = yield Crimson.Core.run_command (
-    { "pactl", "get-sink-mute", "@DEFAULT_SINK@" }, 5000,
-    Crimson.Core.CommandFlags.C_LOCALE, cancel);
+    { "pacman", "-Qu" }, 5000, Crimson.Core.CommandFlags.C_LOCALE, cancel);
 ```
 
 - Supply a positive timeout in milliseconds. An optional `Cancellable` lets a
@@ -56,7 +55,7 @@ var result = yield Crimson.Core.run_command (
   concurrently. A larger stream is drained and rejected with
   `IOError.MESSAGE_TOO_LARGE`. Invalid UTF-8 and embedded zero bytes raise
   `IOError.INVALID_DATA`. A signal exit raises `IOError.FAILED`.
-- Leave audio subscriptions, binary output, streaming progress and privileged
+- Leave subscriptions, binary output, streaming progress and privileged
   package transactions with the services responsible for their lifecycles.
 
 The [runner tests](test/commands.vala) exercise a private main context and
@@ -100,6 +99,28 @@ only where pacman is present, as it can't install what PackageKit finds. Its wor
 each result is in [updatewords.vala](../software/src/updatewords.vala). Settings retains its channel helper and pkcon for
 installation elsewhere. Core never requests interactive authorization,
 changes channels, installs packages or verifies release signatures.
+
+## Sound
+
+The taskbar, the volume keys, the start-up sound, Quick Settings, Settings and
+Voice Assistant use [Sound](sound.vala) for the volume, mute, and where sound
+plays and records. `pactl` does the work, for PipeWire and PulseAudio alike. It
+stays out of the interface, so another provider can replace it.
+
+- An empty device means the default one. `devices` leaves out PulseAudio's
+  stand-in for no output, and the inputs that only repeat an output.
+- `set_level` takes 0 to 150 and sets every channel alike. `step` keeps the
+  balance between channels, adds up quick key presses and stops at a limit.
+- `SoundError` is `UNAVAILABLE` without the tool, `UNREADABLE` for an answer
+  that makes no sense, and `FAILED` otherwise. Its message can hold the sound
+  server's own words: show it, never log it.
+- `watch` returns a `SoundWatch`. It reports a change once for a burst, and
+  starts again by itself after the sound server went, first after 2 seconds and
+  at most every 64. Nothing is asked while nothing changes.
+- Icons and wording belong to each program. Recording, playing and the
+  microphone's level meter are streams and aren't covered.
+
+The [tests](test/sound.sh) use a stand-in `pactl` and never reach the host's sound.
 
 ## Wi-Fi
 
@@ -169,7 +190,7 @@ a file, uploads and streams aren't covered yet.
 From the repository root, run `./check.sh --app core --strict`. To build and
 test directly, use Vala, a C compiler, Meson, Ninja and GLib 2.74 or newer
 with GObject, GIO and its Unix bindings. The [version tests](test/versions.vala)
-use JSON-GLib 1.6 or newer, and the [download tests](test/network.vala) libsoup 3. The PackageKit and Wi-Fi fixtures use `dbus-daemon`.
+and the sound module use JSON-GLib 1.6 or newer, and the [download tests](test/network.vala) libsoup 3. The PackageKit and Wi-Fi fixtures use `dbus-daemon`.
 Install all three on the test machine to exercise every module.
 
 ```sh
@@ -178,15 +199,16 @@ meson test -C crimson-core/build --print-errorlogs
 ```
 
 [One Meson project](meson.build) supplies private static libraries for storage,
-JSON documents, commands, updates, Wi-Fi and downloads. The shell, utilities, Software, Planner,
-Council, Resources, News and Weather use relative links under `subprojects/` to build them locally. Preserve symbolic
+JSON documents, commands, updates, sound, Wi-Fi and downloads. The shell, utilities, Software, Planner, Council,
+Resources, Models, News and Weather use relative links under `subprojects/` to build them locally. Preserve symbolic
 links when copying the source tree. There is no separately installed library
 or download. Updating the command runner does not relink Writer. Downloads are built only
 for an app that sets `network=true`, so the others don't need libsoup.
 
 The packages of [Planner](../apps/planner/PKGBUILD), [Council](../apps/council/PKGBUILD)
 and [Resources](../apps/resources/PKGBUILD) stage just the record modules and
-their build files. [News](../apps/news/PKGBUILD) and [Weather](../apps/weather/PKGBUILD) add the download module. The explicit `-Dtree` path for a detached checkout still
+their build files. [News](../apps/news/PKGBUILD) and [Weather](../apps/weather/PKGBUILD) add the download module, and
+[Models](../apps/models/PKGBUILD) stages every module. The explicit `-Dtree` path for a detached checkout still
 compiles a local record library.
 
 ## Working records
