@@ -1,8 +1,8 @@
 # Hardware checks
 
 **Gate B passed for the maintainer’s Ryzen 7 5700X / Radeon RX 7600 desktop.**
-For 27.1.0 see the [Monoceros results](#monoceros-results). Installation and upgrade
-on physical computers, and an older Intel Mesa laptop, can follow the release.
+For 27.1.0 see the [Monoceros results](#monoceros-results). The owner confirmed both a fresh installation
+and an upgrade on physical hardware. The full older Intel Mesa laptop checklist remains open.
 
 ## How to test
 Use a test account and harmless sample data. Record each result as pass,
@@ -64,7 +64,8 @@ The worksheet records observations and performs none of these operations itself.
 
 ### Monoceros results
 
-The owner reported these results on **29 December 2026**, and those on the MacBook on **1 January 2027**. The revisions, virtual
+The owner reported the VM and AMD results on **29 December 2026** and the physical installation,
+upgrade and MacBook results on **1 January 2027**. The revisions, virtual
 machine's configuration and individual outcomes weren't recorded.
 
 | Check | Where | Result |
@@ -73,7 +74,8 @@ machine's configuration and individual outcomes weren't recorded.
 | Upgrade from 26.12.7 | Virtual machine | Worked |
 | Desktop | AMD desktop, run from the repository | Worked. Separate worksheet outcomes unrecorded |
 | Fresh install from the published 26.12.7 ISO | [MacBook Pro 2015](#macbook-pro-2015-macbookpro114) | Worked |
-| Fresh install from the 27.1.0 ISO | Physical computer | Untested |
+| Fresh install from the 27.1.0 ISO | Physical computer | Worked. Model unrecorded |
+| Touchpad and suspend/resume | MacBook Pro 2015 | Worked |
 | Upgrade from 26.12.7 to the published 27.1.0 | [MacBook Pro 2015](#macbook-pro-2015-macbookpro114) | Worked. Files, settings and saved browser passwords came through |
 
 On 29 December the owner [decided](ROADMAP.md#p0--release-2710-monoceros) to release on the
@@ -105,8 +107,9 @@ ISO and upgraded in place to the published 27.1.0, and that these worked afterwa
 - the keyboard backlight, with its keys and the slider in Settings;
 - the FaceTime camera, set up from Camera.
 
+The owner also confirmed that the touchpad and suspend/resume worked.
 The camera's checks below (photo, video, a call, suspend and removal) weren't reported separately.
-For the next physical test, record the build and check the following.
+For repeat tests, record the build and individual outcomes using these steps.
 
 - In Settings → Mouse, try tap to click, two-finger natural scrolling and typing
   protection. Check the mouse wheel separately. Restore Default and repeat after
