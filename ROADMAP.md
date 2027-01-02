@@ -148,10 +148,14 @@ with its real callers before extending it to another application.
    [interruption and conflict tests](crimson-core/README.md#conflicting-edits)
    before extending the reader to Slides.
 4. **Linked builds.** [Core's Meson project](crimson-core/meson.build) supplies
-   static libraries to the shell, utilities, Software, Planner, Council and Resources. Retain standalone
+   static libraries to the shell, utilities, Software, Planner, Council, Resources and Models. Retain standalone
    packages. Check clean builds, [toolkit independence](crimson-core/test/toolkits.sh),
    startup, peak memory and response time against Monoceros before widening use.
-5. **Rollback.** Keep an intact stable build and test copies of records. Verify
+5. **Sound.** The taskbar, the volume keys, Quick Settings, Settings and Voice Assistant share
+   [one service](crimson-core/README.md#sound) for volume, mute and devices. [A stand-in sound server](crimson-core/test/sound.sh)
+   covers failures and restarts. Still to try on real hardware: headphones, Bluetooth and a microphone.
+   Proposed next: Wi-Fi and printing.
+6. **Rollback.** Keep an intact stable build and test copies of records. Verify
    both builds can read the same files before migration. To back out this step,
    use the previous binaries together. Keep recovery copies and signed originals.
    The new verification preference can stay in place. Monoceros ignores it.

@@ -481,11 +481,12 @@ class PanelWindow : Gtk.ApplicationWindow {
         });
     }
 
-    // ── the volume and where sound plays (pactl: PipeWire's or PulseAudio's) ──
+    // ── the volume and where sound plays ──
 
     private Gtk.Button vol_mute;
     private Gtk.Scale vol_scale;
     private Gtk.Label vol_level;
+    private Crimson.Core.Sound sound = new Crimson.Core.Sound ();
     private bool vol_muted;
     private bool vol_reading;         // the slider set from the sound server, not moved by the person
     private Gtk.Box outputs_box;
@@ -501,7 +502,7 @@ class PanelWindow : Gtk.ApplicationWindow {
             if (pending != 0) Source.remove (pending);
             pending = Timeout.add (200, () => {          // 200 ms after the last movement
                 pending = 0;
-                run_for_text.begin ({ "pactl", "set-sink-volume", "@DEFAULT_SINK@", "%d%%".printf (v) });
+                send_volume.begin (v);
                 return Source.REMOVE;
             });
         });
@@ -509,26 +510,36 @@ class PanelWindow : Gtk.ApplicationWindow {
         vol_mute.clicked.connect (() => {
             vol_muted = !vol_muted;
             show_muted ();
-            if (!sample) run_for_text.begin ({ "pactl", "set-sink-mute", "@DEFAULT_SINK@", vol_muted ? "1" : "0" });
+            if (!sample) send_muted.begin (vol_muted);
         });
         read_volume.begin ();
+    }
+
+    // one that didn't work: the slider and the button go back to what the system has
+    private async void send_volume (int percent) {
+        try { yield sound.set_level (percent); } catch (Error e) { yield read_volume (); }
+    }
+
+    private async void send_muted (bool muted) {
+        try { yield sound.set_muted (muted); } catch (Error e) { yield read_volume (); }
     }
 
     private async void read_volume () {
         int volume = 65;
         bool muted = false;
         if (!sample) {
-            string? out_text = yield run_for_text ({ "pactl", "get-sink-volume", "@DEFAULT_SINK@" });
-            volume = out_text != null ? Panels.volume_of (out_text) : -1;
-            out_text = yield run_for_text ({ "pactl", "get-sink-mute", "@DEFAULT_SINK@" });
-            muted = out_text != null && Panels.muted_of (out_text);
+            try {
+                var now = yield sound.level ();
+                volume = now.percent;
+                muted = now.muted;
+            } catch (Error e) { volume = -1; }
         }
         if (vol_scale.get_root () == null) return;          // the sidebar was rebuilt meanwhile
         bool can = volume >= 0;
         vol_scale.sensitive = vol_mute.sensitive = can;
         if (!can) {
             vol_level.label = "n/a";
-            vol_scale.tooltip_text = "The volume needs pactl (PipeWire's or PulseAudio's)";
+            vol_scale.tooltip_text = sound.available ? "The sound server isn't answering" : "The volume needs pactl (PipeWire's or PulseAudio's)";
             return;
         }
         vol_scale.tooltip_text = null;
@@ -563,22 +574,21 @@ class PanelWindow : Gtk.ApplicationWindow {
     /// port, then the default output), and the volume then follows it.
     private async void show_outputs (string? failed = null) {
         uint request = ++outputs_request;
-        string json = SAMPLE_SINKS, current = "alsa_output.pci-0000_00_1f.3.analog-stereo";
-        bool can = true;
-        if (!sample) {
-            json = (yield run_for_text ({ "pactl", "--format=json", "list", "sinks" })) ?? "";
-            current = ((yield run_for_text ({ "pactl", "get-default-sink" })) ?? "").strip ();
-            can = json != "";
-        }
+        string current = "alsa_output.pci-0000_00_1f.3.analog-stereo", none_there = "No sound outputs are available.";
+        Panels.Output[] outputs = {};
+        try {
+            outputs = Panels.outputs_of (sample ? Crimson.Core.SoundDevice.parse (SAMPLE_SINKS, Crimson.Core.SoundKind.OUTPUT)
+                : yield sound.devices (Crimson.Core.SoundKind.OUTPUT, null, out current), current);
+        } catch (Crimson.Core.SoundError.UNAVAILABLE e) { none_there = "Choosing an output needs pactl (PipeWire's or PulseAudio's)."; }
+        catch (Error e) { none_there = "The sound server isn't answering."; }
         if (request != outputs_request || outputs_box.get_root () == null) return;
         empty_box (outputs_box);
         var heading = new Gtk.Label ("Sound output");
         heading.add_css_class ("caption");
         heading.xalign = 0;
         outputs_box.append (heading);
-        var outputs = can ? Panels.outputs_of (json, current) : new Panels.Output[0];
         if (outputs.length == 0) {
-            var none = new Gtk.Label (can ? "No sound outputs are available." : "Choosing an output needs pactl (PipeWire's or PulseAudio's).");
+            var none = new Gtk.Label (none_there);
             none.add_css_class ("caption");
             none.xalign = 0;
             none.wrap = true;
@@ -637,11 +647,7 @@ class PanelWindow : Gtk.ApplicationWindow {
             return;
         }
         bool ok = true;
-        foreach (var line in Panels.switch_commands (o)) {
-            string[] argv = { "pactl" };
-            foreach (var part in line.split ("\t")) argv += part;
-            if ((yield run_for_text (argv)) == null) { ok = false; break; }
-        }
+        try { yield sound.choose (Crimson.Core.SoundKind.OUTPUT, o.sink, o.port); } catch (Error e) { ok = false; }
         yield show_outputs (ok ? null : o.label);
         if (vol_scale.get_root () != null) yield read_volume ();
     }

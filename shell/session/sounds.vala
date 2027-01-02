@@ -120,23 +120,14 @@ namespace Session.Sounds {
         return f != null && play_file (f);
     }
 
-    /// Whether `pactl list short sinks` lists somewhere to play: any sink but PulseAudio's stand-in, auto_null.
-    public bool has_output (string sinks) {
-        foreach (var line in sinks.split ("\n")) {
-            var f = line.split ("\t");
-            if (f.length >= 2 && f[1].strip () != "" && f[1].strip () != "auto_null") return true;
-        }
-        return false;
-    }
-
-    /// Whether the sound server has an output yet; true when there's no pactl to ask.
+    /// Whether the sound server has an output yet; true when there's no way to ask.
     private async bool output_ready () {
-        if (Environment.find_program_in_path ("pactl") == null) return true;
         try {
-            var result = yield Crimson.Core.run_command ({ "pactl", "list", "short", "sinks" }, 3000,
-                                                         Crimson.Core.CommandFlags.DISCARD_STDERR);
-            return result.exit_code == 0 && has_output (result.output);
-        } catch (Error e) { return false; }
+            string current;
+            var found = yield new Crimson.Core.Sound ().devices (Crimson.Core.SoundKind.OUTPUT, null, out current);
+            return found.length > 0;
+        } catch (Crimson.Core.SoundError.UNAVAILABLE e) { return true; }
+        catch (Error e) { return false; }
     }
 
     /// The start-up sound. The desktop is up before the sound server has found the sound card (PipeWire and
