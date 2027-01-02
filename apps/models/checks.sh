@@ -2,7 +2,7 @@
 # shellcheck shell=bash disable=SC2034
 # How Models is checked: read by check.sh, tools/ci-part.sh and CI (apps/README.md, "Its checks").
 CHECKS="unit screenshot"
-ALSO='^apps/weather/src/(forecast|alerts)\.vala$'
+ALSO='^crimson-core/((commands|sound)\.vala|meson\.build|meson_options\.txt)$|^apps/weather/src/(forecast|alerts)\.vala$'
 
 check_app() {
   # the helper is Python's standard library: its tests run anywhere, before the window's build

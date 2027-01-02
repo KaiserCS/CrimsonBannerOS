@@ -9,6 +9,19 @@ cc = meson.get_compiler('c')
 base = [dependency('glib-2.0', version: '>= 2.74'), dependency('gobject-2.0'), dependency('gio-2.0'),
         dependency('json-glib-1.0', version: '>= 1.6'), cc.find_library('m', required: false)]
 
+# the volume, as the desktop and Settings reach it. -Dtree: a detached checkout compiles its own copy.
+if get_option('tree') == '../..'
+  crimson_core = subproject('crimson-core')
+  base += crimson_core.get_variable('sound_dep')
+else
+  staged = []
+  foreach module : ['commands', 'sound']
+    staged += configure_file(input: get_option('tree') / 'crimson-core/' + module + '.vala', output: 'core-' + module + '.vala', copy: true)
+  endforeach
+  base += declare_dependency(link_with: static_library('models-sound', staged,
+    dependencies: base + [dependency('gio-unix-2.0'), meson.get_compiler('vala').find_library('posix')]))
+endif
+
 # the helper's client (shared with Planner) and the library with its words: no GTK, so the tests run anywhere
 forecast = configure_file(input: get_option('tree') / 'apps/weather/src/forecast.vala', output: 'weather-forecast.vala', copy: true)
 alerts = configure_file(input: get_option('tree') / 'apps/weather/src/alerts.vala', output: 'weather-alerts.vala', copy: true)

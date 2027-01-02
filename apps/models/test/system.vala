@@ -116,6 +116,8 @@ void test_system () {
         FileUtils.set_contents (pactl, """#!/bin/sh
 if [ "$1" = get-sink-volume ]; then
     echo "Volume: front-left: 64225 / ${TEST_VOLUME:-98}% / -0.53 dB"
+elif [ "$1" = get-sink-mute ]; then
+    echo "Mute: no"
 else
     printf %s "$*" > "$XDG_CONFIG_HOME/args"
 fi

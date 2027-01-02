@@ -30,7 +30,9 @@ memos = static_library('memos-model', 'src/memosmodel.vala', dependencies: core)
 images = static_library('image-model', 'src/imagemodel.vala', link_with: helpers, dependencies: core)
 capture = static_library('capture-model', 'src/media.vala', dependencies: core)
 calendar = static_library('calendar-model', 'src/calendarmodel.vala', 'src/holidays.vala', link_with: paths, dependencies: core)
-panels = static_library('panels-model', 'src/panelsmodel.vala', 'src/emojimodel.vala', link_with: paths, dependencies: core)
+crimson_core = subproject('crimson-core')
+sound = crimson_core.get_variable('sound_dep')
+panels = static_library('panels-model', 'src/panelsmodel.vala', 'src/emojimodel.vala', link_with: paths, dependencies: core + [sound])
 scores = static_library('game-scores', 'src/scores.vala', link_with: paths, dependencies: core)
 games = static_library('game-models', 'src/games.vala', dependencies: core)
 
@@ -57,7 +59,6 @@ test('Calculator arithmetic, history and finance', calculator_unit, suite: 'calc
 zip_writer = static_library('zip-writer', 'src/zipwriter.vala', dependencies: core)
 office_deps = core + [xml, archive]
 office_formats = static_library('office-formats', 'src/officeformats.vala', dependencies: office_deps)
-crimson_core = subproject('crimson-core')
 office_deps += [crimson_core.get_variable('documents_dep')]
 office_libs = [zip_writer, office_formats]
 
@@ -86,7 +87,7 @@ foreach group : [
     ['messenger', [messenger, helpers], nettle],
     ['video', [video_model, times, helpers, playback]],
     ['music', [music, playback, helpers], [xml]],
-    ['panels', [panels, calendar, times, paths]],
+    ['panels', [panels, calendar, times, paths], [sound]],
   ]
   name = group[0]
   unit = executable(name + '-unit', 'test/' + name + '-unit.vala',
@@ -217,7 +218,7 @@ if get_option('app')
                ['crimson-mahjongg', ['src/mahjongg.vala', game_pictures] + game, 'mahjongg', [games, scores]],
                ['crimson-gems', ['src/gems.vala'] + game, 'gems', [games, scores]],
                ['crimson-task-manager', ['src/taskmanager.vala', 'src/specificationspage.vala', 'src/gauge.vala', computer_parts], 'taskmgr', [specs, system_model, disks, helpers]],
-               ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-rows.vala', 'src/settings-pictures.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-vpn.vala', 'src/vpnservice.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/displayarrange.vala', 'src/settings-tablet.vala', 'src/settings-online.vala', 'src/settings-updates.vala', 'src/settings-themes.vala', settings_picture], 'settings', [scores, system_model, times, vpn, messenger, helpers], nettle + [crypt, updates, printing]],
+               ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-rows.vala', 'src/settings-pictures.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-vpn.vala', 'src/vpnservice.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/displayarrange.vala', 'src/settings-tablet.vala', 'src/settings-online.vala', 'src/settings-updates.vala', 'src/settings-themes.vala', settings_picture], 'settings', [scores, system_model, times, vpn, messenger, helpers], nettle + [crypt, updates, sound, printing]],
                ['crimson-disks', ['src/diskswindow.vala', 'src/gauge.vala'], 'disks', [disks, helpers]],
                ['crimson-unpack', ['src/unpack.vala', 'src/zipper.vala'], 'unpack', unpack_libs, [archive]],
                ['crimson-backup', ['src/backuprestorewindow.vala', 'src/backup.vala', 'src/gauge.vala'], 'backup', [backup_model, disks, times]]]
@@ -263,7 +264,7 @@ if get_option('app')
   # The shell's panels: Quick Settings, notifications, the clock's calendar, the clipboard history, the emoji and
   # Ctrl+Alt+Delete's menu (the shell starts them; redstar-comp and redstar-wm put them above the taskbar)
   emoji_list = gnome.compile_resources('emoji-list', 'data/emoji.gresource.xml', source_dir: 'data', c_name: 'emoji_list')
-  executable('crimson-panels', common, 'src/panels.vala', 'src/emojipanel.vala', emoji_list, link_with: shared + [panels, calendar, times], dependencies: core + [gtk, dependency('gio-unix-2.0'), posix] + pixbuf,
+  executable('crimson-panels', common, 'src/panels.vala', 'src/emojipanel.vala', emoji_list, link_with: shared + [panels, calendar, times], dependencies: core + [sound, gtk, dependency('gio-unix-2.0'), posix] + pixbuf,
     install: true)
   # the administrator password prompt: the session's polkit authentication agent (libpolkit-agent-1, polkit's own)
   executable('crimson-polkit-agent', common, 'src/polkitagent.vala',

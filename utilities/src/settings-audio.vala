@@ -1,24 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 namespace Utility {
 
-private class AudioDevice : Object {
-    public string id;
-    public string description;
-    public int volume;
-    public bool muted;
-}
-
-// Where sound plays or records, how loud, and whether it's muted. pactl also speaks to PipeWire's PulseAudio service;
-// device names are passed as separate arguments. Changes apply as they're made, and changes made elsewhere (the volume
-// keys, headphones plugged in) show here as `pactl subscribe` reports them. A level is only sent when it's changed here,
-// so opening the page never flattens a stereo balance.
+// Where sound plays or records, how loud, and whether it's muted. Changes apply as they're made, and changes made
+// elsewhere (the volume keys, headphones plugged in) show here while the page is open. A level is only sent when it's
+// changed here, so opening the page never flattens a stereo balance.
 internal class AudioControls : Gtk.Box {
-    private string kind;
+    private Crimson.Core.Sound sound = new Crimson.Core.Sound ();
+    private Crimson.Core.SoundKind kind;
+    private bool output { get { return kind == Crimson.Core.SoundKind.OUTPUT; } }
     private string heading;
     private bool sample;
     private Gtk.Box controls = new Gtk.Box (Gtk.Orientation.VERTICAL, 12);
     private Gtk.Label note = status_line ();
-    private AudioDevice[] devices = {};
+    private Crimson.Core.SoundDevice[] devices = {};
     private string current = "";
 
     private Gtk.DropDown? picker = null;
@@ -34,28 +28,30 @@ internal class AudioControls : Gtk.Box {
     private Cancellable? reading;
     private int64 sent_at = 0;
 
-    private Subprocess? watcher = null;
+    private Crimson.Core.SoundWatch watcher;
     private Subprocess? listener = null;
     private LevelPicture meter = new LevelPicture ();
     private Gtk.ToggleButton? listen = null;
 
     public AudioControls (bool output, bool sample) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 6);
-        kind = output ? "sink" : "source";
+        kind = output ? Crimson.Core.SoundKind.OUTPUT : Crimson.Core.SoundKind.INPUT;
         heading = output ? "Output" : "Microphone";
         this.sample = sample;
         append (controls);
         append (note);
         if (sample) {
             string[] names = output ? new string[] { "Built-in speakers", "USB headphones" } : new string[] { "Built-in microphone" };
-            foreach (var name in names) devices += new AudioDevice () { id = name, description = name, volume = output ? 65 : 80 };
+            foreach (var name in names) devices += new Crimson.Core.SoundDevice () { id = name, label = name, level = output ? 65 : 80 };
             current = names[0];
             build ();
             return;
         }
-        map.connect (() => { read.begin (); watch.begin (); });
+        watcher = sound.watch (kind);
+        watcher.changed.connect (read_soon);
+        map.connect (() => { read.begin (); watcher.start (); });
         unmap.connect (() => {
-            stop (ref watcher);
+            watcher.stop ();
             stop_listening ();
             if (read_later != 0) { Source.remove (read_later); read_later = 0; }
             if (reading != null) reading.cancel ();
@@ -67,32 +63,10 @@ internal class AudioControls : Gtk.Box {
         process = null;
     }
 
-    private async string pactl (string[] args, Cancellable? cancel = null) throws Error {
-        string[] argv = { "pactl" };
-        foreach (var arg in args) argv += arg;
-        var result = yield Crimson.Core.run_command (argv, 5000, Crimson.Core.CommandFlags.NONE, cancel);
-        if (result.exit_code != 0) {
-            var reason = result.diagnostics.strip ();
-            throw new IOError.FAILED ("%s", reason != "" ? reason : "The audio service did not respond (exit %d).".printf (result.exit_code));
-        }
-        return result.output.strip ();
-    }
-
     /// Changes made anywhere, read again a moment after the last one.
-    private async void watch () {
-        if (watcher != null || Environment.find_program_in_path ("pactl") == null) return;
-        try {
-            var process = new Subprocess.newv ({ "pactl", "subscribe" }, SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE);
-            watcher = process;
-            var lines = new DataInputStream (process.get_stdout_pipe ());
-            string? line;
-            while ((line = yield lines.read_line_async ()) != null) {
-                if (watcher != process) return;
-                if (!line.contains (" on " + kind + " #") && !line.contains (" on server")) continue;
-                if (read_later != 0) Source.remove (read_later);
-                read_later = Timeout.add (250, () => { read_later = 0; read.begin (); return Source.REMOVE; });
-            }
-        } catch (Error e) { debug ("pactl subscribe: %s", e.message); }
+    private void read_soon () {
+        if (read_later != 0) Source.remove (read_later);
+        read_later = Timeout.add (250, () => { read_later = 0; read.begin (); return Source.REMOVE; });
     }
 
     private async void read () {
@@ -101,35 +75,14 @@ internal class AudioControls : Gtk.Box {
         var query = new Cancellable ();
         reading = query;
         try {
-            if (Environment.find_program_in_path ("pactl") == null)
-                throw new IOError.NOT_FOUND ("Install pactl to manage audio devices.");
-            var parser = new Json.Parser ();
-            parser.load_from_data (yield pactl ({ "--format=json", "list", kind + "s" }, query));
-            var root = parser.get_root ();
-            if (root == null || root.get_node_type () != Json.NodeType.ARRAY)
-                throw new IOError.INVALID_DATA ("The audio service returned an unreadable device list.");
-            AudioDevice[] found = {};
-            foreach (var node in root.get_array ().get_elements ()) {
-                if (node.get_node_type () != Json.NodeType.OBJECT) continue;
-                var obj = node.get_object ();
-                var device = new AudioDevice ();
-                device.id = obj.get_string_member_with_default ("name", "");
-                if (device.id == "" || (kind == "source" && device.id.has_suffix (".monitor"))) continue;
-                device.description = obj.get_string_member_with_default ("description", device.id);
-                device.muted = obj.get_boolean_member_with_default ("mute", false);
-                if (!obj.has_member ("volume")) continue;
-                var channels = obj.get_object_member ("volume");
-                var keys = channels.get_members ();
-                if (keys == null) continue;
-                device.volume = int.parse (channels.get_object_member (keys.data).get_string_member_with_default ("value_percent", "0%"));
-                found += device;
-            }
-            string now = found.length > 0 ? yield pactl ({ "get-default-" + kind }, query) : "";
+            string now;
+            Crimson.Core.SoundDevice[] found = {};
+            foreach (var d in yield sound.devices (kind, query, out now)) if (d.level >= 0) found += d;
             if (query.is_cancelled ()) return;
             // the slider in someone's hand isn't moved under them
             if (wanted >= 0 || sending || GLib.get_monotonic_time () - sent_at < 300 * TimeSpan.MILLISECOND) return;
             bool same = picker != null && found.length == devices.length && now == current;
-            for (int i = 0; same && i < found.length; i++) same = found[i].id == devices[i].id && found[i].description == devices[i].description;
+            for (int i = 0; same && i < found.length; i++) same = found[i].id == devices[i].id && found[i].label == devices[i].label;
             devices = found;
             current = now;
             if (!same) build ();
@@ -142,7 +95,7 @@ internal class AudioControls : Gtk.Box {
         }
     }
 
-    private AudioDevice? device () {
+    private Crimson.Core.SoundDevice? device () {
         foreach (var d in devices) if (d.id == current) return d;
         return null;
     }
@@ -153,7 +106,7 @@ internal class AudioControls : Gtk.Box {
         picker = null;
         if (devices.length == 0) return;
         string[] labels = {};
-        foreach (var d in devices) labels += d.description;
+        foreach (var d in devices) labels += d.label;
         picker = choice (labels, 240);
         picker.selected = Gtk.INVALID_LIST_POSITION;
         for (int i = 0; i < devices.length; i++) if (devices[i].id == current) picker.selected = i;
@@ -163,24 +116,24 @@ internal class AudioControls : Gtk.Box {
             current = devices[picker.selected].id;
             stop_listening ();
             show_device ();
-            send.begin ({ "set-default-" + kind, current });
+            send.begin (Change.DEVICE, current);
         });
-        controls.append (settings_labelled_row (kind == "sink" ? "Play sound through" : "Record with", picker));
+        controls.append (settings_labelled_row (output ? "Play sound through" : "Record with", picker));
 
         var line = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         mute = new Gtk.ToggleButton ();
         mute.add_css_class ("flat");
         mute.add_css_class ("settings-mute");
         mute.valign = Gtk.Align.CENTER;
-        mute.update_property (Gtk.AccessibleProperty.LABEL, kind == "sink" ? "Mute output" : "Mute microphone", -1);
+        mute.update_property (Gtk.AccessibleProperty.LABEL, output ? "Mute output" : "Mute microphone", -1);
         mute.toggled.connect (() => {
             draw_level ();
             if (showing || device () == null) return;
             device ().muted = mute.active;
-            send.begin ({ "set-" + kind + "-mute", current, mute.active ? "1" : "0" });
+            send.begin (Change.MUTED, current, mute.active ? 1 : 0);
         });
         line.append (mute);
-        level = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 0, 150, 1);
+        level = new Gtk.Scale.with_range (Gtk.Orientation.HORIZONTAL, 0, Crimson.Core.Sound.LOUDEST, 1);
         level.add_mark (100, Gtk.PositionType.BOTTOM, null);
         level.width_request = 220;
         level.update_property (Gtk.AccessibleProperty.LABEL, heading + " volume", -1);
@@ -198,7 +151,7 @@ internal class AudioControls : Gtk.Box {
         line.append (percent);
         controls.append (settings_labelled_row ("Volume", line));
 
-        if (kind == "source" && (sample || Environment.find_program_in_path ("parec") != null)) {
+        if (!output && (sample || Environment.find_program_in_path ("parec") != null)) {
             var test = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 12);
             meter.width_request = 200;
             if (meter.get_parent () != null) ((Gtk.Box) meter.get_parent ()).remove (meter);
@@ -218,7 +171,7 @@ internal class AudioControls : Gtk.Box {
         level.sensitive = mute.sensitive = d != null;
         if (d == null) return;
         showing = true;
-        level.set_value (d.volume.clamp (0, 150));
+        level.set_value (d.level.clamp (0, Crimson.Core.Sound.LOUDEST));
         mute.active = d.muted;
         showing = false;
         draw_level ();
@@ -228,7 +181,7 @@ internal class AudioControls : Gtk.Box {
         int v = (int) Math.round (level.get_value ());
         percent.label = "%d%%".printf (v);
         string how = mute.active || v == 0 ? "muted" : v < 34 ? "low" : v < 67 ? "medium" : "high";
-        mute.icon_name = (kind == "sink" ? "audio-volume-%s-symbolic" : "microphone-sensitivity-%s-symbolic").printf (how);
+        mute.icon_name = (output ? "audio-volume-%s-symbolic" : "microphone-sensitivity-%s-symbolic").printf (how);
         mute.tooltip_text = mute.active ? "Turn the sound back on" : "Mute";
     }
 
@@ -239,18 +192,22 @@ internal class AudioControls : Gtk.Box {
             wanted = -1;
             var d = device ();
             if (d == null) return;
-            d.volume = v;
+            d.level = v;
             sending = true;
-            yield send ({ "set-" + kind + "-volume", d.id, "%d%%".printf (v) });
+            yield send (Change.LEVEL, d.id, v);
             sending = false;
         }
     }
 
-    private async void send (string[] args) {
+    private enum Change { DEVICE, LEVEL, MUTED }
+
+    private async void send (Change change, string id, int value = 0) {
         if (sample) return;
         sent_at = GLib.get_monotonic_time ();
         try {
-            yield pactl (args);
+            if (change == Change.DEVICE) yield sound.choose (kind, id);
+            else if (change == Change.LEVEL) yield sound.set_level (value, kind, id);
+            else yield sound.set_muted (value == 1, kind, id);
             note.label = "";
         } catch (Error e) {
             sent_at = 0;
