@@ -38,11 +38,12 @@ notes say so.
   installation and an upgrade from 26.12.7 both worked. See the [results](HARDWARE.md#monoceros-results).
 - [x] **AMD desktop.** The owner reported on 29 Dec 2026 that the desktop works on it, run from the repository.
   The [worksheet's](HARDWARE.md#monoceros-release-checks) separate outcomes weren't recorded.
-- [ ] **Physical installation and upgrade.** Install on a spare disk, and take a computer from 26.12.7 through
-  an update, a restart and a graphical login with its settings and files intact. On 1 Jan 2027 the owner reported
-  that a [MacBook Pro 2015](HARDWARE.md#monoceros-results) installed from the published 26.12.7 ISO
-  upgraded in place, with files, settings and saved browser passwords intact. Still to do: an installation
-  from the 27.1.0 ISO.
+- [x] **Physical installation and upgrade.** On 1 Jan 2027 the owner confirmed a fresh installation
+  from the 27.1.0 ISO on physical hardware. A [MacBook Pro 2015](HARDWARE.md#monoceros-results)
+  upgraded in place from the published 26.12.7 ISO installation with files, settings and saved
+  browser passwords intact.
+- [x] **MacBook Pro touchpad and suspend.** The owner confirmed touchpad and suspend/resume
+  testing on 1 Jan 2027. See the [hardware record](HARDWARE.md#macbook-pro-2015-macbookpro114).
 - [ ] **Accessibility.** Check the installer, Crimson Online, Software and Settings by keyboard and with Orca.
   Try an older Intel laptop too.
 - [x] **Release notes.** See [27.1.0](CHANGELOG.md).
@@ -52,7 +53,8 @@ notes say so.
   signed catalogue were published again on 1 Jan 2027.
 - [x] **Packages.** The seven system packages are on the releases and testing channels. The five that make up
   the desktop and all the apps were downloaded again with pacman's signature checks on. The retired redstar-wm package was taken off the update server.
-- [ ] **Apps through Software.** Check that a computer with earlier versions of the optional apps receives the new ones.
+- [x] **Apps through Software.** On 1 Jan 2027 the owner confirmed that Software updated
+  previously installed optional apps.
 
 ### Monoceros dependency review
 
@@ -137,7 +139,10 @@ Stable here describes the Crimson part of the system. Arch still updates what's 
 
 Proposals for carrying it out:
 
-- Give 27.1.x a branch of its own once the new core lands on `main`. Important fixes then go to both.
+- [x] Give 27.1.x a branch of its own. The owner had it made on 1 Jan 2027, before the new core lands on `main`,
+  and named it `stable`.
+  Important fixes go to both: see [Branches](DEVELOPMENT.md#branches).
+- [ ] Raise `VERSION` on `main` above the 27.1 line before the next testing build or 27.1.1, whichever comes first.
 - Label testing versions clearly, so that none looks like a stable release.
 - Bring out the next major release when testing has proved it, not on a fixed date, and keep fixing 27.1.x for a short
   time after it.

@@ -242,6 +242,25 @@ An app is a folder in `apps/`. Its `app.json` and `checks.sh` tell the checks, C
 Internal names use the prefix `redstar`: `redstar-comp`, `redstar-online`, `redstaros-session`,
 `org.redstaros.Shell` and `~/.config/redstaros`.
 
+## Branches
+
+| Branch | What it holds | What goes in |
+|---|---|---|
+| `stable` | The stable line, now 27.1.x. Started on 1 Jan 2027 from `main` shortly after 27.1.0 | Fixes only: bugs, security problems and what an Arch update breaks. 27.1.1 and later are tagged here |
+| `main` | The next major release. The testing channel is built from it | New work: the core, our Vala and Crimson UI, with every fix that applies to it |
+| A branch for one task, such as `development/core-updates` | One piece of work, started from the branch it is meant for | Only that task. Delete it once its pull request is merged |
+
+The owner decided what the [stable line and testing releases](ROADMAP.md#stable-and-testing-releases) are for.
+`git log --oneline origin/stable..origin/main` lists what only `main` has, and the other way round what only the
+stable line has.
+
+- **Use a pull request for both.** CI checks pull requests and release tags on any branch, but direct pushes only on `main`.
+- **Carry a fix to the other branch** with `git cherry-pick -x COMMIT` and a second pull request. Keep new features off `stable`.
+- **Name the version when releasing from `stable`:** `tools/release.sh 27.1.1`. Without one the script takes the current
+  month's number, which would leave the 27.1 line. Then push with `git push origin stable v27.1.1`, not `main`.
+- **Keep `main`'s [VERSION](VERSION) ahead of the stable line.** While both say 27.1.0, pacman counts 27.1.1 as newer than any
+  testing build of `main`, and a computer on the testing channel would be taken back to the stable line.
+
 ## Where things are written down
 
 Each kind of fact has one home. Change it there in the same change as the code, and link to it from elsewhere.
