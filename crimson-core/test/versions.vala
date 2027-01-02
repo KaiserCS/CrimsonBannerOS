@@ -7,6 +7,50 @@ private int version (string text, int? legacy = null) throws Error {
     return document_version (parser.get_root ().get_object (), "v", 2, legacy);
 }
 
+private class ExampleRecord : Object {
+    public int version;
+    public WorkingFile working;
+
+    public static ExampleRecord decode (Json.Object record, int version, WorkingFile working) throws Error {
+        if (record.has_member ("broken")) throw new DocumentError.INVALID_FORMAT ("Invalid example record.");
+        return new ExampleRecord () { version = version, working = working };
+    }
+}
+
+private void typed_records () throws Error {
+    var strict = new RecordSchema ("example", 2, "items");
+    var legacy = new RecordSchema ("example", 2, "items", LegacyHeader.NO_HEADER);
+    var unversioned = new RecordSchema ("example", 2, "items", LegacyHeader.NO_VERSION);
+    var old = """{ "items" : [ {} ] }""";
+    var marked = """{"format":"example","items":[]}""";
+    var current = """{"format":"example","version":2,"items":[]}""";
+    assert (strict.parse<ExampleRecord> (current, ExampleRecord.decode).version == 2);
+    assert (unversioned.parse<ExampleRecord> (marked, ExampleRecord.decode).version == 1);
+    try { strict.validate (old); assert_not_reached (); } catch (DocumentError.INVALID_FORMAT e) { }
+    try { unversioned.validate (old); assert_not_reached (); } catch (DocumentError.INVALID_FORMAT e) { }
+    try { legacy.validate (marked); assert_not_reached (); } catch (DocumentError.INVALID_VERSION e) { }
+    foreach (var bad in new string[] { "", "{", "null", "[]", "{}", """{"version":1,"items":[]}""",
+                    """{"format":"other","version":1,"items":[]}""", """{"items":{}}""",
+                    """{"items":[{},null]}""", """{"items":[],"broken":true}""" }) {
+        try { legacy.parse<ExampleRecord> (bad, ExampleRecord.decode); assert_not_reached (); }
+        catch (DocumentError.INVALID_FORMAT e) { }
+    }
+    try { strict.validate ("""{"format":"example","version":3}"""); assert_not_reached (); }
+    catch (DocumentError.NEWER_VERSION e) { }
+    var dir = DirUtils.make_tmp ("typed-record-XXXXXX");
+    var path = Path.build_filename (dir, "old.json");
+    save_private (path, old);
+    var doc = legacy.load<ExampleRecord> (path, ExampleRecord.decode);
+    assert (doc.version == 1 && read_text (path) == old);
+    save_private (path, old + " ");
+    try { doc.working.save (path, current); assert_not_reached (); } catch (DocumentError.CHANGED e) { }
+    assert (read_text (path) == old + " ");
+    save_private (path, old);
+    doc.working.save (path, current);
+    assert (legacy.load<ExampleRecord> (path, ExampleRecord.decode).version == 2);
+    assert (FileUtils.unlink (path) == 0 && DirUtils.remove (dir) == 0);
+}
+
 private void recent_documents () throws Error {
     var root = DirUtils.make_tmp ("recent-XXXXXX");
     Environment.set_variable ("XDG_CONFIG_HOME", root, true);
@@ -40,6 +84,7 @@ private void recent_documents () throws Error {
 int main () {
     try {
         recent_documents ();
+        typed_records ();
         var fields = changed_fields ("""{"history":[1,2],"old":true,"same":5}""",
                                      """{"same":5,"history":[1,3],"new":true}""");
         assert (string.joinv (",", fields) == "history,old,new");

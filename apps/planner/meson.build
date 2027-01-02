@@ -13,18 +13,28 @@ model = files('src/plan.vala', 'src/ledger.vala', 'src/engine.vala', 'src/decisi
               'src/example.vala', 'src/trace.vala', 'src/local.vala', 'src/copilot.vala',
               'src/imports.vala', 'src/needs.vala', 'src/results.vala', 'src/scenario.vala', 'src/closing.vala')
 
+# One linked record reader for the window, model and Resources round trip.
+# Keep -Dtree usable for a standalone checkout outside the source tree.
+if get_option('tree') == '../..'
+  crimson_core = subproject('crimson-core', default_options: ['desktop_services=false'])
+  records = crimson_core.get_variable('documents_dep')
+else
+  staged = []
+  foreach module : ['storage', 'errors', 'recovery', 'documents']
+    staged += configure_file(input: get_option('tree') / 'crimson-core/' + module + '.vala',
+      output: 'core-' + module + '.vala', copy: true)
+  endforeach
+  records = declare_dependency(link_with: static_library('planner-records', staged, dependencies: base))
+endif
+
 model += [configure_file(input: get_option('tree') / 'apps/exchange/quota.vala', output: 'quota.vala', copy: true)]
 # detached signatures, for the councils' signed reports and capacity files, and the councils' signed decisions on the
 # plan's proposals (records.vala; copied as quota.vala is)
-model += [configure_file(input: get_option('tree') / 'crimson-core/storage.vala', output: 'core-storage.vala', copy: true),
-          configure_file(input: get_option('tree') / 'crimson-core/recovery.vala', output: 'core-recovery.vala', copy: true),
-          configure_file(input: get_option('tree') / 'crimson-core/errors.vala', output: 'core-errors.vala', copy: true),
-          configure_file(input: get_option('tree') / 'crimson-core/documents.vala', output: 'core-documents.vala', copy: true),
-          configure_file(input: get_option('tree') / 'apps/exchange/imports.vala', output: 'exchange-imports.vala', copy: true),
+model += [configure_file(input: get_option('tree') / 'apps/exchange/imports.vala', output: 'exchange-imports.vala', copy: true),
           configure_file(input: get_option('tree') / 'apps/exchange/signed.vala', output: 'signed.vala', copy: true),
           configure_file(input: get_option('tree') / 'apps/exchange/records.vala', output: 'records.vala', copy: true)]
 
-unit = executable('planner-unit', model, 'test/unit.vala', dependencies: base)
+unit = executable('planner-unit', model, 'test/unit.vala', dependencies: base + [records])
 test('the arithmetic, the ledger, decisions, the files and the earlier Planner\'s plans', unit,
   env: ['PLANNER_TEST_DIR=' + meson.current_source_dir() / 'test'])
 
@@ -45,7 +55,7 @@ if fs.exists(res_src / 'requests.vala')
   foreach f : ['store', 'commitments', 'stocktake', 'equipment', 'overview', 'period', 'requests', 'imports', 'example']
     res_model += [configure_file(input: res_src / f + '.vala', output: 'resources-' + f + '.vala', copy: true)]
   endforeach
-  round_trip = executable('planner-resources', model, res_model, 'test/resources.vala', dependencies: base)
+  round_trip = executable('planner-resources', model, res_model, 'test/resources.vala', dependencies: base + [records])
   test('Resources to Planner and back', round_trip)
 endif
 
@@ -64,7 +74,7 @@ if get_option('app')
   app = executable('crimson-planner', model, save_warning, review, theme, theme_resources, models_client, answer_sheet, 'src/parts.vala',
     'src/window.vala', 'src/simple.vala', 'src/explain.vala', 'src/local-panel.vala', 'src/copilot-page.vala', 'src/period-pages.vala', 'src/scenario-panel.vala',
     'src/main.vala',
-    dependencies: base + [gtk], install: true)
+    dependencies: base + [records, gtk], install: true)
   open_test = configure_file(input: tree / 'apps/exchange/test-open.sh', output: 'test-open.sh', copy: true)
   test('private diagnostics on failed open', find_program('sh'), args: [open_test, app])
   install_data('crimson-planner.desktop', install_dir: get_option('datadir') / 'applications')

@@ -1,0 +1,2 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+option('desktop_services', type: 'boolean', value: true, description: 'Include command and update modules in a subproject')

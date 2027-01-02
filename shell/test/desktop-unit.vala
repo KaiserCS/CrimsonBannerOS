@@ -136,12 +136,11 @@ void drives_and_background_tests () {
          && Session.Drives.size_text (8000000000) == "7.5 GB", "sizes as Files shows them");
 
     // the system's updates
-    var u = Session.Updates.parse_check_updates ("zlib 1.3-1 -> 1.3.1-1\nlinux 6.17.1-1 -> 6.17.2-1\n\nnot a line\n");
-    yes (u.length == 2 && u[0].name == "linux" && u[0].version == "6.17.2-1" && u[0].summary == "6.17.1-1 → 6.17.2-1",
-         "checkupdates' lines, by name");
-    var pk = Session.Updates.from_packagekit (Session.Updates.INFO_SECURITY, "openssl;3.0.15-1;x86_64;updates", "TLS");
-    yes (pk.name == "openssl" && pk.version == "3.0.15-1" && pk.security, "a PackageKit package id");
-    yes (Session.Updates.ready_text (u) == "2 updates are ready." && Session.Updates.ready_text ({ pk }) == "1 update is ready, 1 for security.",
+    var pk = new Crimson.Core.PackageUpdate ();
+    pk.security = true;
+    Crimson.Core.PackageUpdate[] regular = { new Crimson.Core.PackageUpdate (), new Crimson.Core.PackageUpdate () };
+    yes (Session.Updates.ready_text (regular) == "2 updates are ready."
+         && Session.Updates.ready_text ({ pk }) == "1 update is ready, 1 for security.",
          "what the notification says");
     var at = new DateTime.local (2026, 12, 11, 9, 0, 0);
     yes (Session.Updates.due (null, at) && !Session.Updates.due ("2026-12-10T22:00:00", at)

@@ -176,6 +176,57 @@ void status_tests () {
     yes (Session.Status.battery_icon (87, true) == "battery-level-90-charging-symbolic", "the battery's icon");
 }
 
+// Supply a private executable instead of touching the host sound server.
+void volume_queries () {
+    try {
+        var dir = test_dir ("volume");
+        var pactl = Path.build_filename (dir, "pactl");
+        var pending = Path.build_filename (dir, "pending");
+        FileUtils.set_contents (pactl, """#!/bin/sh
+[ "$LC_ALL" = C ] && [ "$2" = '@DEFAULT_SINK@' ] || exit 2
+dir=${0%/*}
+case "$1" in
+    get-sink-volume)
+        if [ -f "$dir/slow" ] && [ ! -f "$dir/pending" ]; then
+            echo "$$" > "$dir/pending"
+            exec /bin/sleep 8
+        fi
+        if [ -f "$dir/fail" ]; then echo '88%'; exit 1; fi
+        if [ -f "$dir/pending" ]; then echo '65%'; else echo '25%'; fi ;;
+    get-sink-mute) echo 'Mute: yes' ;;
+    *) exit 2 ;;
+esac
+""");
+        assert (FileUtils.chmod (pactl, 0700) == 0);
+        var volume = new Session.SoundVolume (pactl);
+        var loop = new MainLoop ();
+        var guard = Timeout.add_seconds (4, () => { error ("Timed out waiting for volume queries"); });
+        int changes = 0;
+        volume.changed.connect (() => { changes++; });
+        volume.read.begin ((o, res) => { volume.read.end (res); loop.quit (); });
+        loop.run ();
+        assert (volume.level == 25 && volume.muted && changes == 1);
+
+        // Start the second read only after the first program is running.
+        FileUtils.set_contents (Path.build_filename (dir, "slow"), "");
+        int done = 0;
+        volume.read.begin ((o, res) => { volume.read.end (res); if (++done == 2) loop.quit (); });
+        Timeout.add (10, () => {
+            if (!FileUtils.test (pending, FileTest.EXISTS)) return Source.CONTINUE;
+            volume.read.begin ((o, res) => { volume.read.end (res); if (++done == 2) loop.quit (); });
+            return Source.REMOVE;
+        });
+        loop.run ();
+        assert (volume.level == 65 && volume.muted && changes == 2);
+
+        FileUtils.set_contents (Path.build_filename (dir, "fail"), "");
+        volume.read.begin ((o, res) => { volume.read.end (res); loop.quit (); });
+        loop.run ();
+        Source.remove (guard);
+        assert (volume.level == -1 && !volume.muted && changes == 3);
+    } catch (Error e) { error ("volume: %s", e.message); }
+}
+
 // UPower's keyboard light, as far as KeyboardLight asks it
 [DBus (name = "org.freedesktop.UPower.KbdBacklight")]
 public class FakeKeyboardLight : Object {
@@ -219,11 +270,14 @@ void keyboard_light_tests () {
 }
 
 int main (string[] args) {
+    // Keep GVfs from retaining a host session bus across the private keyboard light test.
+    Environment.set_variable ("GIO_USE_VFS", "local", true);
     init_tests (ref args);
     Test.add_func ("/services/lock-password", lock_password_tests);
     Test.add_func ("/services/settings-methods", settings_methods_tests);
     Test.add_func ("/services/night-light", night_light_tests);
     Test.add_func ("/services/status", status_tests);
+    Test.add_func ("/services/volume-queries", volume_queries);
     Test.add_func ("/services/keyboard-light", keyboard_light_tests);
     return Test.run ();
 }

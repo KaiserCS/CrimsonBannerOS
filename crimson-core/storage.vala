@@ -148,6 +148,15 @@ public class WorkingFile : Object {
         if (recovery != null) recovery.finished ();
     }
 
+    /// Save As accepted a different existing file. Check the bytes seen before
+    /// confirmation, then move this window's baseline only after a successful save.
+    public void save_as (string path, string text, WorkingFile confirmed) throws Error {
+        if (!confirmed.tracks (path) || (tracks (path) && digest != confirmed.digest))
+            throw new DocumentError.CHANGED ("The destination is not the reviewed file.");
+        confirmed.copy ().save (path, text);
+        remember (path, text);
+    }
+
     public string save_copy (string folder, string suffix, string text) throws Error {
         if (suffix.contains ("/")) throw new IOError.INVALID_ARGUMENT ("Invalid file suffix.");
         var stamp = new DateTime.now_local ().format ("%Y-%m-%d %H%M%S");

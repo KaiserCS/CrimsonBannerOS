@@ -8,24 +8,13 @@ public const int PLAN_VERSION = 1;
 
 /// Planner opens the full document and Resources reads its catalogue. Both
 /// must recognise the same files before either can change a working record.
-public Json.Object plan_document (string text) throws Crimson.Core.DocumentError {
-    var parser = new Json.Parser ();
-    try { parser.load_from_data (text, -1); }
-    catch (Error e) { throw new Crimson.Core.DocumentError.INVALID_FORMAT ("This isn't a JSON plan file."); }
-    var root = parser.get_root ();
-    if (root == null || root.get_node_type () != Json.NodeType.OBJECT)
-        throw new Crimson.Core.DocumentError.INVALID_FORMAT ("This isn't a Planner plan.");
-    var o = root.get_object ();
+public Crimson.Core.RecordSchema plan_schema () {
     // Both the C# and early Vala writers omitted the entire header.
-    if (o.has_member ("format") || o.has_member ("version")) {
-        if (!o.has_member ("format") || o.get_member ("format").get_value_type () != typeof (string) ||
-            o.get_string_member ("format") != PLAN_FORMAT)
-            throw new Crimson.Core.DocumentError.INVALID_FORMAT ("This isn't a Planner plan.");
-        Crimson.Core.document_version (o, "version", PLAN_VERSION);
-    }
-    if (!o.has_member ("products") || o.get_member ("products").get_node_type () != Json.NodeType.ARRAY)
-        throw new Crimson.Core.DocumentError.INVALID_FORMAT ("The plan needs a product list.");
-    return o;
+    return new Crimson.Core.RecordSchema (PLAN_FORMAT, PLAN_VERSION, "products", Crimson.Core.LegacyHeader.NO_HEADER);
+}
+
+public Json.Object plan_document (string text) throws Crimson.Core.DocumentError {
+    return plan_schema ().validate (text);
 }
 
 /// Keep exactly the text that was checked. Selecting a detached signature explicitly must never fall back to

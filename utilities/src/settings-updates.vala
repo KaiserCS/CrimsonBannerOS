@@ -1,7 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Software Updates: which channel Crimson Banner OS updates from, and the system's waiting packages. On Arch the list
 // comes from checkupdates (pacman-contrib, which never touches the system's own package lists) and Software installs
-// them, with the programs' own updates; elsewhere PackageKit (pkcon) lists and installs them.
+// them, with the programs' own updates; elsewhere Core reads PackageKit and pkcon installs them.
+
+// Keep the existing privileged clients and their time limits outside Core.
+// Closing a client does not prove that a system transaction was rolled back.
+private async void package_operation (string[] argv, uint seconds) throws Error {
+    Subprocess client;
+    try {
+        var launcher = new SubprocessLauncher (SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_SILENCE);
+        launcher.setenv ("LC_ALL", "C", true);
+        client = launcher.spawnv (argv);
+    } catch (Error e) {
+        throw new IOError.FAILED ("Could not start the package manager.");
+    }
+    uint timer = 0;
+    timer = Timeout.add_seconds (seconds, () => {
+        timer = 0;
+        client.force_exit ();
+        return Source.REMOVE;
+    });
+    try {
+        yield client.wait_async ();
+        if (timer == 0) throw new IOError.TIMED_OUT ("The request timed out. Check its status before retrying.");
+        if (!client.get_successful ()) throw new IOError.FAILED ("The package manager did not confirm the change.");
+    } finally {
+        if (timer != 0) Source.remove (timer);
+    }
+}
 
 private class ChannelControls : Gtk.Box {
     private const string RELEASES_NOTE = "Each release, once it's been checked.";
@@ -74,11 +100,11 @@ private class ChannelControls : Gtk.Box {
         channel.sensitive = false;
         status.label = "Switching… (you'll be asked for the administrator password)";
         try {
-            yield settings_command ({ pkexec, helper, "channel", testing ? "testing" : "releases" }, 300);
+            yield package_operation ({ pkexec, helper, "channel", testing ? "testing" : "releases" }, 300);
             note.label = testing ? TESTING_NOTE : RELEASES_NOTE;
             status.label = "Switched. Check for updates below to get it.";
         } catch (Error error) {
-            status.label = "The channel wasn't changed: " + error.message;
+            status.label = error.message;
         }
         yield load ();
     }
@@ -90,7 +116,8 @@ private class PackageUpdates : Gtk.Box {
     private Gtk.Button check = Crimson.pill ("Check now");
     private Gtk.Button install = Crimson.pill ("Install updates");
     private Gtk.Label status = Utility.status_line ();
-    private string? checkupdates;
+    private Crimson.Core.UpdateDiscovery discovery = new Crimson.Core.UpdateDiscovery ();
+    private Gtk.Label verified = Crimson.muted ("");
     private string? pkcon;
     private bool pacman;
     private bool sample;
@@ -98,17 +125,20 @@ private class PackageUpdates : Gtk.Box {
     public PackageUpdates (bool sample) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 10);
         this.sample = sample;
-        pacman = Environment.find_program_in_path ("pacman") != null && Environment.find_program_in_path ("pkexec") != null;
-        checkupdates = Environment.find_program_in_path ("checkupdates");
+        pacman = discovery.arch.available;
         pkcon = Environment.find_program_in_path ("pkcon");
         summary.xalign = 0;
         summary.wrap = true;
         append (summary);
+        verified.xalign = 0;
+        verified.wrap = true;
+        verified.visible = !sample;
+        append (verified);
         var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
         if (pacman) install.label = "Install in Software";
         install.add_css_class ("accent");
         install.tooltip_text = pacman ? "Software installs them, with your programs' own updates" : "PackageKit installs them; you'll be asked for the administrator password";
-        check.clicked.connect (() => load.begin ());
+        check.clicked.connect (() => { if (!sample) load.begin (); });
         install.clicked.connect (() => install_updates.begin ());
         actions.append (check);
         actions.append (install);
@@ -138,55 +168,57 @@ private class PackageUpdates : Gtk.Box {
         return l;
     }
 
+    private void show_verification (DateTime? time) {
+        verified.label = time == null ? "No successful check recorded." :
+            "Last verified " + time.to_local ().format ("%x %X") + ".";
+    }
+
     private async void load () {
         clear_rows (list);
         install.sensitive = false;
-        if (!pacman && pkcon == null) {
-            summary.label = "Install PackageKit to see and install the system's updates here.";
-            check.visible = false;
-            install.visible = false;
-            return;
-        }
-        if (pacman && checkupdates == null) {
-            summary.label = "Install pacman-contrib to see the waiting updates here; Software installs them either way.";
-            check.visible = false;
-            install.sensitive = true;
-            return;
-        }
         check.sensitive = false;
         summary.label = "Checking…";
-        string[] lines = {};
-        try {
-            if (pacman) {
-                // checkupdates exits 2 when nothing's waiting
-                try {
-                    var output = yield settings_command ({ checkupdates }, 120);
-                    foreach (var line in output.split ("\n")) if (line.strip () != "") lines += line.strip ().replace (" -> ", " → ");
-                } catch (Error error) {
-                    if (error.message != "The system command failed.") throw error;
-                }
-            } else {
-                var output = yield settings_command ({ pkcon, "get-updates", "--plain", "--noninteractive" }, 120);
-                bool results = false;
-                foreach (var line in output.split ("\n")) {
-                    if (line.has_prefix ("Results:")) { results = true; continue; }
-                    if (results && line.strip () != "") lines += line.strip ();
-                }
-            }
-            if (lines.length == 0) summary.label = "The system is up to date.";
-            else if (lines.length == 1) summary.label = "1 update is waiting.";
-            else summary.label = "%d updates are waiting.".printf (lines.length);
-            int shown = 0;
-            foreach (var line in lines) {
-                if (shown++ == 60) { list.append (package_line ("…and %d more.".printf (lines.length - 60))); break; }
-                list.append (package_line (line));
-            }
-            install.sensitive = lines.length > 0 || pacman;
-        } catch (Error error) {
-            summary.label = "Couldn’t check: " + error.message;
-            install.sensitive = pacman;
-        }
+        show_verification (discovery.last_verified ());
+        Crimson.Core.UpdateReport report;
+        try { report = yield discovery.check (); }
+        catch (IOError e) { check.sensitive = true; return; }
         check.sensitive = true;
+        show_verification (report.last_verified);
+        var count = report.packages.length;
+        switch (report.state) {
+        case Crimson.Core.UpdateState.FRESH:
+            if (count == 0) summary.label = "The system is up to date.";
+            else if (count == 1) summary.label = "1 update is waiting.";
+            else summary.label = "%d updates are waiting.".printf (count);
+            break;
+        case Crimson.Core.UpdateState.CACHED:
+            summary.label = "Last sync: %d pending. ".printf (count) +
+                (pacman ? "Install pacman-contrib for a fresh check." : "PackageKit could only read the cached list.");
+            break;
+        case Crimson.Core.UpdateState.OFFLINE:
+            summary.label = "You’re offline. Check again when connected.";
+            break;
+        case Crimson.Core.UpdateState.UNAVAILABLE:
+            summary.label = "PackageKit is unavailable. Install it to check for updates here.";
+            break;
+        case Crimson.Core.UpdateState.FAILED:
+            summary.label = "Couldn’t check for updates. Try again later.";
+            break;
+        }
+        for (int i = 0; i < int.min (count, 60); i++) {
+            var update = report.packages[i];
+            list.append (package_line (pacman ? "%s %s → %s".printf (update.name, update.installed, update.version) :
+                "%s %s%s".printf (update.name, update.version, update.security ? " (security)" : "")));
+        }
+        if (count > 60) list.append (package_line ("…and %d more.".printf (count - 60)));
+        if (pacman && !discovery.arch.can_install)
+            status.label = "Installing updates requires pkexec.";
+        else if (pacman && Environment.find_program_in_path ("crimson-software") == null)
+            status.label = "Software isn't installed (crimson-software).";
+        else if (!pacman && pkcon == null && count > 0)
+            status.label = "Installing updates requires pkcon.";
+        else
+            install.sensitive = pacman || count > 0;
     }
 
     private async void install_updates () {
@@ -202,9 +234,9 @@ private class PackageUpdates : Gtk.Box {
         check.sensitive = false;
         status.label = "Installing… (you'll be asked for the administrator password)";
         try {
-            yield settings_command ({ pkcon, "update", "--noninteractive", "-y" }, 3600);
+            yield package_operation ({ pkcon, "update", "--noninteractive", "-y" }, 3600);
             status.label = "Updates installed. Restart if the kernel or graphics drivers were among them.";
-        } catch (Error error) { status.label = "The updates weren't installed: " + error.message; }
+        } catch (Error error) { status.label = error.message; }
         yield load ();
     }
 }
