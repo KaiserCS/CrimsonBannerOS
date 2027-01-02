@@ -40,6 +40,23 @@ public void save_private (string path, string text) throws Error {
     replace_private (path, text, null);
 }
 
+/// Give the staged file the access the document already has. A group that cannot
+/// be kept gets no more than everyone else, so access never widens.
+private void keep_access (string tmp, FileInfo old) throws Error {
+    var file = File.new_for_path (tmp);
+    uint32 mode = old.get_attribute_uint32 (FileAttribute.UNIX_MODE) & 0777;
+    uint32 gid = old.get_attribute_uint32 (FileAttribute.UNIX_GID);
+    var staged = file.query_info (FileAttribute.UNIX_GID, FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+    if (staged.get_attribute_uint32 (FileAttribute.UNIX_GID) != gid) {
+        try { file.set_attribute_uint32 (FileAttribute.UNIX_GID, gid, FileQueryInfoFlags.NOFOLLOW_SYMLINKS); }
+        catch (Error e) { mode &= 0707 | ((mode & 07) << 3); }
+    }
+    if (FileUtils.chmod (tmp, (int) mode) != 0) {
+        int code = errno;
+        throw new Error (FileError.quark (), FileUtils.error_from_errno (code), "%s", strerror (code));
+    }
+}
+
 private void replace_private (string path, string text, WorkingFile? working) throws Error {
     if (!text.validate ()) throw new IOError.INVALID_DATA ("Cannot save invalid UTF-8 text.");
     var dir = Path.get_dirname (path);
@@ -52,10 +69,18 @@ private void replace_private (string path, string text, WorkingFile? working) th
 
     // GLib can inherit the old file's wider permissions. Stage under a fresh
     // name in this directory so the replacement has its own private mode.
+    // A new shared document gets the person's usual permissions instead.
+    bool shared = working != null && working.shared;
+    FileInfo? old = null;
+    if (shared) {
+        try { old = File.new_for_path (path).query_info ("unix::mode,unix::gid", FileQueryInfoFlags.NOFOLLOW_SYMLINKS); }
+        catch (IOError.NOT_FOUND e) {}
+    }
     var tmp = Path.build_filename (dir, ".crimson-" + Uuid.string_random ());
     FileUtils.set_contents_full (tmp, text, text.length,
-        FileSetContentsFlags.CONSISTENT | FileSetContentsFlags.DURABLE, 0600);
+        FileSetContentsFlags.CONSISTENT | FileSetContentsFlags.DURABLE, shared && old == null ? 0666 : 0600);
     try {
+        if (old != null) keep_access (tmp, old);
         // Cooperating writers hold the same lock across the last check and rename.
         FileStream? lease = null;
         if (working != null) {
@@ -79,6 +104,10 @@ public class WorkingFile : Object {
     private string? digest;
     internal uint64 revision { get; private set; }
 
+    /// An ordinary document other people may open, not a private record: a save
+    /// keeps the file's permissions, and a new file follows the umask.
+    public bool shared { get; set; }
+
     public WorkingFile () {}
 
     public WorkingFile.loaded (string path, string text) {
@@ -95,6 +124,7 @@ public class WorkingFile : Object {
         var other = new WorkingFile ();
         other.location = location;
         other.digest = digest;
+        other.shared = shared;
         return other;
     }
 
@@ -153,7 +183,9 @@ public class WorkingFile : Object {
     public void save_as (string path, string text, WorkingFile confirmed) throws Error {
         if (!confirmed.tracks (path) || (tracks (path) && digest != confirmed.digest))
             throw new DocumentError.CHANGED ("The destination is not the reviewed file.");
-        confirmed.copy ().save (path, text);
+        var target = confirmed.copy ();
+        target.shared = shared;
+        target.save (path, text);
         remember (path, text);
     }
 

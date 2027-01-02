@@ -18,6 +18,11 @@ namespace Updates {
         return t == null || now.difference (t) >= 20 * TimeSpan.HOUR;
     }
 
+    /// Whether a look counts as the day's. One that failed or found no network is made again at the next sign-in.
+    public bool settled (Crimson.Core.UpdateState state) {
+        return state != Crimson.Core.UpdateState.FAILED && state != Crimson.Core.UpdateState.OFFLINE;
+    }
+
     /// The time to keep as LastSystemUpdateCheck: local, without a zone, as .NET writes a local DateTime.
     public string stamp (DateTime now) { return now.format ("%Y-%m-%dT%H:%M:%S"); }
 }

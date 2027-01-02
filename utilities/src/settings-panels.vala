@@ -402,9 +402,11 @@ internal partial class SettingsWindow {
 }
 
 private async string settings_command (string[] argv, uint seconds = 5) throws Error {
-    var flags = Crimson.Core.CommandFlags.C_LOCALE | Crimson.Core.CommandFlags.DISCARD_STDERR;
-    var result = yield Crimson.Core.run_command (argv, seconds * 1000, flags);
-    if (result.exit_code != 0)
-        throw new IOError.FAILED ("The system command failed (exit %d).", result.exit_code);
+    var result = yield Crimson.Core.run_command (argv, seconds * 1000, Crimson.Core.CommandFlags.C_LOCALE);
+    if (result.exit_code != 0) {
+        // The tool's own reason, for the person at the screen. It is never logged.
+        var reason = result.diagnostics.strip ();
+        throw new IOError.FAILED ("%s", reason != "" ? reason : "The system command failed (exit %d).".printf (result.exit_code));
+    }
     return result.output;
 }

@@ -146,6 +146,9 @@ void drives_and_background_tests () {
     yes (Session.Updates.due (null, at) && !Session.Updates.due ("2026-12-10T22:00:00", at)
          && Session.Updates.due ("2026-12-10T12:59:59.1234567", at) && Session.Updates.stamp (at) == "2026-12-11T09:00:00",
          "once a day (20 hours), in .NET's local format");
+    yes (Session.Updates.settled (Crimson.Core.UpdateState.FRESH) && Session.Updates.settled (Crimson.Core.UpdateState.CACHED)
+         && Session.Updates.settled (Crimson.Core.UpdateState.UNAVAILABLE) && !Session.Updates.settled (Crimson.Core.UpdateState.OFFLINE)
+         && !Session.Updates.settled (Crimson.Core.UpdateState.FAILED), "a failed or offline look is made again");
 
     // the portal's settings: written once, never over the person's own
     try {

@@ -323,7 +323,7 @@ public class WBlock : Object {
 }
 
 public class WDoc : Object {
-    internal Crimson.Core.WorkingFile working = new Crimson.Core.WorkingFile ();
+    internal Crimson.Core.WorkingFile working = new Crimson.Core.WorkingFile () { shared = true };
     public string import_loss = "";
     public GenericArray<WBlock> blocks = new GenericArray<WBlock> ();
     public bool letter = true;          // paper: US Letter, else A4
@@ -610,6 +610,7 @@ public WDoc? cbdoc_parse (string text) {
 private WDoc cbdoc_decode (Json.Object o, int version, Crimson.Core.WorkingFile working) throws Error {
     var d = new WDoc ();
     d.working = working;
+    d.working.shared = true;
     d.title = cbdoc_string (o, "title") ?? "";
     d.letter = cbdoc_string (o, "paper") == "letter";
     d.landscape = cbdoc_string (o, "orientation") == "landscape";

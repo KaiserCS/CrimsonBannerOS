@@ -235,7 +235,8 @@ public class Background : Object {
         Crimson.Core.UpdateReport report;
         try { report = yield discovery.check (); }
         catch (IOError e) { return; }
-        // Schedule attempts separately from the last successful verification in Core.
+        if (!Session.Updates.settled (report.state)) return;
+        // Scheduling stays separate from the last successful verification in Core.
         desk.settings.set_string ("LastSystemUpdateCheck", Session.Updates.stamp (new DateTime.now_local ()));
         try { desk.settings.save (); } catch (Error e) { warning ("settings: %s", e.message); }
         if (report.packages.length == 0) return;

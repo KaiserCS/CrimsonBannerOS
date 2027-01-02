@@ -70,9 +70,11 @@ internal class AudioControls : Gtk.Box {
     private async string pactl (string[] args, Cancellable? cancel = null) throws Error {
         string[] argv = { "pactl" };
         foreach (var arg in args) argv += arg;
-        var result = yield Crimson.Core.run_command (argv, 5000, Crimson.Core.CommandFlags.DISCARD_STDERR, cancel);
-        if (result.exit_code != 0)
-            throw new IOError.FAILED ("The audio service did not respond (exit %d).", result.exit_code);
+        var result = yield Crimson.Core.run_command (argv, 5000, Crimson.Core.CommandFlags.NONE, cancel);
+        if (result.exit_code != 0) {
+            var reason = result.diagnostics.strip ();
+            throw new IOError.FAILED ("%s", reason != "" ? reason : "The audio service did not respond (exit %d).".printf (result.exit_code));
+        }
         return result.output.strip ();
     }
 

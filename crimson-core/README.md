@@ -47,7 +47,8 @@ var result = yield Crimson.Core.run_command (
   to the group. Workers that leave the group can still outlive it.
 - A launch failure raises `SpawnError` with a safe message. An ordinary exit
   returns its numeric status, including non-zero codes. Keep arguments,
-  executable paths and both raw streams out of diagnostics.
+  executable paths and both raw streams out of diagnostics. Settings shows a
+  failed tool's standard error to the person at the screen and never logs it.
 - The caller's locale is inherited unless `C_LOCALE` is set. Use it for
   machine-readable output. Set `DISCARD_STDOUT` or `DISCARD_STDERR` for streams
   the caller ignores. The corresponding result strings stay empty.
@@ -67,8 +68,9 @@ use a private audio tool to exercise overlapping volume queries.
 Settings and the shell use [UpdateDiscovery](updates.vala). Opening **Software
 Updates** or choosing **Check now** starts a read-only check. In a desktop
 session, **Check for updates after I sign in** runs it after three minutes
-when the previous automatic attempt was at least 20 hours ago. That scheduling
-value stays in `LastSystemUpdateCheck`. Manual checks do not change it.
+when the previous automatic check was at least 20 hours ago. That scheduling
+value stays in `LastSystemUpdateCheck`. An `OFFLINE` or `FAILED` check leaves it
+alone, so the next sign-in tries again. Manual checks do not change it.
 
 | Result | Evidence | Meaning |
 | --- | --- | --- |
@@ -181,8 +183,13 @@ records, links, read-only files and unexpected files at a new destination.
 A busy lock fails the save so the app can offer a retry. **Save a copy**
 switches to a new private file only after that file has been saved.
 
-[Writer](../utilities/src/writermodel.vala) uses the same private atomic save
-and conflict check for `.cbdoc`. Undo restores content while keeping the latest
+A save makes the record private. Set `WorkingFile.shared` for documents that
+other people may open: an existing file then keeps its permissions and group,
+and a new one follows the umask. If the group cannot be kept, the new group
+gets no more access than everyone else.
+
+[Writer](../utilities/src/writermodel.vala) uses the same atomic save
+and conflict check for `.cbdoc`, as shared documents. Undo restores content while keeping the latest
 save baseline. A separate Save As destination is checked against the bytes
 read before confirmation. On failure Writer tries to refresh its existing
 recovery copy immediately. Recovered native documents open as unsaved copies

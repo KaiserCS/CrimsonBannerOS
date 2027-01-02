@@ -15,7 +15,10 @@ int main (string[] args) {
             assert (first.title == "Old" && Crimson.Core.read_text (original) == old);
             var undo = first.copy ();
             first.title = "New";
+            assert (FileUtils.chmod (original, 0664) == 0);
             wdoc_save (first, original);
+            Posix.Stat access;
+            assert (Posix.stat (original, out access) == 0 && (access.st_mode & 0777) == 0664);
             assert (wdoc_open (original).title == "New");
             second.title = "Other";
             try { wdoc_save (second, original); assert_not_reached (); }
