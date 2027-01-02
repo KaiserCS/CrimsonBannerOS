@@ -39,7 +39,7 @@ that's open, or in a new one.
 Each request goes straight to the feed's own site, with no account, no index and no service in between. It says it
 comes from News (`CrimsonNews/1.0`) and nothing about you; cookies aren't kept or sent. It sends back the site's
 `ETag` and `Last-Modified`, so a feed that hasn't changed answers "not modified" and nothing is downloaded again.
-Nothing is checked while News is closed, and a feed larger than 8 MB is refused.
+Nothing is checked while News is closed. A feed larger than 8 MB is refused, as is one that takes over five minutes.
 
 Articles are read as text. Pictures, styles, scripts, frames and the sites' own pages aren't loaded, so a site can't
 tell when you read; a picture's description is shown in its place, and an expandable note counts the hidden pictures.
@@ -87,14 +87,15 @@ sheet on the press.
 ## Building
 
 News is Vala and GTK 4 on Crimson Banner's GTK theme (`crimson-gtk/`), like People's Archive and Atlas. It reads
-feeds and articles with libxml2 and reaches feeds with libsoup; nothing else is needed.
+feeds and articles with libxml2 and reaches feeds through [crimson-core's client](../../crimson-core/README.md#downloads)
+(libsoup); nothing else is needed.
 
 | File | What it is |
 |---|---|
 | `src/feed.vala` | feeds and articles: RSS 2.0, RSS 1.0 and Atom read with libxml2, dates, a page's feed, OPML lists |
 | `src/article.vala` | an article's HTML as blocks of text (its walker follows People's Archive's), without pictures |
 | `src/store.vala` | what's kept: merging each check, letting old articles go, and `news.json` |
-| `src/fetch.vala` | the network (libsoup): one feed at a time, not-modified answers, refusals in plain words |
+| `src/fetch.vala` | the network (crimson-core): one feed at a time, not-modified answers, refusals in plain words |
 | `src/samples.vala` | three made-up feeds from the planning examples' town of Ashford, one per format, on example.org |
 | `src/edition.vala` | Front Page, its headlines and the masthead's press |
 | `data/press-dark.png`, `data/press-light.png` | the press for the dark and the light theme, made by `branding/news-press.py` |

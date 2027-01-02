@@ -2,6 +2,7 @@
 # shellcheck shell=bash disable=SC2034
 # How News is checked: read by check.sh, tools/ci-part.sh and CI (apps/README.md, "Its checks").
 CHECKS="unit screenshot"
+ALSO='^crimson-core/((storage|errors|documents|recovery|network)\.vala|meson\.build|meson_options\.txt)$'
 
 check_app() {
   requires "$FEEDS_NEEDS" feeds_ok || return 0
