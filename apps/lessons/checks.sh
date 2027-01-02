@@ -2,7 +2,7 @@
 # shellcheck shell=bash disable=SC2034
 # How Lessons is checked: read by check.sh, tools/ci-part.sh and CI (apps/README.md, "Its checks").
 CHECKS="unit screenshot"
-ALSO='^apps/learning/'
+ALSO='^apps/learning/|^crimson-core/((commands|printing)\.vala|meson\.build|meson_options\.txt)$'
 
 check_app() {
   requires "it needs Vala, GTK 4, json-glib, libarchive and meson — Arch/CachyOS: pacman -S vala gtk4 json-glib libarchive meson" \

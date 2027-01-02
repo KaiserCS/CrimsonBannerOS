@@ -24,12 +24,22 @@ if get_option('app')
   tree = get_option('tree')
   theme = configure_file(input: tree / 'crimson-gtk/theme.vala', output: 'crimson-theme.vala', copy: true)
   # and its print prompt
-  theme_print = [configure_file(input: tree / 'crimson-gtk/print.vala', output: 'crimson-print.vala', copy: true),
-    configure_file(input: tree / 'crimson-gtk/printmodel.vala', output: 'crimson-printmodel.vala', copy: true)]
+  theme_print = configure_file(input: tree / 'crimson-gtk/print.vala', output: 'crimson-print.vala', copy: true)
+  # the printers themselves are crimson-core's. -Dtree: a detached checkout compiles its own copy.
+  if tree == '../..'
+    crimson_core = subproject('crimson-core')
+    printing = crimson_core.get_variable('printing_dep')
+  else
+    core_printing = []
+    foreach module : ['commands', 'printing']
+      core_printing += configure_file(input: tree / 'crimson-core' / module + '.vala', output: 'core-' + module + '.vala', copy: true)
+    endforeach
+    printing = declare_dependency(sources: core_printing, dependencies: [dependency('gio-unix-2.0'), meson.get_compiler('vala').find_library('posix')])
+  endif
   theme_resources = gnome.compile_resources('crimson-gtk-resources', tree / 'crimson-gtk/data/crimson-gtk.gresource.xml',
     source_dir: tree / 'crimson-gtk/data', c_name: 'crimson_gtk')
   executable('crimson-lessons', model, theme, theme_print, theme_resources, 'src/window.vala', 'src/main.vala',
-    dependencies: base + [gtk, meson.get_compiler('c').find_library('m', required: false)], install: true)
+    dependencies: base + [gtk, printing, meson.get_compiler('c').find_library('m', required: false)], install: true)
   install_data('crimson-lessons.desktop', install_dir: get_option('datadir') / 'applications')
   install_data('crimson-lessons.xml', install_dir: get_option('datadir') / 'mime/packages')
   install_data('icon.png', install_dir: get_option('datadir') / 'icons/hicolor/256x256/apps', rename: 'crimson-lessons.png')

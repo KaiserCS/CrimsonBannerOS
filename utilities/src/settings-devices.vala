@@ -678,14 +678,12 @@ private class PrinterControls : Gtk.Box {
     private Gtk.Box printers = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
     private Gtk.Box jobs = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
     private Gtk.Label status = Utility.status_line ();
-    private string? lpstat;
+    private Crimson.Core.Printing system = new Crimson.Core.Printing ();
     private bool sample;
-    private const string[] TEST_PAGES = { "/usr/share/cups/data/testprint", "/usr/share/cups/data/default-testpage.pdf" };
 
     public PrinterControls (bool sample, Gtk.Box queue) {
         Object (orientation: Gtk.Orientation.VERTICAL, spacing: 12);
         this.sample = sample;
-        lpstat = Environment.find_program_in_path ("lpstat");
         append (status);
         append (printers);
         var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
@@ -708,72 +706,59 @@ private class PrinterControls : Gtk.Box {
     }
 
     private async void load (string message = "") {
-        clear_rows (printers);
-        clear_rows (jobs);
-        if (lpstat == null) { status.label = "Install CUPS to set up printers and see what they're printing."; return; }
         try {
-            var found = yield settings_command ({ lpstat, "-p" });
-            string preferred = "";
-            try {
-                var default_result = yield settings_command ({ lpstat, "-d" });
-                string prefix = "system default destination: ";
-                if (default_result.has_prefix (prefix)) preferred = default_result.substring (prefix.length).strip ();
-            } catch (Error error) { /* CUPS can run without a default destination. */ }
-            foreach (var line in found.split ("\n")) {
-                var words = line.split (" ", 3);
-                if (words.length != 3 || words[0] != "printer") continue;
-                printers.append (printer_row (words[1], words[2], preferred == words[1]));
-            }
-            if (printers.get_first_child () == null) device_note (printers, "No printers are set up yet.");
-            var queued = yield settings_command ({ lpstat, "-o" });
-            foreach (var line in queued.split ("\n")) {
-                var t = line.strip ();
-                if (t == "") continue;
-                string id = t.split (" ", 2)[0];
-                var cancel = row_button ("Cancel", "Cancel print job " + id);
-                cancel.clicked.connect (() => run.begin ({ "cancel", id }, "Cancelled " + id + "."));
-                jobs.append (device_row ("document-print-symbolic", id, t.substring (id.length).strip (), new Gtk.Widget[] { cancel }));
-            }
-            if (jobs.get_first_child () == null) device_note (jobs, "Nothing is waiting to print.");
+            var found = yield system.printers ();
+            var queued = yield system.jobs ();
+            clear_rows (printers);
+            clear_rows (jobs);
+            foreach (var printer in found) printers.append (printer_row (printer));
+            if (found.length == 0) device_note (printers, "No printers are set up yet.");
+            foreach (var job in queued) jobs.append (job_row (job, found));
+            if (queued.length == 0) device_note (jobs, "Nothing is waiting to print.");
             status.label = message;
-        } catch (Error error) { status.label = "Could not read the printers or print queue. Check that CUPS is running."; }
+        } catch (Crimson.Core.PrintError error) {
+            clear_rows (printers);
+            clear_rows (jobs);
+            status.label = (error is Crimson.Core.PrintError.NOT_INSTALLED) ? "Install CUPS to set up printers and see what they're printing."
+                : "Could not read the printers or print queue. " + error.message + ".";
+        }
     }
 
-    private Gtk.Widget printer_row (string name, string state, bool preferred) {
-        // "is idle.  enabled since …": the state, without CUPS's date
-        string detail = state.strip ();
-        if (detail.has_prefix ("is ")) detail = detail.substring (3);
-        int dot = detail.index_of (".");
-        if (dot > 0) detail = detail.substring (0, dot);
-        if (detail != "") detail = detail.substring (0, 1).up () + detail.substring (1);
-        if (preferred) detail = "Default · " + detail;
+    private Gtk.Widget printer_row (Crimson.Core.Printer printer) {
+        string detail = printer.paused ? "Paused" : printer.busy ? "Printing" : "Idle";
+        if (printer.preferred) detail = "Default · " + detail;
+        if (printer.place != "") detail += " · " + printer.place;
         Gtk.Widget[] actions = {};
-        if (!preferred && Environment.find_program_in_path ("lpoptions") != null) {
-            var make = row_button ("Make default", "Make " + name + " the default printer");
-            make.clicked.connect (() => run.begin ({ "lpoptions", "-d", name }, name + " is the default printer now."));
+        if (!printer.preferred) {
+            var make = row_button ("Make default", "Make " + printer.label + " the default printer");
+            make.clicked.connect (() => act.begin (Action.PREFER, printer, null, printer.label + " is the default printer now."));
             actions += make;
         }
-        var test = row_button ("Test page", "Print a test page on " + name);
-        test.clicked.connect (() => {
-            string? page = null;
-            foreach (var candidate in TEST_PAGES) if (FileUtils.test (candidate, FileTest.EXISTS)) { page = candidate; break; }
-            if (page == null) { status.label = "CUPS's test page isn't installed."; return; }
-            run.begin ({ "lp", "-d", name, page }, "Test page sent to " + name + ".");
-        });
+        var test = row_button ("Test page", "Print a test page on " + printer.label);
+        test.clicked.connect (() => act.begin (Action.TEST, printer, null, "Test page sent to " + printer.label + "."));
         actions += test;
-        return device_row ("printer-symbolic", name, detail, actions);
+        return device_row ("printer-symbolic", printer.label, detail, actions);
     }
 
-    private async void run (string[] argv, string done) {
+    private Gtk.Widget job_row (Crimson.Core.PrintJob job, GenericArray<Crimson.Core.Printer> known) {
+        string on = job.printer;
+        foreach (var printer in known) if (printer.name == job.printer) on = printer.label;
+        var cancel = row_button ("Cancel", "Cancel print job " + job.id);
+        cancel.clicked.connect (() => act.begin (Action.CANCEL, null, job, "Cancelled " + job.id + "."));
+        return device_row ("document-print-symbolic", job.id, "%s · %s · %s".printf (on, job.person, format_size (job.size)), { cancel });
+    }
+
+    private enum Action { PREFER, TEST, CANCEL }
+
+    private async void act (Action action, Crimson.Core.Printer? printer, Crimson.Core.PrintJob? job, string done) {
         if (sample) return;
-        var program = Environment.find_program_in_path (argv[0]);
-        if (program == null) { status.label = argv[0] + " isn't installed."; return; }
-        string[] args = { program };
-        for (int i = 1; i < argv.length; i++) args += argv[i];
         string message = done;
         sensitive = false;
-        try { yield settings_command (args, 20); }
-        catch (Error error) { message = "That didn’t work: " + error.message; }
+        try {
+            if (action == Action.PREFER) yield system.prefer (printer);
+            else if (action == Action.TEST) yield system.send_test_page (printer);
+            else yield system.cancel (job);
+        } catch (Crimson.Core.PrintError error) { message = "That didn’t work: " + error.message; }
         sensitive = true;
         yield load (message);
     }

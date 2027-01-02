@@ -64,8 +64,9 @@ or the danger colour inside the rim. Buttons and switches that need no drawn fac
 
 ## Printing
 
-The print prompt is ours: `print.vala` (the window, and what's printed) and `printmodel.vala` (paper, pages, what CUPS's
-tools say and are told; no GTK, tested by `test/print.vala`). A program that prints compiles both beside `theme.vala` and calls
+The print prompt is ours: `print.vala` is the window, and what's printed. The printers, paper and pages come from
+[crimson-core](../crimson-core/README.md#printing). A program that prints compiles `print.vala` beside `theme.vala`, links the
+core's `printing_dep` and calls
 
 ```vala
 Crimson.print_pages.begin (this, new Crimson.PrintDrawing (title, (context, w, h) => lay_out (context, w, h), (cr, page, w, h) => draw (cr, page)));
@@ -75,8 +76,7 @@ The first function lays the pages out for a sheet `w` by `h` points and says how
 drawing is the preview, the PDF and the print. `keep_size (paper)` is for pages that are already laid out (Writer): on other
 paper they're scaled to fit. Writer, Whiteboard, Lessons, Quizzes and Crimson Online (`browser/src/print-pages.vala`) use it.
 
-- What's printed is a PDF given to `lp`. Printers come from `lpstat`, and what each can do from `lpoptions -l`. Without CUPS
-  there is still "Save as PDF".
+- What's printed is a PDF. Without CUPS, or when it isn't running, there is still "Save as PDF", and the prompt says which.
 - It remembers the last printer, and each one's paper, sides and colour, in `~/.config/redstaros/print.ini`. Never what was printed.
 - A finished PDF (`PrintFile`: web pages, other programs) is shown with Poppler's `pdfinfo` and `pdftoppm`, inside bubblewrap
   with no network and none of the person's files. Without either tool it prints without a preview.

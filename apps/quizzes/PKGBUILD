@@ -17,7 +17,9 @@ prepare() {
   : "${CRIMSON_TREE:?Quizzes is built from the source tree: set CRIMSON_TREE to it (tools/publish-app.sh does)}"
   # the parts of the tree Quizzes is built from, laid out as in it
   rm -rf "$srcdir/tree"
-  mkdir -p "$srcdir/tree/apps"
+  mkdir -p "$srcdir/tree/apps" "$srcdir/tree/crimson-core"
+  cp "$CRIMSON_TREE/crimson-core/meson.build" "$CRIMSON_TREE/crimson-core/meson_options.txt" \
+    "$CRIMSON_TREE"/crimson-core/*.vala "$srcdir/tree/crimson-core/"
   cp -a "$CRIMSON_TREE/crimson-gtk" "$srcdir/tree/"
   cp -a "$CRIMSON_TREE/apps/learning" "$srcdir/tree/apps/"
   cp -a "$CRIMSON_TREE/apps/quizzes" "$srcdir/tree/apps/"

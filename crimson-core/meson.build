@@ -23,6 +23,8 @@ if not meson.is_subproject() or get_option('desktop_services')
   discovery = static_library('crimson-updates', 'updates.vala', 'packagekit.vala',
     build_by_default: not meson.is_subproject(), dependencies: [storage_dep, commands_dep])
   updates_dep = declare_dependency(link_with: discovery, include_directories: headers, dependencies: [storage_dep, commands_dep])
+  printers = static_library('crimson-printing', 'printing.vala', build_by_default: not meson.is_subproject(), dependencies: [commands_dep])
+  printing_dep = declare_dependency(link_with: printers, include_directories: headers, dependencies: [commands_dep])
 endif
 
 if meson.is_subproject()
@@ -43,7 +45,9 @@ test('command output, cancellation and deadlines', commands, env: ['LC_ALL=C.UTF
 updates = executable('core-updates', 'test/updates.vala', dependencies: updates_dep)
 test('update discovery without network access', find_program('sh'), args: [files('test/updates.sh'), updates])
 
-programs = [unit, diagnostics, recovery, commands, updates]
+printing = executable('core-printing', 'test/printing.vala', dependencies: printing_dep)
+test('printers, paper, pages, jobs and what lp is told', find_program('sh'), args: [files('test/printing.sh'), printing])
+programs = [unit, diagnostics, recovery, commands, updates, printing]
 if find_program('dbus-daemon', required: false).found()
   packagekit = executable('core-packagekit', 'test/packagekit.vala', dependencies: updates_dep)
   test('PackageKit discovery on a private bus', packagekit, env: ['GIO_USE_VFS=local', 'G_DEBUG=fatal-warnings'])

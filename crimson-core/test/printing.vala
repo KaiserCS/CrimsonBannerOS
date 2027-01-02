@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The print prompt's model: what CUPS's tools say (as CUPS 2.4 says it), which pages, and what lp is told.
-using Crimson;
+// What CUPS's tools say (as CUPS 2.4 says it), which pages, what lp is told, and what goes wrong. Run through printing.sh,
+// whose stand-in tools this speaks to.
+using Crimson.Core;
 
 const string TOLD = "printer Colour is idle.  enabled since Fri Dec 25 21:41:15 2026\n\tForm mounted:\n\tDescription: Library colour printer\n\tAlerts: none\n\tLocation: \n\tConnection: direct\n" +
     "printer Office_printer now printing Office_printer-3.  enabled since Fri Dec 25 21:41:15 2026\n\tDescription: Büro\n\tLocation: The hall\n" +
@@ -24,6 +25,54 @@ string told (PrintChoices c, bool whole = false) { return string.joinv (" ", c.c
 
 void eq (string? got, string? want) { if (got != want) error ("%s, not %s", got ?? "(null)", want ?? "(null)"); }
 
+/// Everything the stand-in tools were asked since the last time.
+string asked () throws Error {
+    string text = "";
+    var path = Environment.get_variable ("CUPS_TEST") + "/asked";
+    if (FileUtils.test (path, FileTest.EXISTS)) FileUtils.get_contents (path, out text);
+    FileUtils.remove (path);
+    return text;
+}
+
+void answer (string how) throws Error { FileUtils.set_contents (Environment.get_variable ("CUPS_TEST") + "/how", how); }
+
+async void with_tools () throws Error {
+    var cups = new Printing ();
+    answer ("two");
+    var all = yield cups.printers ();
+    assert (all.length == 3);
+    eq (all[0].label, "Büro");
+    assert (all[0].preferred && all[0].place == "Saal é" && all[1].paused && all[2].name == "HP_Next_Door");
+    yield cups.ask (all[0]);
+    assert (all[0].duplex () != null);
+    var jobs = yield cups.jobs ();
+    assert (jobs.length == 2 && jobs[0].size == 12288);
+    eq (jobs[0].id + " " + jobs[0].printer + " " + jobs[0].person, "Front-desk-1 Front-desk comrade");
+    asked ();
+    yield cups.cancel (jobs[0]);
+    yield cups.prefer (all[1]);
+    var c = new PrintChoices ();
+    c.printer = all[0];
+    c.paper = Paper.named ("iso_a4");
+    yield cups.send (c, "Büro; $(id) -x", "/tmp/a b.pdf", false);
+    eq (asked (), "cancel|Front-desk-1|\nlpoptions|-d|Second|\nlp|-d|Office|-n|1|-t|Büro; $(id) -x|-o|PageSize=A4|-o|Duplex=None|/tmp/a b.pdf|\n");
+
+    // having no printers isn't a failure, and one on the network still shows
+    answer ("empty");
+    assert ((yield cups.printers ()).length == 1);
+    assert ((yield cups.jobs ()).length == 0);
+    answer ("stopped");
+    try { yield cups.printers (); assert_not_reached (); } catch (PrintError e) { assert (e is PrintError.NOT_RUNNING); }
+    try { yield cups.jobs (); assert_not_reached (); } catch (PrintError e) { assert (e is PrintError.NOT_RUNNING); }
+    answer ("strike");
+    try { yield cups.send (c, "", "/tmp/a.pdf", false); assert_not_reached (); }
+    catch (PrintError e) { assert (e is PrintError.FAILED); eq (e.message, "The printer is on strike"); }
+    yield cups.ask (all[1]);
+    assert (all[1].options.length == 0);
+    Environment.set_variable ("PATH", "/nowhere", true);
+    try { yield cups.printers (); assert_not_reached (); } catch (PrintError e) { assert (e is PrintError.NOT_INSTALLED); }
+}
+
 int main (string[] args) {
     Test.init (ref args);
     Test.add_func ("/print/printers", () => {
@@ -38,6 +87,7 @@ int main (string[] args) {
         eq (all[3].label, "HP Next Door");
         eq (Printer.read_preferred ("no system default destination\n"), "");
         assert (Printer.read ("", "", "").length == 0);
+        assert (PrintJob.read ("\nnonsense\nno-size me\n").length == 0);
     });
     Test.add_func ("/print/options", () => {
         var laser = printer (LASER);
@@ -122,6 +172,14 @@ int main (string[] args) {
             m.keep (c);
             eq (new PrintMemory (file).last (), PrintMemory.PDF);
         } catch (Error e) { error ("%s", e.message); }
+    });
+    Test.add_func ("/print/system", () => {
+        var loop = new MainLoop ();
+        with_tools.begin ((o, r) => {
+            try { with_tools.end (r); } catch (Error e) { error ("%s", e.message); }
+            loop.quit ();
+        });
+        loop.run ();
     });
     return Test.run ();
 }

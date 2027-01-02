@@ -101,6 +101,31 @@ each result is in [updatewords.vala](../software/src/updatewords.vala). Settings
 installation elsewhere. Core never requests interactive authorization,
 changes channels, installs packages or verifies release signatures.
 
+## Printing
+
+Settings and the print prompt use [Printing](printing.vala). Every app of ours that prints shows that
+[prompt](../crimson-gtk/README.md#printing), and so do other programs, through the desktop portal. CUPS does the
+work, through its own tools. Their names and words stay in this file, so another provider can replace them.
+
+- `printers` lists the printers set up here, then those CUPS finds on the network. `ask` fills in what one
+  can do, such as its paper, sides and colour. One that doesn't say has no options and gets the usual papers.
+- `PrintChoices` is what the person chose. `send` prints a PDF with it, and CUPS has its own copy by the
+  time it returns. An option the printer hasn't got isn't sent.
+- `prefer` sets the default printer for this person only. Adding and removing printers is left to CUPS's
+  own setup.
+- `PrintMemory` keeps the last printer and each one's choices, never what was printed. Show `PrintError`
+  messages and never log them, and keep documents' names out of logs too.
+
+| Error | Evidence |
+| --- | --- |
+| `NOT_INSTALLED` | The CUPS tool isn't there |
+| `NOT_RUNNING` | CUPS's tools can't reach its server |
+| `TIMED_OUT` | No answer in 10 seconds for a list, 20 for a printer's options or 60 for sending a document |
+| `FAILED` | Anything else, in CUPS's own words |
+
+Having no printers is an empty list. The [tests](test/printing.sh) use stand-ins for CUPS's tools and
+never ask the computer's own printers.
+
 ## Build and test
 
 From the repository root, run `./check.sh --app core --strict`. To build and
@@ -115,15 +140,16 @@ meson test -C crimson-core/build --print-errorlogs
 ```
 
 [One Meson project](meson.build) supplies private static libraries for storage,
-JSON documents, commands and updates. The shell, utilities, Software, Planner, Council and
-Resources use relative links under `subprojects/` to build them locally. Preserve symbolic
+JSON documents, commands, updates and printing. The shell, utilities, Crimson Online, Software, Planner, Council,
+Resources, Folio, Lessons, Quizzes and Whiteboard use relative links under `subprojects/` to build them locally. Preserve symbolic
 links when copying the source tree. There is no separately installed library
 or download. Updating the command runner does not relink Writer.
 
 The packages of [Planner](../apps/planner/PKGBUILD), [Council](../apps/council/PKGBUILD)
 and [Resources](../apps/resources/PKGBUILD) stage just the record modules and
 their build files. The explicit `-Dtree` path for a detached checkout still
-compiles a local record library.
+compiles a local record library. Folio, Lessons, Quizzes and Whiteboard stage every core module, and their
+`-Dtree` path compiles the command runner and printing.
 
 ## Working records
 
