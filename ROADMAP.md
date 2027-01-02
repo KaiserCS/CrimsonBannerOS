@@ -142,13 +142,13 @@ with its real callers before extending it to another application.
    distinguishes launch errors, ordinary exits, cancellation and timeouts.
    [Test group cancellation](crimson-core/test/commands.vala) before opting
    another wrapper in. Keep subscriptions, streams and privileged jobs separate.
-3. **Typed records.** [Planner and Writer](crimson-core/README.md#reading-older-documents)
+3. **Typed records.** [Planner, Writer, Council and Resources](crimson-core/README.md#reading-older-documents)
    exercise schema checks and saves against the original bytes. Preserve
    [signed exchange](apps/exchange/README.md) and older documents. Repeat the
    [interruption and conflict tests](crimson-core/README.md#conflicting-edits)
-   before extending the reader to Council or Resources working files.
+   before extending the reader to Slides.
 4. **Linked builds.** [Core's Meson project](crimson-core/meson.build) supplies
-   static libraries to the shell, utilities and Planner. Retain standalone
+   static libraries to the shell, utilities, Planner, Council and Resources. Retain standalone
    packages. Check clean builds, [toolkit independence](crimson-core/test/toolkits.sh),
    startup, peak memory and response time against Monoceros before widening use.
 5. **Rollback.** Keep an intact stable build and test copies of records. Verify

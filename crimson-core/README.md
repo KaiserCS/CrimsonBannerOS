@@ -111,15 +111,15 @@ meson test -C crimson-core/build --print-errorlogs
 ```
 
 [One Meson project](meson.build) supplies private static libraries for storage,
-JSON documents, commands and updates. The shell, utilities and Planner use
-relative links under `subprojects/` to build them locally. Preserve symbolic
+JSON documents, commands and updates. The shell, utilities, Planner, Council and
+Resources use relative links under `subprojects/` to build them locally. Preserve symbolic
 links when copying the source tree. There is no separately installed library
 or download. Updating the command runner does not relink Writer.
 
-[Planner's package](../apps/planner/PKGBUILD) stages just the record modules
-and their build files. The explicit `-Dtree` path for a detached checkout
-still compiles a local record library. Council and Resources continue to
-stage their current sources while this first set of consumers is tested.
+The packages of [Planner](../apps/planner/PKGBUILD), [Council](../apps/council/PKGBUILD)
+and [Resources](../apps/resources/PKGBUILD) stage just the record modules and
+their build files. The explicit `-Dtree` path for a detached checkout still
+compiles a local record library.
 
 ## Working records
 
@@ -257,7 +257,12 @@ version and required array of objects before calling a typed decoder.
 `load<T>` gives the decoder a working file bound to the bytes just parsed.
 `parse<T>` handles in-memory records with no permission to overwrite a file.
 [Planner and Resources](../apps/exchange/imports.vala) require both header
-fields together or neither. [Writer](../utilities/src/writermodel.vala) always
+fields of a plan together or neither. [Council](../apps/council/src/organization.vala)
+and [Resources](../apps/resources/src/store.vala) require the format name and
+their member or item list in their own working files, and accept a missing
+version. Council's version is called `format_version`, which it passes as the
+schema's last argument. A damaged list is refused, so that a save cannot
+write it back empty. [Writer](../utilities/src/writermodel.vala) always
 requires its format name. Its decoder checks the types of text runs, table
 rows, cells and formatting before accepting a document. The applications
 retain the rules for individual records. The signed exchange and scenario evidence use their original bytes.

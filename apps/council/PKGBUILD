@@ -19,7 +19,8 @@ prepare() {
   rm -rf "$srcdir/tree"
   mkdir -p "$srcdir/tree/apps"
   mkdir -p "$srcdir/tree/crimson-core"
-  cp "$CRIMSON_TREE/crimson-core/storage.vala" "$CRIMSON_TREE/crimson-core/errors.vala" \
+  cp "$CRIMSON_TREE/crimson-core/meson.build" "$CRIMSON_TREE/crimson-core/meson_options.txt" \
+    "$CRIMSON_TREE/crimson-core/storage.vala" "$CRIMSON_TREE/crimson-core/errors.vala" \
     "$CRIMSON_TREE/crimson-core/documents.vala" "$CRIMSON_TREE/crimson-core/recovery.vala" "$srcdir/tree/crimson-core/"
   cp -a "$CRIMSON_TREE/crimson-gtk" "$srcdir/tree/"
   cp -a "$CRIMSON_TREE/apps/exchange" "$srcdir/tree/apps/"
