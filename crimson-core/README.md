@@ -65,8 +65,9 @@ use a private audio tool to exercise overlapping volume queries.
 
 ## Update discovery
 
-Settings and the shell use [UpdateDiscovery](updates.vala). Opening **Software
-Updates** or choosing **Check now** starts a read-only check. In a desktop
+Settings, Software and the shell use [UpdateDiscovery](updates.vala). Opening **Software
+Updates** in Settings, starting Software or choosing **Check now** in either starts a
+read-only check. In a desktop
 session, **Check for updates after I sign in** runs it after three minutes
 when the previous automatic check was at least 20 hours ago. That scheduling
 value stays in `LastSystemUpdateCheck`. An `OFFLINE` or `FAILED` check leaves it
@@ -81,7 +82,8 @@ alone, so the next sign-in tries again. Manual checks do not change it.
 | `FAILED` | Other errors, a deadline, malformed data or an incomplete response | Discard partial results |
 
 Only a fresh check records the UTC time in the private preference
-`$XDG_CONFIG_HOME/redstaros/updates-verified`. Both consumers read it.
+`$XDG_CONFIG_HOME/redstaros/updates-verified`. Settings always shows it, Software when the
+result isn't fresh, and the shell with a cached list.
 The result remains usable if that preference cannot be saved. Cancellation
 raises `IOError.CANCELLED`. No package list, remote diagnostic or command line
 is stored. [Arch fixtures](test/updates.sh) cover `checkupdates` exit 2
@@ -93,7 +95,9 @@ signals, non-interactive hints, access denial, offline errors and cancellation.
 
 Arch discovery needs pacman, independently of pkexec. It refreshes only
 the separate database managed by `checkupdates`. Software still handles
-Arch installations. Settings retains its channel helper and pkcon for
+Arch installations, and checks Flatpaks, AppImages and the AUR itself. It asks Core
+only where pacman is present, as it can't install what PackageKit finds. Its wording for
+each result is in [updatewords.vala](../software/src/updatewords.vala). Settings retains its channel helper and pkcon for
 installation elsewhere. Core never requests interactive authorization,
 changes channels, installs packages or verifies release signatures.
 
@@ -111,7 +115,7 @@ meson test -C crimson-core/build --print-errorlogs
 ```
 
 [One Meson project](meson.build) supplies private static libraries for storage,
-JSON documents, commands and updates. The shell, utilities, Planner, Council and
+JSON documents, commands and updates. The shell, utilities, Software, Planner, Council and
 Resources use relative links under `subprojects/` to build them locally. Preserve symbolic
 links when copying the source tree. There is no separately installed library
 or download. Updating the command runner does not relink Writer.

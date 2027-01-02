@@ -335,10 +335,31 @@ int main (string[] args) {
         yes (progress_of ("( 3/12) upgrading firefox") == 25, "pacman's steps");
         yes (progress_of ("nothing here") == -1, "neither");
         yes (progress_of ("150%") == -1, "not over 100");
-        var ups = parse_checkupdates ("zlib 1.3-1 -> 1.3.1-1\nfirefox 132.0-1 -> 133.0-1\nnot an update\n");
+        var ups = parse_yay_updates ("zlib 1.3-1 -> 1.3.1-1\n -> yay says something\nfirefox 132.0-1 -> 133.0-1\nnot an update\n");
         eq (ups.length.to_string (), "2", "two updates");
-        eq ("%s %s %s".printf (ups[0].name, ups[0].from, ups[0].to), "firefox 132.0-1 133.0-1", "by name");
+        eq ("%s %s %s".printf (ups[0].name, ups[0].installed, ups[0].version), "firefox 132.0-1 133.0-1", "by name");
         eq (first_sentence ("Video editor. Does lots.\nMore"), "Video editor.", "first sentence");
+    });
+
+    Test.add_func ("/updates/words", () => {
+        var then = new DateTime.utc (2027, 1, 1, 12, 0, 0);
+        Crimson.Core.UpdateState[] states = { FRESH, CACHED, FAILED, OFFLINE, UNAVAILABLE };
+        foreach (var s in states) {
+            bool fresh = s == Crimson.Core.UpdateState.FRESH;
+            // only a successful check that found nothing may say that all is well
+            yes (system_note (true, s, 0, then).contains ("up to date") == fresh, "the system's note: " + s.to_string ());
+            yes (updates_summary ("18:51", false, 0, true, s).contains ("up to date") == fresh, "the page's line: " + s.to_string ());
+            yes (system_note (true, s, 0, then).contains ("Last verified") == !fresh, "when it was last known: " + s.to_string ());
+        }
+        yes (system_note (true, OFFLINE, 0, null).contains ("offline"), "no connection is named");
+        yes (system_note (true, OFFLINE, 0, null).contains ("No successful check recorded"), "never verified");
+        yes (system_note (true, CACHED, 3, then).contains ("Last sync: 3 pending"), "an old list is called one");
+        yes (system_note (true, FRESH, 3, then).contains ("3 packages"), "updates waiting");
+        yes (!system_note (true, null, 0, null).contains ("up to date"), "nothing claimed before the first check");
+        eq (updates_summary (null, true, 0, true, null), "Looking for updates…", "the first check, running");
+        eq (updates_summary (null, false, 0, true, null), "Not looked yet.", "before the first check");
+        eq (updates_summary ("18:51", false, 4, true, FAILED), "Last looked at 18:51 · 4 waiting.", "other programs' updates still count");
+        eq (updates_summary ("18:51", false, 0, false, null), "Last looked at 18:51 · everything is up to date.", "a system without pacman");
     });
 
     Test.add_func ("/arch/licences", () => {

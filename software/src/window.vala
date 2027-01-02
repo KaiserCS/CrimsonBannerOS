@@ -238,12 +238,14 @@ public class Window : Gtk.ApplicationWindow {
     private GenericSet<string> pacman_here_set = new GenericSet<string> (str_hash, str_equal);
     private HashTable<string, string> pacman_have = new HashTable<string, string> (str_hash, str_equal);
     private HashTable<string, string> package_records = new HashTable<string, string> (str_hash, str_equal);
-    private GenericArray<PackageUpdate> aur_waiting = new GenericArray<PackageUpdate> ();
+    private GenericArray<Crimson.Core.PackageUpdate> aur_waiting = new GenericArray<Crimson.Core.PackageUpdate> ();
     private HashTable<string, GenericArray<string>> entries = new HashTable<string, GenericArray<string>> (str_hash, str_equal);   // package → its Start menu entries
     private HashTable<string, AppInfo> launchers = new HashTable<string, AppInfo> (str_hash, str_equal);   // the entries Start shows, by id
     private bool has_yay;
-    private GenericArray<PackageUpdate> system = new GenericArray<PackageUpdate> ();
-    private string? system_error;
+    private GenericArray<Crimson.Core.PackageUpdate> system = new GenericArray<Crimson.Core.PackageUpdate> ();
+    private Crimson.Core.UpdateDiscovery discovery = new Crimson.Core.UpdateDiscovery ();
+    private Crimson.Core.UpdateState? system_state;      // how the last check went, null before the first
+    private DateTime? system_verified;       // the last successful check
     private bool checking;
     private int64 checked_at;
     // what's being done: progress (-1 while it can't say), where pacman is, its last lines, and a way to stop it
@@ -2385,7 +2387,7 @@ public class Window : Gtk.ApplicationWindow {
             || (pac && i.source == Source.AUR && waiting_in (aur_waiting, pkg));
     }
 
-    private static bool waiting_in (GenericArray<PackageUpdate> list, string name) {
+    private static bool waiting_in (GenericArray<Crimson.Core.PackageUpdate> list, string name) {
         foreach (var u in list) if (u.name == name) return true;
         return false;
     }
@@ -2408,6 +2410,19 @@ public class Window : Gtk.ApplicationWindow {
         return i;
     }
 
+    /// The system's updates waiting, looked up without a password or touching pacman's own lists. Only pacman's: Software
+    /// can't install what PackageKit finds elsewhere.
+    private async void check_system () {
+        if (!discovery.arch.available) return;
+        Crimson.Core.UpdateReport report;
+        try { report = yield discovery.check (300000); }
+        catch (IOError e) { return; }        // only when cancelled, which nothing here does
+        system = new GenericArray<Crimson.Core.PackageUpdate> ();
+        foreach (var u in report.packages) system.add (u);
+        system_state = report.state;
+        system_verified = report.last_verified;
+    }
+
     /// What's installed from each source, and (when asked) which have updates, the system's included.
     private async void refresh_installed (bool check_updates) {
         if (sample) return;
@@ -2415,14 +2430,14 @@ public class Window : Gtk.ApplicationWindow {
         records = installed_records ();
         if (check_updates) {
             checking = true;
-            set_status (update_count ());
+            // the Updates page says so itself; elsewhere the status line is enough
+            if (place == Place.UPDATES && review == null && detail == null && package_page_of == null) render (true);
+            else set_status (update_count ());
             flatpak_update_ids = yield flatpak_updates ();
             appimage_update_assets = yield appimage_updates (null);
-            string? err;
-            system = yield system_updates (out err);
-            system_error = err;
+            yield check_system ();
             has_yay = yay_program () != null;
-            aur_waiting = new GenericArray<PackageUpdate> ();
+            aur_waiting = new GenericArray<Crimson.Core.PackageUpdate> ();
             if (has_yay) aur_waiting = yield aur_updates ();
             checking = false;
             checked_at = get_real_time ();
@@ -2706,9 +2721,10 @@ public class Window : Gtk.ApplicationWindow {
         var col = column ();
         int programs_n = update_count ();
         var top = new Gtk.Box (narrow ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL, 16);
-        string when = checked_at > 0 ? "Last looked at %s".printf (new DateTime.from_unix_local (checked_at / 1000000).format ("%H:%M")) : "Not looked yet";
+        string? when = checked_at > 0 ? new DateTime.from_unix_local (checked_at / 1000000).format ("%H:%M") : null;
+        bool arch_here = discovery.arch.available || sample;
         int all = programs_n + system.length + aur_waiting.length;
-        var t = page_title (null, "Updates", "%s · %s.".printf (when, all > 0 ? "%d waiting".printf (all) : "everything is up to date"));
+        var t = page_title (null, "Updates", updates_summary (when, checking, all, arch_here, system_state));
         t.hexpand = true;
         top.append (t);
         var actions = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 8);
@@ -2720,13 +2736,9 @@ public class Window : Gtk.ApplicationWindow {
 
         // the system
         var sb = busy.lookup (key_of (system_item));
-        string sys_note;
-        if (!pacman_here () && !sample) sys_note = "This system doesn't use pacman: its own update tool keeps it up to date.";
-        else if (system_error != null) sys_note = "Couldn't look: " + system_error;
-        else if (system.length == 0) sys_note = "Arch's packages, the kernel and Crimson Banner OS itself: up to date.";
-        else sys_note = "Arch updates everything together, so these %d packages are installed as one.".printf (system.length);
+        var sys_note = system_note (arch_here, system_state, system.length, system_verified);
         var sys_rows = new GenericArray<string> ();
-        foreach (var u in system) sys_rows.add (u.name + "\t" + u.from + "  →  " + u.to);
+        foreach (var u in system) sys_rows.add (u.name + "\t" + u.installed + "  →  " + u.version);
         col.append (update_row ("system", system.length, "The system", sys_note, sb,
             system.length > 0 && sb == null ? "Update the system" : null, () => act.begin (system_item, "Updating"), sys_rows, null));
 
@@ -2744,7 +2756,7 @@ public class Window : Gtk.ApplicationWindow {
         // the AUR's: built from scripts nobody reviews, so never part of "Update everything"
         var ab = busy.lookup (key_of (aur_item));
         var aur_rows = new GenericArray<string> ();
-        foreach (var u in aur_waiting) aur_rows.add (u.name + "\t" + u.from + "  →  " + u.to);
+        foreach (var u in aur_waiting) aur_rows.add (u.name + "\t" + u.installed + "  →  " + u.version);
         Gtk.Widget? confirm = null;
         if (confirm_aur != null && aur_waiting.length > 0) {
             var c = new Gtk.Box (Gtk.Orientation.VERTICAL, 8);
@@ -2912,10 +2924,11 @@ public class Window : Gtk.ApplicationWindow {
         string[] pk = { "archlinux-contrib", "containerd", "expat", "gmic", "graphicsmagick", "guile", "kirigami-addons" };
         string[] from = { "20261025-1", "2.4.2-1", "2.10.0-1", "4.0.8-1", "1.3.49-4", "3.0.11-1", "1.16.1-1" };
         string[] to = { "20261025-2", "2.4.3-1", "2.11.0-1", "4.1.0-1", "1.3.50-1", "3.0.12-1", "1.16.2-1" };
-        for (int i = 0; i < pk.length; i++) { var u = new PackageUpdate (); u.name = pk[i]; u.from = from[i]; u.to = to[i]; system.add (u); }
-        var w1 = new PackageUpdate (); w1.name = "librewolf"; w1.from = "145.0-1"; w1.to = "145.0.1-1"; aur_waiting.add (w1);
-        var w2 = new PackageUpdate (); w2.name = "zettlr"; w2.from = "3.4.3-1"; w2.to = "3.5.0-1"; aur_waiting.add (w2);
+        for (int i = 0; i < pk.length; i++) { var u = new Crimson.Core.PackageUpdate (); u.name = pk[i]; u.installed = from[i]; u.version = to[i]; system.add (u); }
+        var w1 = new Crimson.Core.PackageUpdate (); w1.name = "librewolf"; w1.installed = "145.0-1"; w1.version = "145.0.1-1"; aur_waiting.add (w1);
+        var w2 = new Crimson.Core.PackageUpdate (); w2.name = "zettlr"; w2.installed = "3.4.3-1"; w2.version = "3.5.0-1"; aur_waiting.add (w2);
         checked_at = new DateTime.local (2026, 12, 3, 18, 51, 0).to_unix () * 1000000;
+        system_state = Crimson.Core.UpdateState.FRESH;
         Program? gimp = null;
         foreach (var p in programs) if (p.name == "GIMP") gimp = p;
         if (which == "narrow") { set_default_size (720, 760); which = "program"; }
