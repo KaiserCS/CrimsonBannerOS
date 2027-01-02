@@ -45,6 +45,7 @@ expect "shared recovery" "crimson-core/recovery.vala" "core council resources pl
 expect "shared command runner" "crimson-core/commands.vala" "core shell utilities software"
 expect "shared update discovery" "crimson-core/updates.vala" "core shell utilities software"
 expect "PackageKit discovery" "crimson-core/packagekit.vala" "core shell utilities software"
+expect "Wi-Fi" "crimson-core/wifi.vala" "core shell utilities software"
 expect "linked Core build" "crimson-core/meson.build" "core council resources planner shell utilities software"
 expect "Core options" "crimson-core/meson_options.txt" "core council resources planner shell utilities software"
 expect "the core tests alone" "crimson-core/test/storage.vala" "core"

@@ -42,9 +42,10 @@ programs = static_library('session-apps', settingsindex, 'session/apps.vala', 's
 crimson_core = subproject('crimson-core')
 runner = crimson_core.get_variable('commands_dep')
 updates = crimson_core.get_variable('updates_dep')
+wifi = crimson_core.get_variable('wifi_dep')
 devices = static_library('session-devices', 'session/status.vala', 'session/soundvolume.vala',
   'session/keyboardlight.vala',
-  'session/tablet.vala', 'session/nightlight.vala', link_with: prefs, dependencies: base + [runner])
+  'session/tablet.vala', 'session/nightlight.vala', link_with: prefs, dependencies: base + [runner, wifi])
 windows = static_library('session-windows', 'session/windows.vala', 'session/desktops.vala',
   'session/comp.vala', 'session/switching.vala', 'session/idle.vala', 'session/cliphistory.vala',
   link_with: [prefs, devices], dependencies: base)

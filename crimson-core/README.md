@@ -101,12 +101,43 @@ each result is in [updatewords.vala](../software/src/updatewords.vala). Settings
 installation elsewhere. Core never requests interactive authorization,
 changes channels, installs packages or verifies release signatures.
 
+## Wi-Fi
+
+Settings uses [Wifi](wifi.vala) for the radios, the networks nearby and the
+connections the system keeps. The taskbar and the sidebar ask `ConnectionKind.now`
+what the computer is connected with, which reads only the kernel's files.
+NetworkManager does the work, over the system bus. It stays out of the
+interface, so another provider can replace it.
+
+- A `WifiNetwork` is one network, however many access points it has. Its name is
+  shown as text and joined by its exact bytes.
+- `join` keeps a new network only once it has connected. `connect_to` uses one that
+  is kept, and leaves it kept when it fails. Both give up after 45 seconds.
+- Passwords go over the bus, never into a file or on a command line. Show
+  `WifiError` messages and never log them, and keep network names out of logs too.
+- Changing what the system keeps can need an administrator's password, which the
+  desktop asks for.
+
+| Error | Evidence |
+| --- | --- |
+| `UNAVAILABLE` | NetworkManager isn't on the system bus. It isn't started for this |
+| `NO_ADAPTER` | No wireless device |
+| `PASSWORD` | The network refused the password, needs one, or the text can't be one |
+| `OUT_OF_RANGE` | The adapter didn't find the network |
+| `REFUSED` | Permission was denied |
+| `TIMED_OUT` | No result in time. The attempt is stopped |
+| `FAILED` | Anything else, such as no address from the network |
+
+WEP and networks that ask for a name too are left to NetworkManager's own editor.
+VPNs stay in [Settings](../utilities/src/vpnservice.vala), through `nmcli`. The
+[tests](test/wifi.vala) use a stand-in NetworkManager on a private bus.
+
 ## Build and test
 
 From the repository root, run `./check.sh --app core --strict`. To build and
 test directly, use Vala, a C compiler, Meson, Ninja and GLib 2.74 or newer
 with GObject, GIO and its Unix bindings. The [version tests](test/versions.vala)
-use JSON-GLib 1.6 or newer. The PackageKit fixture uses `dbus-daemon`.
+use JSON-GLib 1.6 or newer. The PackageKit and Wi-Fi fixtures use `dbus-daemon`.
 Install both on the test machine to exercise every module.
 
 ```sh
@@ -115,7 +146,7 @@ meson test -C crimson-core/build --print-errorlogs
 ```
 
 [One Meson project](meson.build) supplies private static libraries for storage,
-JSON documents, commands and updates. The shell, utilities, Software, Planner, Council and
+JSON documents, commands, updates and Wi-Fi. The shell, utilities, Software, Planner, Council and
 Resources use relative links under `subprojects/` to build them locally. Preserve symbolic
 links when copying the source tree. There is no separately installed library
 or download. Updating the command runner does not relink Writer.

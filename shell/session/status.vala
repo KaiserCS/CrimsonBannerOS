@@ -1,29 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What the taskbar's status button shows (the C# shell's SystemInfo.cs): the network (Wi-Fi, wired or none,
-// from /sys/class/net), the battery (/sys/class/power_supply) and the volume (pactl, PipeWire's or PulseAudio's).
+// What the taskbar's status button shows (the C# shell's SystemInfo.cs): the network (Wi-Fi, wired or none),
+// the battery (/sys/class/power_supply) and the volume (pactl, PipeWire's or PulseAudio's).
 // The folders can be another root, for the tests.
 namespace Session.Status {
 
-    /// "wifi", "wired" or "offline": a Wi-Fi interface that's up wins, then any other that's up (not loopback,
-    /// not a bridge or a virtual one).
-    public string network_kind (string root = "/sys/class/net") {
-        bool wired = false;
-        Dir d;
-        try { d = Dir.open (root); } catch (FileError e) { return "offline"; }
-        string? n;
-        while ((n = d.read_name ()) != null) {
-            if (n == "lo") continue;
-            var dir = Path.build_filename (root, n);
-            string state = read (Path.build_filename (dir, "operstate"));
-            if (state != "up") continue;
-            if (FileUtils.test (Path.build_filename (dir, "wireless"), FileTest.IS_DIR)) return "wifi";
-            // bridges, tunnels and virtual machines' interfaces don't count as a cable
-            if (FileUtils.test (Path.build_filename (dir, "bridge"), FileTest.IS_DIR)) continue;
-            if (n.has_prefix ("veth") || n.has_prefix ("virbr") || n.has_prefix ("docker") || n.has_prefix ("tun")
-                || n.has_prefix ("tap") || n.has_prefix ("wg")) continue;
-            wired = true;
+    /// "wifi", "wired" or "offline".
+    public string network_kind () {
+        switch (Crimson.Core.ConnectionKind.now ()) {
+        case Crimson.Core.ConnectionKind.WIFI: return "wifi";
+        case Crimson.Core.ConnectionKind.NONE: return "offline";
+        default: return "wired";
         }
-        return wired ? "wired" : "offline";
     }
 
     /// The battery's charge in percent (-1: no battery), and whether it's charging.

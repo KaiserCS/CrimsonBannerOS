@@ -150,6 +150,7 @@ test('VPNs: WireGuard settings, files, what NetworkManager keeps and says', vpn_
 
 if get_option('app')
   updates = crimson_core.get_variable('updates_dep')
+  wifi = crimson_core.get_variable('wifi_dep')
   install_data('crimson-install-cursor', install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
   test('Every setting shown is one the desktop keeps', find_program('python3'), args: files('test/settings-keys.py'))
   test('Install custom cursor archives', find_program('python3'), args: files('test/cursor-install.py'))
@@ -217,7 +218,7 @@ if get_option('app')
                ['crimson-mahjongg', ['src/mahjongg.vala', game_pictures] + game, 'mahjongg', [games, scores]],
                ['crimson-gems', ['src/gems.vala'] + game, 'gems', [games, scores]],
                ['crimson-task-manager', ['src/taskmanager.vala', 'src/specificationspage.vala', 'src/gauge.vala', computer_parts], 'taskmgr', [specs, system_model, disks, helpers]],
-               ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-rows.vala', 'src/settings-pictures.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-vpn.vala', 'src/vpnservice.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/displayarrange.vala', 'src/settings-tablet.vala', 'src/settings-online.vala', 'src/settings-updates.vala', 'src/settings-themes.vala', settings_picture], 'settings', [scores, system_model, times, vpn, messenger, helpers], nettle + [crypt, updates]],
+               ['crimson-settings', ['src/settings.vala', 'src/settings-snapshot.vala', 'src/settings-audio.vala', 'src/settings-time.vala', 'src/settings-panels.vala', 'src/settings-rows.vala', 'src/settings-pictures.vala', 'src/settings-power.vala', 'src/settings-applications.vala', 'src/settings-diagnostics.vala', 'src/settings-region.vala', 'src/settings-devices.vala', 'src/settings-vpn.vala', 'src/vpnservice.vala', 'src/settings-system.vala', 'src/settings-about.vala', 'src/settings-users.vala', 'src/settings-displays.vala', 'src/displayarrange.vala', 'src/settings-tablet.vala', 'src/settings-online.vala', 'src/settings-updates.vala', 'src/settings-themes.vala', settings_picture], 'settings', [scores, system_model, times, vpn, messenger, helpers], nettle + [crypt, updates, wifi]],
                ['crimson-disks', ['src/diskswindow.vala', 'src/gauge.vala'], 'disks', [disks, helpers]],
                ['crimson-unpack', ['src/unpack.vala', 'src/zipper.vala'], 'unpack', unpack_libs, [archive]],
                ['crimson-backup', ['src/backuprestorewindow.vala', 'src/backup.vala', 'src/gauge.vala'], 'backup', [backup_model, disks, times]]]
